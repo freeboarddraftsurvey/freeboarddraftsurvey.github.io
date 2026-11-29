@@ -103,8 +103,13 @@
   "file": "media/reels/PortToPort_Reel_Tip04.mp4",
   "raw": "https://raw.githubusercontent.com/freeboarddraftsurvey/freeboarddraftsurvey.github.io/main/media/reels/PortToPort_Reel_Tip04.mp4",
   "caption": "🧭 Port to Port | Tip 4: Update the vessel position at sea\n\nFree passage planning app on your phone, made by a ship master ⚓\nFull tutorial 4 on our YouTube · App: freeboarddraftsurvey.github.io/porttoport.html\n\n#seafarer #maritime #shipmaster #pinoyseaman #noonreport #navigation #freeboard",
-  "posted": false,
-  "app": "Port to Port"
+  "posted": true,
+  "app": "Port to Port",
+  "links": {
+   "youtube": "https://youtube.com/shorts/6YkgAvAc7oQ",
+   "facebook": "https://www.facebook.com/reel/1602397611657048",
+   "instagram": "https://www.instagram.com/reel/DgUrJROxQDJ/"
+  }
  },
  {
   "app": "Draft Survey",
