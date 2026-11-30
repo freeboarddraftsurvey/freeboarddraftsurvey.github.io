@@ -120,7 +120,12 @@
   "file": "media/reels/DraftSurvey_Reel_Tip04.mp4",
   "raw": "https://raw.githubusercontent.com/freeboarddraftsurvey/freeboarddraftsurvey.github.io/main/media/reels/DraftSurvey_Reel_Tip04.mp4",
   "caption": "📐 Draft Survey | Tip 4: Dock water density\n\nFree draft survey app on your phone — works offline. Made by a ship master ⚓\nfreeboarddraftsurvey.github.io\n\n#seafarer #maritime #chiefofficer #cargosurveyor #pinoyseaman #density #hydrometer #freeboard",
-  "posted": false
+  "posted": true,
+  "links": {
+   "youtube": "https://youtube.com/shorts/9TKU3yz0bJU",
+   "facebook": "https://www.facebook.com/reel/30469405112648315",
+   "instagram": "https://www.instagram.com/reel/DgXQAd6BaV-/"
+  }
  },
  {
   "tip": 5,
