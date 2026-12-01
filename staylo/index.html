@@ -41,7 +41,7 @@ input,select,textarea{width:100%;padding:10px;border:1px solid var(--line);borde
 .toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#111827;color:#fff;padding:10px 16px;border-radius:999px;z-index:99;font-size:14px;max-width:90%}
 /* calendar */
 .cal{position:relative;overflow:auto;height:100%;background:#fff}
-.cal-in{display:inline-block;min-width:100%}
+.cal-in{display:inline-block;min-width:100%;position:relative}
 .cal-head,.cal-row,.cal-grp{display:flex}
 .cal-head{position:sticky;top:0;z-index:5;background:#f8f9fd}
 .lbl{position:sticky;left:0;z-index:4;width:84px;min-width:84px;background:#fff;border-right:1px solid var(--line);border-bottom:1px solid var(--line);padding:0 6px;display:flex;align-items:center;font-size:12px;font-weight:600}
@@ -50,7 +50,7 @@ input,select,textarea{width:100%;padding:10px;border:1px solid var(--line);borde
 .dayh b{display:block;color:var(--text);font-size:13px}.dayh.today{background:#eef2ff;color:var(--brand)}
 .dayh.we{background:#fafafa}
 .track{position:relative;height:42px;width:calc(var(--dw) * var(--nd));border-bottom:1px solid var(--line);background-image:linear-gradient(to right,var(--line) 1px,transparent 1px);background-size:var(--dw) 100%}
-.grp{background:#eef0f7;font-size:12px;font-weight:700;color:#475569;padding:5px 8px;position:sticky;left:0}
+.grp{background:#eef0f7;font-size:12px;font-weight:700;color:#475569;padding:5px 8px;position:sticky;left:0;z-index:4}
 .bar{position:absolute;top:4px;height:34px;border-radius:7px;color:#fff;font-size:11px;padding:3px 6px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;border:0;text-align:left;line-height:1.2;min-width:16px}
 .nowline{position:absolute;top:0;bottom:0;width:2px;background:var(--bad);z-index:3;pointer-events:none}
 .dim{color:var(--mute);font-size:13px}
