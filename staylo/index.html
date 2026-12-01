@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#4f46e5">
+<title>Staylo</title>
+<style>
+:root{--brand:#4f46e5;--bg:#f4f5f9;--card:#fff;--line:#e3e6ee;--text:#1b1f2e;--mute:#6b7280;--ok:#16a34a;--warn:#f59e0b;--bad:#dc2626}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:var(--text);background:var(--bg);font-size:15px}
+button,input,select,textarea{font:inherit;color:inherit}
+#app{height:100%;display:flex;flex-direction:column}
+.top{background:var(--brand);color:#fff;padding:10px 14px;display:flex;align-items:center;justify-content:space-between;gap:8px;padding-top:calc(10px + env(safe-area-inset-top))}
+.top b{font-size:17px}.top small{opacity:.85}
+.main{flex:1;min-height:0;overflow:auto;-webkit-overflow-scrolling:touch}
+.nav{display:flex;background:#fff;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+.nav button{flex:1;border:0;background:none;padding:10px 4px;color:var(--mute);font-size:12px}
+.nav button.on{color:var(--brand);font-weight:700}
+.nav button span{display:block;font-size:20px;line-height:1.1}
+.pad{padding:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:10px}
+.btn{border:0;border-radius:10px;padding:11px 16px;background:var(--brand);color:#fff;font-weight:600}
+.btn.sec{background:#eceefb;color:var(--brand)}.btn.bad{background:#fee2e2;color:var(--bad)}.btn.ok{background:var(--ok)}
+.btn.sm{padding:7px 11px;font-size:13px}.btn[disabled]{opacity:.5}
+.row{display:flex;gap:8px;align-items:center}.row>*{min-width:0}.grow{flex:1}
+label{display:block;font-size:12px;color:var(--mute);margin:10px 0 4px}
+input,select,textarea{width:100%;padding:10px;border:1px solid var(--line);border-radius:10px;background:#fff}
+.login{max-width:360px;margin:12vh auto;padding:20px}
+.login h1{margin:0 0 4px;color:var(--brand)}
+.err{background:#fee2e2;color:var(--bad);padding:9px 11px;border-radius:10px;margin:10px 0;font-size:13px;white-space:pre-wrap}
+.note{background:#fff7ed;color:#9a3412;padding:9px 11px;border-radius:10px;margin:10px 0;font-size:13px}
+.chips{display:flex;gap:6px;overflow:auto;padding:10px 14px 4px}
+.chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:6px 12px;font-size:13px;white-space:nowrap}
+.chip.on{background:var(--brand);color:#fff;border-color:var(--brand)}
+.badge{display:inline-block;border-radius:999px;padding:2px 9px;font-size:11px;font-weight:700;color:#fff}
+.s-new{background:var(--warn)}.s-confirmed{background:#2563eb}.s-checked_in{background:var(--ok)}.s-checked_out{background:#94a3b8}.s-cancelled,.s-no_show{background:var(--bad)}
+.sheet-bg{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:50;display:flex;align-items:flex-end}
+.sheet{background:#fff;width:100%;max-height:92%;overflow:auto;border-radius:18px 18px 0 0;padding:16px;padding-bottom:calc(20px + env(safe-area-inset-bottom))}
+.sheet h3{margin:0 0 4px}
+.toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#111827;color:#fff;padding:10px 16px;border-radius:999px;z-index:99;font-size:14px;max-width:90%}
+/* calendar */
+.cal{position:relative;overflow:auto;height:100%;background:#fff}
+.cal-in{display:inline-block;min-width:100%}
+.cal-head,.cal-row,.cal-grp{display:flex}
+.cal-head{position:sticky;top:0;z-index:5;background:#f8f9fd}
+.lbl{position:sticky;left:0;z-index:4;width:84px;min-width:84px;background:#fff;border-right:1px solid var(--line);border-bottom:1px solid var(--line);padding:0 6px;display:flex;align-items:center;font-size:12px;font-weight:600}
+.cal-head .lbl{background:#f8f9fd;z-index:6;height:42px}
+.dayh{width:var(--dw);min-width:var(--dw);height:42px;border-right:1px solid var(--line);border-bottom:1px solid var(--line);text-align:center;font-size:11px;padding-top:5px;color:var(--mute);line-height:1.25}
+.dayh b{display:block;color:var(--text);font-size:13px}.dayh.today{background:#eef2ff;color:var(--brand)}
+.dayh.we{background:#fafafa}
+.track{position:relative;height:42px;width:calc(var(--dw) * var(--nd));border-bottom:1px solid var(--line);background-image:linear-gradient(to right,var(--line) 1px,transparent 1px);background-size:var(--dw) 100%}
+.grp{background:#eef0f7;font-size:12px;font-weight:700;color:#475569;padding:5px 8px;position:sticky;left:0}
+.bar{position:absolute;top:4px;height:34px;border-radius:7px;color:#fff;font-size:11px;padding:3px 6px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;border:0;text-align:left;line-height:1.2;min-width:16px}
+.nowline{position:absolute;top:0;bottom:0;width:2px;background:var(--bad);z-index:3;pointer-events:none}
+.dim{color:var(--mute);font-size:13px}
+.kv{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px dashed var(--line);font-size:14px}
+.kv:last-child{border:0}
+.bk{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+// ====== CONFIG (public values: safe to keep here) ======
+var SUPABASE_URL = 'https://lerjwmbhxqnmzfqndqwq.supabase.co';
+var SUPABASE_KEY = 'sb_publishable_66Ftw7Bsu58mQR0I0npN1g_lPArAoKF';
+// =======================================================
+
+var DAY = 86400000, DW = 64, ND = 14;
+var S = { sb: null, user: null, staff: null, prop: null, rts: [], units: [], plans: [], tab: 'cal', start: startOfDay(new Date()), filter: 'inhouse', q: '' };
+var $app = document.getElementById('app');
+
+// ---------- helpers ----------
+function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+function startOfDay(d){ var x = new Date(d); x.setHours(0,0,0,0); return x; }
+function addDays(d,n){ var x = new Date(d); x.setDate(x.getDate()+n); return x; }
+function pad(n){ return (n<10?'0':'')+n; }
+function ymd(d){ return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()); }
+function hm(d){ return pad(d.getHours())+':'+pad(d.getMinutes()); }
+function peso(n){ return '₱' + Number(n||0).toLocaleString('en-PH',{minimumFractionDigits:0,maximumFractionDigits:2}); }
+function fmtDT(iso){ var d = new Date(iso); return d.toLocaleDateString('en-PH',{month:'short',day:'numeric'}) + ' ' + hm(d); }
+function parseLocal(dateStr, timeStr){ var p = dateStr.split('-'), t = (timeStr||'00:00').split(':'); return new Date(+p[0], +p[1]-1, +p[2], +t[0], +t[1], 0, 0); }
+function toast(msg){ var t = document.createElement('div'); t.className='toast'; t.textContent=msg; document.body.appendChild(t); setTimeout(function(){ t.remove(); }, 2600); }
+function rtById(id){ return S.rts.find(function(r){ return r.id===id; }); }
+function unitById(id){ return S.units.find(function(u){ return u.id===id; }); }
+function guestName(b){ var g = b && b.guests; if(!g) return 'Walay ngalan'; return ((g.first_name||'')+' '+(g.last_name||'')).trim() || 'Walay ngalan'; }
+var STATUS_LABEL = { new:'Bag-o', confirmed:'Confirmed', checked_in:'In-house', checked_out:'Naka-check-out', cancelled:'Cancelled', no_show:'No-show' };
+function badge(s){ return '<span class="badge s-'+esc(s)+'">'+esc(STATUS_LABEL[s]||s)+'</span>'; }
+function errText(e){ if(!e) return ''; if(e.code==='23P01') return 'Occupied na ang unit sa maong oras. Pili ug lain nga unit o oras.'; return (e.message||String(e)) + (e.details?'\n'+e.details:''); }
+
+// pure price math (nightly: one price per night; hourly: one price per stay on the check-in date)
+function nightDates(ciDate, nights){ var out=[]; for(var i=0;i<nights;i++) out.push(ymd(addDays(ciDate,i))); return out; }
+function pickPrice(row, adults){ if(!row) return null; var p = adults>=2 ? (row.price_2!=null?row.price_2:row.price_1) : row.price_1; return p==null?null:Number(p); }
+
+// ---------- modal ----------
+function openSheet(html){
+  closeSheet();
+  var bg = document.createElement('div'); bg.className='sheet-bg'; bg.id='sheetbg';
+  bg.innerHTML = '<div class="sheet" id="sheet">'+html+'</div>';
+  bg.addEventListener('click', function(e){ if(e.target===bg) closeSheet(); });
+  document.body.appendChild(bg);
+  return document.getElementById('sheet');
+}
+function closeSheet(){ var b = document.getElementById('sheetbg'); if(b) b.remove(); }
+
+// ---------- boot ----------
+async function init(){
+  if(!window.supabase){ $app.innerHTML = '<div class="login"><h1>Staylo</h1><div class="err">Wala ma-load ang supabase library. Susiha ang internet ug i-refresh.</div></div>'; return; }
+  S.sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+  var r = await S.sb.auth.getSession();
+  S.user = r.data && r.data.session ? r.data.session.user : null;
+  S.sb.auth.onAuthStateChange(function(ev, session){ if(ev==='SIGNED_OUT'){ S.user=null; renderLogin(); } });
+  if(S.user) await startApp(); else renderLogin();
+}
+
+function renderLogin(msg){
+  $app.innerHTML = '<div class="login"><h1>Staylo</h1><div class="dim">Hostel &amp; hotel management</div>'
+    + '<label>Email</label><input id="em" type="email" autocomplete="username">'
+    + '<label>Password</label><input id="pw" type="password" autocomplete="current-password">'
+    + (msg?'<div class="err">'+esc(msg)+'</div>':'')
+    + '<div style="margin-top:16px"><button class="btn" style="width:100%" id="go">Login</button></div></div>';
+  var go = async function(){
+    var em = document.getElementById('em').value.trim(), pw = document.getElementById('pw').value;
+    var btn = document.getElementById('go'); btn.disabled = true; btn.textContent = '...';
+    var r = await S.sb.auth.signInWithPassword({ email: em, password: pw });
+    if(r.error){ renderLogin(r.error.message); return; }
+    S.user = r.data.user; await startApp();
+  };
+  document.getElementById('go').onclick = go;
+  document.getElementById('pw').addEventListener('keydown', function(e){ if(e.key==='Enter') go(); });
+}
+
+async function startApp(){
+  $app.innerHTML = '<div class="pad dim">Nag-load...</div>';
+  var st = await S.sb.from('staff').select('*').eq('id', S.user.id).maybeSingle();
+  if(st.error){ renderLogin(errText(st.error)); return; }
+  if(!st.data){
+    $app.innerHTML = '<div class="login"><h1>Staylo</h1><div class="note">Naka-login ka na, pero wala pa ma-link ang imong account sa hostel. Ipadala kini nga ID sa Claude:</div>'
+      + '<div class="card" style="word-break:break-all;font-family:monospace">'+esc(S.user.id)+'</div>'
+      + '<button class="btn sec" id="lo">Logout</button></div>';
+    document.getElementById('lo').onclick = logout; return;
+  }
+  S.staff = st.data;
+  var q = await Promise.all([
+    S.sb.from('properties').select('*').limit(1),
+    S.sb.from('room_types').select('*').eq('active', true).order('sort_order'),
+    S.sb.from('units').select('*').eq('active', true).order('name'),
+    S.sb.from('rate_plans').select('id,code,name,kind,stay_type,duration_hours,sales_channels,active,rate_plan_room_types(room_type_id)').eq('active', true).order('name')
+  ]);
+  for(var i=0;i<q.length;i++) if(q[i].error){ renderLogin(errText(q[i].error)); return; }
+  S.prop = q[0].data[0]; S.rts = q[1].data; S.units = q[2].data; S.plans = q[3].data;
+  if(!S.prop){ renderLogin('Walay property nakit-an.'); return; }
+  renderShell();
+}
+async function logout(){ await S.sb.auth.signOut(); S.user=null; renderLogin(); }
+
+// ---------- shell ----------
+function renderShell(){
+  $app.innerHTML = '<div class="top"><div><b>Staylo</b> <small>· '+esc(S.prop.name)+'</small></div><button class="btn sm" style="background:rgba(255,255,255,.2)" id="newbtn">+ Booking</button></div>'
+    + '<div class="main" id="main"></div>'
+    + '<div class="nav">'
+    + '<button data-t="cal"><span>📅</span>Calendar</button>'
+    + '<button data-t="list"><span>📋</span>Bookings</button>'
+    + '<button data-t="more"><span>⚙️</span>More</button></div>';
+  document.getElementById('newbtn').onclick = function(){ openNewBooking({}); };
+  Array.prototype.forEach.call(document.querySelectorAll('.nav button'), function(b){ b.onclick = function(){ S.tab = b.dataset.t; renderTab(); }; });
+  renderTab();
+}
+function renderTab(){
+  Array.prototype.forEach.call(document.querySelectorAll('.nav button'), function(b){ b.classList.toggle('on', b.dataset.t===S.tab); });
+  if(S.tab==='cal') renderCalendar(); else if(S.tab==='list') renderList(); else renderMore();
+}
+
+// ---------- calendar ----------
+async function renderCalendar(){
+  var main = document.getElementById('main');
+  main.innerHTML = '<div class="row" style="padding:8px 10px;background:#fff;border-bottom:1px solid var(--line)">'
+    + '<button class="btn sm sec" id="prev">‹ 7</button><button class="btn sm sec" id="today">Karon</button><button class="btn sm sec" id="next">7 ›</button>'
+    + '<div class="grow dim" style="text-align:right" id="rng"></div></div><div style="height:calc(100% - 51px)" id="calwrap"><div class="pad dim">Nag-load...</div></div>';
+  document.getElementById('prev').onclick = function(){ S.start = addDays(S.start,-7); renderCalendar(); };
+  document.getElementById('next').onclick = function(){ S.start = addDays(S.start,7); renderCalendar(); };
+  document.getElementById('today').onclick = function(){ S.start = startOfDay(new Date()); renderCalendar(); };
+  var end = addDays(S.start, ND);
+  document.getElementById('rng').textContent = S.start.toLocaleDateString('en-PH',{month:'short',day:'numeric'}) + ' – ' + addDays(S.start,ND-1).toLocaleDateString('en-PH',{month:'short',day:'numeric'});
+  var r = await S.sb.from('booking_rooms')
+    .select('id,unit_id,check_in,check_out,price,booking_id,bookings(id,booking_no,status,guests(first_name,last_name))')
+    .eq('property_id', S.prop.id).eq('active', true)
+    .lt('check_in', end.toISOString()).gt('check_out', S.start.toISOString());
+  var wrap = document.getElementById('calwrap'); if(!wrap) return;
+  if(r.error){ wrap.innerHTML = '<div class="pad"><div class="err">'+esc(errText(r.error))+'</div></div>'; return; }
+  var byUnit = {}; r.data.forEach(function(b){ (byUnit[b.unit_id] = byUnit[b.unit_id] || []).push(b); });
+  var today = startOfDay(new Date()).getTime();
+  var h = '<div class="cal" id="cal"><div class="cal-in" style="--dw:'+DW+'px;--nd:'+ND+'"><div class="cal-head"><div class="lbl">Unit</div>';
+  for(var i=0;i<ND;i++){ var d = addDays(S.start,i); var cls = (d.getTime()===today?' today':'') + ((d.getDay()===0||d.getDay()===6)?' we':'');
+    h += '<div class="dayh'+cls+'">'+d.toLocaleDateString('en-PH',{weekday:'short'})+'<b>'+d.getDate()+'</b></div>'; }
+  h += '</div>';
+  S.rts.forEach(function(rt){
+    var us = S.units.filter(function(u){ return u.room_type_id===rt.id; });
+    if(!us.length) return;
+    h += '<div class="grp">'+esc(rt.code)+' · '+esc(rt.name)+'</div>';
+    us.forEach(function(u){
+      h += '<div class="cal-row"><div class="lbl">'+esc(u.name)+'</div><div class="track" data-unit="'+u.id+'">';
+      (byUnit[u.id]||[]).forEach(function(b){
+        var ci = Math.max(new Date(b.check_in).getTime(), S.start.getTime()), co = Math.min(new Date(b.check_out).getTime(), end.getTime());
+        var left = (ci - S.start.getTime())/DAY*DW, w = Math.max((co-ci)/DAY*DW, 18);
+        var st = b.bookings ? b.bookings.status : 'confirmed';
+        h += '<button class="bar s-'+esc(st)+'" data-br="'+b.id+'" style="left:'+left+'px;width:'+w+'px">'+esc(guestName(b.bookings))+'</button>';
+      });
+      h += '</div></div>';
+    });
+  });
+  var now = Date.now();
+  if(now>=S.start.getTime() && now<end.getTime()) h += '<div class="nowline" style="left:'+(84+(now-S.start.getTime())/DAY*DW)+'px"></div>';
+  h += '</div></div>';
+  wrap.innerHTML = h;
+  Array.prototype.forEach.call(wrap.querySelectorAll('.bar'), function(b){ b.onclick = function(e){ e.stopPropagation(); openBooking(b.dataset.br); }; });
+  Array.prototype.forEach.call(wrap.querySelectorAll('.track'), function(t){
+    t.onclick = function(e){
+      var rect = t.getBoundingClientRect(), idx = Math.floor((e.clientX - rect.left)/DW);
+      var u = unitById(t.dataset.unit); openNewBooking({ unit: u, date: ymd(addDays(S.start, Math.max(0,idx))) });
+    };
+  });
+  // scroll so that today is visible
+  var cal = document.getElementById('cal'); var off = (today - S.start.getTime())/DAY*DW; if(off>0 && cal) cal.scrollLeft = Math.max(0, off - 40);
+}
+
+// ---------- bookings list ----------
+async function renderList(){
+  var main = document.getElementById('main');
+  var f = S.filter;
+  var chips = [['inhouse','In-house'],['arr','Dating karon'],['up','Umaabot'],['recent','Karaan']];
+  main.innerHTML = '<div class="chips">'+chips.map(function(c){ return '<button class="chip'+(f===c[0]?' on':'')+'" data-f="'+c[0]+'">'+c[1]+'</button>'; }).join('')+'</div>'
+    + '<div style="padding:6px 14px 0"><input id="q" placeholder="Pangitaa ang ngalan..." value="'+esc(S.q)+'"></div><div class="pad" id="lst"><div class="dim">Nag-load...</div></div>';
+  Array.prototype.forEach.call(main.querySelectorAll('.chip'), function(c){ c.onclick = function(){ S.filter = c.dataset.f; renderList(); }; });
+  document.getElementById('q').oninput = function(e){ S.q = e.target.value; drawList(); };
+  var now = new Date(), sod = startOfDay(now), eod = addDays(sod,1);
+  var q = S.sb.from('booking_rooms')
+    .select('id,unit_id,room_type_id,check_in,check_out,price,booking_id,active,bookings(id,booking_no,status,paid,total,guests(first_name,last_name))')
+    .eq('property_id', S.prop.id).limit(200);
+  if(f==='inhouse') q = q.eq('active',true).lte('check_in', now.toISOString()).gte('check_out', now.toISOString()).order('check_out');
+  else if(f==='arr') q = q.eq('active',true).gte('check_in', sod.toISOString()).lt('check_in', eod.toISOString()).order('check_in');
+  else if(f==='up') q = q.eq('active',true).gte('check_in', eod.toISOString()).order('check_in');
+  else q = q.order('check_in',{ascending:false});
+  var r = await q;
+  var lst = document.getElementById('lst'); if(!lst) return;
+  if(r.error){ lst.innerHTML = '<div class="err">'+esc(errText(r.error))+'</div>'; return; }
+  S.listData = r.data; drawList();
+}
+function drawList(){
+  var lst = document.getElementById('lst'); if(!lst) return;
+  var q = (S.q||'').toLowerCase();
+  var rows = (S.listData||[]).filter(function(b){ return !q || guestName(b.bookings).toLowerCase().indexOf(q)>=0; });
+  if(!rows.length){ lst.innerHTML = '<div class="dim" style="text-align:center;padding:30px 0">Walay booking.</div>'; return; }
+  lst.innerHTML = rows.map(function(b){
+    var u = unitById(b.unit_id), bk = b.bookings || {};
+    return '<div class="card" data-br="'+b.id+'"><div class="bk"><div><b>'+esc(guestName(bk))+'</b><div class="dim">#'+esc(bk.booking_no)+' · '+esc(u?u.name:'?')+'</div>'
+      + '<div class="dim">'+esc(fmtDT(b.check_in))+' → '+esc(fmtDT(b.check_out))+'</div></div><div style="text-align:right">'+badge(bk.status)+'<div style="margin-top:6px"><b>'+peso(b.price)+'</b></div></div></div></div>';
+  }).join('');
+  Array.prototype.forEach.call(lst.querySelectorAll('.card'), function(c){ c.onclick = function(){ openBooking(c.dataset.br); }; });
+}
+
+function renderMore(){
+  var main = document.getElementById('main');
+  main.innerHTML = '<div class="pad"><div class="card"><b>'+esc(S.prop.name)+'</b><div class="dim">'+esc(S.prop.city||'')+'</div>'
+    + '<div class="kv"><span>Naka-login</span><span>'+esc(S.user.email||'')+'</span></div>'
+    + '<div class="kv"><span>Role</span><span>'+esc(S.staff.role)+'</span></div>'
+    + '<div class="kv"><span>Room types / Units</span><span>'+S.rts.length+' / '+S.units.length+'</span></div></div>'
+    + '<div class="note">Sunod nga mga bahin: housekeeping, rates editor, booking website, iCal channel sync.</div>'
+    + '<button class="btn bad" id="lo" style="width:100%">Logout</button></div>';
+  document.getElementById('lo').onclick = logout;
+}
+
+// ---------- booking detail ----------
+async function openBooking(brId){
+  var sh = openSheet('<div class="dim">Nag-load...</div>');
+  var r = await S.sb.from('booking_rooms')
+    .select('id,unit_id,room_type_id,rate_plan_id,check_in,check_out,price,adults,booking_id,active,bookings(id,booking_no,status,source,paid,total,notes,booked_at,guests(first_name,last_name,phone,email))')
+    .eq('id', brId).single();
+  if(r.error){ sh.innerHTML = '<div class="err">'+esc(errText(r.error))+'</div>'; return; }
+  var b = r.data, bk = b.bookings, g = bk.guests || {}, u = unitById(b.unit_id), rt = rtById(b.room_type_id);
+  var plan = S.plans.find(function(p){ return p.id===b.rate_plan_id; });
+  var bal = Number(bk.total||0) - Number(bk.paid||0);
+  var st = bk.status, acts = '';
+  if(st==='new' || st==='confirmed') acts += '<button class="btn ok" data-a="in">Check-in</button>';
+  if(st==='checked_in') acts += '<button class="btn" data-a="out">Check-out</button>';
+  if(st==='new' || st==='confirmed' || st==='checked_in') acts += '<button class="btn sec" data-a="pay">+ Bayad</button>';
+  if(st==='new' || st==='confirmed') acts += '<button class="btn bad" data-a="noshow">No-show</button><button class="btn bad" data-a="cancel">Cancel</button>';
+  sh.innerHTML = '<div class="bk"><div><h3>'+esc(guestName(bk))+'</h3><div class="dim">Booking #'+esc(bk.booking_no)+'</div></div>'+badge(st)+'</div>'
+    + '<div style="margin-top:8px">'
+    + '<div class="kv"><span>Unit</span><span>'+esc(u?u.name:'?')+' · '+esc(rt?rt.code:'')+'</span></div>'
+    + '<div class="kv"><span>Check-in</span><span>'+esc(fmtDT(b.check_in))+'</span></div>'
+    + '<div class="kv"><span>Check-out</span><span>'+esc(fmtDT(b.check_out))+'</span></div>'
+    + '<div class="kv"><span>Rate plan</span><span>'+esc(plan?plan.name:'-')+'</span></div>'
+    + '<div class="kv"><span>Bisita</span><span>'+esc(b.adults)+'</span></div>'
+    + '<div class="kv"><span>Source</span><span>'+esc(bk.source)+'</span></div>'
+    + (g.phone?'<div class="kv"><span>Phone</span><span>'+esc(g.phone)+'</span></div>':'')
+    + (g.email?'<div class="kv"><span>Email</span><span>'+esc(g.email)+'</span></div>':'')
+    + '<div class="kv"><span>Total</span><span><b>'+peso(bk.total)+'</b></span></div>'
+    + '<div class="kv"><span>Nabayran</span><span>'+peso(bk.paid)+'</span></div>'
+    + '<div class="kv"><span>Balanse</span><span style="color:'+(bal>0?'var(--bad)':'var(--ok)')+'"><b>'+peso(bal)+'</b></span></div>'
+    + (bk.notes?'<div class="kv"><span>Notes</span><span>'+esc(bk.notes)+'</span></div>':'')
+    + '</div><div id="derr"></div><div class="row" style="flex-wrap:wrap;margin-top:12px">'+acts+'<button class="btn sec" data-a="close">Sirad-i</button></div>';
+  Array.prototype.forEach.call(sh.querySelectorAll('[data-a]'), function(btn){
+    btn.onclick = function(){ bookingAction(btn.dataset.a, b, bk, bal); };
+  });
+}
+async function bookingAction(a, b, bk, bal){
+  if(a==='close'){ closeSheet(); return; }
+  if(a==='pay'){ payForm(bk, bal); return; }
+  var res;
+  try{
+    if(a==='in'){ res = await S.sb.from('bookings').update({status:'checked_in'}).eq('id', bk.id); }
+    else if(a==='out'){
+      res = await S.sb.from('bookings').update({status:'checked_out'}).eq('id', bk.id);
+      if(!res.error){
+        await S.sb.from('units').update({status:'dirty'}).eq('id', b.unit_id);
+        await S.sb.from('cleaning_tasks').insert({ property_id: S.prop.id, unit_id: b.unit_id });
+        var uu = unitById(b.unit_id); if(uu) uu.status='dirty';
+      }
+    }
+    else if(a==='cancel' || a==='noshow'){
+      if(!confirm('Sigurado ka?')) return;
+      res = await S.sb.from('bookings').update({status: a==='cancel'?'cancelled':'no_show'}).eq('id', bk.id);
+      if(!res.error) res = await S.sb.from('booking_rooms').update({active:false}).eq('booking_id', bk.id);
+    }
+  }catch(e){ res = { error: e }; }
+  if(res && res.error){ document.getElementById('derr').innerHTML = '<div class="err">'+esc(errText(res.error))+'</div>'; return; }
+  closeSheet(); toast('Na-update na'); renderTab();
+}
+function payForm(bk, bal){
+  var sh = document.getElementById('sheet');
+  sh.innerHTML = '<h3>Dugang bayad</h3><div class="dim">Balanse: '+peso(bal)+'</div>'
+    + '<label>Kantidad (₱)</label><input id="pamt" type="number" inputmode="decimal" value="'+(bal>0?bal:'')+'">'
+    + '<label>Method</label><select id="pm"><option value="cash">Cash</option><option value="gcash">GCash</option><option value="card">Card</option><option value="bank">Bank transfer</option><option value="xendit">Xendit</option></select>'
+    + '<div id="perr"></div><div class="row" style="margin-top:14px"><button class="btn grow" id="psave">I-save</button><button class="btn sec" id="pcancel">Balik</button></div>';
+  document.getElementById('pcancel').onclick = closeSheet;
+  document.getElementById('psave').onclick = async function(){
+    var amt = parseFloat(document.getElementById('pamt').value);
+    if(!(amt>0)){ document.getElementById('perr').innerHTML = '<div class="err">Butangi ug kantidad.</div>'; return; }
+    var p = await S.sb.from('payments').insert({ booking_id: bk.id, property_id: S.prop.id, amount: amt, method: document.getElementById('pm').value, created_by: S.staff.id });
+    if(p.error){ document.getElementById('perr').innerHTML = '<div class="err">'+esc(errText(p.error))+'</div>'; return; }
+    var u = await S.sb.from('bookings').update({ paid: Number(bk.paid||0) + amt }).eq('id', bk.id);
+    if(u.error){ document.getElementById('perr').innerHTML = '<div class="err">'+esc(errText(u.error))+'</div>'; return; }
+    closeSheet(); toast('Nasave ang bayad'); renderTab();
+  };
+}
+
+// ---------- new booking ----------
+var NB = {};
+function planOffered(p, rtId){
+  if(p.kind==='derived') return false;
+  var ch = p.sales_channels || [];
+  if(ch.length===1 && ch[0]==='channel_manager') return false;
+  return (p.rate_plan_room_types||[]).some(function(x){ return x.room_type_id===rtId; });
+}
+function openNewBooking(pre){
+  NB = { unit: pre.unit || null, units: [], price: null, auto: true };
+  var rtId = pre.unit ? pre.unit.room_type_id : (S.rts[0] && S.rts[0].id);
+  var now = new Date(); var mins = Math.ceil(now.getMinutes()/15)*15; var nowT = pad(mins===60?(now.getHours()+1)%24:now.getHours())+':'+pad(mins%60);
+  var date = pre.date || ymd(now);
+  var sh = openSheet('<h3>Bag-ong booking</h3>'
+    + '<label>Room type</label><select id="f_rt">'+S.rts.map(function(r){ return '<option value="'+r.id+'"'+(r.id===rtId?' selected':'')+'>'+esc(r.code)+' · '+esc(r.name)+'</option>'; }).join('')+'</select>'
+    + '<label>Rate plan</label><select id="f_plan"></select>'
+    + '<div class="row"><div class="grow"><label>Check-in nga petsa</label><input id="f_date" type="date" value="'+date+'"></div><div class="grow"><label>Oras</label><input id="f_time" type="time" value="'+nowT+'"></div></div>'
+    + '<div id="f_nightsbox"><label>Pila ka gabii</label><input id="f_nights" type="number" min="1" value="1" inputmode="numeric"></div>'
+    + '<div class="dim" id="f_out" style="margin-top:6px"></div>'
+    + '<label>Unit</label><select id="f_unit"></select>'
+    + '<div class="row"><div class="grow"><label>Bisita (adults)</label><select id="f_ad"><option>1</option><option>2</option></select></div><div class="grow"><label>Source</label><select id="f_src"><option value="front_desk">Front desk</option><option value="walk_in">Walk-in</option><option value="phone">Phone/Message</option><option value="facebook">Facebook</option><option value="official_site">Website</option><option value="booking_com">Booking.com</option><option value="agoda">Agoda</option><option value="airbnb">Airbnb</option></select></div></div>'
+    + '<label>Ngalan (First)</label><input id="f_fn" autocomplete="off"><label>Apelyido (Last)</label><input id="f_ln" autocomplete="off">'
+    + '<div class="row"><div class="grow"><label>Phone</label><input id="f_ph" inputmode="tel"></div><div class="grow"><label>Email</label><input id="f_em" type="email"></div></div>'
+    + '<label>Presyo (total ₱)</label><input id="f_price" type="number" inputmode="decimal"><div class="dim" id="f_pnote"></div>'
+    + '<div class="row"><div class="grow"><label>Bayad karon (₱)</label><input id="f_paid" type="number" inputmode="decimal" placeholder="0"></div><div class="grow"><label>Method</label><select id="f_pm"><option value="cash">Cash</option><option value="gcash">GCash</option><option value="card">Card</option><option value="bank">Bank</option></select></div></div>'
+    + '<label>Notes</label><textarea id="f_notes" rows="2"></textarea>'
+    + '<label class="row" style="color:var(--text);font-size:14px"><input type="checkbox" id="f_ci" style="width:auto"> Check-in na dayon (walk-in)</label>'
+    + '<div id="f_err"></div><div class="row" style="margin-top:14px"><button class="btn grow" id="f_save">I-save ang booking</button><button class="btn sec" id="f_cancel">Cancel</button></div>');
+  var $ = function(id){ return document.getElementById(id); };
+  $('f_cancel').onclick = closeSheet;
+  $('f_rt').onchange = function(){ NB.unit = null; fillPlans(); refresh(); };
+  ['f_plan','f_date','f_time','f_nights','f_ad'].forEach(function(id){ $(id).onchange = refresh; $(id).oninput = (id==='f_nights')?refresh:null; });
+  $('f_price').oninput = function(){ NB.auto = false; };
+  $('f_save').onclick = saveBooking;
+  fillPlans(); refresh();
+}
+function curPlan(){ var id = document.getElementById('f_plan').value; return S.plans.find(function(p){ return p.id===id; }); }
+function fillPlans(){
+  var rtId = document.getElementById('f_rt').value;
+  var ps = S.plans.filter(function(p){ return planOffered(p, rtId); }).sort(function(a,b){ return (a.stay_type==='hourly') - (b.stay_type==='hourly'); });
+  var sel = document.getElementById('f_plan');
+  sel.innerHTML = ps.map(function(p){ var lbl = p.stay_type==='hourly' ? (p.duration_hours+' oras') : 'kada gabii'; return '<option value="'+p.id+'">'+esc(p.name)+' ('+lbl+')</option>'; }).join('') || '<option value="">Walay rate plan</option>';
+}
+function stayTimes(){
+  var p = curPlan(), date = document.getElementById('f_date').value, time = document.getElementById('f_time').value;
+  if(!p || !date || !time) return null;
+  var ci = parseLocal(date, time), co, nights = 1;
+  if(p.stay_type==='hourly'){ co = new Date(ci.getTime() + p.duration_hours*3600000); }
+  else {
+    nights = Math.max(1, parseInt(document.getElementById('f_nights').value,10)||1);
+    var outT = (S.prop.default_check_out||'12:00').slice(0,5);
+    co = parseLocal(ymd(addDays(startOfDay(ci), nights)), outT);
+  }
+  return { p: p, ci: ci, co: co, nights: nights };
+}
+var refreshSeq = 0;
+async function refresh(){
+  var seq = ++refreshSeq, $ = function(id){ return document.getElementById(id); };
+  var p = curPlan(); if(!p) { return; }
+  $('f_nightsbox').style.display = p.stay_type==='hourly' ? 'none' : 'block';
+  if(p.stay_type!=='hourly'){ // nightly default check-in time from property
+    var t = $('f_time'); if(!t.dataset.touched && t.value && NB.nightlyTimeSet!==true){ t.value = (S.prop.default_check_in||'14:00').slice(0,5); NB.nightlyTimeSet = true; }
+  }
+  var st = stayTimes(); if(!st) return;
+  $('f_out').textContent = 'Check-out: ' + fmtDT(st.co.toISOString());
+  // available units
+  var rtId = $('f_rt').value;
+  var ru = await S.sb.rpc('available_units', { p_room_type: rtId, p_from: st.ci.toISOString(), p_to: st.co.toISOString() });
+  if(seq!==refreshSeq) return;
+  var us = ru.error ? [] : ru.data;
+  if(ru.error) $('f_err').innerHTML = '<div class="err">'+esc(errText(ru.error))+'</div>'; else $('f_err').innerHTML = '';
+  var keep = NB.unit ? NB.unit.id : $('f_unit').value;
+  $('f_unit').innerHTML = us.length ? us.map(function(u){ return '<option value="'+u.id+'"'+(u.id===keep?' selected':'')+'>'+esc(u.name)+'</option>'; }).join('') : '<option value="">Walay available nga unit</option>';
+  // price
+  var dates = p.stay_type==='hourly' ? [ymd(st.ci)] : nightDates(startOfDay(st.ci), st.nights);
+  var pr = await S.sb.from('daily_rates').select('rate_date,price_1,price_2').eq('rate_plan_id', p.id).eq('room_type_id', rtId).in('rate_date', dates);
+  if(seq!==refreshSeq) return;
+  var adults = parseInt($('f_ad').value,10)||1, total = 0, missing = 0;
+  dates.forEach(function(d){ var row = (pr.data||[]).find(function(x){ return x.rate_date===d; }); var v = pickPrice(row, adults); if(v==null) missing++; else total += v; });
+  $('f_pnote').textContent = missing ? ('Walay presyo sa '+missing+' ka petsa. Butangi nang mano-mano.') : (p.stay_type==='hourly' ? 'Presyo kada stay.' : dates.length+' ka gabii');
+  if(NB.auto || !$('f_price').value){ $('f_price').value = missing ? '' : total; NB.auto = true; }
+  NB.st = st;
+}
+async function saveBooking(){
+  var $ = function(id){ return document.getElementById(id); };
+  var err = function(m){ $('f_err').innerHTML = '<div class="err">'+esc(m)+'</div>'; $('f_save').disabled = false; $('f_save').textContent = 'I-save ang booking'; };
+  var st = stayTimes(), unitId = $('f_unit').value, price = parseFloat($('f_price').value);
+  if(!st) return err('Kompletoha ang rate plan, petsa ug oras.');
+  if(!unitId) return err('Walay unit nga napili.');
+  if(isNaN(price)) return err('Butangi ug presyo.');
+  var fn = $('f_fn').value.trim(), ln = $('f_ln').value.trim();
+  if(!fn && !ln) return err('Butangi ug ngalan sa bisita.');
+  $('f_save').disabled = true; $('f_save').textContent = '...';
+  var paid = parseFloat($('f_paid').value) || 0, guestId = null, bookingId = null;
+  try{
+    var g = await S.sb.from('guests').insert({ property_id: S.prop.id, first_name: fn, last_name: ln, phone: $('f_ph').value.trim()||null, email: $('f_em').value.trim()||null }).select('id').single();
+    if(g.error) return err(errText(g.error)); guestId = g.data.id;
+    var b = await S.sb.from('bookings').insert({ property_id: S.prop.id, guest_id: guestId, status: $('f_ci').checked?'checked_in':'confirmed', source: $('f_src').value, total: price, paid: paid, notes: $('f_notes').value.trim()||null, created_by: S.staff.id }).select('id,booking_no').single();
+    if(b.error){ await S.sb.from('guests').delete().eq('id', guestId); return err(errText(b.error)); }
+    bookingId = b.data.id;
+    var br = await S.sb.from('booking_rooms').insert({ booking_id: bookingId, property_id: S.prop.id, room_type_id: $('f_rt').value, unit_id: unitId, rate_plan_id: st.p.id, check_in: st.ci.toISOString(), check_out: st.co.toISOString(), adults: parseInt($('f_ad').value,10)||1, price: price });
+    if(br.error){ await S.sb.from('bookings').delete().eq('id', bookingId); await S.sb.from('guests').delete().eq('id', guestId); return err(errText(br.error)); }
+    if(paid>0){ var pm = await S.sb.from('payments').insert({ booking_id: bookingId, property_id: S.prop.id, amount: paid, method: $('f_pm').value, created_by: S.staff.id }); if(pm.error) toast('Nasave ang booking, pero wala ang bayad: '+pm.error.message); }
+    closeSheet(); toast('Booking #'+b.data.booking_no+' nasave'); renderTab();
+  }catch(e){ err(errText(e)); }
+}
+
+init();
+</script>
+</body>
+</html>
