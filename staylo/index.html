@@ -335,7 +335,7 @@ var MENU = null, ACT = [];
 function buildMenu(){
   var tab = function(k){ return function(){ S.tab = k; renderTab(); }; };
   MENU = [
-    { id:'pm', ic:'hotel', l:'Property management', items:[['Front desk',tab('cal'),'cal'],['Reception',tab('recep'),'recep'],['Bookings',tab('list'),'list'],['Reports',tab('rep'),'rep'],['Tasks and notes',tab('tasks'),'tasks'],['Room inventory',tab('inv'),'inv'],['Housekeeping',tab('hk'),'hk'],['Guest profiles',function(){ openCrud(CRUD.guests); }],['Companies',function(){ openCrud(CRUD.companies); }],['Settings',openPropSettings]] },
+    { id:'pm', ic:'hotel', l:'Property management', items:[['Front desk',tab('cal'),'cal'],['Reception',tab('recep'),'recep'],['Bookings',tab('list'),'list'],['Reports',tab('rep'),'rep'],['Tasks and notes',tab('tasks'),'tasks'],['Room inventory',tab('inv'),'inv'],['Housekeeping',tab('hk'),'hk'],['Guest profiles',function(){ S.gp.view='home'; S.tab='guests'; renderTab(); },'guests'],['Companies',function(){ openCrud(CRUD.companies); }],['Settings',openPropSettings]] },
     { id:'rm', ic:'bed', l:'Room management', items:[['Rates',tab('rates'),'rates'],['Rate plans',openPlans],['Room types & units',openRooms]] },
     { id:'ps', ic:'gear', l:'Property settings', items:[['Cancellation policies',function(){ openCrud(CRUD.cancel); }],['Early check-in / late check-out',function(){ openCrud(CRUD.ci); }],['Promo codes',function(){ openCrud(CRUD.promo); }],['Extra services',function(){ openCrud(CRUD.svc); }],['Account & language',tab('more'),'more']] }
   ];
@@ -367,11 +367,11 @@ function renderShell(){
   document.getElementById('tb_set').onclick = function(){ S.tab='more'; renderTab(); }; document.getElementById('tb_usr').onclick = function(){ S.tab='more'; renderTab(); };
   renderTab();
 }
-var TITLES = { cal:'Front desk', recep:'Reception', inv:'Room inventory', rep:'Reports', tasks:'Tasks and notes', hk:'Housekeeping', list:'Bookings', rates:'Rates', more:'Account' };
+var TITLES = { cal:'Front desk', recep:'Reception', inv:'Room inventory', rep:'Reports', tasks:'Tasks and notes', hk:'Housekeeping', guests:'Guest profiles', list:'Bookings', rates:'Rates', more:'Account' };
 function renderTab(){
   var side = document.getElementById('side'); if(side){ side.innerHTML = sideHTML(); wireSide(side, null); }
   var tt = document.getElementById('ttl'); if(tt) tt.textContent = TITLES[S.tab] || '';
-  if(S.tab==='cal') renderCalendar(); else if(S.tab==='list') renderList(); else if(S.tab==='rates') renderRates(); else if(S.tab==='recep') renderReception(); else if(S.tab==='inv') renderInventory(); else if(S.tab==='rep') renderReports(); else if(S.tab==='tasks') renderTasks(); else if(S.tab==='hk') renderHousekeeping(); else renderMore();
+  if(S.tab==='cal') renderCalendar(); else if(S.tab==='list') renderList(); else if(S.tab==='rates') renderRates(); else if(S.tab==='recep') renderReception(); else if(S.tab==='inv') renderInventory(); else if(S.tab==='rep') renderReports(); else if(S.tab==='tasks') renderTasks(); else if(S.tab==='hk') renderHousekeeping(); else if(S.tab==='guests') renderGuests(); else renderMore();
 }
 function closeDrawer(){ var a = document.getElementById('drw-bg'), b = document.getElementById('drw'); if(a) a.remove(); if(b) b.remove(); }
 function openDrawer(){
@@ -1100,6 +1100,117 @@ function editCrud(c, row){
     var r = await S.sb.from(c.table).delete().eq('id', row.id);
     if(r.error){ document.getElementById('cf_err').innerHTML = '<div class="err">'+esc(errText(r.error))+'</div>'; return; }
     toast('Deleted'); back();
+  };
+}
+
+// ---------- guest profiles (like Exely) ----------
+var GPC = [['cit','Citizenship'],['dob','Date of birth'],['stays','Number of stays'],['rev','Revenue'],['phone','Phone'],['email','Email'],['idn','ID series and number'],['created','Profile creation date'],['dates','Dates of stay'],['note','Comment'],['status','Status'],['dup','Duplicate'],['dep','Deposit'],['city','City'],['region','Region']];
+var GPD = { cit:1, dob:1, stays:1, phone:1, email:1, idn:1, note:1, status:1, dep:1 };
+var GPV = (function(){ try{ var v = JSON.parse(localStorage.getItem('staylo_gpv')||'null'); return v || Object.assign({}, GPD); }catch(e){ return Object.assign({}, GPD); } })();
+S.gp = { view:'home', q:'', fs:'', fdup:'', fdep:'', from:'', to:'', pre:'' };
+var GFS = [['','all'],['repeat','Repeat guest'],['vip','VIP']], GFD = [['','all'],['dup','Duplicates only']], GFP = [['','all'],['yes','With deposit'],['no','No deposit']];
+function gpName(g){ return ((g.first_name||'')+' '+(g.last_name||'')).trim() || '(no name)'; }
+async function gpLoad(){
+  var q = await Promise.all([ S.sb.from('guests').select('*').order('created_at',{ascending:false}).limit(3000),
+    S.sb.from('bookings').select('guest_id,status,total,booking_rooms(check_in,check_out,active)').limit(6000) ]);
+  if(q[0].error) return { error:q[0].error };
+  var st = {}; (Array.isArray(q[1].data)?q[1].data:[]).forEach(function(b){ if(!b.guest_id||b.status==='cancelled') return;
+    var s = st[b.guest_id] = st[b.guest_id] || { n:0, rev:0, a:null, d:null };
+    if(['checked_in','checked_out'].indexOf(b.status)>=0) s.n++; s.rev += +b.total||0;
+    (b.booking_rooms||[]).forEach(function(r){ if(r.active===false) return; if(!s.a||r.check_in<s.a) s.a = r.check_in; if(!s.d||r.check_out>s.d) s.d = r.check_out; }); });
+  var key = {}; q[0].data.forEach(function(g){ [['n',((g.first_name||'')+' '+(g.last_name||'')).trim().toLowerCase()],['p',(g.phone||'').replace(/\D/g,'')],['e',(g.email||'').toLowerCase()]].forEach(function(k){ if(k[1]){ var kk = k[0]+k[1]; key[kk] = (key[kk]||0)+1; } }); });
+  q[0].data.forEach(function(g){ var s = st[g.id] || { n:0, rev:0 }; g._n = s.n; g._rev = s.rev; g._a = s.a; g._d = s.d;
+    g._dup = [['n',((g.first_name||'')+' '+(g.last_name||'')).trim().toLowerCase()],['p',(g.phone||'').replace(/\D/g,'')],['e',(g.email||'').toLowerCase()]].some(function(k){ return k[1] && key[k[0]+k[1]]>1; }); });
+  return { rows:q[0].data };
+}
+async function renderGuests(){
+  var m = document.getElementById('main'), P = S.gp;
+  m.innerHTML = '<div class="dim" style="padding:20px">'+t('loading')+'</div>';
+  var L = await gpLoad(); if(L.error){ m.innerHTML = '<div class="err" style="margin:16px">'+esc(errText(L.error))+'</div>'; return; }
+  var rows = L.rows, now = new Date(), md = pad(now.getMonth()+1)+'-'+pad(now.getDate()), today = ymd(now);
+  var isBd = function(g){ return g.date_of_birth && String(g.date_of_birth).slice(5,10)===md; };
+  var isNew = function(g){ return g.created_at && ymd(new Date(g.created_at))===today; };
+  var tiles = [['bd','Birthdays','#ec6a9a',rows.filter(isBd).length],['vip','VIP guests','#f2a33a',rows.filter(function(g){ return g.status==='vip'; }).length],['rep','Repeat guests','#3cb7a4',rows.filter(function(g){ return g._n>1; }).length],['new','New for today','#4a90e2',rows.filter(isNew).length],['sim','Similar profiles','#8e6bd8',rows.filter(function(g){ return g._dup; }).length],['search','Search','#2f80ed',''],['dep','Deposit','#e0644c',rows.filter(function(g){ return +g.deposit>0; }).length]];
+  var xlsh = function(c){ return '<th>'+c+'</th>'; };
+  if(P.view==='home'){
+    m.innerHTML = '<div style="padding:16px 18px"><h2 style="font-weight:400;font-size:30px;margin:0 0 16px">Guest profiles</h2><div class="row" style="margin-bottom:16px"><input id="gp_q0" class="grow" placeholder="Search by name, phone, email, ID"><button class="btn sm" id="gp_s0">Search</button></div>'
+      + '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px">'+tiles.map(function(x){ return '<div class="gtile" data-t="'+x[0]+'" style="background:'+x[2]+';color:#fff;border-radius:10px;padding:22px 16px;cursor:pointer;min-height:90px"><div style="font-size:17px">'+x[1]+'</div>'+(x[3]!==''?'<div style="font-size:28px;margin-top:6px">'+x[3]+'</div>':'')+'</div>'; }).join('')+'</div></div>';
+    var go = function(pre, q){ P.view = 'list'; P.pre = pre||''; P.q = q||''; P.fs = pre==='vip'?'vip':pre==='rep'?'repeat':''; P.fdup = pre==='sim'?'dup':''; P.fdep = pre==='dep'?'yes':''; renderGuests(); };
+    Array.prototype.forEach.call(m.querySelectorAll('[data-t]'), function(e){ e.onclick = function(){ go(e.dataset.t==='search'?'':e.dataset.t); }; });
+    document.getElementById('gp_s0').onclick = function(){ go('', document.getElementById('gp_q0').value); };
+    document.getElementById('gp_q0').onkeydown = function(e){ if(e.key==='Enter') go('', this.value); };
+    return;
+  }
+  var filt = function(){ var f = P.q.trim().toLowerCase();
+    return rows.filter(function(g){
+      if(P.pre==='bd' && !isBd(g)) return false; if(P.pre==='new' && !isNew(g)) return false;
+      if(P.fs==='vip' && g.status!=='vip') return false; if(P.fs==='repeat' && !(g._n>1)) return false;
+      if(P.fdup==='dup' && !g._dup) return false; if(P.fdep==='yes' && !(+g.deposit>0)) return false; if(P.fdep==='no' && +g.deposit>0) return false;
+      if(P.from && !(g._d && String(g._d).slice(0,10)>=P.from)) return false; if(P.to && !(g._a && String(g._a).slice(0,10)<=P.to)) return false;
+      if(f && [gpName(g),g.phone,g.email,g.id_series,g.country,g.city].join(' ').toLowerCase().indexOf(f)<0) return false; return true; }); };
+  var cell = function(g,k){ var d = function(v){ return v ? esc(String(v).slice(0,10)) : ''; };
+    return { cit:esc(g.country||''), dob:d(g.date_of_birth), stays:g._n, rev:peso(g._rev), phone:esc(g.phone||''), email:esc(g.email||''), idn:esc(g.id_series||''), created:esc(fmtFull(g.created_at)), dates:g._a?d(g._a)+' – '+d(g._d):'', note:esc(g.notes||''), status:g.status==='vip'?'VIP':(g._n>1?'Repeat guest':''), dup:g._dup?'Yes':'', dep:+g.deposit>0?peso(g.deposit):'', city:esc(g.city||''), region:esc(g.region||'') }[k]; };
+  var CD = GPC.filter(function(c){ return GPV[c[0]]; });
+  m.innerHTML = '<div style="padding:16px 18px"><div class="row" style="align-items:center"><h2 class="grow" style="font-weight:400;font-size:30px;margin:0"><a class="lnk" id="gp_home" style="border:0">'+ic('left',18)+'</a> Guest profiles</h2><button class="pill" id="gp_xl">Export to XLSX</button><button class="btn sm" id="gp_add">'+ic('plus',14)+' Add a guest</button></div>'
+    + '<div class="row" style="margin:14px 0"><input id="gp_q" class="grow" placeholder="Search by name, phone, email, ID" value="'+esc(P.q)+'"><button class="btn sm" id="gp_s">Search</button><button class="pill" id="gp_view">'+ic('eye',14)+' View</button></div>'
+    + '<div class="row" style="margin-bottom:12px;flex-wrap:wrap"><button class="pill" id="gp_fs"></button><button class="pill" id="gp_fdup"></button><button class="pill" id="gp_fdep"></button><span class="dim">Dates of stay</span><input type="date" id="gp_f" style="width:auto" value="'+P.from+'"><input type="date" id="gp_t" style="width:auto" value="'+P.to+'"><a class="lnk" id="gp_rs">Reset</a></div>'
+    + '<div id="gp_tbl" style="overflow-x:auto"></div></div>';
+  var lb = function(a,v){ return a.find(function(o){ return o[0]===v; })[1]; };
+  var draw = function(){
+    document.getElementById('gp_fs').innerHTML = '<b>Guest status:</b> '+lb(GFS,P.fs)+' ▾'; document.getElementById('gp_fdup').innerHTML = '<b>Duplicate:</b> '+lb(GFD,P.fdup)+' ▾'; document.getElementById('gp_fdep').innerHTML = '<b>Deposit:</b> '+lb(GFP,P.fdep)+' ▾';
+    var F = filt(); CD = GPC.filter(function(c){ return GPV[c[0]]; });
+    document.getElementById('gp_tbl').innerHTML = '<table class="rt"><thead><tr><th>Full name</th>'+CD.map(function(c){ return xlsh(c[1]); }).join('')+'<th style="text-align:right">Action</th></tr></thead><tbody>'
+      + (F.map(function(g){ return '<tr><td><a class="lnk" data-e="'+g.id+'">'+esc(gpName(g))+'</a></td>'+CD.map(function(c){ return '<td>'+cell(g,c[0])+'</td>'; }).join('')+'<td style="text-align:right"><button class="btn sm sec" data-a="'+g.id+'">Action ▾</button></td></tr>'; }).join('') || '<tr><td colspan="'+(CD.length+2)+'" class="dim" style="text-align:center;padding:18px">No guests found.</td></tr>')+'</tbody></table>';
+    var byId = function(id){ return rows.find(function(x){ return x.id===id; }); };
+    Array.prototype.forEach.call(document.querySelectorAll('#gp_tbl [data-e]'), function(e){ e.onclick = function(){ openGuest(byId(e.dataset.e)); }; });
+    Array.prototype.forEach.call(document.querySelectorAll('#gp_tbl [data-a]'), function(b){ b.onclick = function(){ var g = byId(b.dataset.a);
+      var bg = document.createElement('div'); bg.className = 'pop-bg'; var pop = document.createElement('div'); pop.className = 'pop'; var r = b.getBoundingClientRect(); pop.style.top = (r.bottom+4)+'px'; pop.style.left = Math.max(6, Math.min(r.right-150, window.innerWidth-160))+'px';
+      pop.innerHTML = '<label style="cursor:pointer" id="ga_e">'+ic('edit',15)+' Edit</label><label style="cursor:pointer" id="ga_b">'+ic('plus',15)+' Book</label><label style="cursor:pointer" id="ga_d">'+ic('trash',15)+' Delete</label>';
+      var close = function(){ bg.remove(); pop.remove(); }; bg.onclick = close; document.body.appendChild(bg); document.body.appendChild(pop);
+      document.getElementById('ga_e').onclick = function(){ close(); openGuest(g); };
+      document.getElementById('ga_b').onclick = function(){ close(); openNewBooking({ guest:g }); };
+      document.getElementById('ga_d').onclick = async function(){ close(); if(!confirm('Delete this guest profile?')) return; var rr = await S.sb.from('guests').delete().eq('id', g.id); if(rr.error){ toast(errText(rr.error)); return; } toast('Deleted'); renderGuests(); }; }; });
+  };
+  draw();
+  var apply = function(){ P.q = document.getElementById('gp_q').value; P.from = document.getElementById('gp_f').value; P.to = document.getElementById('gp_t').value; draw(); };
+  document.getElementById('gp_home').onclick = function(){ P.view = 'home'; renderGuests(); };
+  document.getElementById('gp_s').onclick = apply; document.getElementById('gp_q').onkeydown = function(e){ if(e.key==='Enter') apply(); };
+  document.getElementById('gp_f').onchange = apply; document.getElementById('gp_t').onchange = apply;
+  document.getElementById('gp_fs').onclick = function(){ popMenu(this, GFS, P.fs, false, function(v){ P.fs = v; draw(); }); };
+  document.getElementById('gp_fdup').onclick = function(){ popMenu(this, GFD, P.fdup, false, function(v){ P.fdup = v; draw(); }); };
+  document.getElementById('gp_fdep').onclick = function(){ popMenu(this, GFP, P.fdep, false, function(v){ P.fdep = v; draw(); }); };
+  document.getElementById('gp_rs').onclick = function(){ S.gp = { view:'list', q:'', fs:'', fdup:'', fdep:'', from:'', to:'', pre:'' }; renderGuests(); };
+  document.getElementById('gp_add').onclick = function(){ openGuest(null); };
+  document.getElementById('gp_view').onclick = function(){
+    var sh = openSheet('<h3 style="font-weight:400">Data display</h3>'+GPC.map(function(c){ return '<label class="r" style="display:flex;gap:10px;align-items:center;margin:0;padding:8px 0;color:var(--text);font-size:15px"><input type="checkbox" style="width:auto" data-k="'+c[0]+'"'+(GPV[c[0]]?' checked':'')+'>'+c[1]+'</label>'; }).join('')
+      + '<div class="row" style="margin-top:14px;align-items:center"><button class="btn sm" id="gv_s">Save</button><button class="btn sm sec" id="gv_x">Cancel</button><a class="lnk" id="gv_r" style="margin-left:auto">Reset to defaults</a></div>');
+    document.getElementById('gv_x').onclick = closeSheet;
+    document.getElementById('gv_r').onclick = function(){ GPV = Object.assign({}, GPD); try{ localStorage.removeItem('staylo_gpv'); }catch(e){} closeSheet(); draw(); };
+    document.getElementById('gv_s').onclick = function(){ GPV = {}; Array.prototype.forEach.call(sh.querySelectorAll('input[data-k]'), function(i){ GPV[i.dataset.k] = i.checked; }); try{ localStorage.setItem('staylo_gpv', JSON.stringify(GPV)); }catch(e){} closeSheet(); draw(); };
+  };
+  document.getElementById('gp_xl').onclick = function(){ var F = filt();
+    var h = '<html><head><meta charset="utf-8"></head><body><table border="1"><tr><th>Full name</th>'+CD.map(function(c){ return xlsh(c[1]); }).join('')+'</tr>'+F.map(function(g){ return '<tr><td>'+esc(gpName(g))+'</td>'+CD.map(function(c){ return '<td>'+cell(g,c[0])+'</td>'; }).join('')+'</tr>'; }).join('')+'</table></body></html>';
+    var l = document.createElement('a'); l.href = URL.createObjectURL(new Blob([h], {type:'application/vnd.ms-excel'})); l.download = 'guest-profiles.xls'; l.click(); };
+}
+function openGuest(g){
+  var v = function(k){ return g && g[k]!=null ? esc(g[k]) : ''; };
+  var fr = function(l,k,t2){ return '<div class="frow"><label>'+l+'</label><input id="gf_'+k+'" type="'+(t2||'text')+'" value="'+(k==='date_of_birth'?v(k).slice(0,10):v(k))+'"></div>'; };
+  var sh = openSheet('<div class="dlg"><button class="dx" id="gf_xx" aria-label="Close">×</button><h3>'+(g?'Edit guest profile':'Add a guest')+'</h3>'
+    + fr('First name','first_name') + fr('Last name','last_name') + fr('Citizenship','country') + fr('Date of birth','date_of_birth','date') + fr('Phone','phone') + fr('Email','email') + fr('ID series and number','id_series') + fr('City','city') + fr('Region','region') + fr('Deposit (₱)','deposit','number')
+    + '<div class="frow"><label>Status</label><select id="gf_status"><option value="">Regular</option><option value="vip"'+(g&&g.status==='vip'?' selected':'')+'>VIP</option></select></div>'
+    + '<div class="frow"><label>Comment</label><textarea id="gf_notes" rows="3">'+v('notes')+'</textarea></div><div id="gf_err"></div>'
+    + '<div class="dfoot"><button class="btn sm" id="gf_s">Save</button><button class="pill" id="gf_x">Cancel</button></div></div>');
+  var $ = function(id){ return document.getElementById(id); };
+  $('gf_xx').onclick = closeSheet; $('gf_x').onclick = closeSheet;
+  $('gf_s').onclick = async function(){
+    var o = {}; ['first_name','last_name','country','phone','email','id_series','city','region','notes'].forEach(function(k){ var x = $('gf_'+k).value.trim(); o[k] = x||null; });
+    o.date_of_birth = $('gf_date_of_birth').value || null; o.deposit = parseFloat($('gf_deposit').value) || 0; o.status = $('gf_status').value || null;
+    if(!o.first_name && !o.last_name){ $('gf_err').innerHTML = '<div class="err">Enter a name.</div>'; return; }
+    var mk = function(x){ return g ? S.sb.from('guests').update(x).eq('id', g.id) : S.sb.from('guests').insert(Object.assign({ property_id:S.prop.id }, x)); };
+    var r = await mk(o);
+    if(r.error && /column|schema/i.test(String(r.error.message||''))){ r = await mk({ first_name:o.first_name, last_name:o.last_name, country:o.country, phone:o.phone, email:o.email, notes:o.notes }); if(!r.error) toast('Run the guests SQL to save the other fields.'); }
+    if(r.error){ $('gf_err').innerHTML = '<div class="err">'+esc(errText(r.error))+'</div>'; return; }
+    closeSheet(); toast('Saved'); if(S.tab==='guests') renderGuests();
   };
 }
 
@@ -1885,6 +1996,7 @@ function openNewBooking(pre){
     + '<label class="row" style="color:var(--text);font-size:14px"><input type="checkbox" id="f_ci" style="width:auto"> '+t('walkin_ci')+'</label>'
     + '<div id="f_err"></div><div class="row" style="margin-top:14px"><button class="btn grow" id="f_save">'+t('save_booking')+'</button><button class="btn sec" id="f_cancel">Cancel</button></div>');
   var $ = function(id){ return document.getElementById(id); };
+  if(pre.guest){ $('f_fn').value = pre.guest.first_name||''; $('f_ln').value = pre.guest.last_name||''; $('f_ph').value = pre.guest.phone||''; $('f_em').value = pre.guest.email||''; }
   $('f_cancel').onclick = closeSheet;
   $('f_rt').onchange = function(){ NB.unit = null; fillPlans(); refresh(); };
   ['f_plan','f_date','f_time','f_nights','f_ad'].forEach(function(id){ $(id).onchange = refresh; $(id).oninput = (id==='f_nights')?refresh:null; });
