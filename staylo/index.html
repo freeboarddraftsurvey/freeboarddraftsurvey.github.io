@@ -324,9 +324,9 @@ var MENU = null, ACT = [];
 function buildMenu(){
   var tab = function(k){ return function(){ S.tab = k; renderTab(); }; };
   MENU = [
-    { id:'pm', ic:'hotel', l:'Property management', items:[['Front desk',tab('cal'),'cal'],['Bookings',tab('list'),'list'],['Reports',openReports],['Housekeeping',openHousekeeping],['Guest profiles',function(){ openCrud(CRUD.guests); }]] },
+    { id:'pm', ic:'hotel', l:'Property management', items:[['Front desk',tab('cal'),'cal'],['Reception',tab('recep'),'recep'],['Bookings',tab('list'),'list'],['Reports',openReports],['Tasks and notes',openTasks],['Room inventory',tab('inv'),'inv'],['Housekeeping',openHousekeeping],['Guest profiles',function(){ openCrud(CRUD.guests); }],['Companies',function(){ openCrud(CRUD.companies); }],['Settings',openPropSettings]] },
     { id:'rm', ic:'bed', l:'Room management', items:[['Rates',tab('rates'),'rates'],['Rate plans',openPlans],['Room types & units',openRooms]] },
-    { id:'ps', ic:'gear', l:'Property settings', items:[['Cancellation policies',function(){ openCrud(CRUD.cancel); }],['Early check-in / late check-out',function(){ openCrud(CRUD.ci); }],['Promo codes',function(){ openCrud(CRUD.promo); }],['Extra services',function(){ openCrud(CRUD.svc); }],['Settings & language',tab('more'),'more']] }
+    { id:'ps', ic:'gear', l:'Property settings', items:[['Cancellation policies',function(){ openCrud(CRUD.cancel); }],['Early check-in / late check-out',function(){ openCrud(CRUD.ci); }],['Promo codes',function(){ openCrud(CRUD.promo); }],['Extra services',function(){ openCrud(CRUD.svc); }],['Account & language',tab('more'),'more']] }
   ];
 }
 S.open = { pm:true, rm:true, ps:false };
@@ -356,11 +356,11 @@ function renderShell(){
   document.getElementById('tb_set').onclick = function(){ S.tab='more'; renderTab(); }; document.getElementById('tb_usr').onclick = function(){ S.tab='more'; renderTab(); };
   renderTab();
 }
-var TITLES = { cal:'Front desk', list:'Bookings', rates:'Rates', more:'Settings' };
+var TITLES = { cal:'Front desk', recep:'Reception', inv:'Room inventory', list:'Bookings', rates:'Rates', more:'Account' };
 function renderTab(){
   var side = document.getElementById('side'); if(side){ side.innerHTML = sideHTML(); wireSide(side, null); }
   var tt = document.getElementById('ttl'); if(tt) tt.textContent = TITLES[S.tab] || '';
-  if(S.tab==='cal') renderCalendar(); else if(S.tab==='list') renderList(); else if(S.tab==='rates') renderRates(); else renderMore();
+  if(S.tab==='cal') renderCalendar(); else if(S.tab==='list') renderList(); else if(S.tab==='rates') renderRates(); else if(S.tab==='recep') renderReception(); else if(S.tab==='inv') renderInventory(); else renderMore();
 }
 function closeDrawer(){ var a = document.getElementById('drw-bg'), b = document.getElementById('drw'); if(a) a.remove(); if(b) b.remove(); }
 function openDrawer(){
@@ -1030,6 +1030,9 @@ var CRUD = {
   cancel: { title:'Cancellation policies', table:'cancellation_policies', order:'name', one:'policy', more:{label:'Early check-in / late check-out fees', go:function(){ openCrud(CRUD.ci); }},
     fields:[{k:'name',l:'Name',req:1},{k:'free_until_hours_before',l:'Free cancellation until (hours before check-in). Empty = non-refundable',t:'num'},{k:'penalty_percent',l:'Penalty after that (% of total)',t:'num',def:100},{k:'description',l:'Description',t:'area'}],
     line:function(r){ return [r.name, r.free_until_hours_before==null ? 'Non-refundable' : 'Free until '+r.free_until_hours_before+'h before, then '+r.penalty_percent+'%']; } },
+  companies: { title:'Companies', table:'companies', order:'name', search:true, one:'company',
+    fields:[{k:'name',l:'Company name',req:1},{k:'tin',l:'TIN'},{k:'email',l:'Email'},{k:'phone',l:'Phone'},{k:'address',l:'Address',t:'area'}],
+    line:function(r){ return [r.name, [r.phone,r.email].filter(Boolean).join(' · ')]; } },
   ci: { title:'Early check-in / late check-out', table:'checkin_rules', order:'name', one:'rule',
     fields:[{k:'name',l:'Name',req:1},{k:'early_checkin_fee',l:'Early check-in fee (₱)',t:'num',def:0},{k:'late_checkout_fee',l:'Late check-out fee (₱)',t:'num',def:0},{k:'description',l:'Description',t:'area'}],
     line:function(r){ return [r.name, 'Early ₱'+r.early_checkin_fee+' · Late ₱'+r.late_checkout_fee]; } }
@@ -1210,6 +1213,72 @@ function openGroup(){
     closeSheet(); toast(t('booking_saved',{n:b.data.booking_no})); renderTab();
   };
   load();
+}
+
+
+// ---------- reception, tasks & notes, room inventory, property settings ----------
+async function renderReception(){
+  var main = document.getElementById('main');
+  main.innerHTML = '<div class="pad dim">'+t('loading')+'</div>';
+  var sod = startOfDay(new Date()), eod = addDays(sod,1), sel = 'id,unit_id,room_type_id,check_in,check_out,bookings!inner(id,booking_no,status,paid,total,source,guests(first_name,last_name,phone))';
+  var q = await Promise.all([
+    S.sb.from('booking_rooms').select(sel).eq('active', true).gte('check_in', sod.toISOString()).lt('check_in', eod.toISOString()).in('bookings.status', ['new','confirmed']).order('check_in'),
+    S.sb.from('booking_rooms').select(sel).eq('active', true).eq('bookings.status', 'checked_in').order('check_out')]);
+  if(q[0].error || q[1].error){ main.innerHTML = '<div class="pad"><div class="err">'+esc(errText(q[0].error||q[1].error))+'</div></div>'; return; }
+  var arr = q[0].data, inh = q[1].data;
+  var dep = inh.filter(function(x){ return new Date(x.check_out) < eod; });
+  var row = function(x){ var bk = x.bookings, u = unitById(x.unit_id), rt = rtById(x.room_type_id), bal = Number(bk.total||0)-Number(bk.paid||0);
+    return '<div class="card" data-br="'+x.id+'" style="cursor:pointer;margin:0 0 8px"><div class="kv" style="border:0;padding:0"><b>'+esc(guestName(bk))+'</b><span class="dim">#'+bk.booking_no+'</span></div><div class="dim">'+esc(u?u.name:'?')+' · '+esc(rt?rt.code:'')+' · '+esc(hm(new Date(x.check_in)))+' → '+esc(fmtDT(x.check_out))+'</div>'+(bal>0?'<div style="color:var(--bad);font-size:13px">Balance due '+peso(bal)+'</div>':'')+'</div>'; };
+  var sec = function(title, list, color){ return '<div class="sc" style="margin:12px 14px"><h4><span style="display:inline-block;width:10px;height:10px;background:'+color+';margin-right:8px"></span>'+title+' <span class="dim">('+list.length+')</span></h4>'+(list.map(row).join('') || '<div class="dim">Nothing.</div>')+'</div>'; };
+  main.innerHTML = '<div style="padding:12px 14px 0;font-size:22px">Reception</div>' + sec('Arrivals today', arr, '#16a34a') + sec('Departures (due today or overdue)', dep, '#f59e0b') + sec('In-house', inh, '#7c3aed');
+  Array.prototype.forEach.call(main.querySelectorAll('[data-br]'), function(c){ c.onclick = function(){ openBooking(c.dataset.br); }; });
+}
+function renderInventory(){
+  var main = document.getElementById('main'), col = { dirty:'#dc2626', clean:'#7c3aed', inspected:'#16a34a', out_of_order:'#64748b' };
+  main.innerHTML = '<div style="padding:12px 14px 0;font-size:22px">Room inventory</div><div style="padding:8px 14px"><button class="btn" id="inv_add">'+ic('plus',16)+' New room type</button></div>'
+    + S.rts.map(function(rt){ var us = S.units.filter(function(u){ return u.room_type_id===rt.id; });
+      return '<div class="sc" style="margin:10px 14px;cursor:pointer" data-rt="'+rt.id+'"><h4>'+esc(rt.name)+' <span class="dim">'+esc(rt.code)+'</span></h4><div class="dim">'+us.length+' unit(s) · up to '+rt.max_guests+' guests</div><div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px">'
+        + us.map(function(u){ return '<span style="border:1px solid '+(col[u.status]||'#94a3b8')+';color:'+(col[u.status]||'#94a3b8')+';border-radius:6px;padding:3px 8px;font-size:13px">'+esc(u.name)+'</span>'; }).join('')+'</div></div>'; }).join('');
+  document.getElementById('inv_add').onclick = function(){ editRoom(null, []); };
+  Array.prototype.forEach.call(main.querySelectorAll('[data-rt]'), function(c){ c.onclick = function(){ var rt = rtById(c.dataset.rt); editRoom(rt, S.units.filter(function(u){ return u.room_type_id===rt.id; })); }; });
+}
+async function openTasks(){
+  var sh = openSheet('<div class="dim">'+t('loading')+'</div>');
+  var q = await Promise.all([S.sb.from('cleaning_tasks').select('id,unit_id,status,due_at,notes').neq('status','done').order('due_at',{nullsFirst:false}), S.sb.from('notes').select('id,body,created_at').is('booking_id', null).is('guest_id', null).order('created_at',{ascending:false}).limit(100)]);
+  if(q[0].error || q[1].error){ sh.innerHTML = '<div class="err">'+esc(errText(q[0].error||q[1].error))+'</div>'; return; }
+  var now = Date.now();
+  sh.innerHTML = '<h3>Tasks and notes</h3><div class="dim"><b>Cleaning / maintenance tasks</b></div>'
+    + (q[0].data.map(function(x){ var u = unitById(x.unit_id), over = x.due_at && new Date(x.due_at).getTime() < startOfDay(new Date()).getTime();
+      return '<div class="kv"><span><b>'+esc(u?u.name:'?')+'</b> <span class="dim">'+esc(x.notes||'')+'</span><br><span style="font-size:12px;color:'+(over?'var(--bad)':'var(--mute)')+'">'+(x.due_at?'Due '+esc(fmtDT(x.due_at))+(over?' · overdue':''):'Not scheduled')+'</span></span><button class="btn sm ok" data-done="'+x.id+'">Done</button></div>'; }).join('') || '<div class="dim">No open tasks.</div>')
+    + '<div class="row" style="margin-top:10px"><select id="tk_u" class="grow">'+S.units.map(function(u){ return '<option value="'+u.id+'">'+esc(u.name)+'</option>'; }).join('')+'</select><input type="date" id="tk_d" style="width:auto"></div><input id="tk_n" placeholder="Task, e.g. Fix aircon" style="margin-top:6px"><button class="btn sm" id="tk_add" style="margin-top:6px">Add task</button>'
+    + '<div class="dim" style="margin-top:18px"><b>Notes</b></div>'
+    + (q[1].data.map(function(x){ return '<div class="kv"><span>'+esc(x.body)+'<br><span style="font-size:12px;color:var(--mute)">'+esc(fmtDT(x.created_at))+'</span></span><button class="btn sm sec" data-del="'+x.id+'">Delete</button></div>'; }).join('') || '<div class="dim">No notes.</div>')
+    + '<textarea id="nt_b" rows="2" placeholder="New note" style="margin-top:8px"></textarea><button class="btn sm" id="nt_add" style="margin-top:6px">Add note</button><div id="tk_err"></div><button class="btn sec" id="tk_x" style="width:100%;margin-top:14px">'+t('back')+'</button>';
+  var fail = function(e){ document.getElementById('tk_err').innerHTML = '<div class="err">'+esc(errText(e))+'</div>'; };
+  document.getElementById('tk_x').onclick = closeSheet;
+  Array.prototype.forEach.call(sh.querySelectorAll('[data-done]'), function(b){ b.onclick = async function(){ var r = await S.sb.from('cleaning_tasks').update({ status:'done', done_at:new Date().toISOString() }).eq('id', b.dataset.done); if(r.error) return fail(r.error); openTasks(); }; });
+  Array.prototype.forEach.call(sh.querySelectorAll('[data-del]'), function(b){ b.onclick = async function(){ var r = await S.sb.from('notes').delete().eq('id', b.dataset.del); if(r.error) return fail(r.error); openTasks(); }; });
+  document.getElementById('tk_add').onclick = async function(){ var n = document.getElementById('tk_n').value.trim(), d = document.getElementById('tk_d').value; if(!n) return fail('Enter the task.');
+    var r = await S.sb.from('cleaning_tasks').insert({ property_id:S.prop.id, unit_id:document.getElementById('tk_u').value, notes:n, due_at: d ? parseLocal(d,'09:00').toISOString() : null }); if(r.error) return fail(r.error); openTasks(); };
+  document.getElementById('nt_add').onclick = async function(){ var b = document.getElementById('nt_b').value.trim(); if(!b) return fail('Enter the note.');
+    var r = await S.sb.from('notes').insert({ property_id:S.prop.id, body:b, created_by:S.staff.id }); if(r.error) return fail(r.error); openTasks(); };
+}
+function openPropSettings(){
+  var P = S.prop, v = function(k){ return P[k]==null ? '' : P[k]; };
+  var sh = openSheet('<h3>Property settings</h3><label>Property name</label><input id="ps_name" value="'+esc(v('name'))+'">'
+    + '<div class="row"><div class="grow"><label>City</label><input id="ps_city" value="'+esc(v('city'))+'"></div><div style="width:90px"><label>Country</label><input id="ps_ctry" value="'+esc(v('country'))+'"></div></div>'
+    + '<div class="row"><div class="grow"><label>Default check-in</label><input type="time" id="ps_in" value="'+esc(String(v('default_check_in')).slice(0,5))+'"></div><div class="grow"><label>Default check-out</label><input type="time" id="ps_out" value="'+esc(String(v('default_check_out')).slice(0,5))+'"></div></div>'
+    + '<div class="row"><div class="grow"><label>Currency</label><input id="ps_cur" value="'+esc(v('currency'))+'"></div><div class="grow"><label>Time zone</label><input id="ps_tz" value="'+esc(v('timezone'))+'"></div></div>'
+    + '<div id="ps_err"></div><div class="row" style="margin-top:14px"><button class="btn grow" id="ps_save">Save</button><button class="btn sec" id="ps_x">'+t('back')+'</button></div>');
+  document.getElementById('ps_x').onclick = closeSheet;
+  document.getElementById('ps_save').onclick = async function(){
+    var g = function(i){ return document.getElementById(i).value.trim(); };
+    if(!g('ps_name')){ document.getElementById('ps_err').innerHTML = '<div class="err">Enter the property name.</div>'; return; }
+    var o = { name:g('ps_name'), city:g('ps_city')||null, country:g('ps_ctry')||null, currency:g('ps_cur')||'PHP', timezone:g('ps_tz')||'Asia/Manila', default_check_in:g('ps_in')||'14:00', default_check_out:g('ps_out')||'12:00' };
+    var r = await S.sb.from('properties').update(o).eq('id', P.id);
+    if(r.error){ document.getElementById('ps_err').innerHTML = '<div class="err">'+esc(errText(r.error))+'</div>'; return; }
+    Object.assign(P, o); closeSheet(); toast('Saved'); renderShell();
+  };
 }
 
 // ---------- new booking ----------
