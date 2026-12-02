@@ -338,7 +338,7 @@ function buildMenu(){
   var tab = function(k){ return function(){ S.tab = k; renderTab(); }; };
   MENU = [
     { id:'pm', ic:'hotel', l:'Property management', items:[['Front desk',tab('cal'),'cal'],['Reception',tab('recep'),'recep'],['Bookings',tab('list'),'list'],['Reports',tab('rep'),'rep'],['Tasks and notes',tab('tasks'),'tasks'],['Room inventory',tab('inv'),'inv'],['Housekeeping',tab('hk'),'hk'],['Guest profiles',function(){ S.gp.view='home'; S.tab='guests'; renderTab(); },'guests'],['Companies',function(){ S.tab='companies'; renderTab(); },'companies'],['Settings',function(){ S.stt.tab='main'; S.stt.ref=null; S.tab='settings'; renderTab(); },'settings']] },
-    { id:'rm', ic:'bed', l:'Room management', items:[['Room types',openRooms],['Availability',tab('rates'),'rates'],['Advanced availability settings',tab('avail'),'avail',1],['Rate plans',openPlans],['Promotions',function(){ openCrud(CRUD.promo); }],['Seasons',function(){ toast('Seasons: waiting for the Exely layout.'); }]] },
+    { id:'rm', ic:'bed', l:'Room management', items:[['Room types',tab('rtypes'),'rtypes'],['Availability',tab('rates'),'rates'],['Advanced availability settings',tab('avail'),'avail',1],['Rate plans',openPlans],['Promotions',function(){ openCrud(CRUD.promo); }],['Seasons',function(){ toast('Seasons: waiting for the Exely layout.'); }]] },
     { id:'ps', ic:'gear', l:'Property settings', items:[['Cancellation policies',function(){ openCrud(CRUD.cancel); }],['Early check-in / late check-out',function(){ openCrud(CRUD.ci); }],['Promo codes',function(){ openCrud(CRUD.promo); }],['Extra services',function(){ openCrud(CRUD.svc); }],['Account & language',tab('more'),'more']] }
   ];
 }
@@ -369,11 +369,11 @@ function renderShell(){
   document.getElementById('tb_set').onclick = function(){ S.tab='more'; renderTab(); }; document.getElementById('tb_usr').onclick = function(){ S.tab='more'; renderTab(); };
   renderTab();
 }
-var TITLES = { cal:'Front desk', recep:'Reception', inv:'Room inventory', rep:'Reports', tasks:'Tasks and notes', hk:'Housekeeping', guests:'Guest profiles', companies:'Companies', settings:'Settings', avail:'Advanced availability settings', list:'Bookings', rates:'Rates', more:'Account' };
+var TITLES = { cal:'Front desk', recep:'Reception', inv:'Room inventory', rep:'Reports', tasks:'Tasks and notes', hk:'Housekeeping', guests:'Guest profiles', companies:'Companies', settings:'Settings', avail:'Advanced availability settings', rtypes:'Room types', list:'Bookings', rates:'Rates', more:'Account' };
 function renderTab(){
   var side = document.getElementById('side'); if(side){ side.innerHTML = sideHTML(); wireSide(side, null); }
   var tt = document.getElementById('ttl'); if(tt) tt.textContent = TITLES[S.tab] || '';
-  if(S.tab==='cal') renderCalendar(); else if(S.tab==='list') renderList(); else if(S.tab==='rates') renderRates(); else if(S.tab==='recep') renderReception(); else if(S.tab==='inv') renderInventory(); else if(S.tab==='rep') renderReports(); else if(S.tab==='tasks') renderTasks(); else if(S.tab==='hk') renderHousekeeping(); else if(S.tab==='guests') renderGuests(); else if(S.tab==='companies') renderCompanies(); else if(S.tab==='settings') renderSettings(); else if(S.tab==='avail') renderAvail(); else renderMore();
+  if(S.tab==='cal') renderCalendar(); else if(S.tab==='list') renderList(); else if(S.tab==='rates') renderRates(); else if(S.tab==='recep') renderReception(); else if(S.tab==='inv') renderInventory(); else if(S.tab==='rep') renderReports(); else if(S.tab==='tasks') renderTasks(); else if(S.tab==='hk') renderHousekeeping(); else if(S.tab==='guests') renderGuests(); else if(S.tab==='companies') renderCompanies(); else if(S.tab==='settings') renderSettings(); else if(S.tab==='avail') renderAvail(); else if(S.tab==='rtypes') renderRoomTypes(); else renderMore();
 }
 function closeDrawer(){ var a = document.getElementById('drw-bg'), b = document.getElementById('drw'); if(a) a.remove(); if(b) b.remove(); }
 function openDrawer(){
@@ -1517,6 +1517,91 @@ async function renderAvail(){
     $('ac_a').onclick = async function(){ var f = $('ac_f').value, t2 = $('ac_t').value || f; if(!f){ toast('Choose the dates.'); return; } var c2 = Object.assign({}, cal), x = parseLocal(f,'00:00'), e = parseLocal(t2,'00:00');
       for(var k=0; x<=e && k<800; k++){ c2[ymd(x)] = $('ac_r').value; x = addDays(x,1); } if(await save({ avail_cal:c2 })) renderAvail(); };
   }
+}
+
+// ---------- room types (like Exely) ----------
+S.rtv = { id:undefined };
+var AMEN = [['Video and audio',['TV','cable TV','satellite TV','radio','speakers','DVD player']],['Electronic devices',['air conditioning','electronic lock','split air conditioning system','water dispenser in the hall','fan','heating','hairdryer','kettle','refrigerator','safe','iron','USB sockets']],['Bathroom',['private bathroom','shared bathroom','shared bathroom and toilet on floor','shower','bathtub','toiletries','towels','slippers']],['Outdoor area and window view',['no window','window','balcony','terrace','city view','garden view','sea view']],['Internet and telephony',['internet','Wi-Fi','telephone']],['Beds',['bunk bed','single bed','double bed','queen bed','king bed','capsule bed','sofa bed']],['Furniture',['clothes rack','mirror','wardrobe','desk','chair','table','locker']],['Other',['drinking water','safe','curtains','power outlet near bed','reading light','luggage storage']]];
+function rtx(id){ return (((S.psettings||{}).rtx)||{})[id] || {}; }
+async function renderRoomTypes(){
+  var m = document.getElementById('main'); await loadTagList();
+  m.innerHTML = '<div class="dim" style="padding:20px">'+t('loading')+'</div>';
+  var q = await Promise.all([ S.sb.from('room_types').select('*').order('sort_order').order('code'), S.sb.from('room_type_photos').select('room_type_id'), S.sb.from('rate_plans').select('id,name,active,kind,rate_plan_room_types(room_type_id)') ]);
+  if(q[0].error){ m.innerHTML = '<div class="err" style="margin:16px">'+esc(errText(q[0].error))+'</div>'; return; }
+  var rows = q[0].data, ph = {}, rp = {}; (Array.isArray(q[1].data)?q[1].data:[]).forEach(function(p){ ph[p.room_type_id] = (ph[p.room_type_id]||0)+1; });
+  (Array.isArray(q[2].data)?q[2].data:[]).forEach(function(p){ (p.rate_plan_room_types||[]).forEach(function(x){ (rp[x.room_type_id] = rp[x.room_type_id]||[]).push(p.name); }); });
+  m.innerHTML = '<div style="padding:16px 18px"><h2 style="font-weight:400;font-size:30px;margin:0 0 16px">Room types</h2><button class="btn sm" id="rt_add">'+ic('plus',14)+' Add room type</button><div style="overflow-x:auto;margin-top:16px"><table class="rt" style="min-width:760px"><thead><tr><th>On/off</th><th>Rooms</th><th>Room codes</th><th style="text-align:center">Rate plans</th><th style="text-align:center">Photos</th><th>Guests</th><th>Extra guests</th><th style="text-align:right">Action</th></tr></thead><tbody>'
+    + rows.map(function(x){ var xx = rtx(x.id), pl = rp[x.id]||[]; return '<tr><td><label style="margin:0;cursor:pointer"><input type="checkbox" data-on="'+x.id+'" style="width:auto"'+(x.active!==false?' checked':'')+'></label></td><td><a class="lnk" data-e="'+x.id+'">'+esc(x.name)+'</a></td><td>'+esc(x.code)+'</td><td style="text-align:center"><span class="chp" style="background:#2f80ed;color:#fff;border-color:#2f80ed" title="'+esc(pl.join(', '))+'">'+pl.length+'</span></td><td style="text-align:center"><span class="chp" style="background:#94a3b8;color:#fff;border-color:#94a3b8" title="'+(ph[x.id]||0)+' photos are bound to the room">'+(ph[x.id]||0)+'</span></td><td>'+x.max_guests+'</td><td>'+(xx.extra?xx.extra:'—')+'</td><td style="text-align:right"><button class="ibtn ring" data-a="'+x.id+'">'+ic('list',15)+'</button></td></tr>'; }).join('')+'</tbody></table></div></div>';
+  var byId = function(id){ return rows.find(function(x){ return x.id===id; }); };
+  document.getElementById('rt_add').onclick = function(){ openRoomType(null); };
+  Array.prototype.forEach.call(m.querySelectorAll('[data-e]'), function(a){ a.onclick = function(){ openRoomType(byId(a.dataset.e)); }; });
+  Array.prototype.forEach.call(m.querySelectorAll('[data-on]'), function(c){ c.onchange = async function(){ var r = await S.sb.from('room_types').update({ active:c.checked }).eq('id', c.dataset.on); if(r.error){ toast(errText(r.error)); c.checked = !c.checked; } else { var x = byId(c.dataset.on); x.active = c.checked; var k = S.rts.find(function(y){ return y.id===x.id; }); if(k) k.active = c.checked; } }; });
+  Array.prototype.forEach.call(m.querySelectorAll('[data-a]'), function(b){ b.onclick = function(){ var x = byId(b.dataset.a);
+    var bg = document.createElement('div'); bg.className = 'pop-bg'; var pop = document.createElement('div'); pop.className = 'pop'; var rc = b.getBoundingClientRect(); pop.style.top = (rc.bottom+4)+'px'; pop.style.left = Math.max(6, Math.min(rc.right-190, window.innerWidth-200))+'px';
+    pop.innerHTML = '<label style="cursor:pointer" id="ra_e">'+ic('edit',15)+' Edit</label><label style="cursor:pointer" id="ra_c">'+ic('doc',15)+' Copy</label><label style="cursor:pointer" id="ra_d">'+ic('trash',15)+' Delete</label><label style="cursor:pointer" id="ra_u">'+ic('list',15)+' URL to the room type</label>';
+    var close = function(){ bg.remove(); pop.remove(); }; bg.onclick = close; document.body.appendChild(bg); document.body.appendChild(pop);
+    var $ = function(i){ return document.getElementById(i); };
+    $('ra_e').onclick = function(){ close(); openRoomType(x); };
+    $('ra_c').onclick = async function(){ close(); var o = { property_id:S.prop.id, code:x.code+' (copy)', name:x.name+' (copy)', accommodation_type:x.accommodation_type, max_guests:x.max_guests, area_m2:x.area_m2, description:x.description, active:false };
+      var r = await S.sb.from('room_types').insert(o).select('id').single(); if(r.error){ toast(errText(r.error)); return; } var e = rtx(x.id); if(r.data && Object.keys(e).length){ var all = Object.assign({}, (S.psettings||{}).rtx||{}); all[r.data.id] = JSON.parse(JSON.stringify(e)); await savePS({ rtx:all }); } toast('Copied'); await reloadSetup(); renderRoomTypes(); };
+    $('ra_d').onclick = async function(){ close(); if(!confirm('Delete this room type? Its rooms and rate plan links will be affected.')) return; var r = await S.sb.from('room_types').delete().eq('id', x.id); if(r.error){ toast(errText(r.error)); return; } toast('Deleted'); await reloadSetup(); renderRoomTypes(); };
+    $('ra_u').onclick = function(){ close(); var u = location.origin+location.pathname.replace(/[^/]*$/,'')+'book.html?room='+x.id; (navigator.clipboard?navigator.clipboard.writeText(u):Promise.reject()).then(function(){ toast('URL copied'); }, function(){ prompt('URL to the room type', u); }); }; }; });
+}
+async function openRoomType(x){
+  var m = document.getElementById('main'), isNew = !x; x = x || { accommodation_type:'room', max_guests:1 };
+  var X = JSON.parse(JSON.stringify(rtx(x.id||'-'))); X.am = X.am||{}; X.pref = X.pref||{}; X.prio = X.prio||[];
+  var $ = function(id){ return document.getElementById(id); };
+  var card = function(h, inner){ return '<div style="background:#fff;border:1px solid #e2e8f0;padding:6px 22px 18px;margin-bottom:18px"><h3 style="font-weight:400;font-size:20px;margin:14px 0;padding-bottom:12px;border-bottom:1px solid #e2e8f0">'+h+'</h3>'+inner+'</div>'; };
+  var info = function(h){ return '<div class="infobox">'+ic('info',15)+' '+h+'</div>'; };
+  var sel = function(id, opts, cur){ return '<select id="'+id+'" style="width:auto;min-width:90px">'+opts.map(function(o){ var v = Array.isArray(o)?o[0]:o, l = Array.isArray(o)?o[1]:o; return '<option value="'+esc(v)+'"'+(String(v)===String(cur)?' selected':'')+'>'+esc(l)+'</option>'; }).join('')+'</select>'; };
+  var nums = function(a,b){ var r = []; for(var i=a;i<=b;i++) r.push(i); return r; };
+  var photos = [];
+  if(!isNew){ var pr = await S.sb.from('room_type_photos').select('*').eq('room_type_id', x.id).order('sort_order'); if(!pr.error && Array.isArray(pr.data)) photos = pr.data; }
+  var draw = function(){
+    var bed = $('ro_off') ? $('ro_off').value==='bed_in_room' : x.accommodation_type==='bed_in_room';
+    var ng = $('ro_ng') ? parseInt($('ro_ng').value,10) : (x.max_guests||1), occ = X.occ || [ng];
+    m.innerHTML = '<div style="padding:16px 18px"><div class="row" style="align-items:center"><a class="lnk" id="rv_back" style="border:0">'+ic('left',18)+'</a><button class="btn sm" id="rv_save">Save</button></div><h2 style="font-weight:400;font-size:30px;margin:10px 0 16px">'+(isNew?'Create a room type':esc(x.name))+'</h2>'
+      + card('Main settings', '<div class="frow"><label>Rooms</label><input id="ro_name" value="'+esc(x.name||'')+'"></div><div class="frow"><label>Room codes</label><input id="ro_code" value="'+esc(x.code||'')+'"></div>')
+      + card('Occupancy', '<div class="frow"><label>Accommodation offer</label><div>'+sel('ro_off',[['room','Room'],['bed_in_room','Bed in room']],bed?'bed_in_room':'room')+'</div></div>'
+        + (bed ? '' : '<div class="frow"><label>Area</label><div class="row" style="align-items:center">'+sel('ro_am',['Same'],'Same')+'<input id="ro_area" value="'+esc(x.area_m2||'')+'" style="width:110px"> m²</div></div><div class="frow"><label>Number of rooms in a suite</label><input id="ro_suite" value="'+esc(X.suite||'')+'" style="width:110px"></div>'
+          + '<h4 style="margin:16px 0 6px">Guests with main occupancy</h4><div class="frow"><label>Number of guests</label><div>'+sel('ro_ng',nums(1,10),ng)+'</div></div><div class="frow"><label>Accommodation type</label><div>'+nums(1,ng).map(function(n){ return '<label style="display:flex;gap:8px;align-items:center;margin:0 0 6px"><input type="checkbox" data-occ="'+n+'" style="width:auto"'+(occ.indexOf(n)>=0?' checked':'')+'> '+n+' guest'+(n>1?'s':'')+'</label>'; }).join('')+'</div></div>'
+          + '<h4 style="margin:16px 0 6px">Extra beds in the room</h4><div class="frow"><label>Number of extra guests</label><div>'+sel('ro_ex',nums(0,5),X.extra||0)+'</div></div><h4 style="margin:16px 0 6px">Child accommodation without bed</h4><div class="frow"><label>Children without bed</label><div>'+sel('ro_cn',nums(0,5),X.child||0)+'</div></div>'))
+      + card('Pet accommodation', info('More guests are choosing to travel with their pets.<ul style="margin:8px 0 0 18px"><li>Inform guests about the pet policy in "Description, photos and amenities".</li><li>If pets are allowed, create this service in "Extra services".</li></ul>'))
+      + card('Room amenities', '<div class="infobox" style="background:#fff8e1;border-color:#f3dd9a">'+ic('info',15)+' To motivate guests to book your hotel, provide them with information on the room amenities you offer.</div><div style="border:1px solid #e2e8f0"><div style="display:flex;padding:10px 12px;border-bottom:1px solid #e2e8f0;color:#94a3b8"><b style="width:38%;font-weight:600">Pet-friendly</b><span>Amenities are available if pets are allowed</span></div>'
+        + AMEN.map(function(a){ var v = (X.am[a[0]]||[]); return '<div style="display:flex;padding:10px 12px;border-bottom:1px solid #e2e8f0"><a class="lnk" data-am="'+esc(a[0])+'" style="width:38%;font-weight:600;align-self:flex-start">'+a[0]+'</a><span'+(v.length?'':' class="dim"')+' style="flex:1">'+(v.length?esc(v.join(', ')):'Select room amenities')+'</span></div>'; }).join('')+'</div>')
+      + card('Room preferences', info('Room preferences are the conditions under which a guest would consider staying in a room when making a booking decision.<br>Staylo Booking Engine will inform guests that the preferences may not be guaranteed.')
+        + '<div class="frow"><label>Smoking in room</label><div>'+sel('rp_sm',[['','not selected'],['smoking','Smoking'],['non_smoking','Non-smoking']],X.pref.smoke||'')+'</div></div><div class="frow"><label>Beds</label><div>'+sel('rp_bd',[['','not selected'],['twin','Twin beds'],['double','Double bed'],['single','Single bed']],X.pref.beds||'')+'</div></div><div class="frow"><label>Window view</label><div>'+sel('rp_wv',[['','not selected'],['window','With window'],['no_window','No window']],X.pref.view||'')+'</div></div>')
+      + card('Priority of room amenities', info('The main amenity elements are amenity icons that stand out in the room details in Staylo Booking Engine and help guests select a room.<br>Icons are selected automatically from the "Room amenities" setting, but you can set the priority of room amenities manually.')
+        + nums(1,5).map(function(n){ var all = [].concat.apply([], Object.keys(X.am).map(function(k){ return X.am[k]; })); return '<div class="frow"><label>Icon No.'+n+'</label><div>'+sel('rp_ic'+n,['Auto'].concat(all),X.prio[n-1]||'Auto')+'</div></div>'; }).join(''))
+      + card('Room description', info('Let your guests know what makes their rooms special. Write a few sentences about the room\'s features and design.')+'<div class="frow"><label>Description</label><textarea id="ro_desc" rows="6">'+esc(x.description||'')+'</textarea></div>')
+      + card('Room photos', info('Maximum file size: 10 MB. Supported image formats: JPG, PNG and GIF. Maximum number of photos: 30.<br><br>The first image that captures your guests\' attention in the photo gallery will be the cover photo.')
+        + (isNew ? '<div class="infobox" style="background:#fff8e1;border-color:#f3dd9a">'+ic('info',15)+' Please add room information and save this page to attach photos. You will be able to upload photos after saving.</div><button class="pill" id="ro_sp">Save and add photos</button>'
+          : '<div style="display:flex;flex-wrap:wrap;gap:14px"><div id="ro_up" style="width:165px;height:165px;border:2px dashed #cbd5e1;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;color:#64748b"><div style="font-size:40px;line-height:1">&#128247;</div><span style="border-bottom:1px dotted">Upload photos</span></div>'+photos.map(function(p){ var u = ''; try{ u = S.sb.storage.from('room-photos').getPublicUrl(p.storage_path).data.publicUrl; }catch(e){} return '<div style="width:165px;height:123px;background:#e2e8f0;overflow:hidden">'+(u?'<img src="'+esc(u)+'" style="width:100%;height:100%;object-fit:cover">':'')+'</div>'; }).join('')+'</div>'))
+      + '<div id="ro_err"></div></div>';
+    $('rv_back').onclick = function(){ renderRoomTypes(); };
+    $('ro_off').onchange = function(){ keep(); X.occ = null; draw(); }; if($('ro_ng')) $('ro_ng').onchange = function(){ keep(); X.occ = [parseInt(this.value,10)]; draw(); };
+    Array.prototype.forEach.call(m.querySelectorAll('[data-am]'), function(a){ a.onclick = function(){ keep(); var cat = AMEN.find(function(z){ return z[0]===a.dataset.am; }), cur = X.am[cat[0]]||[];
+      var sh = openSheet('<div class="dlg"><button class="dx" id="am_xx">×</button><h3>'+cat[0]+'</h3>'+cat[1].map(function(o){ return '<label style="display:flex;gap:10px;align-items:center;margin:0;padding:7px 0;color:var(--text);font-size:15px"><input type="checkbox" style="width:auto" data-o="'+esc(o)+'"'+(cur.indexOf(o)>=0?' checked':'')+'>'+o+'</label>'; }).join('')+'<div class="dfoot"><button class="btn sm" id="am_s">Save</button><button class="pill" id="am_x">Cancel</button></div></div>');
+      $('am_xx').onclick = closeSheet; $('am_x').onclick = closeSheet;
+      $('am_s').onclick = function(){ X.am[cat[0]] = Array.prototype.filter.call(sh.querySelectorAll('input[data-o]'), function(i){ return i.checked; }).map(function(i){ return i.dataset.o; }); closeSheet(); draw(); }; }; });
+    if($('ro_up')) $('ro_up').onclick = function(){ toast('Photo upload is not available yet.'); };
+    $('rv_save').onclick = save; if($('ro_sp')) $('ro_sp').onclick = save;
+  };
+  var keep = function(){ var g = function(i){ return $(i) ? $(i).value : undefined; };
+    x.name = g('ro_name'); x.code = g('ro_code'); x.description = g('ro_desc'); if($('ro_area')){ x.area_m2 = g('ro_area'); X.suite = g('ro_suite'); X.extra = g('ro_ex'); X.child = g('ro_cn'); var oc = Array.prototype.filter.call(document.querySelectorAll('[data-occ]'), function(i){ return i.checked; }).map(function(i){ return parseInt(i.dataset.occ,10); }); if(oc.length) X.occ = oc; }
+    X.pref = { smoke:g('rp_sm'), beds:g('rp_bd'), view:g('rp_wv') }; X.prio = [1,2,3,4,5].map(function(n){ return g('rp_ic'+n)||'Auto'; });
+    if($('ro_off')) x.accommodation_type = g('ro_off'); if($('ro_ng')) x.max_guests = parseInt(g('ro_ng'),10); };
+  var save = async function(){
+    keep(); var er = $('ro_err');
+    if(!x.name || !x.name.trim() || !x.code || !x.code.trim()){ er.innerHTML = '<div class="err">Enter the room name and code.</div>'; return; }
+    var o = { code:x.code.trim(), name:x.name.trim(), accommodation_type:x.accommodation_type||'room', max_guests:x.max_guests||1, area_m2:x.area_m2===''||x.area_m2==null?null:parseFloat(x.area_m2)||null, description:(x.description||'').trim()||null };
+    var r = isNew ? await S.sb.from('room_types').insert(Object.assign({ property_id:S.prop.id }, o)).select('*').single() : await S.sb.from('room_types').update(o).eq('id', x.id).select('*').single();
+    if(r.error){ er.innerHTML = '<div class="err">'+esc(errText(r.error))+'</div>'; return; }
+    var all = Object.assign({}, (S.psettings||{}).rtx||{}); all[r.data.id] = { am:X.am, pref:X.pref, prio:X.prio, suite:X.suite, extra:X.extra, child:X.child, occ:X.occ };
+    var r2 = await savePS({ rtx:all }); if(r2.error){ er.innerHTML = '<div class="err">'+esc(errText(r2.error))+'</div>'; return; }
+    toast('Saved'); await reloadSetup(); if(isNew) openRoomType(r.data); else renderRoomTypes();
+  };
+  draw();
 }
 
 // ---------- housekeeping ----------
