@@ -452,7 +452,7 @@ async function refresh(){
   var p = curPlan(); if(!p) { return; }
   $('f_nightsbox').style.display = p.stay_type==='hourly' ? 'none' : 'block';
   if(p.stay_type!=='hourly'){ // nightly default check-in time from property
-    var t = $('f_time'); if(!t.dataset.touched && t.value && NB.nightlyTimeSet!==true){ t.value = (S.prop.default_check_in||'14:00').slice(0,5); NB.nightlyTimeSet = true; }
+    var tm = $('f_time'); if(!tm.dataset.touched && tm.value && NB.nightlyTimeSet!==true){ tm.value = (S.prop.default_check_in||'14:00').slice(0,5); NB.nightlyTimeSet = true; }
   }
   var st = stayTimes(); if(!st) return;
   $('f_out').textContent = 'Check-out: ' + fmtDT(st.co.toISOString());
