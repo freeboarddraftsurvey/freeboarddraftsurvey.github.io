@@ -175,6 +175,7 @@ var ICP = {
   coin:'<circle cx="12" cy="12" r="8.5"/><path d="M9.5 17V7.5h3.2a2.6 2.6 0 0 1 0 5.2H9.5M8 10.2h6.5"/>',
   mail:'<rect x="3.5" y="5.5" width="17" height="13" rx="2.5"/><path d="M4 7.5l8 6 8-6"/>',
   menu:'<path d="M4 7h16M4 12h16M4 17h16"/>',
+  edit:'<path d="M4 20l1-4L16.5 4.5a2 2 0 0 1 3 3L8 19z"/>', trash:'<path d="M4.5 7h15M9 7V4.5h6V7M6.5 7l1 13h9l1-13"/>',
   info:'<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 7.8h.01"/>', eye:'<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>', doc:'<path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4"/>',
   list:'<path d="M8 6.5h12M8 12h12M8 17.5h12M4 6.5h.01M4 12h.01M4 17.5h.01"/>',
   help:'<circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.6a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1.1.9-1.1 1.8M12 17h.01"/>',
@@ -531,7 +532,7 @@ async function loadStats(){
     if(st==='checked_in' && co>=sod.getTime() && co<eod.getTime()) dep++;
   });
   var us = {}; (q[1].data||[]).forEach(function(u){ us[u.status] = (us[u.status]||0)+1; });
-  var tk = { today:0, over:0, tom:0, none:0 }; (q[2].data||[]).forEach(function(x){ if(!x.due_at){ tk.none++; return; } var d = new Date(x.due_at).getTime(); if(d<sod.getTime()) tk.over++; else if(d<eod.getTime()) tk.today++; else if(d<eod2.getTime()) tk.tom++; });
+  var tk = { today:0, over:0, tom:0, none:0 }; (Array.isArray(q[2].data)?q[2].data:[]).forEach(function(x){ if(!x.due_at){ tk.none++; return; } var d = new Date(x.due_at).getTime(); if(d<sod.getTime()) tk.over++; else if(d<eod.getTime()) tk.today++; else if(d<eod2.getTime()) tk.tom++; });
   var line = function(c,l,v){ return '<div class="sl"><span><i style="background:'+c+'"></i>'+l+'</span><span>'+v+'</span></div>'; };
   var bar = function(l,v,c){ return '<div class="br"><span>'+l+'</span><div class="bt"><div style="width:'+(tot?v/tot*100:0)+'%;background:'+c+'"></div></div><span style="width:24px;text-align:right">'+v+'</span></div>'; };
   el.innerHTML = '<div class="stats"><div class="sc"><h4>Today\'s occupancy</h4><div class="occ"><div class="pc">'+(tot?Math.round(occ/tot*100):0)+'%</div><div><div style="font-size:26px">'+occ+' <small style="font-size:13px;color:var(--mute)">occupied</small></div><div style="font-size:26px">'+tot+' <small style="font-size:13px;color:var(--mute)">total rooms</small></div></div></div></div>'
@@ -1438,51 +1439,95 @@ function renderInventory(){
 }
 // ---------- tasks and notes page (like Exely) ----------
 var NST = [['not_scheduled','Not scheduled'],['scheduled','Scheduled'],['done','Done']];
-function nstName(v){ var o = NST.find(function(x){ return x[0]===(v||'not_scheduled'); }); return o ? o[1] : 'Not scheduled'; }
-S.tk = S.tk || { f:'' };
+var NSTF = [['','all']].concat(NST, [['overdue','Overdue']]);
+var NSCH = [['','all'],['today','For today'],['future','Upcoming'],['past','Overdue'],['none','Not scheduled']];
+function nstName(v){ var o = NSTF.find(function(x){ return x[0]===(v||'not_scheduled'); }); return o ? o[1] : 'Not scheduled'; }
+function noteState(x){ var st = x.status||'not_scheduled'; if(st==='scheduled' && x.scheduled_at && new Date(x.scheduled_at) < new Date()) return 'overdue'; return st; }
+function fmtFull(iso){ if(!iso) return '—'; var d = new Date(iso); return pad(d.getDate())+'/'+pad(d.getMonth()+1)+'/'+d.getFullYear()+', '+pad(d.getHours())+':'+pad(d.getMinutes()); }
+S.tk = S.tk || { f:'', s:'' };
 async function renderTasks(){
   var m = document.getElementById('main'); m.innerHTML = '<div class="dim" style="padding:20px">'+t('loading')+'</div>';
   var q = await Promise.all([
     S.sb.from('cleaning_tasks').select('id,unit_id,status,due_at,notes').neq('status','done').order('due_at',{nullsFirst:false}),
-    S.sb.from('notes').select('*').is('booking_id', null).is('guest_id', null).order('created_at',{ascending:false}).limit(200)]);
+    S.sb.from('notes').select('*,bookings(booking_no,guests(first_name,last_name))').order('created_at',{ascending:false}).limit(300),
+    S.sb.from('staff').select('id,full_name').limit(200)]);
   if(q[0].error || q[1].error){ m.innerHTML = '<div class="err" style="margin:16px">'+esc(errText(q[0].error||q[1].error))+'</div>'; return; }
-  var notes = q[1].data.filter(function(x){ return !S.tk.f || (x.status||'not_scheduled')===S.tk.f; });
-  m.innerHTML = '<div style="padding:16px 18px"><div class="row" style="align-items:center"><h2 class="grow" style="font-weight:400;font-size:30px;margin:0">Tasks and notes</h2><button class="btn" id="tk_new">'+ic('plus',15)+' Add a note</button></div>'
-    + '<div class="row" style="margin:14px 0">'+[['','All']].concat(NST).map(function(o){ return '<button class="pill'+(S.tk.f===o[0]?' on':'')+'" data-f="'+o[0]+'">'+o[1]+'</button>'; }).join('')+'</div>'
-    + '<h4 style="font-weight:500;margin:6px 0">Notes</h4>'
-    + (notes.map(function(x){ var st = x.status||'not_scheduled'; return '<div class="card" data-n="'+x.id+'" style="cursor:pointer"><div class="row" style="align-items:flex-start"><div class="grow" style="white-space:pre-wrap">'+esc(x.body)+'<br><span class="dim" style="font-size:12px">'+esc(fmtDT(x.created_at))+'</span></div><span class="chp" style="border-color:'+(st==='done'?'#16a34a':st==='scheduled'?'#2563eb':'#94a3b8')+';color:'+(st==='done'?'#16a34a':st==='scheduled'?'#2563eb':'#64748b')+'">'+nstName(st)+'</span></div></div>'; }).join('') || '<div class="dim">No notes.</div>')
-    + '<h4 style="font-weight:500;margin:18px 0 6px">Cleaning / maintenance tasks</h4>'
-    + (q[0].data.map(function(x){ var u = unitById(x.unit_id), over = x.due_at && new Date(x.due_at).getTime() < startOfDay(new Date()).getTime();
+  var staff = {}; (Array.isArray(q[2].data)?q[2].data:[]).forEach(function(x){ staff[x.id] = x.full_name; });
+  var t0 = startOfDay(new Date()), t1 = addDays(t0,1);
+  var notes = q[1].data.filter(function(x){
+    if(S.tk.f && noteState(x)!==S.tk.f) return false;
+    var sc = x.scheduled_at ? new Date(x.scheduled_at) : null;
+    if(S.tk.s==='today') return sc && sc>=t0 && sc<t1; if(S.tk.s==='future') return sc && sc>=t1; if(S.tk.s==='past') return sc && sc<t0; if(S.tk.s==='none') return !sc; return true; });
+  var chip = function(st){ var c = st==='done' ? '#16a34a' : st==='overdue' ? '#dc2626' : st==='scheduled' ? '#2563eb' : '#94a3b8'; return '<span class="chp" style="border-color:'+c+';color:'+c+'">'+nstName(st)+'</span>'; };
+  var lab = function(arr, v){ return arr.find(function(o){ return o[0]===v; })[1]; };
+  m.innerHTML = '<div style="padding:16px 18px"><h2 style="font-weight:400;font-size:30px;margin:0 0 16px">Tasks and notes</h2>'
+    + '<div class="row" style="align-items:center"><button class="btn sm" id="tk_new">'+ic('plus',14)+' Add a note</button><span class="grow"></span><button class="pill" id="tk_xl">Export to XLS</button></div>'
+    + '<div class="row" style="margin:12px 0"><button class="pill" id="tk_fs"><b>Status:</b> '+lab(NSTF,S.tk.f)+' ▾</button><button class="pill" id="tk_fd"><b>Scheduled:</b> '+lab(NSCH,S.tk.s)+' ▾</button></div>'
+    + '<div style="overflow-x:auto"><table class="rt"><thead><tr><th>Last update</th><th>Booking number</th><th>Full name</th><th>Room number</th><th>Text</th><th>Scheduled</th><th>Display in "Housekeeping"</th><th>User</th><th>Status</th><th style="text-align:right">Action</th></tr></thead><tbody>'
+    + (notes.map(function(x){ var b = x.bookings, u = x.unit_id ? unitById(x.unit_id) : null;
+        return '<tr><td>'+esc(fmtFull(x.updated_at||x.created_at))+'</td><td>'+(b?'<a class="lnk">#'+b.booking_no+'</a>':'—')+'</td><td>'+(b?esc(guestName(b)):'—')+'</td><td>'+(u?esc(u.name):'—')+'</td><td style="max-width:260px;white-space:pre-wrap">'+esc(x.body)+'</td><td>'+esc(fmtFull(x.scheduled_at))+'</td><td><span class="chp" style="border-color:#94a3b8;color:#64748b">'+(x.housekeeping?'Yes':'No')+'</span></td><td>'+esc(staff[x.created_by]||'—')+'</td><td>'+chip(noteState(x))+'</td><td style="text-align:right"><button class="ibtn ring" data-a="'+x.id+'">'+ic('list',16)+'</button></td></tr>'; }).join('')
+      || '<tr><td colspan="10" class="dim" style="text-align:center;padding:18px">No notes.</td></tr>')
+    + '</tbody></table></div>'
+    + '<h4 style="font-weight:500;margin:22px 0 6px">Cleaning / maintenance tasks</h4>'
+    + (q[0].data.map(function(x){ var u = unitById(x.unit_id), over = x.due_at && new Date(x.due_at).getTime() < t0.getTime();
         return '<div class="kv"><span><b>'+esc(u?u.name:'?')+'</b> <span class="dim">'+esc(x.notes||'')+'</span><br><span style="font-size:12px;color:'+(over?'var(--bad)':'var(--mute)')+'">'+(x.due_at?'Due '+esc(fmtDT(x.due_at))+(over?' · overdue':''):'Not scheduled')+'</span></span><button class="btn sm ok" data-done="'+x.id+'">Done</button></div>'; }).join('') || '<div class="dim">No open tasks.</div>')
     + '<div class="row" style="margin-top:10px"><select id="tk_u" class="grow">'+S.units.map(function(u){ return '<option value="'+u.id+'">'+esc(u.name)+'</option>'; }).join('')+'</select><input type="date" id="tk_d" style="width:auto"></div><input id="tk_n" placeholder="Task, e.g. Fix aircon" style="margin-top:6px"><button class="btn sm" id="tk_add" style="margin-top:6px">Add task</button><div id="tk_err"></div></div>';
   var fail = function(e){ document.getElementById('tk_err').innerHTML = '<div class="err">'+esc(errText(e))+'</div>'; };
   document.getElementById('tk_new').onclick = function(){ openNote(null); };
-  Array.prototype.forEach.call(m.querySelectorAll('[data-f]'), function(b){ b.onclick = function(){ S.tk.f = b.dataset.f; renderTasks(); }; });
-  Array.prototype.forEach.call(m.querySelectorAll('[data-n]'), function(c){ c.onclick = function(){ openNote(q[1].data.find(function(x){ return x.id===c.dataset.n; })); }; });
+  document.getElementById('tk_fs').onclick = function(){ var b = this; popMenu(b, NSTF, S.tk.f, false, function(v){ S.tk.f = v; renderTasks(); }); };
+  document.getElementById('tk_fd').onclick = function(){ var b = this; popMenu(b, NSCH, S.tk.s, false, function(v){ S.tk.s = v; renderTasks(); }); };
+  document.getElementById('tk_xl').onclick = function(){
+    var h = '<html><head><meta charset="utf-8"></head><body><table border="1"><tr><th>Last update</th><th>Booking</th><th>Full name</th><th>Room</th><th>Text</th><th>Scheduled</th><th>Housekeeping</th><th>User</th><th>Status</th></tr>'+notes.map(function(x){ var b = x.bookings, u = x.unit_id ? unitById(x.unit_id) : null; return '<tr>'+[fmtFull(x.updated_at||x.created_at), b?'#'+b.booking_no:'', b?guestName(b):'', u?u.name:'', x.body, fmtFull(x.scheduled_at), x.housekeeping?'Yes':'No', staff[x.created_by]||'', nstName(noteState(x))].map(function(c){ return '<td>'+esc(c)+'</td>'; }).join('')+'</tr>'; }).join('')+'</table></body></html>';
+    var l = document.createElement('a'); l.href = URL.createObjectURL(new Blob([h], {type:'application/vnd.ms-excel'})); l.download = 'tasks-and-notes.xls'; l.click(); };
+  Array.prototype.forEach.call(m.querySelectorAll('[data-a]'), function(b){ b.onclick = function(){
+    var n = q[1].data.find(function(x){ return x.id===b.dataset.a; }), bg = document.createElement('div'); bg.className = 'pop-bg'; var pop = document.createElement('div'); pop.className = 'pop';
+    var r = b.getBoundingClientRect(); pop.style.top = (r.bottom+4)+'px'; pop.style.left = Math.max(6, Math.min(r.right-150, window.innerWidth-160))+'px';
+    pop.innerHTML = '<label style="cursor:pointer" id="na_e">'+ic('edit',15)+' Edit</label><label style="cursor:pointer" id="na_s">'+ic('clock',15)+' Scheduled</label><label style="cursor:pointer" id="na_d">'+ic('trash',15)+' Delete</label>';
+    var close = function(){ bg.remove(); pop.remove(); }; bg.onclick = close; document.body.appendChild(bg); document.body.appendChild(pop);
+    document.getElementById('na_e').onclick = function(){ close(); openNote(n); };
+    document.getElementById('na_s').onclick = function(){ close(); openSchedule(n); };
+    document.getElementById('na_d').onclick = async function(){ close(); if(!confirm('Delete this note?')) return; var rr = await S.sb.from('notes').delete().eq('id', n.id); if(rr.error) return fail(rr.error); renderTasks(); };
+  }; });
   Array.prototype.forEach.call(m.querySelectorAll('[data-done]'), function(b){ b.onclick = async function(){ var r = await S.sb.from('cleaning_tasks').update({ status:'done', done_at:new Date().toISOString() }).eq('id', b.dataset.done); if(r.error) return fail(r.error); renderTasks(); }; });
   document.getElementById('tk_add').onclick = async function(){ var n = document.getElementById('tk_n').value.trim(), d = document.getElementById('tk_d').value; if(!n) return fail('Enter the task.');
     var r = await S.sb.from('cleaning_tasks').insert({ property_id:S.prop.id, unit_id:document.getElementById('tk_u').value, notes:n, due_at: d ? parseLocal(d,'09:00').toISOString() : null }); if(r.error) return fail(r.error); renderTasks(); };
+}
+async function saveNote(n, o){
+  var base = Object.assign({}, o, { updated_at: new Date().toISOString() }), mk = function(x){ return n ? S.sb.from('notes').update(x).eq('id', n.id) : S.sb.from('notes').insert(Object.assign({ property_id:S.prop.id, created_by:S.staff.id }, x)); };
+  var r = await mk(base);
+  if(r.error && /column|schema/i.test(String(r.error.message||''))){ r = await mk({ body:o.body }); if(!r.error) toast('Run the notes SQL to save status and schedule.'); }
+  return r;
 }
 function openNote(n){
   var st = (n && n.status) || 'not_scheduled';
   var sh = openSheet('<div class="dlg"><button class="dx" id="nt_xx" aria-label="Close">×</button><h3>'+(n?'Edit note':'Add a note')+'</h3>'
     + '<div class="frow"><label>Text</label><div><textarea id="nt_t" rows="3" maxlength="1000">'+esc(n?n.body:'')+'</textarea><div class="dim" style="font-size:11px" id="nt_c"></div></div></div>'
     + '<div class="frow"><label>Note status</label><div><button class="pill" id="nt_s"></button></div></div><div id="nt_e"></div>'
-    + '<div class="dfoot"><button class="btn sm" id="nt_ok">Done</button><button class="pill" id="nt_x">Cancel</button>'+(n?'<a class="lnk" id="nt_d" style="margin-left:auto;color:var(--bad)">Delete</a>':'')+'</div></div>');
+    + '<div class="dfoot"><button class="btn sm" id="nt_ok">Done</button><button class="pill" id="nt_x">Cancel</button></div></div>');
   document.getElementById('nt_xx').onclick = closeSheet;
   var tx = document.getElementById('nt_t'), cnt = function(){ document.getElementById('nt_c').textContent = (1000-tx.value.length)+' characters left'; };
   tx.oninput = cnt; cnt();
   var sb = document.getElementById('nt_s'), show = function(){ sb.textContent = nstName(st)+' ▾'; }; show();
   sb.onclick = function(){ popMenu(sb, NST, st, false, function(v){ st = v; show(); }); };
   document.getElementById('nt_x').onclick = closeSheet;
-  var err = function(e){ document.getElementById('nt_e').innerHTML = '<div class="err">'+esc(errText(e))+'</div>'; };
   document.getElementById('nt_ok').onclick = async function(){
-    var b = tx.value.trim(); if(!b) return err('Enter the text.');
-    var o = { body:b, status:st }, r = n ? await S.sb.from('notes').update(o).eq('id', n.id) : await S.sb.from('notes').insert(Object.assign({ property_id:S.prop.id, created_by:S.staff.id }, o));
-    if(r.error && /status/.test(String(r.error.message||''))){ delete o.status; r = n ? await S.sb.from('notes').update(o).eq('id', n.id) : await S.sb.from('notes').insert(Object.assign({ property_id:S.prop.id, created_by:S.staff.id }, o)); if(!r.error) toast('Run the notes SQL to save status.'); }
-    if(r.error) return err(r.error); closeSheet(); renderTasks();
+    var b = tx.value.trim(); if(!b){ document.getElementById('nt_e').innerHTML = '<div class="err">Enter the text.</div>'; return; }
+    var r = await saveNote(n, { body:b, status:st });
+    if(r.error){ document.getElementById('nt_e').innerHTML = '<div class="err">'+esc(errText(r.error))+'</div>'; return; } closeSheet(); renderTasks();
   };
-  if(n) document.getElementById('nt_d').onclick = async function(){ var r = await S.sb.from('notes').delete().eq('id', n.id); if(r.error) return err(r.error); closeSheet(); renderTasks(); };
+}
+function openSchedule(n){
+  var cur = n.scheduled_at ? new Date(n.scheduled_at) : new Date(), v = cur.getFullYear()+'-'+pad(cur.getMonth()+1)+'-'+pad(cur.getDate())+'T'+pad(cur.getHours())+':'+pad(cur.getMinutes());
+  openSheet('<div class="dlg"><button class="dx" id="sc_xx">×</button><h3>Schedule note</h3>'
+    + '<div class="frow"><label>Date and time</label><div><input type="datetime-local" id="sc_d" value="'+v+'"></div></div>'
+    + '<div class="frow"><label>Display in "Housekeeping"</label><div><label style="display:flex;gap:8px;align-items:center;margin:8px 0 0"><input type="checkbox" id="sc_h" style="width:auto"'+(n.housekeeping?' checked':'')+'> Yes</label></div></div><div id="sc_e"></div>'
+    + '<div class="dfoot"><button class="btn sm" id="sc_ok">Done</button><button class="pill" id="sc_x">Cancel</button></div></div>');
+  document.getElementById('sc_xx').onclick = closeSheet; document.getElementById('sc_x').onclick = closeSheet;
+  document.getElementById('sc_ok').onclick = async function(){
+    var d = document.getElementById('sc_d').value; if(!d){ document.getElementById('sc_e').innerHTML = '<div class="err">Choose the date and time.</div>'; return; }
+    var r = await saveNote(n, { body:n.body, status:'scheduled', scheduled_at:new Date(d).toISOString(), housekeeping:document.getElementById('sc_h').checked });
+    if(r.error){ document.getElementById('sc_e').innerHTML = '<div class="err">'+esc(errText(r.error))+'</div>'; return; } closeSheet(); renderTasks();
+  };
 }
 
 async function openTasks(){
