@@ -1247,7 +1247,7 @@ async function renderCompanies(){
     var byId = function(id){ return rows.find(function(x){ return x.id===id; }); };
     Array.prototype.forEach.call(document.querySelectorAll('#cp_tbl [data-e]'), function(e){ e.onclick = function(){ openCompany(byId(e.dataset.e)); }; });
     Array.prototype.forEach.call(document.querySelectorAll('#cp_tbl [data-a]'), function(b){ b.onclick = function(){ var c = byId(b.dataset.a);
-      var bg = document.createElement('div'); bg.className = 'pop-bg'; var pop = document.createElement('div'); pop.className = 'pop'; var rc = b.getBoundingClientRect(); pop.style.top = (rc.bottom+4)+'px'; pop.style.left = Math.max(6, Math.min(rc.right-150, window.innerWidth-160))+'px';
+      var bg = document.createElement('div'); bg.className = 'pop-bg'; var pop = document.createElement('div'); pop.className = 'pop'; var rc = b.getBoundingClientRect(); pop.style.top = (rc.bottom+4)+'px'; pop.style.left = 'auto'; pop.style.right = '8px';
       pop.innerHTML = '<label style="cursor:pointer" id="ca_e">'+ic('edit',15)+' Edit</label><label style="cursor:pointer" id="ca_d">'+ic('trash',15)+' Delete</label>';
       var close = function(){ bg.remove(); pop.remove(); }; bg.onclick = close; document.body.appendChild(bg); document.body.appendChild(pop);
       document.getElementById('ca_e').onclick = function(){ close(); openCompany(c); };
@@ -1416,7 +1416,7 @@ async function renderSettings(){
         $('dg_s').onclick = async function(){ var n = $('dg_n').value.trim(); if(!n) return; if(d) d.name = n; else devs.push({ name:n, key:(self.crypto&&crypto.randomUUID?crypto.randomUUID():String(Date.now())+Math.random().toString(16).slice(2)) }); var r = await savePS({ devices:devs }); if(r.error) return fail(r.error); closeSheet(); drawD(); }; };
       $('dv_add').onclick = function(){ dlg(null); };
       Array.prototype.forEach.call(body.querySelectorAll('[data-d]'), function(b){ b.onclick = function(){ var d = devs.find(function(x){ return x.key===b.dataset.d; });
-        var bg = document.createElement('div'); bg.className = 'pop-bg'; var pop = document.createElement('div'); pop.className = 'pop'; var rc = b.getBoundingClientRect(); pop.style.top = (rc.bottom+4)+'px'; pop.style.left = Math.max(6, Math.min(rc.right-150, window.innerWidth-160))+'px';
+        var bg = document.createElement('div'); bg.className = 'pop-bg'; var pop = document.createElement('div'); pop.className = 'pop'; var rc = b.getBoundingClientRect(); pop.style.top = (rc.bottom+4)+'px'; pop.style.left = 'auto'; pop.style.right = '8px';
         pop.innerHTML = '<label style="cursor:pointer" id="dm_e">'+ic('edit',15)+' Edit</label><label style="cursor:pointer" id="dm_d">'+ic('trash',15)+' Delete</label>'; var close = function(){ bg.remove(); pop.remove(); }; bg.onclick = close; document.body.appendChild(bg); document.body.appendChild(pop);
         $('dm_e').onclick = function(){ close(); dlg(d); };
         $('dm_d').onclick = async function(){ close(); if(!confirm('Delete this device?')) return; devs = devs.filter(function(x){ return x!==d; }); var r = await savePS({ devices:devs }); if(r.error) return fail(r.error); drawD(); }; }; }); };
@@ -1506,10 +1506,10 @@ async function renderAvail(){
       Array.prototype.forEach.call(body.querySelectorAll('[data-more]'), function(a){ a.onclick = function(){ $('mo_'+a.dataset.more).style.display = ''; a.style.display = 'none'; }; });
       Array.prototype.forEach.call(body.querySelectorAll('[data-e]'), function(a){ a.onclick = function(){ P.edit = rules.find(function(r){ return r.id===a.dataset.e; }); renderAvail(); }; });
       Array.prototype.forEach.call(body.querySelectorAll('[data-a]'), function(b){ b.onclick = function(){ var r = rules.find(function(y){ return y.id===b.dataset.a; });
-        var bg = document.createElement('div'); bg.className = 'pop-bg'; var pop = document.createElement('div'); pop.className = 'pop'; var rc = b.getBoundingClientRect(); pop.style.top = (rc.bottom+4)+'px'; pop.style.left = Math.max(6, Math.min(rc.right-150, window.innerWidth-160))+'px';
-        pop.innerHTML = '<label style="cursor:pointer" id="am_e">'+ic('edit',15)+' Edit</label>'+(r.id!=='main'?'<label style="cursor:pointer" id="am_d">'+ic('trash',15)+' Delete</label>':''); var close = function(){ bg.remove(); pop.remove(); }; bg.onclick = close; document.body.appendChild(bg); document.body.appendChild(pop);
+        var bg = document.createElement('div'); bg.className = 'pop-bg'; var pop = document.createElement('div'); pop.className = 'pop'; var rc = b.getBoundingClientRect(); pop.style.top = (rc.bottom+4)+'px'; pop.style.left = 'auto'; pop.style.right = '8px';
+        pop.innerHTML = '<label style="cursor:pointer" id="am_e">'+ic('edit',15)+' Edit</label>'+'<label style="cursor:pointer" id="am_d">'+ic('trash',15)+' Delete</label>'; var close = function(){ bg.remove(); pop.remove(); }; bg.onclick = close; document.body.appendChild(bg); document.body.appendChild(pop);
         $('am_e').onclick = function(){ close(); P.edit = r; renderAvail(); };
-        if($('am_d')) $('am_d').onclick = async function(){ close(); if(!confirm('Delete this rule?')) return; if(await save({ avail_rules:rules.filter(function(y){ return y!==r; }) })) renderAvail(); }; }; }); };
+        if($('am_d')) $('am_d').onclick = async function(){ close(); if(!confirm('Delete this rule?')) return; var Lr = rules.filter(function(y){ return y!==r; }); if(await save({ avail_rules:Lr.length?Lr:null })) renderAvail(); }; }; }); };
     draw(); $('av_s').onclick = function(){ P.q = $('av_q').value; draw(); }; $('av_q').onkeydown = function(e){ if(e.key==='Enter'){ P.q = this.value; draw(); } };
   } else {
     var MN = ['January','February','March','April','May','June','July','August','September','October','November','December'], MS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sept','Oct','Nov','Dec'], DN = ['Mo','Tu','We','Th','Fr','Sa','Su'];
