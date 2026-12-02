@@ -338,7 +338,7 @@ function buildMenu(){
   var tab = function(k){ return function(){ S.tab = k; renderTab(); }; };
   MENU = [
     { id:'pm', ic:'hotel', l:'Property management', items:[['Front desk',tab('cal'),'cal'],['Reception',tab('recep'),'recep'],['Bookings',tab('list'),'list'],['Reports',tab('rep'),'rep'],['Tasks and notes',tab('tasks'),'tasks'],['Room inventory',tab('inv'),'inv'],['Housekeeping',tab('hk'),'hk'],['Guest profiles',function(){ S.gp.view='home'; S.tab='guests'; renderTab(); },'guests'],['Companies',function(){ S.tab='companies'; renderTab(); },'companies'],['Settings',function(){ S.stt.tab='main'; S.stt.ref=null; S.tab='settings'; renderTab(); },'settings']] },
-    { id:'rm', ic:'bed', l:'Room management', items:[['Room types',tab('rtypes'),'rtypes'],['Availability',tab('availab'),'availab'],['Advanced availability settings',tab('avail'),'avail',1],['Rates',tab('rates'),'rates'],['Rate plans',tab('rplans'),'rplans'],['Promotions',tab('promos'),'promos'],['Seasons',function(){ toast('Seasons: waiting for the Exely layout.'); }]] },
+    { id:'rm', ic:'bed', l:'Room management', items:[['Room types',tab('rtypes'),'rtypes'],['Availability',tab('availab'),'availab'],['Advanced availability settings',tab('avail'),'avail',1],['Rates',tab('rates'),'rates'],['Rate plans',tab('rplans'),'rplans'],['Promotions',tab('promos'),'promos'],['Seasons',tab('seasons'),'seasons']] },
     { id:'ps', ic:'gear', l:'Property settings', items:[['Cancellation policies',function(){ openCrud(CRUD.cancel); }],['Early check-in / late check-out',function(){ openCrud(CRUD.ci); }],['Promo codes',function(){ openCrud(CRUD.promo); }],['Extra services',function(){ openCrud(CRUD.svc); }],['Account & language',tab('more'),'more']] }
   ];
 }
@@ -369,11 +369,11 @@ function renderShell(){
   document.getElementById('tb_set').onclick = function(){ S.tab='more'; renderTab(); }; document.getElementById('tb_usr').onclick = function(){ S.tab='more'; renderTab(); };
   renderTab();
 }
-var TITLES = { cal:'Front desk', recep:'Reception', inv:'Room inventory', rep:'Reports', tasks:'Tasks and notes', hk:'Housekeeping', guests:'Guest profiles', companies:'Companies', settings:'Settings', avail:'Advanced availability settings', rtypes:'Room types', availab:'Availability', rplans:'Rate plans', promos:'Promotions', list:'Bookings', rates:'Rates', more:'Account' };
+var TITLES = { cal:'Front desk', recep:'Reception', inv:'Room inventory', rep:'Reports', tasks:'Tasks and notes', hk:'Housekeeping', guests:'Guest profiles', companies:'Companies', settings:'Settings', avail:'Advanced availability settings', rtypes:'Room types', availab:'Availability', rplans:'Rate plans', promos:'Promotions', seasons:'Seasons', list:'Bookings', rates:'Rates', more:'Account' };
 function renderTab(){
   var side = document.getElementById('side'); if(side){ side.innerHTML = sideHTML(); wireSide(side, null); }
   var tt = document.getElementById('ttl'); if(tt) tt.textContent = TITLES[S.tab] || '';
-  if(S.tab==='cal') renderCalendar(); else if(S.tab==='list') renderList(); else if(S.tab==='rates') renderRates(); else if(S.tab==='recep') renderReception(); else if(S.tab==='inv') renderInventory(); else if(S.tab==='rep') renderReports(); else if(S.tab==='tasks') renderTasks(); else if(S.tab==='hk') renderHousekeeping(); else if(S.tab==='guests') renderGuests(); else if(S.tab==='companies') renderCompanies(); else if(S.tab==='settings') renderSettings(); else if(S.tab==='avail') renderAvail(); else if(S.tab==='rtypes') renderRoomTypes(); else if(S.tab==='availab') renderAvailBlock(); else if(S.tab==='rplans') renderRatePlans(); else if(S.tab==='promos') renderPromotions(); else renderMore();
+  if(S.tab==='cal') renderCalendar(); else if(S.tab==='list') renderList(); else if(S.tab==='rates') renderRates(); else if(S.tab==='recep') renderReception(); else if(S.tab==='inv') renderInventory(); else if(S.tab==='rep') renderReports(); else if(S.tab==='tasks') renderTasks(); else if(S.tab==='hk') renderHousekeeping(); else if(S.tab==='guests') renderGuests(); else if(S.tab==='companies') renderCompanies(); else if(S.tab==='settings') renderSettings(); else if(S.tab==='avail') renderAvail(); else if(S.tab==='rtypes') renderRoomTypes(); else if(S.tab==='availab') renderAvailBlock(); else if(S.tab==='rplans') renderRatePlans(); else if(S.tab==='promos') renderPromotions(); else if(S.tab==='seasons') renderSeasons(); else renderMore();
 }
 function closeDrawer(){ var a = document.getElementById('drw-bg'), b = document.getElementById('drw'); if(a) a.remove(); if(b) b.remove(); }
 function openDrawer(){
@@ -1699,6 +1699,53 @@ async function renderPromotions(){
     $('pa_o').onclick = async function(){ close(); if(await save(list.map(function(y){ return y===p ? Object.assign({}, p, { active:p.active===false }) : y; }))) again(); };
     $('pa_c').onclick = async function(){ close(); if(await save(list.concat([Object.assign({}, p, { id:'pm'+Date.now(), name:p.name+' (copy)' })]))) again(); };
     $('pa_d').onclick = async function(){ close(); if(!confirm('Delete "'+p.name+'"?')) return; if(await save(list.filter(function(y){ return y!==p; }))) again(); }; }; });
+}
+
+// ---------- seasons (like Exely) ----------
+S.ss = { tab:'set', years:[new Date().getFullYear()], draft:null };
+async function renderSeasons(){
+  var m = document.getElementById('main'), P = S.ss, $ = function(id){ return document.getElementById(id); }; await loadTagList();
+  var seasons = (S.psettings||{}).seasons || [], cal = (S.psettings||{}).season_cal || {};
+  var card = function(h, inner, right){ return '<div style="background:#fff;border:1px solid #e2e8f0;padding:6px 22px 18px;margin-bottom:18px"><div style="display:flex;align-items:center;justify-content:space-between;margin:14px 0;padding-bottom:12px;border-bottom:1px solid #e2e8f0"><h3 style="font-weight:400;font-size:20px;margin:0">'+h+'</h3>'+(right||'')+'</div>'+inner+'</div>'; };
+  var info = function(h){ return '<div class="infobox">'+ic('info',15)+' '+h+'</div>'; };
+  m.innerHTML = '<div style="padding:16px 18px"><h2 style="font-weight:400;font-size:30px;margin:0 0 16px">Seasons</h2><div class="rtabs"><button data-t="set"'+(P.tab==='set'?' class="on"':'')+'>Season settings</button><button data-t="cal"'+(P.tab==='cal'?' class="on"':'')+'>Season calendar</button></div><div id="ss_body" style="margin-top:14px"></div></div>';
+  Array.prototype.forEach.call(m.querySelectorAll('.rtabs [data-t]'), function(b){ b.onclick = function(){ P.tab = b.dataset.t; P.draft = null; renderSeasons(); }; });
+  var body = $('ss_body');
+  if(P.tab==='set'){
+    var D = P.draft || seasons.map(function(x){ return Object.assign({}, x); });
+    var draw = function(){ body.innerHTML = card('Season settings', info('If prices change during the year, create seasons and set different prices for them in the Default rate plan settings. If no seasons are specified, the default season will be valid for the whole year. This ensures you don\'t miss bookings, even when base rate plans are not available.')
+      + '<div class="frow"><label>Season 0</label><div><input value="Default season" disabled style="max-width:260px"></div></div>'
+      + D.map(function(x,i){ return '<div class="frow"><label>Season '+(i+1)+'</label><div class="row" style="align-items:center"><input data-n="'+i+'" value="'+esc(x.name)+'" style="max-width:260px"><button class="ibtn ring" data-x="'+i+'">'+ic('trash',15)+'</button></div></div>'; }).join('')
+      + '<a class="lnk" id="ss_add" style="border-bottom:1px dotted;display:inline-block;margin-top:6px">'+ic('plus',13)+' Add a season</a>') + '<div id="ss_err"></div><button class="btn sm" id="ss_save">Save</button>';
+      Array.prototype.forEach.call(body.querySelectorAll('[data-n]'), function(i){ i.oninput = function(){ D[+i.dataset.n].name = i.value; }; });
+      Array.prototype.forEach.call(body.querySelectorAll('[data-x]'), function(b){ b.onclick = function(){ D.splice(+b.dataset.x,1); P.draft = D; draw(); }; });
+      $('ss_add').onclick = function(){ D.push({ id:'s'+Date.now()+D.length, name:'' }); P.draft = D; draw(); };
+      $('ss_save').onclick = async function(){ var L = D.filter(function(x){ return x.name.trim(); }).map(function(x){ return { id:x.id, name:x.name.trim() }; });
+        var keep = {}; L.forEach(function(x){ keep[x.id] = 1; }); var c2 = {}; Object.keys(cal).forEach(function(k){ if(keep[cal[k]]) c2[k] = cal[k]; });
+        var r = await savePS({ seasons:L, season_cal:c2 }); if(r.error){ toast(errText(r.error)); return; } P.draft = null; toast('Saved'); renderSeasons(); }; };
+    draw(); return;
+  }
+  var cnt = {}; Object.keys(cal).forEach(function(k){ cnt[cal[k]] = (cnt[cal[k]]||0)+1; });
+  var chk = '<button class="pill" id="sc_chk">Check</button>';
+  if(!seasons.length){ body.innerHTML = card('Season calendar', '<div class="infobox" style="background:#fff8e1;border-color:#fde68a">⚠ First, <a class="lnk" id="sc_go">create seasons</a>. After that, you will be able to specify their active periods.</div>', chk); $('sc_go').onclick = function(){ P.tab = 'set'; renderSeasons(); }; }
+  else {
+    var MN = ['January','February','March','April','May','June','July','August','September','October','November','December'], DN = ['Mo','Tu','We','Th','Fr','Sa','Su'], cur = new Date().getFullYear(), ys = [cur,cur+1,cur+2,cur+3];
+    var col = ['#e0e7ff','#fce7f3','#dcfce7','#fef3c7','#cffafe','#fee2e2','#ede9fe'], cOf = function(id){ var i = seasons.findIndex(function(x){ return x.id===id; }); return i<0 ? '#fff' : col[i%col.length]; };
+    var yr = function(y){ var out = '<div style="display:flex"><div style="position:sticky;left:0;background:#e8ecf3;width:110px;min-width:110px;padding:6px 8px;font-weight:600">'+y+'</div>'+Array.apply(null,Array(42)).map(function(_,i){ return '<div style="width:34px;min-width:34px;text-align:center;font-size:12px;padding:6px 0;background:#e8ecf3">'+DN[i%7]+'</div>'; }).join('')+'</div>';
+      for(var mo=0; mo<12; mo++){ var lead = (new Date(y,mo,1).getDay()+6)%7, dim = new Date(y,mo+1,0).getDate(), row = '<div style="position:sticky;left:0;background:#e8ecf3;width:110px;min-width:110px;padding:6px 8px;font-size:13px">'+MN[mo]+'</div>';
+        for(var i=0;i<42;i++){ var d = i-lead+1; if(d<1||d>dim){ row += '<div style="width:34px;min-width:34px;background:#eef1f6"></div>'; continue; } var k = y+'-'+pad(mo+1)+'-'+pad(d); row += '<div data-d="'+k+'" style="width:34px;min-width:34px;text-align:center;font-size:12px;padding:6px 0;border:1px solid #e6e9ef;cursor:pointer;background:'+cOf(cal[k])+'">'+d+'</div>'; }
+        out += '<div style="display:flex">'+row+'</div>'; } return out; };
+    body.innerHTML = card('Season calendar', info('Assign a season to dates. Dates without a season use the default season (Season 0). Tap a date to choose, or apply a season to a period.')
+      + '<div class="row" style="margin:6px 0 10px;flex-wrap:wrap">'+seasons.map(function(x,i){ return '<span class="chp" style="background:'+col[i%col.length]+'">'+esc(x.name)+'</span>'; }).join('')+'</div>'
+      + '<div class="row" style="margin:6px 0 14px">'+ys.map(function(y){ return '<button class="pill" data-y="'+y+'" style="'+(P.years.indexOf(y)>=0?'background:#e6defa':'')+'">'+y+'</button>'; }).join('')+'</div><div style="overflow-x:auto;border:1px solid #e2e8f0">'+P.years.slice().sort().map(yr).join('')+'</div>'
+      + '<div class="row" style="align-items:center;flex-wrap:wrap;margin-top:16px"><span>Apply</span><select id="sc_s" style="width:auto"><option value="">Default season</option>'+seasons.map(function(x){ return '<option value="'+x.id+'">'+esc(x.name)+'</option>'; }).join('')+'</select><span>from</span><input type="date" id="sc_f" style="width:auto"><span>to</span><input type="date" id="sc_t" style="width:auto"><button class="btn sm" id="sc_a">Apply</button></div>', chk);
+    var put = async function(c2){ var r = await savePS({ season_cal:c2 }); if(r.error){ toast(errText(r.error)); return; } renderSeasons(); };
+    Array.prototype.forEach.call(body.querySelectorAll('[data-y]'), function(b){ b.onclick = function(){ var y = +b.dataset.y, i = P.years.indexOf(y); if(i>=0){ if(P.years.length>1) P.years.splice(i,1); } else P.years.push(y); renderSeasons(); }; });
+    Array.prototype.forEach.call(body.querySelectorAll('[data-d]'), function(c){ c.onclick = function(){ popMenu(c, [['','Default season']].concat(seasons.map(function(x){ return [x.id,x.name]; })), cal[c.dataset.d]||'', false, function(v){ var c2 = Object.assign({}, cal); if(v) c2[c.dataset.d] = v; else delete c2[c.dataset.d]; put(c2); }); }; });
+    $('sc_a').onclick = function(){ var f = $('sc_f').value, t2 = $('sc_t').value || f; if(!f){ toast('Choose the dates.'); return; } var c2 = Object.assign({}, cal), x2 = parseLocal(f,'00:00'), e = parseLocal(t2,'00:00'), v = $('sc_s').value;
+      for(var k=0; x2<=e && k<1500; k++){ if(v) c2[ymd(x2)] = v; else delete c2[ymd(x2)]; x2 = addDays(x2,1); } put(c2); };
+  }
+  $('sc_chk').onclick = function(){ var tot = Object.keys(cal).length; toast(seasons.length ? seasons.map(function(x){ return x.name+': '+(cnt[x.id]||0)+' days'; }).join(' · ')+(tot?'':' — no dates assigned yet') : 'No seasons created yet'); };
 }
 
 // ---------- room types (like Exely) ----------
