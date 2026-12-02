@@ -129,6 +129,12 @@ svg.ic{vertical-align:middle;flex-shrink:0}
 .lgd{display:flex;gap:12px;align-items:center;padding:8px 0}.lgd i{width:46px;height:30px;flex-shrink:0;border:1px solid #0001}.lgd b{display:block}.lgd small{color:var(--mute)}
 .vs h4{font-size:18px;font-weight:400;margin:18px 0 6px;padding-bottom:8px;border-bottom:1px solid var(--line)}.vs label.r{display:flex;gap:10px;align-items:center;margin:0;padding:7px 0;color:var(--text);font-size:15px}.vs label.r input{width:auto}
 .ord{display:flex;gap:8px;align-items:center;border:1px solid var(--line);border-radius:6px;padding:6px 10px;margin:4px 0;background:#f7f7fb}.ord span{flex:1}.ord button{border:0;background:none;color:var(--brand);padding:2px 6px;cursor:pointer}
+
+@media(min-width:900px){#menubtn{display:none}}
+.tabs2{display:flex;gap:2px;background:#eceef3;margin:0 14px;border-bottom:2px solid #c9c2ee;overflow-x:auto}.tabs2 button{border:0;background:none;padding:12px 16px;font-size:15px;cursor:pointer;white-space:nowrap;color:var(--text)}.tabs2 button.on{background:#fff;border:1px solid var(--line);border-bottom:0}
+.cnt{background:#cfd6e0;border-radius:6px;padding:1px 7px;font-size:12px}
+table.rt{width:100%;border-collapse:collapse;font-size:14px;min-width:900px}table.rt th{background:#d9dde6;text-align:left;font-weight:400;padding:10px;color:#475569}table.rt td{padding:10px;border-bottom:1px solid var(--line);vertical-align:middle}
+.lnk{color:var(--brand);border-bottom:1px dotted var(--brand);cursor:pointer}.gb{background:#2f80ed;color:#fff;border-radius:6px;padding:2px 8px;font-size:12px}.chp{border:1px solid;border-radius:6px;padding:2px 8px;font-size:12px}
 </style>
 </head>
 <body>
@@ -1217,21 +1223,77 @@ function openGroup(){
 
 
 // ---------- reception, tasks & notes, room inventory, property settings ----------
+S.rc = { tab:'arr', from:null, to:null, q:'', st:'', tags:null, stats:true };
 async function renderReception(){
-  var main = document.getElementById('main');
-  main.innerHTML = '<div class="pad dim">'+t('loading')+'</div>';
-  var sod = startOfDay(new Date()), eod = addDays(sod,1), sel = 'id,unit_id,room_type_id,check_in,check_out,bookings!inner(id,booking_no,status,paid,total,source,guests(first_name,last_name,phone))';
+  var main = document.getElementById('main'), R0 = S.rc;
+  if(!R0.from){ R0.from = ymd(new Date()); R0.to = ymd(new Date()); }
+  main.innerHTML = '<div style="padding:12px 14px 6px;font-size:28px;font-weight:300">Reception</div><div id="rc_stats"></div><div class="fdctl"><button class="btn" id="rc_new">'+ic('plus',16)+' Create a new booking</button><button class="btn o" id="rc_grp">'+ic('plus',16)+' Create a group booking</button></div><div id="rc_body"><div class="pad dim">'+t('loading')+'</div></div>';
+  document.getElementById('rc_new').onclick = function(){ openNewBooking({}); }; document.getElementById('rc_grp').onclick = openGroup;
+  await loadTagList();
+  var sod = parseLocal(R0.from), eod = addDays(parseLocal(R0.to), 1), sel = 'id,unit_id,room_type_id,adults,check_in,check_out,booking_id,bookings!inner(id,booking_no,status,paid,total,source,notes,tags,guests(first_name,last_name,phone))';
+  var selNo = sel.replace(',tags','');
+  var qf = function(f){ return f(S.sb.from('booking_rooms').select(sel).eq('active', true)); };
   var q = await Promise.all([
-    S.sb.from('booking_rooms').select(sel).eq('active', true).gte('check_in', sod.toISOString()).lt('check_in', eod.toISOString()).in('bookings.status', ['new','confirmed']).order('check_in'),
-    S.sb.from('booking_rooms').select(sel).eq('active', true).eq('bookings.status', 'checked_in').order('check_out')]);
-  if(q[0].error || q[1].error){ main.innerHTML = '<div class="pad"><div class="err">'+esc(errText(q[0].error||q[1].error))+'</div></div>'; return; }
-  var arr = q[0].data, inh = q[1].data;
-  var dep = inh.filter(function(x){ return new Date(x.check_out) < eod; });
-  var row = function(x){ var bk = x.bookings, u = unitById(x.unit_id), rt = rtById(x.room_type_id), bal = Number(bk.total||0)-Number(bk.paid||0);
-    return '<div class="card" data-br="'+x.id+'" style="cursor:pointer;margin:0 0 8px"><div class="kv" style="border:0;padding:0"><b>'+esc(guestName(bk))+'</b><span class="dim">#'+bk.booking_no+'</span></div><div class="dim">'+esc(u?u.name:'?')+' · '+esc(rt?rt.code:'')+' · '+esc(hm(new Date(x.check_in)))+' → '+esc(fmtDT(x.check_out))+'</div>'+(bal>0?'<div style="color:var(--bad);font-size:13px">Balance due '+peso(bal)+'</div>':'')+'</div>'; };
-  var sec = function(title, list, color){ return '<div class="sc" style="margin:12px 14px"><h4><span style="display:inline-block;width:10px;height:10px;background:'+color+';margin-right:8px"></span>'+title+' <span class="dim">('+list.length+')</span></h4>'+(list.map(row).join('') || '<div class="dim">Nothing.</div>')+'</div>'; };
-  main.innerHTML = '<div style="padding:12px 14px 0;font-size:22px">Reception</div>' + sec('Arrivals today', arr, '#16a34a') + sec('Departures (due today or overdue)', dep, '#f59e0b') + sec('In-house', inh, '#7c3aed');
-  Array.prototype.forEach.call(main.querySelectorAll('[data-br]'), function(c){ c.onclick = function(){ openBooking(c.dataset.br); }; });
+    qf(function(x){ return x.gte('check_in', sod.toISOString()).lt('check_in', eod.toISOString()).in('bookings.status', ['new','confirmed']).order('check_in'); }),
+    qf(function(x){ return x.eq('bookings.status','checked_in').lt('check_out', eod.toISOString()).order('check_out'); }),
+    qf(function(x){ return x.eq('bookings.status','checked_in').order('check_out'); }),
+    S.sb.from('units').select('id,status').eq('property_id', S.prop.id).eq('active', true)]);
+  if(q.slice(0,3).some(function(x){ return x.error && /tags/i.test(x.error.message||''); })){
+    sel = selNo; q = await Promise.all([
+      qf(function(x){ return x.gte('check_in', sod.toISOString()).lt('check_in', eod.toISOString()).in('bookings.status', ['new','confirmed']).order('check_in'); }),
+      qf(function(x){ return x.eq('bookings.status','checked_in').lt('check_out', eod.toISOString()).order('check_out'); }),
+      qf(function(x){ return x.eq('bookings.status','checked_in').order('check_out'); }), q[3]]);
+  }
+  var er = q.slice(0,3).find(function(x){ return x.error; });
+  if(er){ document.getElementById('rc_body').innerHTML = '<div class="pad"><div class="err">'+esc(errText(er.error))+'</div></div>'; return; }
+  var sets = { arr:q[0].data, dep:q[1].data, occ:q[2].data };
+  // groups: bookings with 2+ rooms among everything loaded
+  var all = {}; [].concat(sets.arr, sets.occ).forEach(function(x){ (all[x.booking_id] = all[x.booking_id] || []).push(x); });
+  sets.grp = []; Object.keys(all).forEach(function(k){ if(all[k].length>1) all[k].forEach(function(x){ sets.grp.push(x); }); });
+  var tot = (q[3].data||[]).length || S.units.length, occN = sets.occ.length, us = {}; (q[3].data||[]).forEach(function(u){ us[u.status] = (us[u.status]||0)+1; });
+  var pct = tot ? Math.round(occN/tot*100) : 0, C = 2*Math.PI*52;
+  var sod0 = startOfDay(new Date()), eod0 = addDays(sod0,1), arrToday = sets.arr.filter(function(x){ return new Date(x.check_in)>=sod0 && new Date(x.check_in)<eod0; }).length;
+  var line = function(ico,l,v,c){ return '<div class="sl"><span style="color:'+c+'">'+ic(ico,16)+' <span style="color:var(--text)">'+l+'</span></span><b>'+v+'</b></div>'; };
+  var stat = '<div class="sc" style="margin:0 14px 12px"><div class="row" style="align-items:center"><h4 class="grow" style="margin:0;font-weight:400;font-size:19px">Statistics</h4><button class="ibtn" id="rc_tg">'+ic(R0.stats?'up':'down',16)+'</button></div>'
+    + (R0.stats ? '<div class="stats" style="margin:12px 0 0;background:none;padding:0"><div class="sc" style="border:1px solid var(--line)"><h4 style="color:var(--brand)">Today\'s occupancy</h4><div class="occ"><svg width="120" height="120" viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" fill="none" stroke="#f59e0b" stroke-width="10"/><circle cx="60" cy="60" r="52" fill="none" stroke="#16a34a" stroke-width="10" stroke-dasharray="'+(C*pct/100)+' '+C+'" transform="rotate(-90 60 60)"/><text x="60" y="68" text-anchor="middle" font-size="26" fill="#f59e0b">'+pct+'%</text></svg><div style="flex:1">'+line('bed','Occupied',occN,'#16a34a')+line('bed','Vacant',Math.max(0,tot-occN),'#f59e0b')+line('hotel','Total rooms',tot,'#64748b')+'</div></div></div>'
+      + '<div class="sc" style="border:1px solid var(--line)"><h4 style="color:var(--brand)">Today\'s guests</h4>'+line('right','Arrivals',arrToday,'#16a34a')+line('door','Departures',sets.dep.filter(function(x){ return new Date(x.check_out)<eod0; }).length,'#f59e0b')+line('bed','Occupied rooms',occN,'#7c3aed')+'</div>'
+      + '<div class="sc" style="border:1px solid var(--line)"><h4 style="color:var(--brand)">Room status</h4>'+line('broom','Dirty',us.dirty||0,'#dc2626')+line('clean','Clean',us.clean||0,'#7c3aed')+line('check','Inspected',us.inspected||0,'#16a34a')+line('ban','Out of order',us.out_of_order||0,'#64748b')+'</div></div>' : '')+'</div>';
+  document.getElementById('rc_stats').innerHTML = stat;
+  document.getElementById('rc_tg').onclick = function(){ R0.stats = !R0.stats; renderReception(); };
+  var TABS = [['arr','Arrivals'],['dep','Departures'],['occ','Occupied rooms'],['grp','Groups']];
+  var draw = function(){
+    var qq = (R0.q||'').toLowerCase().trim();
+    var list = sets[R0.tab].filter(function(x){ var bk = x.bookings, tg = bk.tags||[];
+      var stOk = !R0.st || (R0.st==='new' ? (bk.status==='new'||bk.status==='confirmed') : bk.status===R0.st);
+      var tgOk = R0.tags===null || (tg.length ? tg.some(function(z){ return R0.tags.indexOf(z)>=0; }) : R0.tags.indexOf('__none')>=0);
+      var qOk = !qq || guestName(bk).toLowerCase().indexOf(qq)>=0 || String(bk.booking_no)===qq || (bk.guests&&String(bk.guests.phone||'').indexOf(qq)>=0);
+      return stOk && tgOk && qOk; });
+    var title = TABS.find(function(x){ return x[0]===R0.tab; })[1];
+    var rows = list.map(function(x){ var bk = x.bookings, u = unitById(x.unit_id), rt = rtById(x.room_type_id), bal = Number(bk.total||0)-Number(bk.paid||0), stt = bk.status, tg = bk.tags||[];
+      var chip = stt==='checked_in' ? (new Date(x.check_out)<eod0 ? ['Departure','#f59e0b'] : ['In-house','#7c3aed']) : ['Arrival','#16a34a'];
+      var act = stt==='checked_in' ? '<button class="btn sm" data-a="out" data-i="'+x.id+'">'+ic('door',14)+' Check out</button>' : '<button class="btn sm" data-a="in" data-i="'+x.id+'">'+ic('right',14)+' Check in</button>';
+      return '<tr><td><a class="lnk" data-open="'+x.id+'">#'+bk.booking_no+'</a></td><td>'+esc(guestName(bk))+'</td><td><span class="gb">'+(x.adults||1)+'</span></td><td>'+(u?statIcon(u.status)+' ':'')+'<a class="lnk" data-open="'+x.id+'">'+esc(u?u.name:'?')+'</a></td><td>'+esc(fmtDT(x.check_in))+'</td><td>'+esc(rt?rt.name:'')+'</td><td>'+(bal>0?'PHP '+bal.toLocaleString('en-PH',{maximumFractionDigits:2}):'PHP 0')+'</td><td>'+(tg.length?esc(tg.join(', ')):'—')+'</td><td><span class="gb" style="background:#e2e8f0;color:#475569">'+(bk.notes?'Yes':'No')+'</span></td><td><span class="chp" style="border-color:'+chip[1]+';color:'+chip[1]+'">'+chip[0]+'</span></td><td style="white-space:nowrap">'+act+' <button class="ibtn" data-open="'+x.id+'" style="width:30px;height:30px">'+ic('list',15)+'</button></td></tr>'; }).join('');
+    document.getElementById('rc_tbl').innerHTML = '<div class="row" style="align-items:center;padding:12px 14px"><h4 class="grow" style="margin:0;font-weight:400;font-size:20px">'+title+'</h4><button class="pill" id="rc_xl">Export to CSV</button></div>'
+      + '<div class="fdctl"><span class="dim">Period:</span><input type="date" id="rc_f" value="'+R0.from+'" style="border-radius:8px"><span>—</span><input type="date" id="rc_t" value="'+R0.to+'" style="border-radius:8px"><button class="pill" id="rc_st"></button><button class="pill" id="rc_tags"></button><button class="btn sm" id="rc_ap">Apply</button><input id="rc_q" placeholder="Booking No, guest name or phone" value="'+esc(R0.q)+'" style="border-radius:8px;min-width:200px"></div>'
+      + '<div style="overflow-x:auto;margin:0 14px 14px"><table class="rt"><thead><tr><th>Booking</th><th>Customer</th><th>Guests</th><th>Room</th><th>Check-in</th><th>Room type</th><th>Balance</th><th>Tags</th><th>Notes</th><th>Status</th><th>Action</th></tr></thead><tbody>'+(rows || '<tr><td colspan="11" class="dim" style="text-align:center;padding:20px">Nothing found.</td></tr>')+'</tbody></table></div>';
+    var lab = function(){ document.getElementById('rc_st').innerHTML = '<b>Status:</b> '+esc(STAT.find(function(x){ return x[0]===R0.st; })[1])+' '+ic('down',14); document.getElementById('rc_tags').innerHTML = '<b>Tags:</b> '+(R0.tags===null?'all':R0.tags.length)+' '+ic('down',14); }; lab();
+    document.getElementById('rc_st').onclick = function(){ popMenu(this, STAT, R0.st, false, function(v){ R0.st = v; draw(); }); };
+    document.getElementById('rc_tags').onclick = function(){ var opts = [['__none','No tags']].concat(S.tagList.map(function(z){ return [z,z]; })); popMenu(this, opts, R0.tags===null ? opts.map(function(o){ return o[0]; }) : R0.tags, true, function(cur){ R0.tags = cur.length===opts.length ? null : cur; lab(); draw(); }, function(){ R0.tags = []; draw(); }); };
+    document.getElementById('rc_ap').onclick = function(){ R0.from = document.getElementById('rc_f').value || R0.from; R0.to = document.getElementById('rc_t').value || R0.to; R0.q = document.getElementById('rc_q').value; if(R0.to<R0.from) R0.to = R0.from; renderReception(); };
+    document.getElementById('rc_q').onkeydown = function(e){ if(e.key==='Enter'){ R0.q = this.value; draw(); } };
+    document.getElementById('rc_xl').onclick = function(){
+      var csv = [['Booking','Customer','Guests','Room','Check-in','Room type','Balance','Tags']].concat(list.map(function(x){ var bk = x.bookings, u = unitById(x.unit_id), rt = rtById(x.room_type_id); return [bk.booking_no, guestName(bk), x.adults||1, u?u.name:'', x.check_in, rt?rt.name:'', Number(bk.total||0)-Number(bk.paid||0), (bk.tags||[]).join(' ')]; })).map(function(r){ return r.map(function(c){ return '"'+String(c).replace(/"/g,'""')+'"'; }).join(','); }).join('\n');
+      var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], {type:'text/csv'})); a.download = 'reception-'+R0.tab+'.csv'; a.click(); };
+    Array.prototype.forEach.call(document.querySelectorAll('#rc_tbl [data-open]'), function(c){ c.onclick = function(){ openBooking(c.dataset.open); }; });
+    Array.prototype.forEach.call(document.querySelectorAll('#rc_tbl [data-a]'), function(c){ c.onclick = async function(){
+      var x = list.find(function(z){ return z.id===c.dataset.i; }), bk = x.bookings, r;
+      if(c.dataset.a==='in') r = await S.sb.from('bookings').update({ status:'checked_in' }).eq('id', bk.id);
+      else { r = await S.sb.from('bookings').update({ status:'checked_out' }).eq('id', bk.id); if(!r.error){ await S.sb.from('units').update({ status:'dirty' }).eq('id', x.unit_id); await S.sb.from('cleaning_tasks').insert({ property_id:S.prop.id, unit_id:x.unit_id }); var uu = unitById(x.unit_id); if(uu) uu.status = 'dirty'; } }
+      if(r.error){ toast(errText(r.error)); return; } toast(t('updated')); renderReception(); }; });
+  };
+  document.getElementById('rc_body').innerHTML = '<div class="tabs2">'+TABS.map(function(x){ return '<button data-tab="'+x[0]+'" class="'+(R0.tab===x[0]?'on':'')+'">'+x[1]+' <span class="cnt">'+sets[x[0]].length+'</span></button>'; }).join('')+'</div><div class="sc" id="rc_tbl" style="margin:0 14px;padding:0"></div>';
+  Array.prototype.forEach.call(document.querySelectorAll('#rc_body [data-tab]'), function(b){ b.onclick = function(){ R0.tab = b.dataset.tab; Array.prototype.forEach.call(document.querySelectorAll('#rc_body [data-tab]'), function(z){ z.className = z.dataset.tab===R0.tab ? 'on' : ''; }); draw(); }; });
+  draw();
 }
 function renderInventory(){
   var main = document.getElementById('main'), col = { dirty:'#dc2626', clean:'#7c3aed', inspected:'#16a34a', out_of_order:'#64748b' };
