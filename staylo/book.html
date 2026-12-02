@@ -31,7 +31,7 @@ function search(msgText){
   var t=new Date(); t.setDate(t.getDate()+1);
   M.innerHTML='<div class="card"><label>Check-in date</label><input type="date" id="d" min="'+ymd(new Date())+'" value="'+ymd(t)+'"><div class="row"><div><label>Nights</label><select id="n">'+[1,2,3,4,5,6,7,10,14,21,30].map(function(i){return '<option>'+i+'</option>';}).join('')+'</select></div><div><label>Guests</label><select id="a">'+[1,2,3,4].map(function(i){return '<option>'+i+'</option>';}).join('')+'</select></div></div><button id="go">Search rooms</button></div><div id="res"></div>';
   document.getElementById('go').onclick=run;
-  if(msgText) document.getElementById('res').innerHTML='<div class="err">'+esc(msgText)+'</div>';
+  if(msgText) document.getElementById('res').innerHTML='<div class="err">'+esc(msgText)+'</div>'; else run();
 }
 async function run(){
   Q={d:document.getElementById('d').value,n:+document.getElementById('n').value,a:+document.getElementById('a').value};
