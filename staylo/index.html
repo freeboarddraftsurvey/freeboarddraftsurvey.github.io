@@ -332,7 +332,7 @@ var MENU = null, ACT = [];
 function buildMenu(){
   var tab = function(k){ return function(){ S.tab = k; renderTab(); }; };
   MENU = [
-    { id:'pm', ic:'hotel', l:'Property management', items:[['Front desk',tab('cal'),'cal'],['Reception',tab('recep'),'recep'],['Bookings',tab('list'),'list'],['Reports',tab('rep'),'rep'],['Tasks and notes',openTasks],['Room inventory',tab('inv'),'inv'],['Housekeeping',openHousekeeping],['Guest profiles',function(){ openCrud(CRUD.guests); }],['Companies',function(){ openCrud(CRUD.companies); }],['Settings',openPropSettings]] },
+    { id:'pm', ic:'hotel', l:'Property management', items:[['Front desk',tab('cal'),'cal'],['Reception',tab('recep'),'recep'],['Bookings',tab('list'),'list'],['Reports',tab('rep'),'rep'],['Tasks and notes',tab('tasks'),'tasks'],['Room inventory',tab('inv'),'inv'],['Housekeeping',openHousekeeping],['Guest profiles',function(){ openCrud(CRUD.guests); }],['Companies',function(){ openCrud(CRUD.companies); }],['Settings',openPropSettings]] },
     { id:'rm', ic:'bed', l:'Room management', items:[['Rates',tab('rates'),'rates'],['Rate plans',openPlans],['Room types & units',openRooms]] },
     { id:'ps', ic:'gear', l:'Property settings', items:[['Cancellation policies',function(){ openCrud(CRUD.cancel); }],['Early check-in / late check-out',function(){ openCrud(CRUD.ci); }],['Promo codes',function(){ openCrud(CRUD.promo); }],['Extra services',function(){ openCrud(CRUD.svc); }],['Account & language',tab('more'),'more']] }
   ];
@@ -364,11 +364,11 @@ function renderShell(){
   document.getElementById('tb_set').onclick = function(){ S.tab='more'; renderTab(); }; document.getElementById('tb_usr').onclick = function(){ S.tab='more'; renderTab(); };
   renderTab();
 }
-var TITLES = { cal:'Front desk', recep:'Reception', inv:'Room inventory', rep:'Reports', list:'Bookings', rates:'Rates', more:'Account' };
+var TITLES = { cal:'Front desk', recep:'Reception', inv:'Room inventory', rep:'Reports', tasks:'Tasks and notes', list:'Bookings', rates:'Rates', more:'Account' };
 function renderTab(){
   var side = document.getElementById('side'); if(side){ side.innerHTML = sideHTML(); wireSide(side, null); }
   var tt = document.getElementById('ttl'); if(tt) tt.textContent = TITLES[S.tab] || '';
-  if(S.tab==='cal') renderCalendar(); else if(S.tab==='list') renderList(); else if(S.tab==='rates') renderRates(); else if(S.tab==='recep') renderReception(); else if(S.tab==='inv') renderInventory(); else if(S.tab==='rep') renderReports(); else renderMore();
+  if(S.tab==='cal') renderCalendar(); else if(S.tab==='list') renderList(); else if(S.tab==='rates') renderRates(); else if(S.tab==='recep') renderReception(); else if(S.tab==='inv') renderInventory(); else if(S.tab==='rep') renderReports(); else if(S.tab==='tasks') renderTasks(); else renderMore();
 }
 function closeDrawer(){ var a = document.getElementById('drw-bg'), b = document.getElementById('drw'); if(a) a.remove(); if(b) b.remove(); }
 function openDrawer(){
@@ -1435,6 +1435,53 @@ function renderInventory(){
   document.getElementById('inv_add').onclick = function(){ editRoom(null, []); };
   Array.prototype.forEach.call(main.querySelectorAll('[data-rt]'), function(c){ c.onclick = function(){ var rt = rtById(c.dataset.rt); editRoom(rt, S.units.filter(function(u){ return u.room_type_id===rt.id; })); }; });
 }
+// ---------- tasks and notes page (like Exely) ----------
+var NST = [['not_scheduled','Not scheduled'],['scheduled','Scheduled'],['done','Done']];
+function nstName(v){ var o = NST.find(function(x){ return x[0]===(v||'not_scheduled'); }); return o ? o[1] : 'Not scheduled'; }
+S.tk = S.tk || { f:'' };
+async function renderTasks(){
+  var m = document.getElementById('main'); m.innerHTML = '<div class="dim" style="padding:20px">'+t('loading')+'</div>';
+  var q = await Promise.all([
+    S.sb.from('cleaning_tasks').select('id,unit_id,status,due_at,notes').neq('status','done').order('due_at',{nullsFirst:false}),
+    S.sb.from('notes').select('*').is('booking_id', null).is('guest_id', null).order('created_at',{ascending:false}).limit(200)]);
+  if(q[0].error || q[1].error){ m.innerHTML = '<div class="err" style="margin:16px">'+esc(errText(q[0].error||q[1].error))+'</div>'; return; }
+  var notes = q[1].data.filter(function(x){ return !S.tk.f || (x.status||'not_scheduled')===S.tk.f; });
+  m.innerHTML = '<div style="padding:16px 18px"><div class="row" style="align-items:center"><h2 class="grow" style="font-weight:400;font-size:30px;margin:0">Tasks and notes</h2><button class="btn" id="tk_new">'+ic('plus',15)+' Add a note</button></div>'
+    + '<div class="row" style="margin:14px 0">'+[['','All']].concat(NST).map(function(o){ return '<button class="pill'+(S.tk.f===o[0]?' on':'')+'" data-f="'+o[0]+'">'+o[1]+'</button>'; }).join('')+'</div>'
+    + '<h4 style="font-weight:500;margin:6px 0">Notes</h4>'
+    + (notes.map(function(x){ var st = x.status||'not_scheduled'; return '<div class="card" data-n="'+x.id+'" style="cursor:pointer"><div class="row" style="align-items:flex-start"><div class="grow" style="white-space:pre-wrap">'+esc(x.body)+'<br><span class="dim" style="font-size:12px">'+esc(fmtDT(x.created_at))+'</span></div><span class="chp" style="border-color:'+(st==='done'?'#16a34a':st==='scheduled'?'#2563eb':'#94a3b8')+';color:'+(st==='done'?'#16a34a':st==='scheduled'?'#2563eb':'#64748b')+'">'+nstName(st)+'</span></div></div>'; }).join('') || '<div class="dim">No notes.</div>')
+    + '<h4 style="font-weight:500;margin:18px 0 6px">Cleaning / maintenance tasks</h4>'
+    + (q[0].data.map(function(x){ var u = unitById(x.unit_id), over = x.due_at && new Date(x.due_at).getTime() < startOfDay(new Date()).getTime();
+        return '<div class="kv"><span><b>'+esc(u?u.name:'?')+'</b> <span class="dim">'+esc(x.notes||'')+'</span><br><span style="font-size:12px;color:'+(over?'var(--bad)':'var(--mute)')+'">'+(x.due_at?'Due '+esc(fmtDT(x.due_at))+(over?' · overdue':''):'Not scheduled')+'</span></span><button class="btn sm ok" data-done="'+x.id+'">Done</button></div>'; }).join('') || '<div class="dim">No open tasks.</div>')
+    + '<div class="row" style="margin-top:10px"><select id="tk_u" class="grow">'+S.units.map(function(u){ return '<option value="'+u.id+'">'+esc(u.name)+'</option>'; }).join('')+'</select><input type="date" id="tk_d" style="width:auto"></div><input id="tk_n" placeholder="Task, e.g. Fix aircon" style="margin-top:6px"><button class="btn sm" id="tk_add" style="margin-top:6px">Add task</button><div id="tk_err"></div></div>';
+  var fail = function(e){ document.getElementById('tk_err').innerHTML = '<div class="err">'+esc(errText(e))+'</div>'; };
+  document.getElementById('tk_new').onclick = function(){ openNote(null); };
+  Array.prototype.forEach.call(m.querySelectorAll('[data-f]'), function(b){ b.onclick = function(){ S.tk.f = b.dataset.f; renderTasks(); }; });
+  Array.prototype.forEach.call(m.querySelectorAll('[data-n]'), function(c){ c.onclick = function(){ openNote(q[1].data.find(function(x){ return x.id===c.dataset.n; })); }; });
+  Array.prototype.forEach.call(m.querySelectorAll('[data-done]'), function(b){ b.onclick = async function(){ var r = await S.sb.from('cleaning_tasks').update({ status:'done', done_at:new Date().toISOString() }).eq('id', b.dataset.done); if(r.error) return fail(r.error); renderTasks(); }; });
+  document.getElementById('tk_add').onclick = async function(){ var n = document.getElementById('tk_n').value.trim(), d = document.getElementById('tk_d').value; if(!n) return fail('Enter the task.');
+    var r = await S.sb.from('cleaning_tasks').insert({ property_id:S.prop.id, unit_id:document.getElementById('tk_u').value, notes:n, due_at: d ? parseLocal(d,'09:00').toISOString() : null }); if(r.error) return fail(r.error); renderTasks(); };
+}
+function openNote(n){
+  var st = (n && n.status) || 'not_scheduled';
+  var sh = openSheet('<h3 style="font-weight:400">'+(n?'Edit note':'Add a note')+'</h3><label>Text</label><textarea id="nt_t" rows="4" maxlength="1000">'+esc(n?n.body:'')+'</textarea><div class="dim" style="font-size:11px" id="nt_c"></div>'
+    + '<label>Note status</label><button class="pill" id="nt_s" style="width:100%;text-align:left"></button><div id="nt_e"></div>'
+    + '<div class="row" style="margin-top:14px;align-items:center"><button class="btn sm" id="nt_ok">Done</button><button class="btn sm sec" id="nt_x">Cancel</button>'+(n?'<a class="lnk" id="nt_d" style="margin-left:auto;color:var(--bad)">Delete</a>':'')+'</div>');
+  var tx = document.getElementById('nt_t'), cnt = function(){ document.getElementById('nt_c').textContent = (1000-tx.value.length)+' characters left'; };
+  tx.oninput = cnt; cnt();
+  var sb = document.getElementById('nt_s'), show = function(){ sb.textContent = nstName(st)+' ▾'; }; show();
+  sb.onclick = function(){ popMenu(sb, NST, st, false, function(v){ st = v; show(); }); };
+  document.getElementById('nt_x').onclick = closeSheet;
+  var err = function(e){ document.getElementById('nt_e').innerHTML = '<div class="err">'+esc(errText(e))+'</div>'; };
+  document.getElementById('nt_ok').onclick = async function(){
+    var b = tx.value.trim(); if(!b) return err('Enter the text.');
+    var o = { body:b, status:st }, r = n ? await S.sb.from('notes').update(o).eq('id', n.id) : await S.sb.from('notes').insert(Object.assign({ property_id:S.prop.id, created_by:S.staff.id }, o));
+    if(r.error && /status/.test(String(r.error.message||''))){ delete o.status; r = n ? await S.sb.from('notes').update(o).eq('id', n.id) : await S.sb.from('notes').insert(Object.assign({ property_id:S.prop.id, created_by:S.staff.id }, o)); if(!r.error) toast('Run the notes SQL to save status.'); }
+    if(r.error) return err(r.error); closeSheet(); renderTasks();
+  };
+  if(n) document.getElementById('nt_d').onclick = async function(){ var r = await S.sb.from('notes').delete().eq('id', n.id); if(r.error) return err(r.error); closeSheet(); renderTasks(); };
+}
+
 async function openTasks(){
   var sh = openSheet('<div class="dim">'+t('loading')+'</div>');
   var q = await Promise.all([S.sb.from('cleaning_tasks').select('id,unit_id,status,due_at,notes').neq('status','done').order('due_at',{nullsFirst:false}), S.sb.from('notes').select('id,body,created_at').is('booking_id', null).is('guest_id', null).order('created_at',{ascending:false}).limit(100)]);
