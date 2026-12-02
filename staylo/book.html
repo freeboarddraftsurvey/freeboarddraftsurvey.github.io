@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Book your stay</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font:15px/1.4 system-ui,sans-serif;background:#f4f6fb;color:#0f172a}
+header{background:#1e3a8a;color:#fff;padding:18px 16px}header h1{margin:0;font-size:20px}header div{opacity:.8;font-size:13px}
+main{max-width:520px;margin:0 auto;padding:14px}.card{background:#fff;border-radius:14px;padding:14px;margin-bottom:12px;box-shadow:0 1px 3px #0001}
+label{display:block;font-size:12px;color:#64748b;margin:10px 0 4px}input,select,textarea{width:100%;padding:11px;border:1px solid #cbd5e1;border-radius:10px;font:inherit;background:#fff}
+.row{display:flex;gap:8px}.row>*{flex:1}button{width:100%;margin-top:14px;padding:13px;border:0;border-radius:12px;background:#1e3a8a;color:#fff;font:600 16px system-ui}
+button.sec{background:#e2e8f0;color:#0f172a}button:disabled{opacity:.5}.price{font-size:20px;font-weight:700;color:#1e3a8a}.dim{color:#64748b;font-size:13px}.err{background:#fee2e2;color:#991b1b;padding:10px;border-radius:10px;margin-top:10px}
+.ok{background:#dcfce7;color:#166534;padding:14px;border-radius:12px}
+</style></head><body>
+<header><h1 id="hn">Book your stay</h1><div id="hc"></div></header>
+<main id="m"></main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+var URL_='https://lerjwmbhxqnmzfqndqwq.supabase.co', KEY='sb_publishable_66Ftw7Bsu58mQR0I0npN1g_lPArAoKF';
+var sb=supabase.createClient(URL_,KEY), M=document.getElementById('m'), P=null, Q=null, SEL=null;
+function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+function peso(n){return '₱'+Number(n).toLocaleString('en-PH',{maximumFractionDigits:2});}
+function ymd(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+function msg(e){return esc((e&&e.message)||e);}
+async function init(){
+  var r=await sb.rpc('public_info'); if(r.error||!r.data){M.innerHTML='<div class="err">'+msg(r.error||'Not available')+'</div>';return;}
+  P=r.data; document.getElementById('hn').textContent=P.name; document.getElementById('hc').textContent=P.city||'';
+  var u=new URLSearchParams(location.search);
+  if(u.get('done')){ M.innerHTML='<div class="ok"><b>Thank you!</b><br>Your payment is being confirmed. We will email you your booking details shortly. Booking #'+esc(u.get('done'))+'</div>'; return; }
+  search();
+}
+function search(msgText){
+  var t=new Date(); t.setDate(t.getDate()+1);
+  M.innerHTML='<div class="card"><label>Check-in date</label><input type="date" id="d" min="'+ymd(new Date())+'" value="'+ymd(t)+'"><div class="row"><div><label>Nights</label><select id="n">'+[1,2,3,4,5,6,7,10,14,21,30].map(function(i){return '<option>'+i+'</option>';}).join('')+'</select></div><div><label>Guests</label><select id="a">'+[1,2,3,4].map(function(i){return '<option>'+i+'</option>';}).join('')+'</select></div></div><button id="go">Search rooms</button></div><div id="res"></div>';
+  document.getElementById('go').onclick=run;
+  if(msgText) document.getElementById('res').innerHTML='<div class="err">'+esc(msgText)+'</div>';
+}
+async function run(){
+  Q={d:document.getElementById('d').value,n:+document.getElementById('n').value,a:+document.getElementById('a').value};
+  var res=document.getElementById('res'); res.innerHTML='<div class="dim">Searching...</div>';
+  var r=await sb.rpc('public_search',{p_property:P.property_id,p_in:Q.d,p_nights:Q.n,p_adults:Q.a});
+  if(r.error){res.innerHTML='<div class="err">'+msg(r.error)+'</div>';return;}
+  var rows=r.data.filter(function(x){return x.free>0&&x.total!=null;});
+  if(!rows.length){res.innerHTML='<div class="card">Sorry, no rooms available for these dates. Please try other dates.</div>';return;}
+  res.innerHTML=rows.map(function(x,i){return '<div class="card"><b>'+esc(x.name)+'</b><div class="dim">Up to '+x.max_guests+' guests'+(x.free<=2?' · only '+x.free+' left':'')+'</div>'+(x.description?'<div class="dim">'+esc(x.description)+'</div>':'')+'<div class="price">'+peso(x.total)+'</div><div class="dim">for '+Q.n+' night(s)</div><button data-i="'+i+'">Book this room</button></div>';}).join('');
+  Array.prototype.forEach.call(res.querySelectorAll('button'),function(b){b.onclick=function(){SEL=rows[+b.dataset.i];form();};});
+}
+function form(){
+  M.innerHTML='<div class="card"><b>'+esc(SEL.name)+'</b><div class="dim">'+esc(Q.d)+' · '+Q.n+' night(s) · '+Q.a+' guest(s)</div><div class="price">'+peso(SEL.total)+'</div></div><div class="card"><div class="row"><div><label>First name</label><input id="f"></div><div><label>Last name</label><input id="l"></div></div><label>Email</label><input id="e" type="email"><label>Mobile number</label><input id="p" type="tel"><label>Notes (optional)</label><textarea id="nt" rows="2"></textarea><div id="er"></div><button id="pay">Confirm and pay</button><button class="sec" id="bk">Back</button></div>';
+  document.getElementById('bk').onclick=function(){search();};
+  document.getElementById('pay').onclick=submit;
+}
+async function submit(){
+  var b=this, g=function(i){return document.getElementById(i).value;}, er=document.getElementById('er'); b.disabled=true; er.innerHTML='';
+  var r=await sb.rpc('public_book',{p_property:P.property_id,p_room_type:SEL.room_type_id,p_in:Q.d,p_nights:Q.n,p_adults:Q.a,p_first:g('f'),p_last:g('l'),p_email:g('e'),p_phone:g('p'),p_notes:g('nt')||null});
+  if(r.error){ var m=r.error.message||''; if(m.indexOf('taken')>=0||m.indexOf('available')>=0){search(m);return;} er.innerHTML='<div class="err">'+esc(m)+'</div>'; b.disabled=false; return; }
+  var bk=r.data; b.textContent='Opening payment...';
+  try{
+    var f=await fetch(URL_+'/functions/v1/xendit-invoice',{method:'POST',headers:{'Content-Type':'application/json',apikey:KEY},body:JSON.stringify({booking_id:bk.booking_id,return_url:location.origin+location.pathname+'?done='+bk.booking_no})});
+    var j=await f.json(); if(j.invoice_url){ location.href=j.invoice_url; return; } throw new Error(j.error||'No payment link');
+  }catch(e){
+    M.innerHTML='<div class="ok"><b>Booking received! #'+bk.booking_no+'</b><br>Total '+peso(bk.total)+'. Online payment is not available right now. Please pay at the hostel, we are holding your room.</div>';
+  }
+}
+init();
+</script></body></html>
