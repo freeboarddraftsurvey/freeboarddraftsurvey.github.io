@@ -133,7 +133,8 @@ svg.ic{vertical-align:middle;flex-shrink:0}
 @media(min-width:900px){#menubtn{display:none}}
 .tabs2{display:flex;gap:2px;background:#eceef3;margin:0 14px;border-bottom:2px solid #c9c2ee;overflow-x:auto}.tabs2 button{border:0;background:none;padding:12px 16px;font-size:15px;cursor:pointer;white-space:nowrap;color:var(--text)}.tabs2 button.on{background:#fff;border:1px solid var(--line);border-bottom:0}
 .cnt{background:#cfd6e0;border-radius:6px;padding:1px 7px;font-size:12px}
-.sheet-bg:has(.dlg){align-items:center;justify-content:center}.sheet:has(.dlg){max-width:680px;border-radius:4px;margin:0 12px;max-height:90%}.dlg{position:relative}.dlg h3{font-weight:400;font-size:22px;margin:0 0 14px;padding-bottom:12px;border-bottom:1px solid #e2e8f0}.dlg .dx{position:absolute;right:0;top:-4px;border:0;background:none;font-size:22px;color:#64748b;cursor:pointer}.frow{display:grid;grid-template-columns:1fr 1.6fr;gap:12px;align-items:start;margin:14px 0}.frow>label{margin:8px 0 0;font-size:14px}.frow textarea{border-radius:6px}.dfoot{display:flex;gap:10px;align-items:center;border-top:1px solid #e2e8f0;margin-top:18px;padding-top:16px}.dfoot .btn,.dfoot .pill{border-radius:999px;padding:8px 18px}.dfoot .pill{background:#fff;border:1px solid #5b3fc4;color:#5b3fc4}
+.sheet-bg:has(.dlg){align-items:center;justify-content:center}.sheet:has(.dlg){max-width:680px;border-radius:4px;margin:0 12px;max-height:90%}.seg{display:inline-flex;border:1px solid #5b3fc4;border-radius:999px;overflow:hidden}.seg button{border:0;background:#fff;padding:7px 16px;font:inherit;font-size:14px;color:#5b3fc4;cursor:pointer;border-right:1px solid #5b3fc4}.seg button:last-child{border-right:0}.seg button.on{background:#e4dcf7;font-weight:600}
+.dlg{position:relative}.dlg h3{font-weight:400;font-size:22px;margin:0 0 14px;padding-bottom:12px;border-bottom:1px solid #e2e8f0}.dlg .dx{position:absolute;right:0;top:-4px;border:0;background:none;font-size:22px;color:#64748b;cursor:pointer}.frow{display:grid;grid-template-columns:1fr 1.6fr;gap:12px;align-items:start;margin:14px 0}.frow>label{margin:8px 0 0;font-size:14px}.frow textarea{border-radius:6px}.dfoot{display:flex;gap:10px;align-items:center;border-top:1px solid #e2e8f0;margin-top:18px;padding-top:16px}.dfoot .btn,.dfoot .pill{border-radius:999px;padding:8px 18px}.dfoot .pill{background:#fff;border:1px solid #5b3fc4;color:#5b3fc4}
 div.rtabs{display:flex;background:#f0f0f3;border-bottom:1px solid #6b5bd6;margin-bottom:16px}.rtabs button{border:0;background:none;padding:12px 18px;font:inherit;font-size:14px;cursor:pointer}.rtabs button.on{background:#fff;border:1px solid #6b5bd6;border-bottom-color:#fff;margin-bottom:-1px}.infobox{background:#e8f4fb;border:1px solid #9ccfe8;padding:12px 14px;margin-bottom:16px;font-size:14px}.reps td,.reps th{vertical-align:top}.reps a.more{color:#6b5bd6;border-bottom:1px dotted;cursor:pointer}.ibtn.ring{border:1px solid #6b5bd6;border-radius:50%;color:#6b5bd6}
 .rt{width:100%;border-collapse:collapse;font-size:14px;min-width:900px}table.rt th{background:#d9dde6;text-align:left;font-weight:400;padding:10px;color:#475569}table.rt td{padding:10px;border-bottom:1px solid var(--line);vertical-align:middle}
 .lnk{color:var(--brand);border-bottom:1px dotted var(--brand);cursor:pointer}.gb{background:#2f80ed;color:#fff;border-radius:6px;padding:2px 8px;font-size:12px}.chp{border:1px solid;border-radius:6px;padding:2px 8px;font-size:12px}
@@ -334,7 +335,7 @@ var MENU = null, ACT = [];
 function buildMenu(){
   var tab = function(k){ return function(){ S.tab = k; renderTab(); }; };
   MENU = [
-    { id:'pm', ic:'hotel', l:'Property management', items:[['Front desk',tab('cal'),'cal'],['Reception',tab('recep'),'recep'],['Bookings',tab('list'),'list'],['Reports',tab('rep'),'rep'],['Tasks and notes',tab('tasks'),'tasks'],['Room inventory',tab('inv'),'inv'],['Housekeeping',openHousekeeping],['Guest profiles',function(){ openCrud(CRUD.guests); }],['Companies',function(){ openCrud(CRUD.companies); }],['Settings',openPropSettings]] },
+    { id:'pm', ic:'hotel', l:'Property management', items:[['Front desk',tab('cal'),'cal'],['Reception',tab('recep'),'recep'],['Bookings',tab('list'),'list'],['Reports',tab('rep'),'rep'],['Tasks and notes',tab('tasks'),'tasks'],['Room inventory',tab('inv'),'inv'],['Housekeeping',tab('hk'),'hk'],['Guest profiles',function(){ openCrud(CRUD.guests); }],['Companies',function(){ openCrud(CRUD.companies); }],['Settings',openPropSettings]] },
     { id:'rm', ic:'bed', l:'Room management', items:[['Rates',tab('rates'),'rates'],['Rate plans',openPlans],['Room types & units',openRooms]] },
     { id:'ps', ic:'gear', l:'Property settings', items:[['Cancellation policies',function(){ openCrud(CRUD.cancel); }],['Early check-in / late check-out',function(){ openCrud(CRUD.ci); }],['Promo codes',function(){ openCrud(CRUD.promo); }],['Extra services',function(){ openCrud(CRUD.svc); }],['Account & language',tab('more'),'more']] }
   ];
@@ -362,15 +363,15 @@ function renderShell(){
   var side = document.getElementById('side'); side.innerHTML = sideHTML(); wireSide(side, null);
   document.getElementById('newbtn').onclick = function(){ openNewBooking({}); };
   document.getElementById('menubtn').onclick = openDrawer;
-  document.getElementById('tb_rep').onclick = function(){ S.tab='rep'; renderTab(); }; document.getElementById('tb_bell').onclick = openHousekeeping;
+  document.getElementById('tb_rep').onclick = function(){ S.tab='rep'; renderTab(); }; document.getElementById('tb_bell').onclick = function(){ S.tab='hk'; renderTab(); };
   document.getElementById('tb_set').onclick = function(){ S.tab='more'; renderTab(); }; document.getElementById('tb_usr').onclick = function(){ S.tab='more'; renderTab(); };
   renderTab();
 }
-var TITLES = { cal:'Front desk', recep:'Reception', inv:'Room inventory', rep:'Reports', tasks:'Tasks and notes', list:'Bookings', rates:'Rates', more:'Account' };
+var TITLES = { cal:'Front desk', recep:'Reception', inv:'Room inventory', rep:'Reports', tasks:'Tasks and notes', hk:'Housekeeping', list:'Bookings', rates:'Rates', more:'Account' };
 function renderTab(){
   var side = document.getElementById('side'); if(side){ side.innerHTML = sideHTML(); wireSide(side, null); }
   var tt = document.getElementById('ttl'); if(tt) tt.textContent = TITLES[S.tab] || '';
-  if(S.tab==='cal') renderCalendar(); else if(S.tab==='list') renderList(); else if(S.tab==='rates') renderRates(); else if(S.tab==='recep') renderReception(); else if(S.tab==='inv') renderInventory(); else if(S.tab==='rep') renderReports(); else if(S.tab==='tasks') renderTasks(); else renderMore();
+  if(S.tab==='cal') renderCalendar(); else if(S.tab==='list') renderList(); else if(S.tab==='rates') renderRates(); else if(S.tab==='recep') renderReception(); else if(S.tab==='inv') renderInventory(); else if(S.tab==='rep') renderReports(); else if(S.tab==='tasks') renderTasks(); else if(S.tab==='hk') renderHousekeeping(); else renderMore();
 }
 function closeDrawer(){ var a = document.getElementById('drw-bg'), b = document.getElementById('drw'); if(a) a.remove(); if(b) b.remove(); }
 function openDrawer(){
@@ -1104,6 +1105,188 @@ function editCrud(c, row){
 
 // ---------- housekeeping ----------
 var HK_STAT = [['dirty','Dirty','#fee2e2'],['clean','Clean','#dcfce7'],['inspected','Inspected','#dbeafe'],['out_of_order','Out of order','#e2e8f0']];
+// ---------- housekeeping page (like Exely) ----------
+var HKC = [['room','Room number'],['block','Block'],['floor','Floor'],['rtype','Room type'],['occ','Room occupancy'],['ad','Adults / children'],['dep','Departure'],['arr','Arrival'],['svc','Service type'],['pre','Pre-arrival arrangements'],['dur','Duration (min)'],['rst','Room status'],['hkp','Housekeeper']];
+var HKV = (function(){ try{ return JSON.parse(localStorage.getItem('staylo_hkv')||'{}'); }catch(e){ return {}; } })();
+var HOCC = [['occupied','Occupied'],['vacant','Vacant'],['departure','Departure'],['arrival','Arrival'],['both','Departure and arrival']];
+var HRST = [['dirty','Dirty'],['clean','Clean'],['inspected','Inspected'],['out_of_order','Out of order']];
+var HSVC = [['none','Not assigned'],['departure','Cleaning upon departure'],['daily','Daily cleaning'],['demand','Cleaning on demand']];
+S.hk = S.hk || { mode:'today', date:null, occ:null, rst:null, svc:null, flr:null, hkp:null, q:'', view:'rooms', stats:false, sel:{}, plan:false, psort:'service' };
+function hkDay(){ var d = S.hk.mode==='tomorrow' ? addDays(startOfDay(new Date()),1) : S.hk.mode==='date' && S.hk.date ? parseLocal(S.hk.date) : startOfDay(new Date()); return d; }
+function hkSel(arr, opts){ return (arr && arr.length) ? arr : opts.map(function(o){ return o[0]; }); }
+function hkLab(arr, opts){ return (!arr || !arr.length || arr.length===opts.length) ? 'all' : arr.length+' selected'; }
+function occName(o){ var x = HOCC.find(function(y){ return y[0]===o; }); return x ? x[1] : o; }
+function svcName(o){ var x = HSVC.find(function(y){ return y[0]===o; }); return x ? x[1] : o; }
+function rstName(o){ var x = HRST.find(function(y){ return y[0]===o; }); return x ? x[1] : o; }
+async function hkLoad(){
+  var d0 = hkDay(), d1 = addDays(d0,1);
+  var q = await Promise.all([
+    S.sb.from('booking_rooms').select('unit_id,check_in,check_out,adults,bookings(status)').eq('active', true).gt('check_out', d0.toISOString()).limit(4000),
+    S.sb.from('cleaning_tasks').select('*').neq('status','done').lt('due_at', d1.toISOString()).limit(2000),
+    S.sb.from('staff').select('id,full_name').limit(200), loadLocRows()]);
+  if(q[0].error) throw q[0].error;
+  var staff = Array.isArray(q[2].data) ? q[2].data : [];
+  var brs = (q[0].data||[]).filter(function(x){ return x.bookings && x.bookings.status!=='cancelled' && x.bookings.status!=='no_show'; });
+  var tasks = (q[1].data||[]).filter(function(x){ if(!x.due_at) return false; var k = x.kind||'cleaning', s = new Date(x.due_at), e = x.end_at ? new Date(x.end_at) : null;
+    return k==='maintenance' ? (e ? e > d0 : s >= d0) : (s >= d0 && s < d1); });
+  var rows = S.units.map(function(u){
+    var st = brs.filter(function(x){ return x.unit_id===u.id; }).sort(function(a,b){ return new Date(a.check_in)-new Date(b.check_in); });
+    var ov = st.filter(function(x){ return new Date(x.check_in) < d1; });
+    var arr = ov.some(function(x){ return new Date(x.check_in) >= d0; }), dep = ov.some(function(x){ return new Date(x.check_out) < d1; });
+    var occ = arr&&dep ? 'both' : arr ? 'arrival' : dep ? 'departure' : ov.length ? 'occupied' : 'vacant';
+    var nextArr = st.find(function(x){ return new Date(x.check_in) >= d0; }), depS = ov.slice().sort(function(a,b){ return new Date(a.check_out)-new Date(b.check_out); })[0];
+    var ut = tasks.filter(function(x){ return x.unit_id===u.id; }), cl = ut.filter(function(x){ return (x.kind||'cleaning')==='cleaning'; }), mt = ut.filter(function(x){ return x.kind==='maintenance'; });
+    var svc = cl.length ? (cl[0].service_type||'demand') : (occ==='departure'||occ==='both') ? 'departure' : ov.length ? 'daily' : 'none';
+    var hid = cl.length ? cl[0].housekeeper_id : null;
+    return { u:u, occ:occ, ad:sum(ov,function(x){ return x.adults||1; }), dep:depS ? depS.check_out : null, arr:nextArr ? nextArr.check_in : null, svc:svc, n:(svc==='none'?0:1), dur:sum(cl,function(x){ return x.duration_min; }), rst:mt.length ? 'out_of_order' : (u.status||'clean'), hid:hid, tasks:ut };
+  });
+  return { rows:rows, staff:staff, tasks:tasks, d0:d0 };
+}
+async function renderHousekeeping(){
+  var m = document.getElementById('main'); m.innerHTML = '<div class="dim" style="padding:20px">'+t('loading')+'</div>';
+  if(S.hk.plan) return renderHkPlan();
+  var D; try{ D = await hkLoad(); }catch(e){ m.innerHTML = '<div class="err" style="margin:16px">'+esc(errText(e))+'</div>'; return; }
+  var H = S.hk, staffOpts = [['none','Not assigned']].concat(D.staff.map(function(s){ return [s.id, s.full_name||'Staff']; }));
+  var flrOpts = S.locRows.map(function(l){ return [l.id, floorName(l.id)]; });
+  var q = (H.q||'').trim().toLowerCase();
+  var list = D.rows.filter(function(r){
+    return hkSel(H.occ,HOCC).indexOf(r.occ)>=0 && hkSel(H.rst,HRST).indexOf(r.rst)>=0 && hkSel(H.svc,HSVC).indexOf(r.svc)>=0
+      && (!H.flr || !H.flr.length || H.flr.length===flrOpts.length || H.flr.indexOf(r.u.location_id)>=0)
+      && (!H.hkp || !H.hkp.length || H.hkp.length===staffOpts.length || H.hkp.indexOf(r.hid||'none')>=0)
+      && (!q || String(r.u.name).toLowerCase().indexOf(q)>=0); });
+  var cols = HKC.filter(function(c){ return HKV[c[0]]!==false; });
+  var ooo = D.rows.filter(function(r){ return r.rst==='out_of_order'; }).length, cln = D.rows.filter(function(r){ return r.n; }).length, wt = sum(D.rows,function(r){ return r.dur; });
+  var dstr = pad(D.d0.getDate())+'/'+pad(D.d0.getMonth()+1)+'/'+D.d0.getFullYear();
+  var occCol = { vacant:'#64748b', arrival:'#16a34a', occupied:'#7c3aed', departure:'#f59e0b', both:'#2563eb' };
+  var rstIc = function(s){ return s==='dirty' ? '<span style="color:#dc2626">'+ic('broom',15)+' Dirty</span>' : s==='clean' ? '<span style="color:#7c3aed">'+ic('clean',15)+' Clean</span>' : s==='inspected' ? '<span style="color:#16a34a">'+ic('check',15)+' Inspected</span>' : '<span style="color:#64748b">'+ic('ban',15)+' Out of order</span>'; };
+  var cell = function(k, r){
+    var u = r.u;
+    switch(k){
+      case 'room': return '<b>'+esc(u.name)+'</b>';
+      case 'block': return esc(blockName());
+      case 'floor': return esc(floorName(u.location_id)||'—');
+      case 'rtype': return esc(rnm(u.room_type_id));
+      case 'occ': return '<span class="chp" style="border-color:'+occCol[r.occ]+';color:'+occCol[r.occ]+'">'+occName(r.occ)+'</span>';
+      case 'ad': return r.ad ? r.ad+'/0' : '—';
+      case 'dep': return r.dep ? esc(fmtFull(r.dep)) : '—';
+      case 'arr': return r.arr ? esc(fmtFull(r.arr)) : '—';
+      case 'svc': return r.n ? '<span class="chp" style="background:#2563eb;border-color:#2563eb;color:#fff" title="'+esc(svcName(r.svc))+'">'+r.n+'</span>' : '<span class="chp" style="background:#94a3b8;border-color:#94a3b8;color:#fff">No</span>';
+      case 'pre': return '';
+      case 'dur': return r.dur || '—';
+      case 'rst': return rstIc(r.rst);
+      case 'hkp': var s = D.staff.find(function(x){ return x.id===r.hid; }); return s ? esc(s.full_name||'Staff') : '<span class="chp" style="background:#94a3b8;border-color:#94a3b8;color:#fff">No</span>';
+    } return '';
+  };
+  var allSel = list.length && list.every(function(r){ return H.sel[r.u.id]; });
+  var anySel = Object.keys(H.sel).filter(function(k){ return H.sel[k]; });
+  var pill = function(id, name, arr, opts){ return '<button class="pill" id="'+id+'"><b>'+name+':</b> '+esc(hkLab(arr,opts))+' ▾</button>'; };
+  m.innerHTML = '<div style="padding:16px 18px"><h2 style="font-weight:400;font-size:30px;margin:0 0 16px">Housekeeping</h2>'
+    + '<div class="card" style="padding:12px 14px"><div class="row" style="align-items:center"><div class="seg">'+[['today','Today'],['tomorrow','Tomorrow'],['date','For a date']].map(function(o){ return '<button class="'+(H.mode===o[0]?'on':'')+'" data-m="'+o[0]+'">'+o[1]+'</button>'; }).join('')+'</div>'
+      + (H.mode==='date' ? '<input type="date" id="hk_d" value="'+(H.date||ymd(D.d0))+'" style="width:auto">' : '')+'<span class="grow"></span><a class="lnk more" id="hk_st">'+(H.stats?'▴':'▾')+' Show statistics</a></div>'
+      + (H.stats ? '<div class="row" style="flex-wrap:wrap;margin-top:12px;gap:8px">'+HOCC.map(function(o){ return '<span class="chp" style="border-color:'+occCol[o[0]]+';color:'+occCol[o[0]]+'">'+o[1]+': '+D.rows.filter(function(r){ return r.occ===o[0]; }).length+'</span>'; }).join('')+HRST.map(function(o){ return '<span class="chp">'+o[1]+': '+D.rows.filter(function(r){ return r.rst===o[0]; }).length+'</span>'; }).join('')+'</div>' : '')+'</div>'
+    + '<div class="row" style="margin:12px 0;justify-content:flex-end"><button class="pill" id="hk_plan">'+ic('doc',14)+' Housekeeping plan</button><button class="pill" id="hk_xl">'+ic('doc',14)+' Export to XLS</button><button class="pill" id="hk_view">'+ic('gear',14)+' View</button></div>'
+    + '<div class="row" style="align-items:center"><button class="btn sm" id="hk_sc">'+ic('broom',14)+' Schedule a cleaning</button><button class="pill" id="hk_sm">'+ic('tools',14)+' Schedule maintenance</button><span class="grow"></span><div class="seg"><button class="'+(H.view==='rooms'?'on':'')+'" data-v="rooms">Rooms</button><button class="'+(H.view==='cleanings'?'on':'')+'" data-v="cleanings">Cleanings</button></div></div>'
+    + '<p style="margin:14px 0">On <b>'+dstr+'</b>. Out of order: <b>'+ooo+'</b>. Cleanings: <b>'+cln+'</b>. Total work time: <b>'+wt+' min</b></p>'
+    + (H.view==='rooms' ? '<div class="row" style="flex-wrap:wrap;margin-bottom:12px;align-items:center">'+pill('f_occ','Room occupancy',H.occ,HOCC)+pill('f_rst','Room status',H.rst,HRST)+pill('f_svc','Service type',H.svc,HSVC)
+        +'<button class="pill" id="f_blk"><b>Block:</b> '+esc(blockName())+' ▾</button>'+pill('f_flr','Floor',H.flr,flrOpts)+pill('f_hkp','Housekeeper',H.hkp,staffOpts)+'<input id="hk_q" class="grow" placeholder="Room number" value="'+esc(H.q||'')+'" style="min-width:150px"></div>'
+        + (anySel.length ? '<div class="row" style="margin-bottom:10px;align-items:center"><b>'+anySel.length+' selected</b><button class="pill" id="b_st">Set status ▾</button><button class="pill" id="b_hk">Assign housekeeper ▾</button></div>' : '')
+        + '<div style="overflow-x:auto"><table class="rt hk"><thead><tr><th><input type="checkbox" id="hk_all" style="width:auto"'+(allSel?' checked':'')+'></th>'+cols.map(function(c){ return '<th>'+c[1]+'</th>'; }).join('')+'<th style="text-align:right">Action</th></tr></thead><tbody>'
+        + (list.map(function(r){ return '<tr><td><input type="checkbox" data-s="'+r.u.id+'" style="width:auto"'+(H.sel[r.u.id]?' checked':'')+'></td>'+cols.map(function(c){ return '<td>'+cell(c[0], r)+'</td>'; }).join('')+'<td style="text-align:right"><button class="ibtn ring" data-a="'+r.u.id+'">'+ic('list',16)+'</button></td></tr>'; }).join('') || '<tr><td colspan="'+(cols.length+2)+'" class="dim" style="text-align:center;padding:18px">No rooms.</td></tr>')+'</tbody></table></div>'
+      : '<div style="overflow-x:auto"><table class="rt"><thead><tr><th>Room</th><th>Type</th><th>Service type</th><th>Start</th><th>End</th><th>Housekeeper</th><th>Description</th><th style="text-align:right">Action</th></tr></thead><tbody>'
+        + (D.tasks.map(function(x){ var s = D.staff.find(function(y){ return y.id===x.housekeeper_id; }); return '<tr><td>'+esc(unm(x.unit_id))+'</td><td>'+((x.kind||'cleaning')==='maintenance'?'Maintenance':'Cleaning')+'</td><td>'+esc(x.kind==='maintenance'?'Out of order':svcName(x.service_type||'demand'))+'</td><td>'+esc(fmtFull(x.due_at))+'</td><td>'+esc(fmtFull(x.end_at))+'</td><td>'+(s?esc(s.full_name):'—')+'</td><td>'+esc(x.notes||'')+'</td><td style="text-align:right"><button class="btn sm ok" data-td="'+x.id+'">Done</button> <button class="btn sm sec" data-tx="'+x.id+'">Delete</button></td></tr>'; }).join('') || '<tr><td colspan="8" class="dim" style="text-align:center;padding:18px">No cleanings or maintenance for this date.</td></tr>')+'</tbody></table></div>')
+    + '</div>';
+  var go = function(){ renderHousekeeping(); }, W = function(id, fn){ var e = document.getElementById(id); if(e) e.onclick = fn; };
+  Array.prototype.forEach.call(m.querySelectorAll('[data-m]'), function(b){ b.onclick = function(){ H.mode = b.dataset.m; go(); }; });
+  Array.prototype.forEach.call(m.querySelectorAll('[data-v]'), function(b){ b.onclick = function(){ H.view = b.dataset.v; go(); }; });
+  var hd = document.getElementById('hk_d'); if(hd) hd.onchange = function(){ H.date = hd.value; go(); };
+  W('hk_st', function(){ H.stats = !H.stats; go(); });
+  W('hk_plan', function(){ H.plan = true; go(); });
+  W('hk_view', function(){ var sh = openSheet('<div class="dlg"><button class="dx" id="hv_xx">×</button><h3>Data display</h3>'+HKC.map(function(c){ return '<label style="display:flex;gap:10px;align-items:center;margin:0;padding:7px 0;color:var(--text);font-size:15px"><input type="checkbox" style="width:auto" data-k="'+c[0]+'"'+(HKV[c[0]]!==false?' checked':'')+'>'+c[1]+'</label>'; }).join('')+'<div class="dfoot"><button class="btn sm" id="hv_s">Save</button><button class="pill" id="hv_x">Cancel</button><a class="lnk" id="hv_r" style="margin-left:auto">Reset to defaults</a></div></div>');
+    document.getElementById('hv_xx').onclick = closeSheet; document.getElementById('hv_x').onclick = closeSheet;
+    document.getElementById('hv_r').onclick = function(){ HKV = {}; try{ localStorage.removeItem('staylo_hkv'); }catch(e){} closeSheet(); go(); };
+    document.getElementById('hv_s').onclick = function(){ Array.prototype.forEach.call(sh.querySelectorAll('input[data-k]'), function(i){ HKV[i.dataset.k] = i.checked; }); try{ localStorage.setItem('staylo_hkv', JSON.stringify(HKV)); }catch(e){} closeSheet(); go(); }; });
+  W('hk_xl', function(){ var h = '<html><head><meta charset="utf-8"></head><body><table border="1"><tr>'+cols.map(function(c){ return '<th>'+c[1]+'</th>'; }).join('')+'</tr>'+list.map(function(r){ return '<tr>'+cols.map(function(c){ var d = document.createElement('div'); d.innerHTML = cell(c[0], r); return '<td>'+esc(d.textContent.trim())+'</td>'; }).join('')+'</tr>'; }).join('')+'</table></body></html>';
+    var l = document.createElement('a'); l.href = URL.createObjectURL(new Blob([h], {type:'application/vnd.ms-excel'})); l.download = 'housekeeping-'+ymd(D.d0)+'.xls'; l.click(); });
+  var multi = function(id, key, opts, clearTo){ W(id, function(){ var b = this; popMenu(b, opts, hkSel(H[key],opts), true, function(v){ H[key] = v; go(); }, function(){ H[key] = []; go(); }); }); };
+  multi('f_occ','occ',HOCC); multi('f_rst','rst',HRST); multi('f_svc','svc',HSVC); multi('f_flr','flr',flrOpts); multi('f_hkp','hkp',staffOpts);
+  W('f_blk', function(){ popMenu(this, [['main',blockName()]], 'main', false, function(){}); });
+  var hq = document.getElementById('hk_q'); if(hq) hq.oninput = function(){ H.q = hq.value; var p = hq.selectionStart; renderHousekeeping().then(function(){ var i = document.getElementById('hk_q'); if(i){ i.focus(); i.setSelectionRange(p,p); } }); };
+  var ha = document.getElementById('hk_all'); if(ha) ha.onchange = function(){ list.forEach(function(r){ H.sel[r.u.id] = ha.checked; }); go(); };
+  Array.prototype.forEach.call(m.querySelectorAll('[data-s]'), function(c){ c.onchange = function(){ H.sel[c.dataset.s] = c.checked; go(); }; });
+  W('b_st', function(){ popMenu(this, HRST.slice(0,3), '', false, async function(v){ var ids = anySel; var r = await S.sb.from('units').update({ status:v }).in('id', ids); if(r.error){ toast(errText(r.error)); return; } H.sel = {}; await reloadSetup(); go(); }); });
+  W('b_hk', function(){ popMenu(this, D.staff.map(function(s){ return [s.id, s.full_name||'Staff']; }), '', false, async function(v){ var rows = anySel.map(function(id){ return { property_id:S.prop.id, unit_id:id, kind:'cleaning', service_type:'demand', housekeeper_id:v, due_at:new Date(D.d0.getTime()+9*36e5).toISOString() }; }); var r = await S.sb.from('cleaning_tasks').insert(rows); if(r.error){ toast('Run the housekeeping SQL first.'); return; } H.sel = {}; go(); }); });
+  W('hk_sc', function(){ openHkSchedule('cleaning', null, D); }); W('hk_sm', function(){ openHkSchedule('maintenance', null, D); });
+  Array.prototype.forEach.call(m.querySelectorAll('[data-a]'), function(b){ b.onclick = function(){
+    var id = b.dataset.a, bg = document.createElement('div'); bg.className = 'pop-bg'; var pop = document.createElement('div'); pop.className = 'pop';
+    var r = b.getBoundingClientRect(); pop.style.top = (r.bottom+4)+'px'; pop.style.left = Math.max(6, Math.min(r.right-190, window.innerWidth-200))+'px';
+    pop.innerHTML = '<label style="cursor:pointer" id="ha_c">'+ic('broom',15)+' Schedule a cleaning</label><label style="cursor:pointer" id="ha_m">'+ic('tools',15)+' Schedule maintenance</label>';
+    var close = function(){ bg.remove(); pop.remove(); }; bg.onclick = close; document.body.appendChild(bg); document.body.appendChild(pop);
+    document.getElementById('ha_c').onclick = function(){ close(); openHkSchedule('cleaning', id, D); }; document.getElementById('ha_m').onclick = function(){ close(); openHkSchedule('maintenance', id, D); };
+  }; });
+  Array.prototype.forEach.call(m.querySelectorAll('[data-td]'), function(b){ b.onclick = async function(){ var r = await S.sb.from('cleaning_tasks').update({ status:'done', done_at:new Date().toISOString() }).eq('id', b.dataset.td); if(r.error){ toast(errText(r.error)); return; } go(); }; });
+  Array.prototype.forEach.call(m.querySelectorAll('[data-tx]'), function(b){ b.onclick = async function(){ if(!confirm('Delete this entry?')) return; var r = await S.sb.from('cleaning_tasks').delete().eq('id', b.dataset.tx); if(r.error){ toast(errText(r.error)); return; } go(); }; });
+}
+function openHkSchedule(kind, unitId, D){
+  var isM = kind==='maintenance', sel = unitId ? [unitId] : [], now = new Date(), d0 = ymd(D.d0), tm = pad(now.getHours())+':'+pad(now.getMinutes()), tm2 = pad((now.getHours()+1)%24)+':'+pad(now.getMinutes());
+  var unitOpts = S.units.map(function(u){ return [u.id, u.name+', '+rnm(u.room_type_id)]; });
+  var sh = openSheet('<div class="dlg"><button class="dx" id="sk_xx">×</button><h3>'+(isM?'Schedule maintenance':'Schedule a cleaning')+'</h3>'
+    + '<div class="frow"><label>Room number</label><div><button class="pill" id="sk_u" style="width:100%;text-align:left"></button></div></div>'
+    + (isM ? '<div class="frow"><label>Maintenance type</label><div><select id="sk_t"><option>Out of order</option></select></div></div>'
+           : '<div class="frow"><label>Service type</label><div><select id="sk_t">'+HSVC.slice(1).map(function(o){ return '<option value="'+o[0]+'"'+(o[0]==='demand'?' selected':'')+'>'+o[1]+'</option>'; }).join('')+'</select></div></div><div class="frow"><label>Housekeeper</label><div><select id="sk_h"><option value="">Not assigned</option>'+D.staff.map(function(s){ return '<option value="'+s.id+'">'+esc(s.full_name||'Staff')+'</option>'; }).join('')+'</select></div></div>')
+    + '<div class="frow"><label>Description</label><div><input id="sk_n"></div></div>'
+    + '<div class="frow"><label>Start date and time</label><div class="row"><input type="date" id="sk_d1" value="'+d0+'"><input type="time" id="sk_t1" value="'+tm+'" style="width:130px"></div></div>'
+    + (isM ? '<div class="frow"><label>End date and time</label><div class="row"><input type="date" id="sk_d2" value="'+d0+'"><input type="time" id="sk_t2" value="'+tm2+'" style="width:130px"></div></div>'
+           : '<div class="frow"><label>Duration (min)</label><div><input type="number" id="sk_dur" value="30" inputmode="numeric" style="max-width:120px"></div></div>')
+    + '<div id="sk_e"></div><div class="dfoot"><button class="btn sm" id="sk_ok">Done</button><button class="pill" id="sk_x">Cancel</button></div></div>');
+  var show = function(){ document.getElementById('sk_u').textContent = (sel.length ? (sel.length===1 ? unm(sel[0]) : sel.length+' rooms') : 'not selected')+' ▾'; }; show();
+  document.getElementById('sk_u').onclick = function(){ popMenu(this, unitOpts, sel, true, function(v){ sel = v; show(); }, function(){ sel = unitOpts.map(function(o){ return o[0]; }); show(); }); };
+  document.getElementById('sk_xx').onclick = closeSheet; document.getElementById('sk_x').onclick = closeSheet;
+  document.getElementById('sk_ok').onclick = async function(){
+    var g = function(i){ return document.getElementById(i); }, er = g('sk_e'); if(!sel.length){ er.innerHTML = '<div class="err">Select a room.</div>'; return; }
+    var s = parseLocal(g('sk_d1').value, g('sk_t1').value), e = isM ? parseLocal(g('sk_d2').value, g('sk_t2').value) : null;
+    if(isM && e <= s){ er.innerHTML = '<div class="err">End must be after start.</div>'; return; }
+    var rows = sel.map(function(id){ return Object.assign({ property_id:S.prop.id, unit_id:id, notes:g('sk_n').value.trim()||null, due_at:s.toISOString() },
+      isM ? { kind:'maintenance', end_at:e.toISOString() } : { kind:'cleaning', service_type:g('sk_t').value, housekeeper_id:g('sk_h').value||null, duration_min:parseInt(g('sk_dur').value,10)||null }); });
+    var r = await S.sb.from('cleaning_tasks').insert(rows);
+    if(r.error && /column|schema/i.test(String(r.error.message||''))){ r = await S.sb.from('cleaning_tasks').insert(rows.map(function(x){ return { property_id:x.property_id, unit_id:x.unit_id, notes:((isM?'[Out of order] ':'')+(x.notes||'')).trim()||null, due_at:x.due_at }; })); if(!r.error) toast('Run the housekeeping SQL to save all details.'); }
+    if(r.error){ er.innerHTML = '<div class="err">'+esc(errText(r.error))+'</div>'; return; } closeSheet(); renderHousekeeping();
+  };
+}
+var HPV = (function(){ try{ return JSON.parse(localStorage.getItem('staylo_hpv')||'{}'); }catch(e){ return {}; } })();
+async function renderHkPlan(){
+  var m = document.getElementById('main'), H = S.hk, D;
+  try{ D = await hkLoad(); }catch(e){ m.innerHTML = '<div class="err" style="margin:16px">'+esc(errText(e))+'</div>'; return; }
+  var P = S.hkp = S.hkp || { svc:null, hkp:null, flr:null }, staffOpts = [['none','Not assigned']].concat(D.staff.map(function(s){ return [s.id, s.full_name||'Staff']; })), flrOpts = S.locRows.map(function(l){ return [l.id, floorName(l.id)]; });
+  var svcOpts = HSVC.slice(1);
+  var list = D.rows.filter(function(r){ return r.n && hkSel(P.svc,svcOpts).indexOf(r.svc)>=0 && (!P.flr||!P.flr.length||P.flr.indexOf(r.u.location_id)>=0) && (!P.hkp||!P.hkp.length||P.hkp.indexOf(r.hid||'none')>=0); });
+  var ord = { departure:0, daily:1, demand:2 };
+  list.sort(function(a,b){ return H.psort==='room' ? String(a.u.name).localeCompare(b.u.name) : (ord[a.svc]-ord[b.svc]) || String(a.u.name).localeCompare(b.u.name); });
+  var dstr = pad(D.d0.getDate())+'/'+pad(D.d0.getMonth()+1)+'/'+D.d0.getFullYear(), guests = sum(list,function(r){ return r.ad; });
+  var PC = [['rtype','Room type'],['occ','Occupancy status'],['ad','Adults/ children'],['dep','Departure'],['arr','Arrival'],['svc','Service type'],['bed','Bed linen change'],['pre','Pre-arrival arrangements'],['hkp','Housekeeper']];
+  var pc = PC.filter(function(c){ return HPV[c[0]]!==false; });
+  var pv = function(k, r){ var s = D.staff.find(function(x){ return x.id===r.hid; });
+    return k==='rtype' ? rnm(r.u.room_type_id) : k==='occ' ? (r.occ==='vacant'?'Vacant':r.occ==='occupied'?'Occupied':r.occ==='arrival'?'Arrival':r.occ==='departure'?'Departure':'Departure and arrival') : k==='ad' ? (r.ad?r.ad+' / 0':'') : k==='dep' ? (r.dep?fmtFull(r.dep):'') : k==='arr' ? (r.arr?fmtFull(r.arr):'') : k==='svc' ? (r.svc==='daily'?'Daily':r.svc==='departure'?'Departure':'On demand') : k==='bed' ? (r.svc==='daily'?'+':'') : k==='hkp' ? (s?s.full_name:'') : ''; };
+  var tbl = '<table class="rt" style="min-width:0;font-size:12px"><thead><tr><th>Room number</th>'+pc.map(function(c){ return '<th>'+c[1]+'</th>'; }).join('')+'</tr></thead><tbody>'+list.map(function(r){ return '<tr><td>'+esc(r.u.name)+'</td>'+pc.map(function(c){ return '<td>'+esc(pv(c[0], r))+'</td>'; }).join('')+'</tr>'; }).join('')+'</tbody></table>';
+  var head = '<div class="row" style="align-items:flex-end"><h3 class="grow" style="font-weight:400;font-size:20px;margin:0">Housekeeping plan for <b>'+dstr+'</b></h3><div style="text-align:right;font-size:13px;color:#475569">Total guests: <b>'+guests+' ad / 0 ch</b><br>Total rooms: <b>'+list.length+'</b><br>Total cleanings: <b>'+list.length+'</b></div></div>';
+  var pill = function(id, name, arr, opts){ return '<button class="pill" id="'+id+'"><b>'+name+':</b> '+esc(hkLab(arr,opts))+' ▾</button>'; };
+  m.innerHTML = '<div style="padding:12px 18px"><div class="row" style="align-items:center;margin-bottom:10px"><button class="ibtn" id="hp_back" aria-label="Back">'+ic('left',18)+'</button></div><h2 style="font-weight:400;font-size:30px;margin:0 0 16px">Housekeeping plan</h2>'
+    + '<div class="card" style="padding:12px 14px"><div class="row" style="flex-wrap:wrap;align-items:center"><span>Housekeeping plan for</span><input type="date" id="hp_d" value="'+ymd(D.d0)+'" style="width:auto">'+pill('hp_svc','Service type',P.svc,svcOpts)+pill('hp_hkp','Housekeeper',P.hkp,staffOpts)+'<button class="pill" id="hp_blk"><b>Block:</b> '+esc(blockName())+' ▾</button>'+pill('hp_flr','Floor',P.flr,flrOpts)+'<button class="pill" id="hp_sort"><b>Sort by:</b> '+(H.psort==='room'?'room number':'service type')+' ▾</button></div></div>'
+    + '<div class="row" style="margin:12px 0"><button class="btn sm" id="hp_print">Print</button><button class="pill" id="hp_dl">Download</button><span class="grow"></span><button class="pill" id="hp_view">'+ic('gear',14)+' View</button></div>'
+    + '<div class="card" style="padding:14px;overflow-x:auto">'+head+'<div style="margin-top:12px">'+tbl+'</div></div></div>';
+  var W = function(id, fn){ var e = document.getElementById(id); if(e) e.onclick = fn; }, go = function(){ renderHousekeeping(); };
+  W('hp_back', function(){ H.plan = false; go(); });
+  document.getElementById('hp_d').onchange = function(){ H.mode = 'date'; H.date = this.value; go(); };
+  var mu = function(id, key, opts){ W(id, function(){ popMenu(this, opts, hkSel(P[key],opts), true, function(v){ P[key] = v; go(); }, function(){ P[key] = []; go(); }); }); };
+  mu('hp_svc','svc',svcOpts); mu('hp_hkp','hkp',staffOpts); mu('hp_flr','flr',flrOpts);
+  W('hp_blk', function(){ popMenu(this, [['main',blockName()]], 'main', false, function(){}); });
+  W('hp_sort', function(){ popMenu(this, [['service','service type'],['room','room number']], H.psort, false, function(v){ H.psort = v; go(); }); });
+  W('hp_print', function(){ var w = window.open('', '_blank'); if(!w){ toast('Allow pop-ups to print.'); return; } w.document.write('<html><head><title>Housekeeping plan</title><style>body{font-family:Arial;padding:20px}table{border-collapse:collapse;width:100%;font-size:12px}th,td{border:1px solid #ccc;padding:5px;text-align:left}th{background:#ddd}</style></head><body>'+head+'<br>'+tbl+'</body></html>'); w.document.close(); w.focus(); w.print(); });
+  W('hp_dl', function(){ var h = '<html><head><meta charset="utf-8"></head><body>'+head+tbl.replace('<table','<table border="1"')+'</body></html>'; var l = document.createElement('a'); l.href = URL.createObjectURL(new Blob([h], {type:'application/vnd.ms-excel'})); l.download = 'housekeeping-plan-'+ymd(D.d0)+'.xls'; l.click(); });
+  W('hp_view', function(){ var sh = openSheet('<div class="dlg"><button class="dx" id="pv_xx">×</button><h3>Data display</h3>'+PC.map(function(c){ return '<label style="display:flex;gap:10px;align-items:center;margin:0;padding:7px 0;color:var(--text);font-size:15px"><input type="checkbox" style="width:auto" data-k="'+c[0]+'"'+(HPV[c[0]]!==false?' checked':'')+'>'+c[1]+'</label>'; }).join('')+'<div class="dfoot"><button class="btn sm" id="pv_s">Save</button><button class="pill" id="pv_x">Cancel</button></div></div>');
+    document.getElementById('pv_xx').onclick = closeSheet; document.getElementById('pv_x').onclick = closeSheet;
+    document.getElementById('pv_s').onclick = function(){ Array.prototype.forEach.call(sh.querySelectorAll('input[data-k]'), function(i){ HPV[i.dataset.k] = i.checked; }); try{ localStorage.setItem('staylo_hpv', JSON.stringify(HPV)); }catch(e){} closeSheet(); go(); }; });
+}
+
 async function openHousekeeping(){
   var sh = openSheet('<div class="dim">'+t('loading')+'</div>');
   var q = await Promise.all([S.sb.from('units').select('id,name,status,room_type_id,location_id,active').eq('active', true).order('name'),
