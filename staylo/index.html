@@ -338,7 +338,7 @@ function buildMenu(){
   var tab = function(k){ return function(){ S.tab = k; renderTab(); }; };
   MENU = [
     { id:'pm', ic:'hotel', l:'Property management', items:[['Front desk',tab('cal'),'cal'],['Reception',tab('recep'),'recep'],['Bookings',tab('list'),'list'],['Reports',tab('rep'),'rep'],['Tasks and notes',tab('tasks'),'tasks'],['Room inventory',tab('inv'),'inv'],['Housekeeping',tab('hk'),'hk'],['Guest profiles',function(){ S.gp.view='home'; S.tab='guests'; renderTab(); },'guests'],['Companies',function(){ S.tab='companies'; renderTab(); },'companies'],['Settings',function(){ S.stt.tab='main'; S.stt.ref=null; S.tab='settings'; renderTab(); },'settings']] },
-    { id:'rm', ic:'bed', l:'Room management', items:[['Room types',tab('rtypes'),'rtypes'],['Availability',tab('availab'),'availab'],['Advanced availability settings',tab('avail'),'avail',1],['Rates',tab('rates'),'rates'],['Rate plans',openPlans],['Promotions',function(){ openCrud(CRUD.promo); }],['Seasons',function(){ toast('Seasons: waiting for the Exely layout.'); }]] },
+    { id:'rm', ic:'bed', l:'Room management', items:[['Room types',tab('rtypes'),'rtypes'],['Availability',tab('availab'),'availab'],['Advanced availability settings',tab('avail'),'avail',1],['Rates',tab('rates'),'rates'],['Rate plans',tab('rplans'),'rplans'],['Promotions',function(){ openCrud(CRUD.promo); }],['Seasons',function(){ toast('Seasons: waiting for the Exely layout.'); }]] },
     { id:'ps', ic:'gear', l:'Property settings', items:[['Cancellation policies',function(){ openCrud(CRUD.cancel); }],['Early check-in / late check-out',function(){ openCrud(CRUD.ci); }],['Promo codes',function(){ openCrud(CRUD.promo); }],['Extra services',function(){ openCrud(CRUD.svc); }],['Account & language',tab('more'),'more']] }
   ];
 }
@@ -369,11 +369,11 @@ function renderShell(){
   document.getElementById('tb_set').onclick = function(){ S.tab='more'; renderTab(); }; document.getElementById('tb_usr').onclick = function(){ S.tab='more'; renderTab(); };
   renderTab();
 }
-var TITLES = { cal:'Front desk', recep:'Reception', inv:'Room inventory', rep:'Reports', tasks:'Tasks and notes', hk:'Housekeeping', guests:'Guest profiles', companies:'Companies', settings:'Settings', avail:'Advanced availability settings', rtypes:'Room types', availab:'Availability', list:'Bookings', rates:'Rates', more:'Account' };
+var TITLES = { cal:'Front desk', recep:'Reception', inv:'Room inventory', rep:'Reports', tasks:'Tasks and notes', hk:'Housekeeping', guests:'Guest profiles', companies:'Companies', settings:'Settings', avail:'Advanced availability settings', rtypes:'Room types', availab:'Availability', rplans:'Rate plans', list:'Bookings', rates:'Rates', more:'Account' };
 function renderTab(){
   var side = document.getElementById('side'); if(side){ side.innerHTML = sideHTML(); wireSide(side, null); }
   var tt = document.getElementById('ttl'); if(tt) tt.textContent = TITLES[S.tab] || '';
-  if(S.tab==='cal') renderCalendar(); else if(S.tab==='list') renderList(); else if(S.tab==='rates') renderRates(); else if(S.tab==='recep') renderReception(); else if(S.tab==='inv') renderInventory(); else if(S.tab==='rep') renderReports(); else if(S.tab==='tasks') renderTasks(); else if(S.tab==='hk') renderHousekeeping(); else if(S.tab==='guests') renderGuests(); else if(S.tab==='companies') renderCompanies(); else if(S.tab==='settings') renderSettings(); else if(S.tab==='avail') renderAvail(); else if(S.tab==='rtypes') renderRoomTypes(); else if(S.tab==='availab') renderAvailBlock(); else renderMore();
+  if(S.tab==='cal') renderCalendar(); else if(S.tab==='list') renderList(); else if(S.tab==='rates') renderRates(); else if(S.tab==='recep') renderReception(); else if(S.tab==='inv') renderInventory(); else if(S.tab==='rep') renderReports(); else if(S.tab==='tasks') renderTasks(); else if(S.tab==='hk') renderHousekeeping(); else if(S.tab==='guests') renderGuests(); else if(S.tab==='companies') renderCompanies(); else if(S.tab==='settings') renderSettings(); else if(S.tab==='avail') renderAvail(); else if(S.tab==='rtypes') renderRoomTypes(); else if(S.tab==='availab') renderAvailBlock(); else if(S.tab==='rplans') renderRatePlans(); else renderMore();
 }
 function closeDrawer(){ var a = document.getElementById('drw-bg'), b = document.getElementById('drw'); if(a) a.remove(); if(b) b.remove(); }
 function openDrawer(){
@@ -930,8 +930,9 @@ async function openPlans(){
   document.getElementById('pl_new').onclick = function(){ editPlan(null, L); };
   Array.prototype.forEach.call(sh.querySelectorAll('[data-id]'), function(c){ c.onclick = function(){ editPlan(L.find(function(p){ return p.id===c.dataset.id; }), L); }; });
 }
-function editPlan(p, L){
-  var isNew = !p; p = p || { kind:'base', stay_type:'nightly', duration_hours:null, sales_channels:['front_desk'], active:true, derive_mode:'percent', derive_value:0 };
+function planDone(){ if(S.tab==='rplans'){ closeSheet(); renderRatePlans(); } else openPlans(); }
+function editPlan(p, L, preKind){
+  var isNew = !p; p = p || { kind:preKind||'base', stay_type:'nightly', duration_hours:null, sales_channels:['front_desk'], active:true, derive_mode:'percent', derive_value:0 };
   var rtIds = (p.rate_plan_room_types||[]).map(function(x){ return x.room_type_id; });
   var parents = L.filter(function(x){ return x.kind!=='derived' && x.id!==p.id; });
   var sh = openSheet('<h3>'+(isNew?'New rate plan':esc(p.name))+'</h3>'
@@ -948,7 +949,7 @@ function editPlan(p, L){
     + '<div id="p_err"></div><div class="row" style="margin-top:14px"><button class="btn grow" id="p_save">Save</button><button class="btn sec" id="p_back">'+t('back')+'</button></div>');
   var sync = function(){ document.getElementById('p_der').style.display = document.getElementById('p_kind').value==='derived' ? '' : 'none'; };
   document.getElementById('p_kind').onchange = sync; sync();
-  document.getElementById('p_back').onclick = openPlans;
+  document.getElementById('p_back').onclick = planDone;
   document.getElementById('p_save').onclick = async function(){
     var btn = this, v = function(i){ return document.getElementById(i).value; }, er = document.getElementById('p_err');
     var kind = v('p_kind'), st = v('p_st'), hr = parseInt(v('p_hr'),10) || null;
@@ -970,7 +971,7 @@ function editPlan(p, L){
     var d = await S.sb.from('rate_plan_room_types').delete().eq('rate_plan_id', pid);
     if(!d.error && rts.length) d = await S.sb.from('rate_plan_room_types').insert(rts.map(function(x){ return { rate_plan_id: pid, room_type_id: x }; }));
     if(d.error){ er.innerHTML = '<div class="err">'+esc(errText(d.error))+'</div>'; btn.disabled = false; return; }
-    await reloadSetup(); toast('Saved'); openPlans();
+    await reloadSetup(); toast('Saved'); planDone();
   };
 }
 async function openRooms(){
@@ -1563,6 +1564,84 @@ async function renderAvailBlock(){
   if(P.tab==='c'){ // calendar tab: online availability per day (all room types)
     var cells = days.map(function(k){ var tot = rts.reduce(function(a,rt){ return a+calc(rt,k).on; },0), dt = parseLocal(k,'00:00'); return '<div style="background:#fff;border:1px solid #e2e8f0;padding:6px;min-width:70px;text-align:center"><div class="dim" style="font-size:11px">'+dt.getDate()+' '+MS[dt.getMonth()]+'</div><b style="font-size:18px">'+tot+'</b></div>'; }).join('');
     m.querySelector('div[style*="overflow-x:auto"]').outerHTML = '<div style="display:flex;flex-wrap:wrap;gap:6px">'+cells+'</div>'; }
+}
+
+// ---------- rate plans page (like Exely) ----------
+S.rp = { st:'all', pos:'all', q:'', create:null };
+var RP_CH = { channel_manager:['ChM','#0e7490','#e0f2fe'], front_desk:['Staylo PMS','#15803d','#dcfce7'], official_site:['Staylo Booking Engine','#c2410c','#ffedd5'], mobile:['Mobile','#6b21a8','#f3e8ff'] };
+async function renderRatePlans(){
+  var m = document.getElementById('main'), P = S.rp, $ = function(id){ return document.getElementById(id); };
+  await loadTagList();
+  var meta = (S.psettings||{}).rp_meta || {};
+  if(P.create){ return renderRpCreate(); }
+  m.innerHTML = '<div class="dim" style="padding:20px">'+t('loading')+'</div>';
+  var r = await S.sb.from('rate_plans').select('*,rate_plan_room_types(room_type_id)').order('name');
+  if(r.error){ m.innerHTML = '<div class="err" style="margin:16px">'+esc(errText(r.error))+'</div>'; return; }
+  var L = r.data;
+  var pp = await Promise.all([S.sb.from('cancellation_policies').select('id,name').order('name'), S.sb.from('checkin_rules').select('id,name').order('name')]);
+  POL.cp = pp[0].data||[]; POL.ck = pp[1].data||[];
+  var rng = await Promise.all(L.map(function(p){ return Promise.all([S.sb.from('daily_rates').select('rate_date').eq('rate_plan_id',p.id).order('rate_date').limit(1), S.sb.from('daily_rates').select('rate_date').eq('rate_plan_id',p.id).order('rate_date',{ascending:false}).limit(1)]); }));
+  var span = {}; L.forEach(function(p,i){ var a = rng[i][0].data, b = rng[i][1].data; span[p.id] = (a&&a[0]&&b&&b[0]) ? [a[0].rate_date, b[0].rate_date] : null; });
+  var dm = function(d){ return d ? d.slice(8,10)+'/'+d.slice(5,7)+'/'+d.slice(0,4) : ''; };
+  var show = L.filter(function(p){ var f = P.q.toLowerCase();
+    if(P.st==='active' && !p.active) return false; if(P.st==='inactive' && p.active) return false;
+    if(P.pos!=='all' && (p.sales_channels||[]).indexOf(P.pos)<0) return false;
+    return !f || (p.name||'').toLowerCase().indexOf(f)>=0 || ((meta[p.id]||{}).internal||'').toLowerCase().indexOf(f)>=0; });
+  var ord = []; show.filter(function(p){ return !p.parent_id || !show.some(function(x){ return x.id===p.parent_id; }); }).forEach(function(p){ ord.push([p,0]); show.filter(function(c){ return c.parent_id===p.id; }).forEach(function(c){ ord.push([c,1]); }); });
+  var pill = function(label,val,opts){ return '<button class="pill" data-f="'+label+'" style="margin:0 6px 8px 0"><b>'+({st:'Status',pos:'Point of sale'})[label]+':</b> '+val+' '+ic('down',12)+'</button>'; };
+  var stT = { all:'all', active:'open', inactive:'closed' }, posT = { all:'all' }; CHANNELS.forEach(function(c){ posT[c[0]] = c[1]; });
+  m.innerHTML = '<div style="padding:16px 18px"><h2 style="font-weight:400;font-size:30px;margin:0 0 16px">Rate plans</h2>'
+    + '<div class="row" style="flex-wrap:wrap;gap:8px;margin-bottom:12px"><button class="btn sm" id="rp_cb" style="background:#2e7d32">'+ic('plus',14)+' Create base rate plan</button><button class="btn sm" id="rp_cd">'+ic('dupl',14)+' Create derived rate plan</button><button class="btn sm sec" id="rp_cf">'+ic('clock',14)+' Create default rate plan</button><span class="grow"></span><button class="btn sm sec" id="rp_xl">'+ic('down',14)+' Export to Excel</button></div>'
+    + '<div style="border-top:1px solid #e2e8f0;padding-top:12px">'+pill('st',stT[P.st])+pill('pos',posT[P.pos])+'</div>'
+    + '<div class="row" style="margin:6px 0 12px"><span class="grow"></span><input id="rp_q" placeholder="Start typing the name" value="'+esc(P.q)+'" style="width:260px;max-width:55%"><button class="ibtn ring" id="rp_s">'+ic('search',15)+'</button></div>'
+    + '<div style="overflow-x:auto"><table class="rt" style="min-width:900px"><thead><tr><th>Public name</th><th>Type</th><th>Point of sale</th><th>Prices set for</th><th>Rate plan display period</th><th>Payment methods</th><th>Rate plan check</th><th style="text-align:right">Action</th></tr></thead><tbody>'
+    + (ord.length ? ord.map(function(o){ var p = o[0], d = o[1], mt = meta[p.id]||{}, sp = span[p.id], icon = p.kind==='derived' ? 'dupl' : mt.pricing==='dynamic' ? 'list' : mt.pricing==='default' ? 'clock' : 'users';
+      var chips = (p.sales_channels||[]).map(function(c){ var x = RP_CH[c]; return x ? '<span style="display:inline-block;border:1px solid '+x[1]+';color:'+x[1]+';border-radius:10px;padding:0 8px;font-size:12px;margin:1px 3px 1px 0">'+x[0]+'</span>' : ''; }).join('') || '—';
+      var pm = Array.isArray(p.payment_methods) ? p.payment_methods.length : 0;
+      return '<tr style="'+(p.active?'':'background:#fde8e8')+'"><td style="padding-left:'+(d?30:10)+'px"><a class="lnk" data-e="'+p.id+'">'+esc(p.name)+'</a>'+(mt.internal?'<div class="dim" style="font-size:11px">'+esc(mt.internal)+'</div>':'')+'</td><td>'+ic(icon,20)+'</td><td>'+chips+'</td><td>'+(sp?dm(sp[0])+' – '+dm(sp[1]):'<span style="color:#dc2626">✕ No prices</span>')+'</td><td>'+(p.display_from?dm(p.display_from):'—')+' – '+(p.display_to?dm(p.display_to):'not limited')+'</td><td><span class="chp">'+(pm||1)+'</span></td><td><a class="lnk" data-k="'+p.id+'">'+ic('eye',14)+' Check</a></td><td style="text-align:right;white-space:nowrap"><button class="btn sm sec" data-o="'+p.id+'">Close/Open sales</button> <button class="ibtn ring" data-a="'+p.id+'">'+ic('list',15)+'</button></td></tr>'; }).join('') : '<tr><td colspan="8" class="dim" style="padding:16px">No rate plans</td></tr>')
+    + '</tbody></table></div></div>';
+  var again = function(){ renderRatePlans(); };
+  $('rp_q').onkeydown = function(e){ if(e.key==='Enter'){ P.q = this.value; again(); } }; $('rp_s').onclick = function(){ P.q = $('rp_q').value; again(); };
+  Array.prototype.forEach.call(m.querySelectorAll('[data-f]'), function(b){ b.onclick = function(){ var k = b.dataset.f, T = k==='st' ? stT : posT; popMenu(b, Object.keys(T).map(function(x){ return [x,T[x]]; }), P[k], false, function(v){ P[k] = v; again(); }); }; });
+  $('rp_cb').onclick = function(){ P.create = 'base'; renderRpCreate(); };
+  $('rp_cf').onclick = function(){ P.create = 'default'; renderRpCreate(); };
+  $('rp_cd').onclick = function(){ editPlan(null, L, 'derived'); };
+  $('rp_xl').onclick = function(){ var h = '<html><head><meta charset="utf-8"></head><body><table border="1"><tr><th>Public name</th><th>Type</th><th>Point of sale</th><th>Prices set for</th><th>Status</th></tr>'+ord.map(function(o){ var p = o[0], sp = span[p.id]; return '<tr><td>'+esc(p.name)+'</td><td>'+p.kind+'</td><td>'+esc((p.sales_channels||[]).join(', '))+'</td><td>'+(sp?sp[0]+' – '+sp[1]:'No prices')+'</td><td>'+(p.active?'open':'closed')+'</td></tr>'; }).join('')+'</table></body></html>'; var l = document.createElement('a'); l.href = URL.createObjectURL(new Blob([h], {type:'application/vnd.ms-excel'})); l.download = 'rate-plans.xls'; l.click(); };
+  Array.prototype.forEach.call(m.querySelectorAll('[data-e]'), function(a){ a.onclick = function(){ editPlan(L.find(function(p){ return p.id===a.dataset.e; }), L); }; });
+  Array.prototype.forEach.call(m.querySelectorAll('[data-k]'), function(a){ a.onclick = function(){ var p = L.find(function(x){ return x.id===a.dataset.k; }), issues = [];
+    if(!span[p.id]) issues.push('No prices set'); if(!(p.sales_channels||[]).length) issues.push('No point of sale'); if(!(p.rate_plan_room_types||[]).length) issues.push('No room types'); if(!p.active) issues.push('Sales closed');
+    toast(issues.length ? p.name+': '+issues.join(', ') : p.name+': OK'); }; });
+  Array.prototype.forEach.call(m.querySelectorAll('[data-o]'), function(b){ b.onclick = async function(){ var p = L.find(function(x){ return x.id===b.dataset.o; }); var u = await S.sb.from('rate_plans').update({ active:!p.active }).eq('id',p.id); if(u.error){ toast(errText(u.error)); return; } await reloadSetup(); toast(p.active?'Sales closed':'Sales opened'); again(); }; });
+  Array.prototype.forEach.call(m.querySelectorAll('[data-a]'), function(b){ b.onclick = function(){ var p = L.find(function(x){ return x.id===b.dataset.a; });
+    var bg = document.createElement('div'); bg.className = 'pop-bg'; var pop = document.createElement('div'); pop.className = 'pop'; var rc = b.getBoundingClientRect(); pop.style.top = (rc.bottom+4)+'px'; pop.style.left = 'auto'; pop.style.right = '8px';
+    pop.innerHTML = '<label style="cursor:pointer" id="ra_e">'+ic('edit',15)+' Edit</label><label style="cursor:pointer" id="ra_c">'+ic('dupl',15)+' Duplicate</label><label style="cursor:pointer" id="ra_d">'+ic('trash',15)+' Delete</label>';
+    var close = function(){ bg.remove(); pop.remove(); }; bg.onclick = close; document.body.appendChild(bg); document.body.appendChild(pop);
+    $('ra_e').onclick = function(){ close(); editPlan(p, L); };
+    $('ra_c').onclick = async function(){ close(); var row = Object.assign({}, p); delete row.id; delete row.created_at; delete row.rate_plan_room_types; row.name = p.name+' (copy)'; row.code = (p.code+'-C'+Math.floor(Math.random()*900+100)).slice(0,30);
+      var ins = await S.sb.from('rate_plans').insert(row).select('id').single(); if(ins.error){ toast(errText(ins.error)); return; }
+      var ids = (p.rate_plan_room_types||[]).map(function(x){ return { rate_plan_id: ins.data.id, room_type_id: x.room_type_id }; }); if(ids.length) await S.sb.from('rate_plan_room_types').insert(ids);
+      await reloadSetup(); toast('Duplicated (prices not copied)'); again(); };
+    $('ra_d').onclick = async function(){ close(); if(!confirm('Delete "'+p.name+'"? If it has bookings it will only be closed.')) return; var d = await S.sb.from('rate_plans').delete().eq('id',p.id);
+      if(d.error){ await S.sb.from('rate_plans').update({ active:false }).eq('id',p.id); toast('Has bookings or children — closed instead'); } else toast('Deleted'); await reloadSetup(); again(); }; }; });
+}
+function renderRpCreate(){
+  var m = document.getElementById('main'), P = S.rp, $ = function(id){ return document.getElementById(id); }, model = P.model || (P.create==='default' ? 'default' : 'base');
+  var card = function(k,ico,col,h,d){ return '<div data-m="'+k+'" style="display:flex;gap:12px;border:2px solid '+(model===k?'#5b3fc4':'#e2e8f0')+';background:#fafafa;padding:12px;cursor:pointer;margin-bottom:12px"><div style="background:'+col+';color:#fff;width:64px;height:64px;min-width:64px;display:flex;align-items:center;justify-content:center">'+ic(ico,38)+'</div><div><b>'+h+'</b><div class="dim" style="font-size:13px;margin-top:4px">'+d+'</div></div></div>'; };
+  m.innerHTML = '<div style="padding:16px 18px"><div class="row" style="align-items:center"><a class="lnk" id="rc_back" style="border:0">'+ic('left',18)+'</a><button class="btn sm" id="rc_save">Save</button></div><h2 style="font-weight:400;font-size:30px;margin:10px 0 16px">Create a base rate plan</h2>'
+    + '<div style="background:#fff;border:1px solid #e2e8f0;padding:16px 22px"><label>Public name</label><input id="rc_pub"><div class="dim" style="font-size:12px;margin:4px 0 14px">The rate plan name will be displayed in Staylo Booking Engine</div><label>Internal name</label><input id="rc_int"><div class="dim" style="font-size:12px;margin:4px 0 14px">The rate plan name is meant for property staff only and will not be visible to guests</div><label>Currency</label><select id="rc_cur" style="width:auto"><option>Philippine peso (PHP)</option></select>'
+    + '<div class="infobox" style="margin-top:18px">'+ic('info',15)+' Create a default rate plan that is always open for booking. This ensures you don\'t lose revenue if base rate plans become unavailable.</div><h3 style="margin:14px 0">Pricing model</h3>'
+    + card('base','users','#1fb5c9','Base rate plan','You can manage prices and restrictions in the rate plan.') + card('dynamic','list','#fb923c','Dynamic rate plan','Price is changed based on the level set. Each level is a previously set rate plan.') + card('default','clock','#f95f1f','Default rate plan','A rate plan in which prices are automatically increased and extended. Offered to guests if base rate plans are not available. You can create only one default rate plan.')
+    + '<div id="rc_err"></div></div><button class="btn sm" id="rc_save2" style="margin-top:14px">Save</button></div>';
+  P.model = model;
+  $('rc_back').onclick = function(){ P.create = null; P.model = null; renderRatePlans(); };
+  Array.prototype.forEach.call(m.querySelectorAll('[data-m]'), function(c){ c.onclick = function(){ var a = $('rc_pub').value, b = $('rc_int').value; P.model = c.dataset.m; renderRpCreate(); $('rc_pub').value = a; $('rc_int').value = b; }; });
+  var go = async function(){ var pub = $('rc_pub').value.trim(), int = $('rc_int').value.trim() || pub; if(!pub){ $('rc_err').innerHTML = '<div class="err">Enter the public name.</div>'; return; }
+    var code = (int.toUpperCase().replace(/[^A-Z0-9]+/g,'').slice(0,12) || 'RP')+Math.floor(Math.random()*900+100);
+    var ins = await S.sb.from('rate_plans').insert({ property_id:S.prop.id, name:pub, code:code, kind:'base', stay_type:'nightly', sales_channels:['front_desk'], active:true }).select('*,rate_plan_room_types(room_type_id)').single();
+    if(ins.error){ $('rc_err').innerHTML = '<div class="err">'+esc(errText(ins.error))+'</div>'; return; }
+    var mt = Object.assign({}, (S.psettings||{}).rp_meta||{}); mt[ins.data.id] = { internal:int, pricing:P.model }; await savePS({ rp_meta:mt });
+    await reloadSetup(); P.create = null; P.model = null; toast('Created. Set room types and details.'); await renderRatePlans(); editPlan(ins.data, [ins.data]); };
+  $('rc_save').onclick = go; $('rc_save2').onclick = go;
 }
 
 // ---------- room types (like Exely) ----------
