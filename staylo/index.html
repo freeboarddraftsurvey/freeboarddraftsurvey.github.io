@@ -1428,14 +1428,118 @@ async function renderReception(){
   Array.prototype.forEach.call(document.querySelectorAll('#rc_body [data-tab]'), function(b){ b.onclick = function(){ R0.tab = b.dataset.tab; Array.prototype.forEach.call(document.querySelectorAll('#rc_body [data-tab]'), function(z){ z.className = z.dataset.tab===R0.tab ? 'on' : ''; }); draw(); }; });
   draw();
 }
-function renderInventory(){
-  var main = document.getElementById('main'), col = { dirty:'#dc2626', clean:'#7c3aed', inspected:'#16a34a', out_of_order:'#64748b' };
-  main.innerHTML = '<div style="padding:12px 14px 0;font-size:22px">Room inventory</div><div style="padding:8px 14px"><button class="btn" id="inv_add">'+ic('plus',16)+' New room type</button></div>'
-    + S.rts.map(function(rt){ var us = S.units.filter(function(u){ return u.room_type_id===rt.id; });
-      return '<div class="sc" style="margin:10px 14px;cursor:pointer" data-rt="'+rt.id+'"><h4>'+esc(rt.name)+' <span class="dim">'+esc(rt.code)+'</span></h4><div class="dim">'+us.length+' unit(s) · up to '+rt.max_guests+' guests</div><div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px">'
-        + us.map(function(u){ return '<span style="border:1px solid '+(col[u.status]||'#94a3b8')+';color:'+(col[u.status]||'#94a3b8')+';border-radius:6px;padding:3px 8px;font-size:13px">'+esc(u.name)+'</span>'; }).join('')+'</div></div>'; }).join('');
-  document.getElementById('inv_add').onclick = function(){ editRoom(null, []); };
-  Array.prototype.forEach.call(main.querySelectorAll('[data-rt]'), function(c){ c.onclick = function(){ var rt = rtById(c.dataset.rt); editRoom(rt, S.units.filter(function(u){ return u.room_type_id===rt.id; })); }; });
+// ---------- room inventory (Buildings and floors / Rooms) like Exely ----------
+S.inv = S.inv || { tab:'b', blk:'', flr:'', rt:'', q:'', edit:null };
+async function loadLocRows(force){
+  if(S.locRows && !force) return S.locRows;
+  var r = await S.sb.from('locations').select('*').eq('property_id', S.prop.id).order('sort_order').order('name');
+  S.locRows = r.data || []; return S.locRows;
+}
+function floorName(id){ var l = (S.locRows||[]).find(function(x){ return x.id===id; }); return l ? (l.name+(l.floor_label?' '+l.floor_label:'')).trim() : ''; }
+function blockName(){ var b = S.psettings && S.psettings.buildings; return (b && b[0] && b[0].name) || S.prop.name; }
+async function renderInventory(){
+  var m = document.getElementById('main'); m.innerHTML = '<div class="dim" style="padding:20px">'+t('loading')+'</div>';
+  await Promise.all([loadLocRows(), loadTagList()]);
+  if(S.inv.edit){ return renderRoomEdit(); }
+  var T = S.inv.tab;
+  var head = '<div style="padding:16px 18px"><h2 style="font-weight:400;font-size:30px;margin:0 0 16px">Room inventory</h2>'
+    + '<div class="rtabs"><button class="'+(T==='b'?'on':'')+'" data-t="b">Buildings and floors</button><button class="'+(T==='r'?'on':'')+'" data-t="r">Rooms</button></div>';
+  var wire = function(){ Array.prototype.forEach.call(m.querySelectorAll('.rtabs button'), function(b){ b.onclick = function(){ S.inv.tab = b.dataset.t; renderInventory(); }; }); };
+  if(T==='b'){
+    var fl = S.locRows.map(function(x){ return { id:x.id, name:x.name||'', label:x.floor_label||'' }; });
+    var bname = blockName(), open = false;
+    var draw = function(){
+      m.innerHTML = head + '<div class="card" style="padding:18px"><div class="row" style="align-items:center"><h3 class="grow" style="font-weight:400;margin:0;font-size:20px">Property building</h3><button class="btn sm" id="bf_save">Save</button></div>'
+        + '<div class="infobox" style="margin-top:14px">'+ic('info',16)+' Please specify the number of buildings and floors in the property.</div>'
+        + '<h4 style="margin:16px 0 8px">Main building</h4>'
+        + '<div class="frow"><label>Building name</label><div><input id="bf_n" value="'+esc(bname)+'"></div></div>'
+        + '<div class="frow"><label>Number of floors</label><div><select id="bf_c" style="width:90px">'+Array.apply(null,{length:30}).map(function(_,i){ return '<option'+(fl.length===i+1?' selected':'')+'>'+(i+1)+'</option>'; }).join('')+'</select></div></div>'
+        + '<a class="more lnk" id="bf_o" style="font-size:13px">'+(open?'▴':'▾')+' Floor names</a>'
+        + (open ? fl.map(function(f,i){ return '<div class="row" style="margin-top:8px"><input class="grow" data-fn="'+i+'" value="'+esc(f.name)+'" placeholder="e.g. Unit 102"><input class="grow" data-fl="'+i+'" value="'+esc(f.label)+'" placeholder="e.g. Ground Floor"></div>'; }).join('') : '')
+        + '<div id="bf_e"></div></div></div>';
+      wire();
+      document.getElementById('bf_o').onclick = function(){ keep(); open = !open; draw(); };
+      document.getElementById('bf_c').onchange = function(){ keep(); var n = +this.value; while(fl.length<n) fl.push({ id:null, name:'Floor '+(fl.length+1), label:'' });
+        while(fl.length>n){ var last = fl[fl.length-1]; if(last.id && S.units.some(function(u){ return u.location_id===last.id; })){ toast('Floor "'+last.name+'" still has rooms.'); break; } fl.pop(); } draw(); };
+      document.getElementById('bf_save').onclick = async function(){
+        keep(); var er = document.getElementById('bf_e'), err = null;
+        S.psettings = Object.assign({}, S.psettings||{}, { buildings:[{ name:bname }] });
+        var r0 = await S.sb.from('property_settings').upsert({ property_id:S.prop.id, settings:S.psettings }); if(r0.error) err = r0.error;
+        for(var i=0;i<fl.length && !err;i++){ var f = fl[i], row = { name:f.name.trim()||('Floor '+(i+1)), floor_label:f.label.trim()||null, sort_order:i };
+          var r = f.id ? await S.sb.from('locations').update(row).eq('id', f.id) : await S.sb.from('locations').insert(Object.assign({ property_id:S.prop.id }, row)); if(r.error) err = r.error; }
+        var keepIds = fl.filter(function(f){ return f.id; }).map(function(f){ return f.id; });
+        for(var j=0;j<S.locRows.length && !err;j++){ if(keepIds.indexOf(S.locRows[j].id)<0){ var d = await S.sb.from('locations').delete().eq('id', S.locRows[j].id); if(d.error) err = d.error; } }
+        if(err){ er.innerHTML = '<div class="err">'+esc(errText(err))+'</div>'; return; }
+        S.locs = null; await loadLocRows(true); toast('Saved'); renderInventory();
+      };
+    };
+    var keep = function(){ var n = document.getElementById('bf_n'); if(n) bname = n.value;
+      Array.prototype.forEach.call(m.querySelectorAll('[data-fn]'), function(i){ fl[+i.dataset.fn].name = i.value; }); Array.prototype.forEach.call(m.querySelectorAll('[data-fl]'), function(i){ fl[+i.dataset.fl].label = i.value; }); };
+    draw(); return;
+  }
+  var bn = blockName(), q = (S.inv.q||'').trim().toLowerCase();
+  var list = S.units.filter(function(u){ return (!S.inv.flr || u.location_id===S.inv.flr) && (!S.inv.rt || u.room_type_id===S.inv.rt) && (!S.inv.blk || S.inv.blk==='main') && (!q || String(u.name).toLowerCase().indexOf(q)>=0); });
+  var lab = function(opts, v){ var o = opts.find(function(x){ return x[0]===v; }); return o ? o[1] : 'all'; };
+  var fOpts = [['','all']].concat(S.locRows.map(function(l){ return [l.id, floorName(l.id)]; })), rOpts = [['','all']].concat(S.rts.map(function(r){ return [r.id, r.name]; })), bOpts = [['','all'],['main',bn]];
+  m.innerHTML = head + '<button class="btn sm" id="in_add">'+ic('plus',14)+' Add a room</button>'
+    + '<div class="row" style="margin:12px 0;align-items:center"><button class="pill" id="in_b"><b>Block:</b> '+esc(lab(bOpts,S.inv.blk))+' ▾</button><button class="pill" id="in_f"><b>Floor:</b> '+esc(lab(fOpts,S.inv.flr))+' ▾</button><button class="pill" id="in_t"><b>Room type:</b> '+esc(lab(rOpts,S.inv.rt))+' ▾</button><input id="in_q" class="grow" placeholder="Enter a room number" value="'+esc(S.inv.q||'')+'" style="min-width:160px"></div>'
+    + '<div style="overflow-x:auto"><table class="rt"><thead><tr><th>Room number</th><th>Lock system number</th><th>Block</th><th>Floor</th><th>Room type</th><th>Comment</th><th style="text-align:right">Action</th></tr></thead><tbody>'
+    + (list.map(function(u){ return '<tr><td><a class="lnk" data-e="'+u.id+'">'+esc(u.name)+'</a></td><td>'+esc(u.lock_number||u.name)+'</td><td>'+esc(bn)+'</td><td>'+esc(floorName(u.location_id)||'—')+'</td><td>'+esc(rnm(u.room_type_id))+'</td><td>'+(u.comment?esc(u.comment):'—')+'</td><td style="text-align:right"><button class="ibtn ring" data-a="'+u.id+'">'+ic('list',16)+'</button></td></tr>'; }).join('') || '<tr><td colspan="7" class="dim" style="text-align:center;padding:18px">No rooms.</td></tr>')
+    + '</tbody></table></div></div>';
+  wire();
+  document.getElementById('in_add').onclick = function(){ S.inv.edit = { unit:null }; renderInventory(); };
+  document.getElementById('in_b').onclick = function(){ popMenu(this, bOpts, S.inv.blk, false, function(v){ S.inv.blk = v; renderInventory(); }); };
+  document.getElementById('in_f').onclick = function(){ popMenu(this, fOpts, S.inv.flr, false, function(v){ S.inv.flr = v; renderInventory(); }); };
+  document.getElementById('in_t').onclick = function(){ popMenu(this, rOpts, S.inv.rt, false, function(v){ S.inv.rt = v; renderInventory(); }); };
+  document.getElementById('in_q').oninput = function(){ S.inv.q = this.value; var p = this.selectionStart; renderInventory().then(function(){ var i = document.getElementById('in_q'); if(i){ i.focus(); i.setSelectionRange(p,p); } }); };
+  Array.prototype.forEach.call(m.querySelectorAll('[data-e]'), function(a){ a.onclick = function(){ S.inv.edit = { unit:S.units.find(function(x){ return x.id===a.dataset.e; }) }; renderInventory(); }; });
+  Array.prototype.forEach.call(m.querySelectorAll('[data-a]'), function(b){ b.onclick = function(){
+    var u = S.units.find(function(x){ return x.id===b.dataset.a; }), bg = document.createElement('div'); bg.className = 'pop-bg'; var pop = document.createElement('div'); pop.className = 'pop';
+    var r = b.getBoundingClientRect(); pop.style.top = (r.bottom+4)+'px'; pop.style.left = Math.max(6, Math.min(r.right-140, window.innerWidth-150))+'px';
+    pop.innerHTML = '<label style="cursor:pointer" id="ia_e">'+ic('edit',15)+' Edit</label><label style="cursor:pointer" id="ia_d">'+ic('trash',15)+' Delete</label>';
+    var close = function(){ bg.remove(); pop.remove(); }; bg.onclick = close; document.body.appendChild(bg); document.body.appendChild(pop);
+    document.getElementById('ia_e').onclick = function(){ close(); S.inv.edit = { unit:u }; renderInventory(); };
+    document.getElementById('ia_d').onclick = async function(){ close(); if(!confirm('Delete room '+u.name+'? Its past bookings stay in the history.')) return;
+      var rr = await S.sb.from('units').update({ active:false }).eq('id', u.id); if(rr.error){ toast(errText(rr.error)); return; } await reloadSetup(); toast('Deleted'); renderInventory(); };
+  }; });
+}
+function renderRoomEdit(){
+  var m = document.getElementById('main'), u = S.inv.edit.unit, isNew = !u, nums = [{ n:'', l:'' }];
+  u = u || {};
+  var sel = function(id, opts, v){ return '<select id="'+id+'"><option value="">not selected</option>'+opts.map(function(o){ return '<option value="'+o[0]+'"'+(o[0]===v?' selected':'')+'>'+esc(o[1])+'</option>'; }).join('')+'</select>'; };
+  var draw = function(){
+    m.innerHTML = '<div style="padding:12px 18px"><div class="row" style="align-items:center;margin-bottom:10px"><button class="ibtn" id="re_back" aria-label="Back">'+ic('left',18)+'</button><button class="btn sm" id="re_save">Save</button></div>'
+      + '<h2 style="font-weight:400;font-size:30px;margin:0 0 16px">'+(isNew?'New room':'Edit a room')+'</h2>'
+      + '<div class="card" style="padding:18px"><h3 style="font-weight:400;margin:0 0 12px;font-size:20px;border-bottom:1px solid #e2e8f0;padding-bottom:12px">Room settings</h3>'
+      + '<div class="frow"><label>Block</label><div>'+sel('re_blk',[['main',blockName()]], 'main')+'</div></div>'
+      + '<div class="frow"><label>Floor</label><div>'+sel('re_flr', S.locRows.map(function(l){ return [l.id, floorName(l.id)]; }), u.location_id)+'</div></div>'
+      + '<div class="frow"><label>Room type</label><div>'+sel('re_rt', S.rts.map(function(r){ return [r.id, r.name]; }), u.room_type_id)+'</div></div>'
+      + (isNew ? '<div class="frow"><label>Room number</label><div>'+nums.map(function(x,i){ return '<div class="row" style="margin-bottom:6px"><input class="grow" data-n="'+i+'" value="'+esc(x.n)+'" placeholder="Room number"><input class="grow" data-l="'+i+'" value="'+esc(x.l)+'" placeholder="Lock system number"></div>'; }).join('')+'<a class="lnk more" id="re_more">+ Add a room number</a></div></div>'
+        : '<div class="frow"><label>Room number</label><div><input id="re_n" value="'+esc(u.name||'')+'" style="max-width:200px"></div></div><div class="frow"><label>Lock system number</label><div><input id="re_l" value="'+esc(u.lock_number||u.name||'')+'" style="max-width:240px"></div></div>')
+      + '<div class="frow"><label></label><div><label style="display:flex;gap:8px;align-items:center;margin:0"><input type="checkbox" id="re_ig" style="width:auto"'+(u.ignore_stats?' checked':'')+'> Ignore in statistics</label></div></div>'
+      + '<div class="frow"><label>Comment</label><div><textarea id="re_c" rows="3">'+esc(u.comment||'')+'</textarea></div></div><div id="re_e"></div></div></div>';
+    document.getElementById('re_back').onclick = function(){ S.inv.edit = null; renderInventory(); };
+    var mo = document.getElementById('re_more'); if(mo) mo.onclick = function(){ keep(); nums.push({ n:'', l:'' }); draw(); };
+    document.getElementById('re_save').onclick = save;
+  };
+  var keep = function(){ Array.prototype.forEach.call(m.querySelectorAll('[data-n]'), function(i){ nums[+i.dataset.n].n = i.value; }); Array.prototype.forEach.call(m.querySelectorAll('[data-l]'), function(i){ nums[+i.dataset.l].l = i.value; }); };
+  var save = async function(){
+    keep(); var g = function(i){ return document.getElementById(i); }, er = g('re_e');
+    var base = { location_id:g('re_flr').value||null, room_type_id:g('re_rt').value };
+    if(!base.room_type_id){ er.innerHTML = '<div class="err">Choose the room type.</div>'; return; }
+    var extra = { comment:g('re_c').value.trim()||null, ignore_stats:g('re_ig').checked }, r, tryExtra = true;
+    var run = async function(withExtra){
+      if(isNew){ var rows = nums.filter(function(x){ return x.n.trim(); }).map(function(x){ return Object.assign({ property_id:S.prop.id, name:x.n.trim() }, base, withExtra ? Object.assign({ lock_number:x.l.trim()||x.n.trim() }, extra) : {}); });
+        if(!rows.length) return { error:'Enter the room number.' }; return S.sb.from('units').insert(rows); }
+      var nm = g('re_n').value.trim(); if(!nm) return { error:'Enter the room number.' };
+      return S.sb.from('units').update(Object.assign({ name:nm }, base, withExtra ? Object.assign({ lock_number:g('re_l').value.trim()||nm }, extra) : {})).eq('id', u.id);
+    };
+    r = await run(true);
+    if(r.error && r.error.message && /column|schema/i.test(r.error.message)){ r = await run(false); if(!r.error) toast('Run the rooms SQL to save lock number and comment.'); }
+    if(r.error){ er.innerHTML = '<div class="err">'+esc(errText(r.error))+'</div>'; return; }
+    await reloadSetup(); S.inv.edit = null; renderInventory();
+  };
+  draw();
 }
 // ---------- tasks and notes page (like Exely) ----------
 var NST = [['not_scheduled','Not scheduled'],['scheduled','Scheduled'],['done','Done']];
