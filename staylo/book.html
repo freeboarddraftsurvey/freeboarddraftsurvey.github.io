@@ -40,7 +40,7 @@ async function run(){
   if(r.error){res.innerHTML='<div class="err">'+msg(r.error)+'</div>';return;}
   var rows=r.data.filter(function(x){return x.free>0&&x.total!=null;});
   if(!rows.length){res.innerHTML='<div class="card">Sorry, no rooms available for these dates. Please try other dates.</div>';return;}
-  res.innerHTML=rows.map(function(x,i){return '<div class="card"><b>'+esc(x.name)+'</b><div class="dim">Up to '+x.max_guests+' guests'+(x.free<=2?' · only '+x.free+' left':'')+'</div>'+(x.description?'<div class="dim">'+esc(x.description)+'</div>':'')+'<div class="price">'+peso(x.total)+'</div><div class="dim">for '+Q.n+' night(s)</div><button data-i="'+i+'">Book this room</button></div>';}).join('');
+  res.innerHTML=rows.map(function(x,i){return '<div class="card"><b>'+esc(x.name)+'</b><div class="dim">Up to '+x.max_guests+(x.max_guests===1?' guest':' guests')+(x.free<=2?' · only '+x.free+' left':'')+'</div>'+(x.description?'<div class="dim">'+esc(x.description)+'</div>':'')+'<div class="price">'+peso(x.total)+'</div><div class="dim">for '+Q.n+' night(s)</div><button data-i="'+i+'">Book this room</button></div>';}).join('');
   Array.prototype.forEach.call(res.querySelectorAll('button'),function(b){b.onclick=function(){SEL=rows[+b.dataset.i];form();};});
 }
 function form(){
