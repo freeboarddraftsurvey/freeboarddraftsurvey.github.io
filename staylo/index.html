@@ -119,6 +119,16 @@ svg.ic{vertical-align:middle;flex-shrink:0}
 .tbr{display:flex;align-items:center;gap:2px}.tb{background:none;border:0;color:var(--brand);padding:6px 7px;cursor:pointer;border-radius:8px}.tb:hover{background:#f1eefc}.tbu{background:#ece8fb;border-radius:0;padding:10px 14px;margin:-8px -14px -8px 6px}
 .btn svg.ic{margin:-2px 4px 0 0}.chip svg.ic{margin:-2px 3px 0 0}.btn.sm svg.ic{margin-right:2px}
 @media(max-width:899px){#ttl,.top small{display:none}.tbu{margin-right:-12px}.tb{padding:6px 5px}}
+
+.bar{color:#25301a;border:1px solid #0001}.b-new{background:#b8de8f}.b-ota{background:#fcefb0}.b-in{background:#dfb4e8}.b-out{background:#f4bd62}.b-due{background:#f9a79f}.b-mt{background:#cfd8e0}
+.b-hr{background-image:repeating-linear-gradient(135deg,#0000 0 4px,#0002 4px 6px)}
+.pop-bg{position:fixed;inset:0;z-index:70}.pop{position:fixed;z-index:71;background:#fff;border-radius:8px;box-shadow:0 4px 18px #0003;padding:6px 4px;min-width:190px;max-height:60vh;overflow:auto}
+.pop label{display:flex;gap:10px;align-items:center;margin:0;padding:8px 12px;color:var(--text);font-size:15px;cursor:pointer}.pop input{width:auto}.pop .clr{padding:8px 12px;color:var(--brand);border-bottom:1px dashed var(--brand);display:inline-block;margin:4px 12px;cursor:pointer}
+.pill{border:1px solid var(--brand);background:#fff;color:var(--brand);border-radius:999px;padding:7px 14px;font-size:14px;cursor:pointer}.pill b{font-weight:700}
+.ibtn{width:36px;height:36px;border-radius:50%;border:1px solid var(--brand);background:#fff;color:var(--brand);display:inline-flex;align-items:center;justify-content:center;cursor:pointer;padding:0}
+.lgd{display:flex;gap:12px;align-items:center;padding:8px 0}.lgd i{width:46px;height:30px;flex-shrink:0;border:1px solid #0001}.lgd b{display:block}.lgd small{color:var(--mute)}
+.vs h4{font-size:18px;font-weight:400;margin:18px 0 6px;padding-bottom:8px;border-bottom:1px solid var(--line)}.vs label.r{display:flex;gap:10px;align-items:center;margin:0;padding:7px 0;color:var(--text);font-size:15px}.vs label.r input{width:auto}
+.ord{display:flex;gap:8px;align-items:center;border:1px solid var(--line);border-radius:6px;padding:6px 10px;margin:4px 0;background:#f7f7fb}.ord span{flex:1}.ord button{border:0;background:none;color:var(--brand);padding:2px 6px;cursor:pointer}
 </style>
 </head>
 <body>
@@ -361,17 +371,109 @@ function openDrawer(){
   wireSide(d.firstChild, closeDrawer);
 }
 
+
+// ---------- view settings, legend, filters, tags ----------
+var V = (function(){ var d = { group:'rt_rooms', order:[], short:false, collapsed:false, pay:'both', brief:true }; try{ return Object.assign(d, JSON.parse(localStorage.getItem('staylo_view')||'{}')); }catch(e){ return d; } })();
+function saveView(){ try{ localStorage.setItem('staylo_view', JSON.stringify(V)); }catch(e){} }
+var POS = [['','all'],['official_site','Official site'],['channel_manager','Channel Manager'],['extranet','Extranet'],['facebook','Facebook'],['front_desk','Front Desk booking'],['mobile_extranet','Mobile extranet'],['mobile_website','Mobile version of website'],['telegram','Telegram'],['travel_agent','Travel agent extranet'],['tripadvisor','TripAdvisor']];
+var OTA_SRC = ['booking_com','agoda','airbnb','channel_manager','expedia','trip_com','extranet','mobile_extranet','travel_agent','tripadvisor'];
+var STAT = [['','all'],['new','New booking'],['checked_in','Checked in'],['checked_out','Checked out']];
+S.fStatus = ''; S.fSource = ''; S.fTags = null; S.tagList = null;
+function posMatch(src, f){ if(!f) return true; if(f==='channel_manager') return ['booking_com','agoda','airbnb','channel_manager','expedia','trip_com'].indexOf(src)>=0; return src===f; }
+function popMenu(btn, opts, sel, multi, onPick, clearFn){
+  var bg = document.createElement('div'); bg.className = 'pop-bg'; var pop = document.createElement('div'); pop.className = 'pop';
+  var r = btn.getBoundingClientRect(); pop.style.top = (r.bottom+4)+'px'; pop.style.left = Math.max(6, Math.min(r.left, window.innerWidth-230))+'px';
+  var close = function(){ bg.remove(); pop.remove(); };
+  bg.onclick = close;
+  var h = clearFn ? '<span class="clr" id="pm_clr">× Clear all</span>' : '';
+  h += opts.map(function(o,i){ var on = multi ? sel.indexOf(o[0])>=0 : sel===o[0]; return '<label><input type="'+(multi?'checkbox':'radio')+'" data-i="'+i+'"'+(on?' checked':'')+'>'+esc(o[1])+'</label>'; }).join('');
+  pop.innerHTML = h; document.body.appendChild(bg); document.body.appendChild(pop);
+  Array.prototype.forEach.call(pop.querySelectorAll('input'), function(inp){ inp.onchange = function(){ var o = opts[+inp.dataset.i]; if(multi){ var cur = Array.prototype.map.call(pop.querySelectorAll('input:checked'), function(x){ return opts[+x.dataset.i][0]; }); onPick(cur); } else { close(); onPick(o[0]); } }; });
+  var c = pop.querySelector('#pm_clr'); if(c) c.onclick = function(){ Array.prototype.forEach.call(pop.querySelectorAll('input'), function(x){ x.checked = false; }); clearFn(); };
+}
+async function loadTagList(){
+  if(S.tagList) return;
+  var r = await S.sb.from('property_settings').select('settings').eq('property_id', S.prop.id).maybeSingle();
+  S.psettings = (r.data && r.data.settings) || {}; S.tagList = S.psettings.tags || [];
+}
+async function saveTagList(list){ S.tagList = list; S.psettings = Object.assign({}, S.psettings||{}, { tags: list }); return S.sb.from('property_settings').upsert({ property_id: S.prop.id, settings: S.psettings }); }
+function openLegend(){
+  var L = [['b-new','New booking','Bookings made on the website or created manually'],['b-ota','New booking from OTA','Bookings made through distribution channels'],['b-in','In-house','Guests have checked in and are currently staying'],['b-out','Check-out','Guests have checked out'],['b-due','Due-out','Guests did not check out on time'],['b-mt','Maintenance','Rooms closed for maintenance'],['b-new b-hr','Hourly booking','Hourly bookings (shorter than a day)']];
+  var sh = openSheet('<h3>Legend: BOOKINGS</h3>'+L.map(function(x){ return '<div class="lgd"><i class="'+x[0]+'"></i><div><b>'+x[1]+'</b><small>'+x[2]+'</small></div></div>'; }).join('')+'<button class="btn sec" id="lg_x" style="width:100%;margin-top:10px">'+t('close')+'</button>');
+  document.getElementById('lg_x').onclick = closeSheet;
+}
+async function openViewSettings(){
+  await loadTagList();
+  var W = JSON.parse(JSON.stringify(V)), tags = S.tagList.slice();
+  var ids = S.rts.map(function(r){ return r.id; }); var ord = (W.order||[]).filter(function(i){ return ids.indexOf(i)>=0; }); ids.forEach(function(i){ if(ord.indexOf(i)<0) ord.push(i); });
+  var sh = openSheet('');
+  var draw = function(){
+    var rad = function(n,v,l){ return '<label class="r"><input type="radio" name="'+n+'" value="'+v+'"'+(W[n]===v?' checked':'')+'>'+l+'</label>'; };
+    sh.innerHTML = '<div class="vs"><div class="row"><h3 class="grow">View</h3><button class="btn sm" id="vs_save">Save</button></div>'
+      + '<h4>Inventory view</h4><div class="dim">Group rooms</div>'+rad('group','rt_rooms','by room types (sorted by rooms)')+rad('group','rt_floors','by room types (sorted by floors)')+rad('group','floor','by floor')+rad('group','none','no grouping (room numbers)')
+      + '<div class="note">Use the arrows to set the order in which room types are displayed.</div>'
+      + ord.map(function(id,i){ var rt = rtById(id); return '<div class="ord"><b>'+(i+1)+'</b><span>'+esc(rt?rt.name:'?')+'</span><button data-up="'+i+'">'+ic('up',16)+'</button><button data-dn="'+i+'">'+ic('down',16)+'</button></div>'; }).join('')
+      + '<label class="r"><input type="checkbox" id="vs_short"'+(W.short?' checked':'')+'>Display short names of the room types</label><label class="r"><input type="checkbox" id="vs_coll"'+(W.collapsed?' checked':'')+'>Show all room types collapsed</label>'
+      + '<h4>Booking payment view setting</h4><div class="dim">Financial information</div>'+rad('pay','both','Show amount paid before arrival and balance due upon arrival')+rad('pay','balance','Show balance due')+rad('pay','paid','Show paid amount')+rad('pay','none','Do not show paid amount')
+      + '<h4>Other settings</h4><label class="r"><input type="checkbox" id="vs_brief"'+(W.brief?' checked':'')+'>Show brief booking details when pointing with a mouse cursor</label>'
+      + '<h4>Tags</h4><div class="dim">Tags let you mark bookings (for example Promo event) and filter the calendar.</div>'
+      + tags.map(function(x,i){ return '<div class="ord"><span>'+esc(x)+'</span><button data-rm="'+i+'">'+ic('ban',16)+'</button></div>'; }).join('')
+      + '<div class="row" style="margin-top:6px"><input id="vs_nt" placeholder="New tag"><button class="btn sm" id="vs_addt">Add</button></div><div id="vs_err"></div>'
+      + '<button class="btn sec" id="vs_x" style="width:100%;margin-top:16px">'+t('back')+'</button></div>';
+    var keep = function(){ W.short = document.getElementById('vs_short').checked; W.collapsed = document.getElementById('vs_coll').checked; W.brief = document.getElementById('vs_brief').checked; };
+    Array.prototype.forEach.call(sh.querySelectorAll('input[type=radio]'), function(r){ r.onchange = function(){ W[r.name] = r.value; }; });
+    Array.prototype.forEach.call(sh.querySelectorAll('[data-up]'), function(b){ b.onclick = function(){ keep(); var i = +b.dataset.up; if(i>0){ var x = ord[i]; ord[i] = ord[i-1]; ord[i-1] = x; } draw(); }; });
+    Array.prototype.forEach.call(sh.querySelectorAll('[data-dn]'), function(b){ b.onclick = function(){ keep(); var i = +b.dataset.dn; if(i<ord.length-1){ var x = ord[i]; ord[i] = ord[i+1]; ord[i+1] = x; } draw(); }; });
+    Array.prototype.forEach.call(sh.querySelectorAll('[data-rm]'), function(b){ b.onclick = function(){ keep(); tags.splice(+b.dataset.rm,1); draw(); }; });
+    document.getElementById('vs_addt').onclick = function(){ keep(); var v = document.getElementById('vs_nt').value.trim(); if(v && tags.indexOf(v)<0) tags.push(v); draw(); };
+    document.getElementById('vs_x').onclick = closeSheet;
+    document.getElementById('vs_save').onclick = async function(){
+      keep(); W.order = ord; V = W; saveView();
+      var r = await saveTagList(tags);
+      if(r.error){ document.getElementById('vs_err').innerHTML = '<div class="err">'+esc(errText(r.error))+'</div>'; return; }
+      S.coll = {}; S.fTags = null; closeSheet(); toast('Saved'); renderCalendar();
+    };
+  };
+  draw();
+}
+async function openTags(bookingId){
+  await loadTagList();
+  var r = await S.sb.from('bookings').select('tags').eq('id', bookingId).single();
+  if(r.error){ toast('Tags are not ready yet. Run the tags SQL in Supabase.'); return; }
+  var cur = r.data.tags || [];
+  var sh = openSheet('<h3>Tags</h3>'+(S.tagList.length ? S.tagList.map(function(x,i){ return '<label class="r" style="display:flex;gap:10px;align-items:center;color:var(--text);font-size:15px"><input type="checkbox" style="width:auto" data-t="'+i+'"'+(cur.indexOf(x)>=0?' checked':'')+'>'+esc(x)+'</label>'; }).join('') : '<div class="dim">No tags yet. Add tags in Front desk → gear icon.</div>')
+    + '<div class="row" style="margin-top:12px"><button class="btn grow" id="tg_s">Save</button><button class="btn sec" id="tg_x">'+t('back')+'</button></div>');
+  document.getElementById('tg_x').onclick = closeSheet;
+  document.getElementById('tg_s').onclick = async function(){
+    var sel = Array.prototype.map.call(sh.querySelectorAll('input:checked'), function(x){ return S.tagList[+x.dataset.t]; });
+    var u = await S.sb.from('bookings').update({ tags: sel }).eq('id', bookingId);
+    if(u.error){ toast(errText(u.error)); return; } closeSheet(); toast('Saved'); renderTab();
+  };
+}
+function barCls(b, nowT){
+  var bk = b.bookings || {}, st = bk.status, c;
+  if(st==='checked_out') c = 'b-out'; else if(st==='checked_in') c = (new Date(b.check_out).getTime() < nowT ? 'b-due' : 'b-in'); else c = OTA_SRC.indexOf(bk.source)>=0 ? 'b-ota' : 'b-new';
+  if (new Date(b.check_out) - new Date(b.check_in) < 20*36e5) c += ' b-hr';
+  return c;
+}
+function payTxt(bk){
+  if(!bk || V.pay==='none') return ''; var paid = Number(bk.paid||0), bal = Number(bk.total||0) - paid;
+  if(V.pay==='paid') return paid>0 ? ' · '+peso(paid) : '';
+  if(V.pay==='balance') return bal>0 ? ' · due '+peso(bal) : '';
+  if(bk.status==='new'||bk.status==='confirmed') return paid>0 ? ' · paid '+peso(paid) : '';
+  return bal>0 ? ' · due '+peso(bal) : '';
+}
+
 // ---------- front desk (dashboard + calendar) ----------
-S.view = 'month'; S.showStats = true; S.fStatus = ''; S.fSource = '';
+S.view = 'month'; S.showStats = true;
 function renderCalendar(){
   var main = document.getElementById('main'), d0 = ymd(S.start);
   var srcs = ['front_desk','official_site','booking_com','agoda','airbnb','other'];
   main.innerHTML = '<div style="padding:12px 14px 6px;display:flex;justify-content:space-between;align-items:center"><div id="fdtitle" style="font-size:22px">Front desk</div><button class="chip" id="statbtn">'+ic(S.showStats?'up':'down',14)+' Statistics</button></div>'
     + '<div id="stats"></div>'
     + '<div class="fdctl"><button class="btn" id="fd_new">'+ic('plus',16)+' Create a new booking</button><button class="btn o" id="fd_grp">'+ic('plus',16)+' Create a group booking</button><div style="flex:1"></div><input id="fd_q" placeholder="Booking No, guest name" style="min-width:160px"><button class="btn" id="fd_go">'+ic('search',16)+' Search</button></div>'
-    + '<div class="fdctl"><select id="fd_st"><option value="">Status: all</option>'+['new','confirmed','checked_in','checked_out'].map(function(x){ return '<option value="'+x+'"'+(S.fStatus===x?' selected':'')+'>'+t('st_'+x)+'</option>'; }).join('')+'</select>'
-    + '<select id="fd_src"><option value="">Point of sale: all</option>'+srcs.map(function(x){ return '<option value="'+x+'"'+(S.fSource===x?' selected':'')+'>'+x.replace(/_/g,' ')+'</option>'; }).join('')+'</select><div style="flex:1"></div>'
-    + '<div class="seg"><button id="v_day" class="'+(S.view==='day'?'on':'')+'">Day</button><button id="v_mon" class="'+(S.view==='month'?'on':'')+'">Month</button></div></div>'
+    + '<div class="fdctl"><button class="pill" id="fd_st"></button><button class="pill" id="fd_src"></button><button class="pill" id="fd_tg"></button><div style="flex:1"></div>'
+    + '<div class="seg"><button id="v_day" class="'+(S.view==='day'?'on':'')+'">Day</button><button id="v_mon" class="'+(S.view==='month'?'on':'')+'">Month</button></div><button class="ibtn" id="fd_leg" title="Legend">'+ic('flag',18)+'</button><button class="ibtn" id="fd_view" title="View settings">'+ic('gear',18)+'</button></div>'
     + '<div class="fdctl"><button class="btn o" id="prev">'+ic('left',16)+'</button><input type="date" id="dsel" value="'+d0+'" style="border-radius:10px"><button class="btn o" id="today">'+t('today')+'</button><button class="btn o" id="next">'+ic('right',16)+'</button><span class="dim" id="rng" style="margin-left:6px"></span></div>'
     + '<div class="calbox" id="calwrap"><div class="pad dim">'+t('loading')+'</div></div>';
   var step = function(){ return S.view==='month' ? 7 : 7; };
@@ -381,8 +483,19 @@ function renderCalendar(){
   document.getElementById('dsel').onchange = function(e){ if(e.target.value){ S.start = parseLocal(e.target.value); renderCalendar(); } };
   document.getElementById('v_day').onclick = function(){ S.view = 'day'; renderCalendar(); };
   document.getElementById('v_mon').onclick = function(){ S.view = 'month'; renderCalendar(); };
-  document.getElementById('fd_st').onchange = function(e){ S.fStatus = e.target.value; loadCal(); };
-  document.getElementById('fd_src').onchange = function(e){ S.fSource = e.target.value; loadCal(); };
+  var labels = function(){
+    document.getElementById('fd_st').innerHTML = '<b>Status:</b> '+esc(STAT.find(function(x){ return x[0]===S.fStatus; })[1])+' '+ic('down',14);
+    document.getElementById('fd_src').innerHTML = '<b>Point of sale:</b> '+esc(POS.find(function(x){ return x[0]===S.fSource; })[1])+' '+ic('down',14);
+    document.getElementById('fd_tg').innerHTML = '<b>Tags:</b> '+(S.fTags===null?'all':S.fTags.length)+' '+ic('down',14);
+  };
+  labels();
+  document.getElementById('fd_st').onclick = function(){ popMenu(this, STAT, S.fStatus, false, function(v){ S.fStatus = v; labels(); loadCal(); }); };
+  document.getElementById('fd_src').onclick = function(){ popMenu(this, POS, S.fSource, false, function(v){ S.fSource = v; labels(); loadCal(); }); };
+  document.getElementById('fd_tg').onclick = async function(){
+    var btn = this; await loadTagList(); var opts = [['__none','No tags']].concat(S.tagList.map(function(x){ return [x,x]; }));
+    popMenu(btn, opts, S.fTags===null ? opts.map(function(o){ return o[0]; }) : S.fTags, true, function(cur){ S.fTags = cur.length===opts.length ? null : cur; labels(); loadCal(); }, function(){ S.fTags = []; labels(); loadCal(); });
+  };
+  document.getElementById('fd_leg').onclick = openLegend; document.getElementById('fd_view').onclick = openViewSettings;
   document.getElementById('fd_new').onclick = function(){ openNewBooking({}); }; document.getElementById('fd_grp').onclick = openGroup;
   var go = function(){ S.q = document.getElementById('fd_q').value; S.filter = 'recent'; S.tab = 'list'; renderTab(); };
   document.getElementById('fd_go').onclick = go; document.getElementById('fd_q').onkeydown = function(e){ if(e.key==='Enter') go(); };
@@ -422,13 +535,21 @@ async function loadCal(){
   var nd = S.view==='month' ? 31 : 14, dw = S.view==='month' ? (isDesk()?32:29) : 64, lw = isDesk() ? 230 : 210;
   var end = addDays(S.start, nd);
   document.getElementById('rng').textContent = S.start.toLocaleDateString('en-PH',{month:'long',year:'numeric'});
-  var q = S.sb.from('booking_rooms').select('id,unit_id,check_in,check_out,price,booking_id,bookings(id,booking_no,status,source,guests(first_name,last_name))')
+  var q = S.sb.from('booking_rooms').select('id,unit_id,check_in,check_out,price,booking_id,bookings(id,booking_no,status,source,paid,total,tags,guests(first_name,last_name))')
     .eq('property_id', S.prop.id).eq('active', true).lt('check_in', end.toISOString()).gt('check_out', S.start.toISOString());
   var r = await q;
+  if(r.error && /tags/i.test(r.error.message||'')){
+    r = await S.sb.from('booking_rooms').select('id,unit_id,check_in,check_out,price,booking_id,bookings(id,booking_no,status,source,paid,total,guests(first_name,last_name))')
+      .eq('property_id', S.prop.id).eq('active', true).lt('check_in', end.toISOString()).gt('check_out', S.start.toISOString());
+  }
+  await loadTagList();
   if(!S.locs){ var lq = await S.sb.from('locations').select('id,name,floor_label'); S.locs = {}; (lq.data||[]).forEach(function(x){ S.locs[x.id] = x.name + (x.floor_label ? ' '+x.floor_label : ''); }); }
   wrap = document.getElementById('calwrap'); if(!wrap) return;
   if(r.error){ wrap.innerHTML = '<div class="pad"><div class="err">'+esc(errText(r.error))+'</div></div>'; return; }
-  var rows = r.data.filter(function(b){ var bk = b.bookings||{}; return (!S.fStatus || bk.status===S.fStatus) && (!S.fSource || (S.fSource==='other' ? ['front_desk','official_site','booking_com','agoda','airbnb'].indexOf(bk.source)<0 : bk.source===S.fSource)); });
+  var rows = r.data.filter(function(b){ var bk = b.bookings||{}; 
+    var stOk = !S.fStatus || (S.fStatus==='new' ? (bk.status==='new'||bk.status==='confirmed') : bk.status===S.fStatus);
+    var tgOk = S.fTags===null || ((bk.tags||[]).length ? (bk.tags||[]).some(function(x){ return S.fTags.indexOf(x)>=0; }) : S.fTags.indexOf('__none')>=0);
+    return stOk && posMatch(bk.source, S.fSource) && tgOk; });
   var byUnit = {}; r.data.forEach(function(b){ (byUnit[b.unit_id] = byUnit[b.unit_id] || []).push(b); });
   var shown = {}; rows.forEach(function(b){ shown[b.id] = 1; });
   var today = startOfDay(new Date()).getTime(), st = {}; S.units.forEach(function(u){ st[u.id] = u.status; });
@@ -438,17 +559,25 @@ async function loadCal(){
     h += '<div class="dayh'+cls+'"><b>'+d.getDate()+'</b>'+d.toLocaleDateString('en-PH',{weekday:'short'}).slice(0,2)+'</div>'; });
   h += '</div>';
   S.coll = S.coll || {};
-  S.rts.forEach(function(rt){
-    var us = S.units.filter(function(u){ return u.room_type_id===rt.id; });
-    if(!us.length) return;
-    var open = !S.coll[rt.id];
-    h += '<div class="cal-grp cal-row" style="display:flex"><div class="lbl" data-rt="'+rt.id+'"><b>'+ic(open?'up':'down',14)+' '+esc(rt.name)+'</b></div>';
+  var byName = function(x,y){ return String(x.name).localeCompare(String(y.name), undefined, {numeric:true}); };
+  var byFloor = function(x,y){ return String(S.locs[x.location_id]||'').localeCompare(String(S.locs[y.location_id]||'')) || byName(x,y); };
+  var rts = S.rts.slice(); if((V.order||[]).length) rts.sort(function(x,y){ var i = V.order.indexOf(x.id), j = V.order.indexOf(y.id); return (i<0?999:i) - (j<0?999:j); });
+  var groups = [];
+  if(V.group==='none') groups.push({ id:'all', title:null, units: S.units.slice().sort(byName) });
+  else if(V.group==='floor'){ var fl = {}; S.units.forEach(function(u){ var k = u.location_id||'x'; (fl[k] = fl[k]||[]).push(u); });
+    Object.keys(fl).sort(function(a,b){ return String(S.locs[a]||'zz').localeCompare(String(S.locs[b]||'zz')); }).forEach(function(k){ groups.push({ id:'f'+k, title:S.locs[k]||'No location', units: fl[k].sort(byName) }); }); }
+  else rts.forEach(function(rt){ groups.push({ id:rt.id, title:(V.short?rt.code:rt.name), units: S.units.filter(function(u){ return u.room_type_id===rt.id; }).sort(V.group==='rt_floors'?byFloor:byName) }); });
+  groups.forEach(function(gp){
+    var us = gp.units; if(!us.length) return;
+    var open = gp.title===null ? true : (S.coll[gp.id]===undefined ? !V.collapsed : !S.coll[gp.id]);
+    if(gp.title!==null){
+    h += '<div class="cal-grp cal-row" style="display:flex"><div class="lbl" data-rt="'+gp.id+'" data-open="'+(open?1:0)+'"><b>'+ic(open?'up':'down',14)+' '+esc(gp.title)+'</b></div>';
     days.forEach(function(d){
       var a = d.getTime()+18*36e5, b = d.getTime()+DAY+6*36e5, busy = 0;
       us.forEach(function(u){ if((byUnit[u.id]||[]).some(function(x){ return new Date(x.check_in).getTime()<b && new Date(x.check_out).getTime()>a; })) busy++; });
       var free = us.length - busy; h += '<div class="gc'+(free===0?' z':'')+'">'+free+'</div>';
     });
-    h += '</div>';
+    h += '</div>'; }
     if(!open) return;
     us.forEach(function(u){
       var sico = statIcon(st[u.id]);
@@ -457,8 +586,8 @@ async function loadCal(){
         if(!shown[b.id]) return;
         var ci = Math.max(new Date(b.check_in).getTime(), S.start.getTime()), co = Math.min(new Date(b.check_out).getTime(), end.getTime());
         var left = (ci - S.start.getTime())/DAY*dw, w = Math.max((co-ci)/DAY*dw, 12);
-        var sx = b.bookings ? b.bookings.status : 'confirmed';
-        h += '<button class="bar s-'+esc(sx)+'" data-br="'+b.id+'" style="left:'+left+'px;width:'+w+'px">'+esc(guestName(b.bookings))+'</button>';
+        var bkk = b.bookings || {}, ttl = V.brief ? esc(guestName(bkk)+' · #'+bkk.booking_no+' · '+fmtDT(b.check_in)+' → '+fmtDT(b.check_out)+' · paid '+peso(bkk.paid||0)+' / '+peso(bkk.total||0)) : '';
+        h += '<button class="bar '+barCls(b, Date.now())+'" data-br="'+b.id+'" title="'+ttl+'" style="left:'+left+'px;width:'+w+'px">'+esc(guestName(bkk)+payTxt(bkk))+'</button>';
       });
       h += '</div></div>';
     });
@@ -468,7 +597,7 @@ async function loadCal(){
   h += '</div></div>';
   wrap.innerHTML = h;
   Array.prototype.forEach.call(wrap.querySelectorAll('.bar'), function(b){ b.onclick = function(e){ e.stopPropagation(); openBooking(b.dataset.br); }; });
-  Array.prototype.forEach.call(wrap.querySelectorAll('[data-rt]'), function(l){ l.onclick = function(){ S.coll[l.dataset.rt] = !S.coll[l.dataset.rt]; loadCal(); }; });
+  Array.prototype.forEach.call(wrap.querySelectorAll('[data-rt]'), function(l){ l.onclick = function(){ S.coll[l.dataset.rt] = l.dataset.open==='1'; loadCal(); }; });
   Array.prototype.forEach.call(wrap.querySelectorAll('.track'), function(tr){
     tr.onclick = function(e){
       var rect = tr.getBoundingClientRect(), idx = Math.floor((e.clientX - rect.left)/dw);
@@ -554,9 +683,9 @@ async function openBooking(brId){
     + '<div class="kv"><span>'+t('paid_lbl')+'</span><span>'+peso(bk.paid)+'</span></div>'
     + '<div class="kv"><span>'+t('balance')+'</span><span style="color:'+(bal>0?'var(--bad)':'var(--ok)')+'"><b>'+peso(bal)+'</b></span></div>'
     + (bk.notes?'<div class="kv"><span>Notes</span><span>'+esc(bk.notes)+'</span></div>':'')
-    + '</div><div id="derr"></div><div class="row" style="flex-wrap:wrap;margin-top:12px">'+acts+'<button class="btn sec" data-a="close">'+t('close')+'</button></div>';
+    + '</div><div id="derr"></div><div class="row" style="flex-wrap:wrap;margin-top:12px">'+acts+'<button class="btn sec" data-a="tags">Tags</button><button class="btn sec" data-a="close">'+t('close')+'</button></div>';
   Array.prototype.forEach.call(sh.querySelectorAll('[data-a]'), function(btn){
-    btn.onclick = function(){ bookingAction(btn.dataset.a, b, bk, bal); };
+    btn.onclick = function(){ if(btn.dataset.a==='tags'){ openTags(bk.id); return; } bookingAction(btn.dataset.a, b, bk, bal); };
   });
 }
 async function bookingAction(a, b, bk, bal){
