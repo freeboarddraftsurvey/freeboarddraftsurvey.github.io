@@ -154,6 +154,7 @@ function isDesk(){ return window.innerWidth >= 900; }
 
 // ---------- icons (own line-icon set) + brand ----------
 var ICP = {
+  lock:'<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
   gift:'<rect x="3.5" y="8" width="17" height="4" rx="1"/><path d="M5 12v8h14v-8M12 8v12M12 8c-1-3-5-4-5-1.500S10 8 12 8zM12 8c1-3 5-4 5-1.500S14 8 12 8z"/>', briefcase:'<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/>', cake:'<path d="M4 20h16v-6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2z"/><path d="M4 16c2 1.5 3.5 1.5 4 0 .5 1.5 3.500 1.500 4 0 .5 1.500 3.500 1.500 4 0M12 12V8M12 5.500v.5"/>', crown:'<path d="M4 18h16M5 18L3.500 8 9 12l3-6 3 6 5.500-4L19 18z"/>', repeat:'<path d="M17 3l3 3-3 3M4 11V9a3 3 0 0 1 3-3h13M7 21l-3-3 3-3M20 13v2a3 3 0 0 1-3 3H4"/>', newp:'<circle cx="10" cy="8" r="3.500"/><path d="M3.500 20c.7-3.500 3-5 6.500-5M18 13v6M15 16h6"/>', dupl:'<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>',
   cal:'<rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M8 3v4M16 3v4M3.5 10h17"/>',
   desk:'<rect x="3" y="4" width="18" height="12" rx="2.5"/><path d="M9 20h6M12 16v4"/>',
@@ -336,7 +337,7 @@ var MENU = null, ACT = [];
 function buildMenu(){
   var tab = function(k){ return function(){ S.tab = k; renderTab(); }; };
   MENU = [
-    { id:'pm', ic:'hotel', l:'Property management', items:[['Front desk',tab('cal'),'cal'],['Reception',tab('recep'),'recep'],['Bookings',tab('list'),'list'],['Reports',tab('rep'),'rep'],['Tasks and notes',tab('tasks'),'tasks'],['Room inventory',tab('inv'),'inv'],['Housekeeping',tab('hk'),'hk'],['Guest profiles',function(){ S.gp.view='home'; S.tab='guests'; renderTab(); },'guests'],['Companies',function(){ S.tab='companies'; renderTab(); },'companies'],['Settings',openPropSettings]] },
+    { id:'pm', ic:'hotel', l:'Property management', items:[['Front desk',tab('cal'),'cal'],['Reception',tab('recep'),'recep'],['Bookings',tab('list'),'list'],['Reports',tab('rep'),'rep'],['Tasks and notes',tab('tasks'),'tasks'],['Room inventory',tab('inv'),'inv'],['Housekeeping',tab('hk'),'hk'],['Guest profiles',function(){ S.gp.view='home'; S.tab='guests'; renderTab(); },'guests'],['Companies',function(){ S.tab='companies'; renderTab(); },'companies'],['Settings',function(){ S.stt.tab='main'; S.stt.ref=null; S.tab='settings'; renderTab(); },'settings']] },
     { id:'rm', ic:'bed', l:'Room management', items:[['Rates',tab('rates'),'rates'],['Rate plans',openPlans],['Room types & units',openRooms]] },
     { id:'ps', ic:'gear', l:'Property settings', items:[['Cancellation policies',function(){ openCrud(CRUD.cancel); }],['Early check-in / late check-out',function(){ openCrud(CRUD.ci); }],['Promo codes',function(){ openCrud(CRUD.promo); }],['Extra services',function(){ openCrud(CRUD.svc); }],['Account & language',tab('more'),'more']] }
   ];
@@ -368,11 +369,11 @@ function renderShell(){
   document.getElementById('tb_set').onclick = function(){ S.tab='more'; renderTab(); }; document.getElementById('tb_usr').onclick = function(){ S.tab='more'; renderTab(); };
   renderTab();
 }
-var TITLES = { cal:'Front desk', recep:'Reception', inv:'Room inventory', rep:'Reports', tasks:'Tasks and notes', hk:'Housekeeping', guests:'Guest profiles', companies:'Companies', list:'Bookings', rates:'Rates', more:'Account' };
+var TITLES = { cal:'Front desk', recep:'Reception', inv:'Room inventory', rep:'Reports', tasks:'Tasks and notes', hk:'Housekeeping', guests:'Guest profiles', companies:'Companies', settings:'Settings', list:'Bookings', rates:'Rates', more:'Account' };
 function renderTab(){
   var side = document.getElementById('side'); if(side){ side.innerHTML = sideHTML(); wireSide(side, null); }
   var tt = document.getElementById('ttl'); if(tt) tt.textContent = TITLES[S.tab] || '';
-  if(S.tab==='cal') renderCalendar(); else if(S.tab==='list') renderList(); else if(S.tab==='rates') renderRates(); else if(S.tab==='recep') renderReception(); else if(S.tab==='inv') renderInventory(); else if(S.tab==='rep') renderReports(); else if(S.tab==='tasks') renderTasks(); else if(S.tab==='hk') renderHousekeeping(); else if(S.tab==='guests') renderGuests(); else if(S.tab==='companies') renderCompanies(); else renderMore();
+  if(S.tab==='cal') renderCalendar(); else if(S.tab==='list') renderList(); else if(S.tab==='rates') renderRates(); else if(S.tab==='recep') renderReception(); else if(S.tab==='inv') renderInventory(); else if(S.tab==='rep') renderReports(); else if(S.tab==='tasks') renderTasks(); else if(S.tab==='hk') renderHousekeeping(); else if(S.tab==='guests') renderGuests(); else if(S.tab==='companies') renderCompanies(); else if(S.tab==='settings') renderSettings(); else renderMore();
 }
 function closeDrawer(){ var a = document.getElementById('drw-bg'), b = document.getElementById('drw'); if(a) a.remove(); if(b) b.remove(); }
 function openDrawer(){
@@ -1352,6 +1353,113 @@ function openCompany(c, tab){
       var ap = function(){ HF.from = $('ch_f').value; HF.to = $('ch_t').value; HF.q = $('ch_q').value; drawH(); };
       $('ch_s').onclick = ap; $('ch_f').onchange = ap; $('ch_t').onchange = ap; $('ch_q').onkeydown = function(e){ if(e.key==='Enter') ap(); };
     })();
+  }
+}
+
+// ---------- settings page (like Exely) ----------
+S.stt = { tab:'main', ref:null };
+async function savePS(patch){ await loadTagList(); S.psettings = Object.assign({}, S.psettings||{}, patch); return S.sb.from('property_settings').upsert({ property_id:S.prop.id, settings:S.psettings }); }
+var REFD = [
+  { id:'pos', n:'Point of sale', locked:1, def:'via front desk', items:['via front desk','via phone','via distribution channel','Official site','Fax','Email','Mobile version of site','Facebook','TripAdvisor','Extranet booking','Mobile extranet'] },
+  { id:'purpose', n:'Purpose of visit', def:'Tourism', items:['Tourism','Business','Visiting relatives','Education','Treatment','Shopping','Transit','Religion','Event','Other'] },
+  { id:'tag', n:'Tag', tag:1, items:[] },
+  { id:'pay', n:'Payment method', def:'Cash payment at cash register', items:['Cash payment at cash register','Cash to account','Credit card','Debit card','Bank transfer','GCash','Maya','Online payment','Voucher','Deposit','Company invoice','Other'] },
+  { id:'segment', n:'Market segment', def:'Individual', items:['Individual','Corporate','Group','Travel agent','Online travel agent','Government','Seafarer','Other'] },
+  { id:'staff', n:'Staff', items:[] },
+  { id:'gstatus', n:'Guest status', def:'Not selected', items:['Regular','VIP','Repeat guest','Blacklisted','Staff'] },
+  { id:'mcode', n:'Market code', items:['Leisure','Business','Group','Transient','Long stay'] },
+  { id:'rsvc', n:'Room service types', items:['Cleaning','Linen change','Maintenance'] }
+];
+function refGet(id){ var d = REFD.find(function(x){ return x.id===id; }), r = ((S.psettings||{}).refs||{})[id];
+  if(r) return r;
+  if(d.tag) return { items:(S.tagList||[]).map(function(n,i){ return { id:'t'+i, name:n, active:true }; }), def:null };
+  return { items:d.items.map(function(n,i){ return { id:id+i, name:n, active:true, locked:!!d.locked }; }), def: d.def ? (d.items.indexOf(d.def)>=0 ? id+d.items.indexOf(d.def) : null) : null }; }
+async function refSave(id, r){ var refs = Object.assign({}, (S.psettings||{}).refs||{}); refs[id] = r; return savePS({ refs:refs }); }
+var LOCKS = ['Not selected','AdemLock','API','Bonwin','Dormakaba','ILocks','Orbita','OZlocks','Tesa','TTLock','VingCard','VisiLock'];
+var DOCVARS = [['{DATE_CURR}','Current date'],['{RES_NUMBER}','Booking number'],['{RES_GRAND_TOTAL}','Booking grand total'],['{RES_PAID}','Amount paid'],['{GUEST_FULL_NAME}','Guest full name'],['{GUEST_PHONE}','Guest phone'],['{GUEST_EMAIL}','Guest email'],['{ROOM_NUMBER}','Room number'],['{CHECK_IN}','Check-in date'],['{CHECK_OUT}','Check-out date'],['{STAY_STAY_DAYS}','Number of nights'],['{PROPERTY_NAME}','Property name']];
+function imgPick(cb){ var i = document.createElement('input'); i.type = 'file'; i.accept = 'image/png,image/jpeg,image/gif';
+  i.onchange = function(){ var f = i.files[0]; if(!f) return; if(f.size>2*1024*1024){ toast('Max file size is 2 MB.'); return; } var fr = new FileReader(); fr.onload = function(){ var im = new Image(); im.onload = function(){ var k = Math.min(1, 250/Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.round(im.width*k); c.height = Math.round(im.height*k); c.getContext('2d').drawImage(im,0,0,c.width,c.height); cb(c.toDataURL('image/png')); }; im.src = fr.result; }; fr.readAsDataURL(f); }; i.click(); }
+async function renderSettings(){
+  var m = document.getElementById('main'), P = S.stt; await loadTagList();
+  var tabs = [['main','Main settings'],['int','Integrations'],['keys','Electronic keys'],['refs','References'],['docs','Document templates'],['imp','Data import']];
+  m.innerHTML = '<div style="padding:16px 18px"><div class="row" style="align-items:center"><span class="grow"></span><button class="btn sm" id="st_save" style="display:none">Save</button></div><h2 style="font-weight:400;font-size:30px;margin:0 0 16px">Settings</h2><div class="rtabs" style="overflow-x:auto">'+tabs.map(function(x){ return '<button data-t="'+x[0]+'"'+(P.tab===x[0]?' class="on"':'')+'>'+x[1]+'</button>'; }).join('')+'</div><div id="st_body"></div></div>';
+  Array.prototype.forEach.call(m.querySelectorAll('.rtabs [data-t]'), function(b){ b.onclick = function(){ P.tab = b.dataset.t; P.ref = null; renderSettings(); }; });
+  var body = document.getElementById('st_body'), $ = function(id){ return document.getElementById(id); }, ps = S.psettings||{}, sv = $('st_save');
+  var card = function(h, inner){ return '<div style="background:#fff;border:1px solid #e2e8f0;padding:6px 22px 18px;margin-bottom:18px"><h3 style="font-weight:400;font-size:20px;margin:14px 0;padding-bottom:12px;border-bottom:1px solid #e2e8f0">'+h+'</h3>'+inner+'</div>'; };
+  var cb = function(id,l,on,sub){ return '<label style="display:flex;gap:10px;align-items:flex-start;margin:10px 0;color:var(--text);font-size:15px"><input type="checkbox" id="'+id+'" style="width:auto;margin-top:3px"'+(on?' checked':'')+'><span>'+l+(sub?'<br><span class="dim" style="font-size:12px">'+sub+'</span>':'')+'</span></label>'; };
+  var fr = function(l,id,val,ty){ return '<div class="frow"><label>'+l+'</label><input id="'+id+'" type="'+(ty||'text')+'" value="'+esc(val||'')+'"></div>'; };
+  var info = function(h){ return '<div class="infobox">'+ic('info',15)+' '+h+'</div>'; };
+  var fail = function(e){ toast(errText(e)); };
+  if(P.tab==='main'){
+    var inv = ps.invoice||{}, nt = ps.notify||{ new:true, mod:false, cancel:true }, ml = ps.meals||{ split:true, cin:'14:00', cout:'12:00' }, pr = S.prop, pv = function(k){ return pr[k]==null?'':pr[k]; };
+    var imgbox = function(id,src){ return '<div><div id="'+id+'" style="width:160px;height:110px;background:#eee;display:flex;align-items:center;justify-content:center;cursor:pointer;overflow:hidden">'+(src?'<img src="'+src+'" style="max-width:100%;max-height:100%">':'<span class="dim">Click to upload</span>')+'</div><div class="dim" style="font-size:12px;margin-top:4px">Max file size is 2 MB. Supported file formats: GIF, PNG and JPEG. The image will be automatically resized to 250x250 pixels.</div></div>'; };
+    body.innerHTML = card('Property', fr('Property name','ms_name',pv('name'))+fr('City','ms_city',pv('city'))+fr('Country','ms_ctry',pv('country'))+fr('Default check-in','ms_in',String(pv('default_check_in')).slice(0,5),'time')+fr('Default check-out','ms_out',String(pv('default_check_out')).slice(0,5),'time')+fr('Currency','ms_cur',pv('currency'))+fr('Time zone','ms_tz',pv('timezone')))
+      + card('Invoice generation settings', cb('iv_single','Automatically generate a single invoice for multiple-room bookings',inv.single!==false,'A single invoice will be automatically generated when a booking is made for several rooms. Individual invoices for each room can be issued manually.')+cb('iv_nosvc','Do not display extra services included in the rate plan in the invoice',!!inv.nosvc,'Paid services included in the rate plan will not be displayed as separate line items, but they will be included in the total cost of stay.')+cb('iv_names','Display the names of all guests in the invoice',inv.names!==false,'An invoice includes names of all guests staying in a room, and not only the primary guest.'))
+      + card('Invoice attributes', '<div class="frow"><label>Seal</label>'+imgbox('iv_seal',inv.seal)+'</div><hr style="border:0;border-top:1px solid #e2e8f0">'
+        + fr('Full name of the administrator','iv_an',inv.admin_name)+fr('Job title','iv_aj',inv.admin_job||'Administrator')+'<div class="frow"><label>Signature</label>'+imgbox('iv_asig',inv.admin_sig)+'</div><hr style="border:0;border-top:1px solid #e2e8f0">'
+        + cb('iv_showacc','Show accountant signature on the invoice template',!!inv.show_acc)+fr('Accountant full name','iv_cn',inv.acc_name)+fr('Job title','iv_cj',inv.acc_job)+'<div class="frow"><label>Signature</label>'+imgbox('iv_csig',inv.acc_sig)+'</div>')
+      + card('Staylo notifications setting', '<div class="frow"><label>Receive notifications for</label><div>'+cb('nt_new','New bookings',nt.new)+cb('nt_mod','Booking modifications',nt.mod)+cb('nt_can','Booking cancellations',nt.cancel)+'</div></div>')
+      + card('Meals report settings', cb('ml_split','Enable split meal services',ml.split,'Split the Full board, Half board, and All-Inclusive meal service into breakfast, lunch, and dinner. Specify the rules for the meal report.')+info('Set the cut-off times for assigning and including meals in the report on the check-in and check-out dates.')+fr('Time on check-in date','ml_in',ml.cin,'time')+'<div class="dim" style="font-size:12px;margin:-6px 0 0 38%">If check-in is before or at the selected time, meals for the check-in date are included in the report; if check-in is later, they are not included.</div>'+fr('Time on check-out date','ml_out',ml.cout,'time')+'<div class="dim" style="font-size:12px;margin:-6px 0 0 38%">If check-out is before the selected time, meals for the check-out date are not included in the report; if check-out is at or after the selected time, they are included.</div>');
+    var imgs = { seal:inv.seal, admin_sig:inv.admin_sig, acc_sig:inv.acc_sig };
+    [['iv_seal','seal'],['iv_asig','admin_sig'],['iv_csig','acc_sig']].forEach(function(p){ $(p[0]).onclick = function(){ imgPick(function(d){ imgs[p[1]] = d; $(p[0]).innerHTML = '<img src="'+d+'" style="max-width:100%;max-height:100%">'; }); }; });
+    sv.style.display = ''; sv.onclick = async function(){
+      var g = function(i){ return $(i).value.trim(); }, ck = function(i){ return $(i).checked; };
+      if(!g('ms_name')){ toast('Enter the property name.'); return; }
+      var o = { name:g('ms_name'), city:g('ms_city')||null, country:g('ms_ctry')||null, currency:g('ms_cur')||'PHP', timezone:g('ms_tz')||'Asia/Manila', default_check_in:g('ms_in')||'14:00', default_check_out:g('ms_out')||'12:00' };
+      var r = await S.sb.from('properties').update(o).eq('id', S.prop.id); if(r.error) return fail(r.error); Object.assign(S.prop, o);
+      var r2 = await savePS({ invoice:{ single:ck('iv_single'), nosvc:ck('iv_nosvc'), names:ck('iv_names'), seal:imgs.seal||null, admin_name:g('iv_an'), admin_job:g('iv_aj'), admin_sig:imgs.admin_sig||null, show_acc:ck('iv_showacc'), acc_name:g('iv_cn'), acc_job:g('iv_cj'), acc_sig:imgs.acc_sig||null }, notify:{ new:ck('nt_new'), mod:ck('nt_mod'), cancel:ck('nt_can') }, meals:{ split:ck('ml_split'), cin:g('ml_in'), cout:g('ml_out') } });
+      if(r2.error) return fail(r2.error); toast('Saved'); };
+  } else if(P.tab==='int'){
+    var devs = ps.devices||[];
+    var drawD = function(){ body.innerHTML = '<h2 style="font-weight:400;font-size:28px;margin:0 0 14px">Integrations</h2>'+card('Staylo Agent', info('Start by setting up the Staylo Agent (desktop helper for locks, printers and local devices).')+'<button class="btn sm" id="dv_add">Add a device</button><div style="overflow-x:auto;margin-top:14px"><table class="rt" style="min-width:500px"><thead><tr><th>Name</th><th>API key</th><th style="text-align:right">Action</th></tr></thead><tbody>'+(devs.map(function(d){ return '<tr><td>'+esc(d.name)+'</td><td>'+esc(d.key)+'</td><td style="text-align:right"><button class="ibtn ring" data-d="'+d.key+'">'+ic('list',15)+'</button></td></tr>'; }).join('')||'<tr><td colspan="3" class="dim" style="text-align:center;padding:14px">No devices.</td></tr>')+'</tbody></table></div>');
+      var dlg = function(d){ openSheet('<div class="dlg"><button class="dx" id="dg_xx">×</button><h3>'+(d?'Edit a device':'Add a device')+'</h3>'+fr('Name','dg_n',d&&d.name)+'<div class="dfoot"><button class="btn sm" id="dg_s">Apply</button><button class="pill" id="dg_x">Cancel</button></div></div>'); $('dg_xx').onclick = closeSheet; $('dg_x').onclick = closeSheet;
+        $('dg_s').onclick = async function(){ var n = $('dg_n').value.trim(); if(!n) return; if(d) d.name = n; else devs.push({ name:n, key:(self.crypto&&crypto.randomUUID?crypto.randomUUID():String(Date.now())+Math.random().toString(16).slice(2)) }); var r = await savePS({ devices:devs }); if(r.error) return fail(r.error); closeSheet(); drawD(); }; };
+      $('dv_add').onclick = function(){ dlg(null); };
+      Array.prototype.forEach.call(body.querySelectorAll('[data-d]'), function(b){ b.onclick = function(){ var d = devs.find(function(x){ return x.key===b.dataset.d; });
+        var bg = document.createElement('div'); bg.className = 'pop-bg'; var pop = document.createElement('div'); pop.className = 'pop'; var rc = b.getBoundingClientRect(); pop.style.top = (rc.bottom+4)+'px'; pop.style.left = Math.max(6, Math.min(rc.right-150, window.innerWidth-160))+'px';
+        pop.innerHTML = '<label style="cursor:pointer" id="dm_e">'+ic('edit',15)+' Edit</label><label style="cursor:pointer" id="dm_d">'+ic('trash',15)+' Delete</label>'; var close = function(){ bg.remove(); pop.remove(); }; bg.onclick = close; document.body.appendChild(bg); document.body.appendChild(pop);
+        $('dm_e').onclick = function(){ close(); dlg(d); };
+        $('dm_d').onclick = async function(){ close(); if(!confirm('Delete this device?')) return; devs = devs.filter(function(x){ return x!==d; }); var r = await savePS({ devices:devs }); if(r.error) return fail(r.error); drawD(); }; }; }); };
+    drawD();
+  } else if(P.tab==='keys'){
+    body.innerHTML = card('Integration settings', info('For integration with the lock system, install the Staylo Agent.')+'<div class="frow"><label>System</label><select id="ek_sys">'+LOCKS.map(function(x){ return '<option'+((ps.lock||'Not selected')===x?' selected':'')+'>'+x+'</option>'; }).join('')+'</select></div>');
+    sv.style.display = ''; sv.onclick = async function(){ var r = await savePS({ lock:$('ek_sys').value }); if(r.error) return fail(r.error); toast('Saved'); };
+  } else if(P.tab==='refs'){
+    if(P.ref){ renderRef(P.ref); return; }
+    body.innerHTML = '<div style="overflow-x:auto"><table class="rt" style="min-width:700px"><thead><tr><th>Reference</th><th>Default element</th><th>Number of elements</th><th>Date last modified</th><th>Modified by user</th><th style="text-align:right">Action</th></tr></thead><tbody>'
+      + REFD.map(function(d){ var r = refGet(d.id), df = r.items.find(function(x){ return x.id===r.def; }), meta = (ps.refmeta||{})[d.id]||{};
+        return '<tr><td><a class="lnk" data-r="'+d.id+'">'+d.n+'</a></td><td>'+(df?esc(df.name):(d.def==='Not selected'?'Not selected':'—'))+'</td><td>'+r.items.length+'</td><td>'+(meta.at?esc(fmtFull(meta.at)):'—')+'</td><td>'+esc(meta.by||'—')+'</td><td style="text-align:right"><button class="pill" data-r="'+d.id+'">'+ic('edit',13)+' Edit</button></td></tr>'; }).join('')+'</tbody></table></div>';
+    Array.prototype.forEach.call(body.querySelectorAll('[data-r]'), function(b){ b.onclick = function(){ P.ref = b.dataset.r; renderSettings(); }; });
+  } else if(P.tab==='docs'){
+    body.innerHTML = info('A document template is a file in the DOCX format. It can be created, for example, using Microsoft Word. This template could be a lease agreement, an invoice, or any other type of document used in your property. All editable elements in the template should be replaced with variables. For example, if the document includes the current date, the variable {DATE_CURR} should be used in its place. When generating a document, all variables are automatically replaced with the corresponding booking details.')
+      + '<a class="lnk" id="dt_vars" style="border:0">'+ic('list',14)+' <span style="border-bottom:1px dotted">Table of variables</span></a><hr style="border:0;border-top:1px solid #e2e8f0;margin:14px 0"><button class="btn sm" id="dt_add">'+ic('plus',14)+' Add new template</button>';
+    $('dt_vars').onclick = function(){ openSheet('<div class="dlg"><button class="dx" id="dv_xx">×</button><h3>Table of variables</h3><table class="rt" style="min-width:0"><thead><tr><th>Variable</th><th>Description</th></tr></thead><tbody>'+DOCVARS.map(function(v){ return '<tr><td>'+esc(v[0])+'</td><td>'+esc(v[1])+'</td></tr>'; }).join('')+'</tbody></table></div>'); $('dv_xx').onclick = closeSheet; };
+    $('dt_add').onclick = function(){ toast('Document templates are not available yet.'); };
+  } else {
+    var go = function(c,h,d,col){ return '<div style="display:flex;gap:12px;background:#fff;border:1px solid #cfd3da;padding:11px;cursor:pointer;min-height:138px" data-i="1"><div style="flex:none;width:115px;height:115px;background:'+col+';color:#fff;display:flex;align-items:center;justify-content:center">'+ic(c,64)+'</div><div><div style="font-weight:600;font-size:16px;margin-bottom:6px">'+h+'</div><div class="dim" style="font-size:14px;line-height:1.5">'+d+'</div></div></div>'; };
+    body.innerHTML = info('The "Data import" function allows users to automatically receive data from another PMS to start working with Staylo sooner. To receive data from another PMS, select "Import from PMS". If you used Excel or a log to keep your property data, you can upload the file into Staylo. To do that, select "Import from file."')
+      + '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:18px;max-width:920px">'+go('doc','Import from PMS','Select this method if you used another PMS.','#1bb4c9')+go('list','Import from file','Use this method if you have never used PMS in your work before or if import from your current PMS is not supported yet.','#6b3fb5')+'</div>';
+    Array.prototype.forEach.call(body.querySelectorAll('[data-i]'), function(e){ e.onclick = function(){ toast('Data import is not available yet.'); }; });
+  }
+  function renderRef(id){
+    var d = REFD.find(function(x){ return x.id===id; }), r = JSON.parse(JSON.stringify(refGet(id)));
+    var done = async function(){ if(d.tag){ var l = r.items.map(function(x){ return x.name; }); var rr = await saveTagList(l); if(rr.error) return fail(rr.error); S.tagList = l; } else { var rr2 = await refSave(id, r); if(rr2.error) return fail(rr2.error); }
+      var meta = Object.assign({}, (S.psettings.refmeta||{})); meta[id] = { at:new Date().toISOString(), by:(S.staff&&S.staff.full_name)||'' }; await savePS({ refmeta:meta }); renderSettings(); };
+    body.innerHTML = '<div class="row" style="align-items:center"><a class="lnk" id="rf_back" style="border:0">'+ic('left',18)+'</a></div><h2 style="font-weight:400;font-size:28px;margin:8px 0 14px">'+d.n+'</h2>'
+      + info(d.id==='pos'?'Select the default element to be displayed in the relevant line of the booking, unless it is changed manually.':'Manage the elements of this reference.')+'<button class="btn sm" id="rf_add">'+ic('plus',14)+' Add new element</button>'
+      + '<div style="overflow-x:auto;margin-top:12px"><table class="rt" style="min-width:600px"><thead><tr><th>Element name</th><th>Comment</th><th>Status</th><th style="text-align:right">Action</th></tr></thead><tbody>'
+      + (r.items.map(function(x){ return '<tr><td>'+(x.locked?ic('lock',14)+' ':'')+'<a class="lnk" data-e="'+x.id+'">'+esc(x.name)+(x.id===r.def?' (Default element)':'')+'</a></td><td>'+esc(x.comment||'—')+'</td><td>'+cpBadge(x.active!==false)+'</td><td style="text-align:right"><button class="ibtn ring" data-a="'+x.id+'">'+ic('list',15)+'</button></td></tr>'; }).join('')||'<tr><td colspan="4" class="dim" style="text-align:center;padding:14px">No elements.</td></tr>')+'</tbody></table></div>';
+    $('rf_back').onclick = function(){ P.ref = null; renderSettings(); };
+    var dlg = function(x){ openSheet('<div class="dlg"><button class="dx" id="el_xx">×</button><h3>'+(x?'Edit element':'Add new element')+'</h3>'+fr('Element name','el_n',x&&x.name)+(d.tag?'':fr('Comment','el_c',x&&x.comment)+'<div class="frow"><label>Status</label><label style="display:flex;gap:8px;align-items:center;margin:0"><input type="checkbox" id="el_a" style="width:auto"'+(!x||x.active!==false?' checked':'')+'> Active</label></div>')+'<div class="dfoot"><button class="btn sm" id="el_s">Apply</button><button class="pill" id="el_x">Cancel</button></div></div>'); $('el_xx').onclick = closeSheet; $('el_x').onclick = closeSheet;
+      $('el_s').onclick = function(){ var n = $('el_n').value.trim(); if(!n) return; if(x && x.locked){ x.comment = ($('el_c')||{}).value; x.active = $('el_a').checked; } else if(x){ x.name = n; if($('el_c')){ x.comment = $('el_c').value.trim(); x.active = $('el_a').checked; } } else r.items.push({ id:id+Date.now(), name:n, comment:($('el_c')?$('el_c').value.trim():''), active:$('el_a')?$('el_a').checked:true }); closeSheet(); done(); }; };
+    $('rf_add').onclick = function(){ dlg(null); };
+    Array.prototype.forEach.call(body.querySelectorAll('[data-e]'), function(e){ e.onclick = function(){ dlg(r.items.find(function(x){ return x.id===e.dataset.e; })); }; });
+    Array.prototype.forEach.call(body.querySelectorAll('[data-a]'), function(b){ b.onclick = function(){ var x = r.items.find(function(y){ return y.id===b.dataset.a; });
+      var bg = document.createElement('div'); bg.className = 'pop-bg'; var pop = document.createElement('div'); pop.className = 'pop'; var rc = b.getBoundingClientRect(); pop.style.top = (rc.bottom+4)+'px'; pop.style.left = Math.max(6, Math.min(rc.right-170, window.innerWidth-180))+'px';
+      pop.innerHTML = '<label style="cursor:pointer" id="ra_e">'+ic('edit',15)+' Edit</label>'+(d.tag?'':'<label style="cursor:pointer" id="ra_f">'+ic('check',15)+' Set as default</label>')+(x.locked?'':'<label style="cursor:pointer" id="ra_d">'+ic('trash',15)+' Delete</label>'); var close = function(){ bg.remove(); pop.remove(); }; bg.onclick = close; document.body.appendChild(bg); document.body.appendChild(pop);
+      $('ra_e').onclick = function(){ close(); dlg(x); };
+      if($('ra_f')) $('ra_f').onclick = function(){ close(); r.def = x.id; done(); };
+      if($('ra_d')) $('ra_d').onclick = function(){ close(); if(!confirm('Delete this element?')) return; r.items = r.items.filter(function(y){ return y!==x; }); if(r.def===x.id) r.def = null; done(); }; }; });
   }
 }
 
