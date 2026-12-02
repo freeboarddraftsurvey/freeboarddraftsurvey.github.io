@@ -133,6 +133,7 @@ svg.ic{vertical-align:middle;flex-shrink:0}
 @media(min-width:900px){#menubtn{display:none}}
 .tabs2{display:flex;gap:2px;background:#eceef3;margin:0 14px;border-bottom:2px solid #c9c2ee;overflow-x:auto}.tabs2 button{border:0;background:none;padding:12px 16px;font-size:15px;cursor:pointer;white-space:nowrap;color:var(--text)}.tabs2 button.on{background:#fff;border:1px solid var(--line);border-bottom:0}
 .cnt{background:#cfd6e0;border-radius:6px;padding:1px 7px;font-size:12px}
+.sheet-bg:has(.dlg){align-items:center;justify-content:center}.sheet:has(.dlg){max-width:680px;border-radius:4px;margin:0 12px;max-height:90%}.dlg{position:relative}.dlg h3{font-weight:400;font-size:22px;margin:0 0 14px;padding-bottom:12px;border-bottom:1px solid #e2e8f0}.dlg .dx{position:absolute;right:0;top:-4px;border:0;background:none;font-size:22px;color:#64748b;cursor:pointer}.frow{display:grid;grid-template-columns:1fr 1.6fr;gap:12px;align-items:start;margin:14px 0}.frow>label{margin:8px 0 0;font-size:14px}.frow textarea{border-radius:6px}.dfoot{display:flex;gap:10px;align-items:center;border-top:1px solid #e2e8f0;margin-top:18px;padding-top:16px}.dfoot .btn,.dfoot .pill{border-radius:999px;padding:8px 18px}.dfoot .pill{background:#fff;border:1px solid #5b3fc4;color:#5b3fc4}
 div.rtabs{display:flex;background:#f0f0f3;border-bottom:1px solid #6b5bd6;margin-bottom:16px}.rtabs button{border:0;background:none;padding:12px 18px;font:inherit;font-size:14px;cursor:pointer}.rtabs button.on{background:#fff;border:1px solid #6b5bd6;border-bottom-color:#fff;margin-bottom:-1px}.infobox{background:#e8f4fb;border:1px solid #9ccfe8;padding:12px 14px;margin-bottom:16px;font-size:14px}.reps td,.reps th{vertical-align:top}.reps a.more{color:#6b5bd6;border-bottom:1px dotted;cursor:pointer}.ibtn.ring{border:1px solid #6b5bd6;border-radius:50%;color:#6b5bd6}
 .rt{width:100%;border-collapse:collapse;font-size:14px;min-width:900px}table.rt th{background:#d9dde6;text-align:left;font-weight:400;padding:10px;color:#475569}table.rt td{padding:10px;border-bottom:1px solid var(--line);vertical-align:middle}
 .lnk{color:var(--brand);border-bottom:1px dotted var(--brand);cursor:pointer}.gb{background:#2f80ed;color:#fff;border-radius:6px;padding:2px 8px;font-size:12px}.chp{border:1px solid;border-radius:6px;padding:2px 8px;font-size:12px}
@@ -1464,9 +1465,11 @@ async function renderTasks(){
 }
 function openNote(n){
   var st = (n && n.status) || 'not_scheduled';
-  var sh = openSheet('<h3 style="font-weight:400">'+(n?'Edit note':'Add a note')+'</h3><label>Text</label><textarea id="nt_t" rows="4" maxlength="1000">'+esc(n?n.body:'')+'</textarea><div class="dim" style="font-size:11px" id="nt_c"></div>'
-    + '<label>Note status</label><button class="pill" id="nt_s" style="width:100%;text-align:left"></button><div id="nt_e"></div>'
-    + '<div class="row" style="margin-top:14px;align-items:center"><button class="btn sm" id="nt_ok">Done</button><button class="btn sm sec" id="nt_x">Cancel</button>'+(n?'<a class="lnk" id="nt_d" style="margin-left:auto;color:var(--bad)">Delete</a>':'')+'</div>');
+  var sh = openSheet('<div class="dlg"><button class="dx" id="nt_xx" aria-label="Close">×</button><h3>'+(n?'Edit note':'Add a note')+'</h3>'
+    + '<div class="frow"><label>Text</label><div><textarea id="nt_t" rows="3" maxlength="1000">'+esc(n?n.body:'')+'</textarea><div class="dim" style="font-size:11px" id="nt_c"></div></div></div>'
+    + '<div class="frow"><label>Note status</label><div><button class="pill" id="nt_s"></button></div></div><div id="nt_e"></div>'
+    + '<div class="dfoot"><button class="btn sm" id="nt_ok">Done</button><button class="pill" id="nt_x">Cancel</button>'+(n?'<a class="lnk" id="nt_d" style="margin-left:auto;color:var(--bad)">Delete</a>':'')+'</div></div>');
+  document.getElementById('nt_xx').onclick = closeSheet;
   var tx = document.getElementById('nt_t'), cnt = function(){ document.getElementById('nt_c').textContent = (1000-tx.value.length)+' characters left'; };
   tx.oninput = cnt; cnt();
   var sb = document.getElementById('nt_s'), show = function(){ sb.textContent = nstName(st)+' ▾'; }; show();
