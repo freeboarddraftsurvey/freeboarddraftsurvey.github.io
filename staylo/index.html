@@ -133,7 +133,8 @@ svg.ic{vertical-align:middle;flex-shrink:0}
 @media(min-width:900px){#menubtn{display:none}}
 .tabs2{display:flex;gap:2px;background:#eceef3;margin:0 14px;border-bottom:2px solid #c9c2ee;overflow-x:auto}.tabs2 button{border:0;background:none;padding:12px 16px;font-size:15px;cursor:pointer;white-space:nowrap;color:var(--text)}.tabs2 button.on{background:#fff;border:1px solid var(--line);border-bottom:0}
 .cnt{background:#cfd6e0;border-radius:6px;padding:1px 7px;font-size:12px}
-table.rt{width:100%;border-collapse:collapse;font-size:14px;min-width:900px}table.rt th{background:#d9dde6;text-align:left;font-weight:400;padding:10px;color:#475569}table.rt td{padding:10px;border-bottom:1px solid var(--line);vertical-align:middle}
+div.rtabs{display:flex;background:#f0f0f3;border-bottom:1px solid #6b5bd6;margin-bottom:16px}.rtabs button{border:0;background:none;padding:12px 18px;font:inherit;font-size:14px;cursor:pointer}.rtabs button.on{background:#fff;border:1px solid #6b5bd6;border-bottom-color:#fff;margin-bottom:-1px}.infobox{background:#e8f4fb;border:1px solid #9ccfe8;padding:12px 14px;margin-bottom:16px;font-size:14px}.reps td,.reps th{vertical-align:top}.reps a.more{color:#6b5bd6;border-bottom:1px dotted;cursor:pointer}.ibtn.ring{border:1px solid #6b5bd6;border-radius:50%;color:#6b5bd6}
+.rt{width:100%;border-collapse:collapse;font-size:14px;min-width:900px}table.rt th{background:#d9dde6;text-align:left;font-weight:400;padding:10px;color:#475569}table.rt td{padding:10px;border-bottom:1px solid var(--line);vertical-align:middle}
 .lnk{color:var(--brand);border-bottom:1px dotted var(--brand);cursor:pointer}.gb{background:#2f80ed;color:#fff;border-radius:6px;padding:2px 8px;font-size:12px}.chp{border:1px solid;border-radius:6px;padding:2px 8px;font-size:12px}
 </style>
 </head>
@@ -173,6 +174,7 @@ var ICP = {
   coin:'<circle cx="12" cy="12" r="8.5"/><path d="M9.5 17V7.5h3.2a2.6 2.6 0 0 1 0 5.2H9.5M8 10.2h6.5"/>',
   mail:'<rect x="3.5" y="5.5" width="17" height="13" rx="2.5"/><path d="M4 7.5l8 6 8-6"/>',
   menu:'<path d="M4 7h16M4 12h16M4 17h16"/>',
+  info:'<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 7.8h.01"/>', eye:'<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>', doc:'<path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4"/>',
   list:'<path d="M8 6.5h12M8 12h12M8 17.5h12M4 6.5h.01M4 12h.01M4 17.5h.01"/>',
   help:'<circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.6a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1.1.9-1.1 1.8M12 17h.01"/>',
   tools:'<path d="M4 6h10M18 6h2M4 12h2M10 12h10M4 18h8M16 18h4"/><circle cx="16" cy="6" r="2"/><circle cx="8" cy="12" r="2"/><circle cx="14" cy="18" r="2"/>',
@@ -330,7 +332,7 @@ var MENU = null, ACT = [];
 function buildMenu(){
   var tab = function(k){ return function(){ S.tab = k; renderTab(); }; };
   MENU = [
-    { id:'pm', ic:'hotel', l:'Property management', items:[['Front desk',tab('cal'),'cal'],['Reception',tab('recep'),'recep'],['Bookings',tab('list'),'list'],['Reports',openReports],['Tasks and notes',openTasks],['Room inventory',tab('inv'),'inv'],['Housekeeping',openHousekeeping],['Guest profiles',function(){ openCrud(CRUD.guests); }],['Companies',function(){ openCrud(CRUD.companies); }],['Settings',openPropSettings]] },
+    { id:'pm', ic:'hotel', l:'Property management', items:[['Front desk',tab('cal'),'cal'],['Reception',tab('recep'),'recep'],['Bookings',tab('list'),'list'],['Reports',tab('rep'),'rep'],['Tasks and notes',openTasks],['Room inventory',tab('inv'),'inv'],['Housekeeping',openHousekeeping],['Guest profiles',function(){ openCrud(CRUD.guests); }],['Companies',function(){ openCrud(CRUD.companies); }],['Settings',openPropSettings]] },
     { id:'rm', ic:'bed', l:'Room management', items:[['Rates',tab('rates'),'rates'],['Rate plans',openPlans],['Room types & units',openRooms]] },
     { id:'ps', ic:'gear', l:'Property settings', items:[['Cancellation policies',function(){ openCrud(CRUD.cancel); }],['Early check-in / late check-out',function(){ openCrud(CRUD.ci); }],['Promo codes',function(){ openCrud(CRUD.promo); }],['Extra services',function(){ openCrud(CRUD.svc); }],['Account & language',tab('more'),'more']] }
   ];
@@ -358,15 +360,15 @@ function renderShell(){
   var side = document.getElementById('side'); side.innerHTML = sideHTML(); wireSide(side, null);
   document.getElementById('newbtn').onclick = function(){ openNewBooking({}); };
   document.getElementById('menubtn').onclick = openDrawer;
-  document.getElementById('tb_rep').onclick = openReports; document.getElementById('tb_bell').onclick = openHousekeeping;
+  document.getElementById('tb_rep').onclick = function(){ S.tab='rep'; renderTab(); }; document.getElementById('tb_bell').onclick = openHousekeeping;
   document.getElementById('tb_set').onclick = function(){ S.tab='more'; renderTab(); }; document.getElementById('tb_usr').onclick = function(){ S.tab='more'; renderTab(); };
   renderTab();
 }
-var TITLES = { cal:'Front desk', recep:'Reception', inv:'Room inventory', list:'Bookings', rates:'Rates', more:'Account' };
+var TITLES = { cal:'Front desk', recep:'Reception', inv:'Room inventory', rep:'Reports', list:'Bookings', rates:'Rates', more:'Account' };
 function renderTab(){
   var side = document.getElementById('side'); if(side){ side.innerHTML = sideHTML(); wireSide(side, null); }
   var tt = document.getElementById('ttl'); if(tt) tt.textContent = TITLES[S.tab] || '';
-  if(S.tab==='cal') renderCalendar(); else if(S.tab==='list') renderList(); else if(S.tab==='rates') renderRates(); else if(S.tab==='recep') renderReception(); else if(S.tab==='inv') renderInventory(); else renderMore();
+  if(S.tab==='cal') renderCalendar(); else if(S.tab==='list') renderList(); else if(S.tab==='rates') renderRates(); else if(S.tab==='recep') renderReception(); else if(S.tab==='inv') renderInventory(); else if(S.tab==='rep') renderReports(); else renderMore();
 }
 function closeDrawer(){ var a = document.getElementById('drw-bg'), b = document.getElementById('drw'); if(a) a.remove(); if(b) b.remove(); }
 function openDrawer(){
@@ -1129,7 +1131,111 @@ async function openHousekeeping(){
   }; });
 }
 
-// ---------- reports ----------
+// ---------- reports page (like Exely: General / Statistical) ----------
+var BRSEL = 'id,unit_id,room_type_id,rate_plan_id,check_in,check_out,price,adults,bookings(id,booking_no,status,source,booked_at,total,paid,tags,notes,guests(first_name,last_name,phone,email))';
+async function repBR(f0, t0){
+  var r = await S.sb.from('booking_rooms').select(BRSEL).eq('active', true).lt('check_in', t0.toISOString()).gt('check_out', f0.toISOString()).limit(5000);
+  if(r.error) throw r.error;
+  return (r.data||[]).filter(function(x){ return x.bookings && x.bookings.status!=='cancelled' && x.bookings.status!=='no_show'; });
+}
+async function repPay(f0, t0){
+  var r = await S.sb.from('payments').select('amount,method,status,paid_at,bookings(booking_no,guests(first_name,last_name))').eq('status','paid').gte('paid_at', f0.toISOString()).lt('paid_at', t0.toISOString()).limit(5000);
+  if(r.error) throw r.error; return r.data||[];
+}
+async function repCancelled(f0, t0){
+  var r = await S.sb.from('bookings').select('booking_no,status,source,booked_at,total,guests(first_name,last_name)').in('status',['cancelled','no_show']).gte('booked_at', f0.toISOString()).lt('booked_at', t0.toISOString()).limit(5000);
+  if(r.error) throw r.error; return r.data||[];
+}
+function rnm(id){ var r = rtById(id); return r ? r.name : ''; }
+function unm(id){ var u = unitById(id); return u ? u.name : 'No room'; }
+function nts(x){ return Math.max(1, Math.round((new Date(x.check_out)-new Date(x.check_in))/864e5)); }
+function srcName(s){ var p = POS.find(function(o){ return o[0]===s; }); return p ? p[1] : (s||'other'); }
+function grp(list, keyf){ var o = {}; list.forEach(function(x){ var k = keyf(x); (o[k] = o[k]||[]).push(x); }); return o; }
+function sum(list, f){ return list.reduce(function(a,x){ return a + Number(f(x)||0); }, 0); }
+function r1(n){ return Math.round(n*10)/10; }
+function revOf(list, f0, t0){ return sum(list.filter(function(x){ var c = new Date(x.check_in); return c>=f0 && c<t0; }), function(x){ return x.price; }); }
+function nightsIn(list, f0, t0){ return sum(list, function(x){ return Math.max(0, (Math.min(new Date(x.check_out), t0) - Math.max(new Date(x.check_in), f0))/864e5); }); }
+var RPT = [
+ ['arrivals','g','Arrivals','The report displays a list of arriving guests. By default, the report is generated for the current date.','Lists every stay whose check-in falls inside the chosen period, with guest, room, nights and balance.','day', async function(f0,t0){ var l = (await repBR(f0,t0)).filter(function(x){ var c = new Date(x.check_in); return c>=f0 && c<t0; }); return { cols:['Booking','Guest','Room','Room type','Check-in','Check-out','Nights','Balance'], rows: l.map(function(x){ var b = x.bookings; return ['#'+b.booking_no, guestName(b), unm(x.unit_id), rnm(x.room_type_id), fmtDT(x.check_in), fmtDT(x.check_out), nts(x), peso(Number(b.total)-Number(b.paid))]; }) }; }],
+ ['departures','g','Departures','The report displays the list of departing guests. By default, the report is generated for the current date.','Lists every stay whose check-out falls inside the chosen period.','day', async function(f0,t0){ var l = (await repBR(f0,t0)).filter(function(x){ var c = new Date(x.check_out); return c>=f0 && c<t0; }); return { cols:['Booking','Guest','Room','Room type','Check-out','Balance'], rows: l.map(function(x){ var b = x.bookings; return ['#'+b.booking_no, guestName(b), unm(x.unit_id), rnm(x.room_type_id), fmtDT(x.check_out), peso(Number(b.total)-Number(b.paid))]; }) }; }],
+ ['occupied','g','Occupied rooms','The report displays the list of occupied rooms. By default, the report is generated for the current date.','Lists every room that has a guest at any time during the chosen period.','day', async function(f0,t0){ var l = await repBR(f0,t0); return { cols:['Room','Room type','Booking','Guest','Check-in','Check-out','Status'], rows: l.map(function(x){ var b = x.bookings; return [unm(x.unit_id), rnm(x.room_type_id), '#'+b.booking_no, guestName(b), fmtDT(x.check_in), fmtDT(x.check_out), t('st_'+b.status)]; }) }; }],
+ ['guests','g','Guest list','The report includes a list of guests. For the past periods, it displays all the guests who have stayed at a property. And for the future periods, it shows all the guests who have booked a stay.','One row per guest stay with phone and email.','month', async function(f0,t0){ var l = await repBR(f0,t0); return { cols:['Guest','Phone','Email','Booking','Room','Check-in','Check-out'], rows: l.map(function(x){ var b = x.bookings, g = b.guests||{}; return [guestName(b), g.phone||'', g.email||'', '#'+b.booking_no, unm(x.unit_id), fmtDT(x.check_in), fmtDT(x.check_out)]; }) }; }],
+ ['payments','g','Payments','The report displays all invoice payments made during the selected period.','Every payment marked as paid between the two dates.','month', async function(f0,t0){ var l = await repPay(f0,t0); return { cols:['Date','Booking','Guest','Method','Amount'], rows: l.map(function(x){ return [fmtDT(x.paid_at), '#'+(x.bookings?x.bookings.booking_no:''), x.bookings?guestName(x.bookings):'', x.method, peso(x.amount)]; }).concat([['','','','Total', peso(sum(l,function(x){ return x.amount; }))]]) }; }],
+ ['paymethods','g','Payment methods','The report displays all invoice payments made during the selected period and grouped by the payment method.','Payments added up for each method (cash, Xendit, bank...).','month', async function(f0,t0){ var g = grp(await repPay(f0,t0), function(x){ return x.method; }); return { cols:['Method','Payments','Amount'], rows: Object.keys(g).sort().map(function(k){ return [k, g[k].length, peso(sum(g[k],function(x){ return x.amount; }))]; }) }; }],
+ ['deposit','g','Deposit','The report displays all deposit-related activities.','Bookings that are not checked in yet but already have a payment.','month', async function(f0,t0){ var l = (await repBR(f0,t0)).filter(function(x){ return x.bookings.status!=='checked_in' && x.bookings.status!=='checked_out' && Number(x.bookings.paid)>0; }); return { cols:['Booking','Guest','Check-in','Total','Paid','Balance'], rows: l.map(function(x){ var b = x.bookings; return ['#'+b.booking_no, guestName(b), fmtDT(x.check_in), peso(b.total), peso(b.paid), peso(Number(b.total)-Number(b.paid))]; }) }; }],
+ ['extras_s','g','Extra services - Summary report','The report displays a list of extra services offered to guests. It includes all the provided services for the past periods and all the booked services for the future arrivals.','Each extra service with how many were sold and the amount.','month', async function(f0,t0){ var r = await S.sb.from('booking_services').select('description,quantity,amount,services(name),bookings(booking_no)').limit(5000); if(r.error) throw r.error; var g = grp(r.data||[], function(x){ return (x.services&&x.services.name)||x.description||'Service'; }); return { cols:['Service','Quantity','Amount'], rows: Object.keys(g).sort().map(function(k){ return [k, sum(g[k],function(x){ return x.quantity; }), peso(sum(g[k],function(x){ return x.amount; }))]; }) }; }],
+ ['extras_d','g','Extra services - Detailed report','The report displays a list of extra services grouped by their service dates.','Each extra service line with its booking.','month', async function(f0,t0){ var r = await S.sb.from('booking_services').select('description,quantity,amount,services(name),bookings(booking_no)').limit(5000); if(r.error) throw r.error; return { cols:['Booking','Service','Quantity','Amount'], rows:(r.data||[]).map(function(x){ return ['#'+(x.bookings?x.bookings.booking_no:''), (x.services&&x.services.name)||x.description||'Service', x.quantity, peso(x.amount)]; }) }; }],
+ ['meals','g','Meals','The report can help you plan meals ahead and control guest visits to the restaurant.','Number of guests in-house per day, to plan meals.','month', async function(f0,t0){ var l = await repBR(f0,t0), days = Math.round((t0-f0)/864e5), rows = []; for(var i=0;i<days;i++){ var d0 = addDays(f0,i), d1 = addDays(f0,i+1); var g = sum(l.filter(function(x){ return new Date(x.check_in)<d1 && new Date(x.check_out)>d0; }), function(x){ return x.adults||1; }); rows.push([ymd(d0), g]); } return { cols:['Date','Guests in-house'], rows: rows }; }],
+ ['hk','g','Housekeeping','The report displays the number of cleanings sorted by housekeepers or by service types to evaluate housekeepers\' performance.','Cleaning tasks finished in the period, by status.','month', async function(f0,t0){ var r = await S.sb.from('cleaning_tasks').select('status,due_at,done_at,units(name)').gte('due_at', f0.toISOString()).lt('due_at', t0.toISOString()).limit(5000); if(r.error) throw r.error; return { cols:['Room','Due','Done','Status'], rows:(r.data||[]).map(function(x){ return [x.units?x.units.name:'', fmtDT(x.due_at), x.done_at?fmtDT(x.done_at):'', x.status]; }) }; }],
+ ['sumstat','g','Summary statistics','The report displays basic statistical data of hotel operations.','Bookings, nights sold, occupancy, revenue, ADR and RevPAR.','month', async function(f0,t0){ return repOcc(f0,t0); }],
+ ['logs','g','User activity logs','The report displays a list of user activity logs for the selected period.','Not recorded yet.','month', async function(){ return { cols:['Info'], rows:[['Activity logs are not recorded yet.']] }; }],
+ ['revocc','s','Revenue and occupancy','The report displays the property occupancy and revenue within a selected time period.','Per day: rooms sold, occupancy % and revenue.','month', async function(f0,t0){ var l = await repBR(f0,t0), n = S.units.length, days = Math.round((t0-f0)/864e5), rows = []; for(var i=0;i<days;i++){ var d0 = addDays(f0,i), d1 = addDays(f0,i+1), ds = l.filter(function(x){ return new Date(x.check_in)<d1 && new Date(x.check_out)>d0; }); rows.push([ymd(d0), ds.length, n?r1(ds.length/n*100)+'%':'0%', peso(revOf(ds,d0,d1))]); } return { cols:['Date','Rooms sold','Occupancy','Revenue'], rows: rows }; }],
+ ['manager','s','Manager report','The report displays key property indicators required for making informed management decisions.','Occupancy, ADR, RevPAR, revenue and payments for the period.','month', async function(f0,t0){ return repOcc(f0,t0,true); }],
+ ['flash','s','Manager flash report','The report displays key metrics for the date selected to help a property manager prioritize their day.','Today: arrivals, departures, in-house, rooms free.','day', async function(f0,t0){ var l = await repBR(f0,t0), a = l.filter(function(x){ var c = new Date(x.check_in); return c>=f0&&c<t0; }), d = l.filter(function(x){ var c = new Date(x.check_out); return c>=f0&&c<t0; }), h = l.filter(function(x){ return x.bookings.status==='checked_in'; }); return { cols:['Metric','Value'], rows:[['Arrivals',a.length],['Departures',d.length],['In-house',h.length],['Rooms total',S.units.length],['Rooms free', Math.max(0,S.units.length-l.length)],['Balance due (in-house)', peso(sum(h,function(x){ return Number(x.bookings.total)-Number(x.bookings.paid); }))]] }; }],
+ ['pos_s','s','Companies and points of sale - Summary report','The report summarizes information on companies and other sales points. It shows the amount of profit they bring to the property.','Bookings, nights and revenue for each source.','month', async function(f0,t0){ var g = grp(await repBR(f0,t0), function(x){ return x.bookings.source; }); return { cols:['Point of sale','Stays','Nights','Revenue'], rows:Object.keys(g).sort().map(function(k){ return [srcName(k), g[k].length, r1(nightsIn(g[k],f0,t0)), peso(revOf(g[k],f0,t0))]; }) }; }],
+ ['pos_d','s','Companies and points of sale - Detailed report','The report displays bookings grouped by their points of sale.','Each booking, sorted by source.','month', async function(f0,t0){ var l = (await repBR(f0,t0)).sort(function(a,b){ return String(a.bookings.source).localeCompare(b.bookings.source); }); return { cols:['Point of sale','Booking','Guest','Check-in','Nights','Price'], rows:l.map(function(x){ return [srcName(x.bookings.source), '#'+x.bookings.booking_no, guestName(x.bookings), fmtDT(x.check_in), nts(x), peso(x.price)]; }) }; }],
+ ['balance','s','Booking balance','The report displays the accounting balance for the bookings and assists in tracking payments and receivables.','Total, paid and what is still owed for each booking.','month', async function(f0,t0){ var seen = {}, l = (await repBR(f0,t0)).filter(function(x){ if(seen[x.bookings.id]) return false; seen[x.bookings.id] = 1; return true; }); return { cols:['Booking','Guest','Status','Total','Paid','Balance'], rows:l.map(function(x){ var b = x.bookings; return ['#'+b.booking_no, guestName(b), t('st_'+b.status), peso(b.total), peso(b.paid), peso(Number(b.total)-Number(b.paid))]; }) }; }],
+ ['rateplan','s','Rate plan revenue','The report displays revenue by rate plans.','Stays, nights and revenue for each rate plan.','month', async function(f0,t0){ var g = grp(await repBR(f0,t0), function(x){ var p = S.plans.find(function(p){ return p.id===x.rate_plan_id; }); return p ? p.name : 'No plan'; }); return { cols:['Rate plan','Stays','Nights','Revenue'], rows:Object.keys(g).sort().map(function(k){ return [k, g[k].length, r1(nightsIn(g[k],f0,t0)), peso(revOf(g[k],f0,t0))]; }) }; }],
+ ['cancel','s','Cancellations','The report displays dynamic changes in booking cancellations for different points of sale.','Cancelled and no-show bookings made in the period, by source.','month', async function(f0,t0){ var l = await repCancelled(f0,t0); return { cols:['Booking','Guest','Point of sale','Status','Booked','Total'], rows:l.map(function(b){ return ['#'+b.booking_no, guestName(b), srcName(b.source), t('st_'+b.status), fmtDT(b.booked_at), peso(b.total)]; }) }; }],
+ ['cancelwin','s','Cancellations window','The report displays cancellation windows for different points of sale. A cancellation window shows in how many days before arrival a booking has been canceled.','Not tracked yet: cancellation date is not stored.','month', async function(){ return { cols:['Info'], rows:[['Cancellation date is not stored yet, so this report is empty.']] }; }],
+ ['history','s','History and forecast','The report provides an overview of the property\'s past performance and future projections.','Per month: nights sold, occupancy and revenue (use a longer period).','year', async function(f0,t0){ var l = await repBR(f0,t0), n = S.units.length, rows = [], m = new Date(f0.getFullYear(), f0.getMonth(), 1); while(m < t0){ var m1 = new Date(m.getFullYear(), m.getMonth()+1, 1), ds = l.filter(function(x){ return new Date(x.check_in)<m1 && new Date(x.check_out)>m; }), nn = nightsIn(ds,m,m1), cap = n*Math.round((m1-m)/864e5); rows.push([m.getFullYear()+'-'+pad(m.getMonth()+1), r1(nn), cap?r1(nn/cap*100)+'%':'0%', peso(revOf(ds,m,m1))]); m = m1; } return { cols:['Month','Nights sold','Occupancy','Revenue'], rows: rows }; }],
+ ['employee','s','Employee performance','The report helps to evaluate the performance of each manager based on the number of bookings and the amount of prepayments.','Not tracked yet: the staff member is not shown per booking.','month', async function(){ return { cols:['Info'], rows:[['Staff per booking is not shown yet.']] }; }],
+ ['findaily','s','Financial daily comparative report','The report displays the property revenue on the main income categories for the selected period in comparison with another period.','Per day: room revenue and payments received.','month', async function(f0,t0){ var l = await repBR(f0,t0), p = await repPay(f0,t0), days = Math.round((t0-f0)/864e5), rows = []; for(var i=0;i<days;i++){ var d0 = addDays(f0,i), d1 = addDays(f0,i+1); rows.push([ymd(d0), peso(revOf(l,d0,d1)), peso(sum(p.filter(function(x){ var c = new Date(x.paid_at); return c>=d0&&c<d1; }), function(x){ return x.amount; }))]); } return { cols:['Date','Room revenue','Payments received'], rows: rows }; }],
+ ['tags','s','Tags','The report summarizes information on the tags assigned to stays.','Stays, nights and revenue for each tag.','month', async function(f0,t0){ var l = await repBR(f0,t0), g = {}; l.forEach(function(x){ (x.bookings.tags||[]).forEach(function(k){ (g[k] = g[k]||[]).push(x); }); }); return { cols:['Tag','Stays','Nights','Revenue'], rows:Object.keys(g).sort().map(function(k){ return [k, g[k].length, r1(nightsIn(g[k],f0,t0)), peso(revOf(g[k],f0,t0))]; }) }; }],
+ ['demandcal','s','Demand calendar','The report allows you to quickly assess the occupancy of the property and the number of rooms for sale.','Per day: rooms sold, rooms left, occupancy.','month', async function(f0,t0){ var l = await repBR(f0,t0), n = S.units.length, days = Math.round((t0-f0)/864e5), rows = []; for(var i=0;i<days;i++){ var d0 = addDays(f0,i), d1 = addDays(f0,i+1), c = l.filter(function(x){ return new Date(x.check_in)<d1 && new Date(x.check_out)>d0; }).length; rows.push([ymd(d0), c, Math.max(0,n-c), n?r1(c/n*100)+'%':'0%']); } return { cols:['Date','Sold','Left','Occupancy'], rows: rows }; }],
+ ['demandass','s','Demand assessment','The report displays a number of available rooms and changes in availability over time. It also shows a number of rooms and room types sold and booked within the selected period.','Per room type: rooms, nights sold and occupancy.','month', async function(f0,t0){ var l = await repBR(f0,t0), days = Math.round((t0-f0)/864e5); return { cols:['Room type','Rooms','Nights sold','Occupancy'], rows:S.rts.map(function(rt){ var n = S.units.filter(function(u){ return u.room_type_id===rt.id; }).length, nn = nightsIn(l.filter(function(x){ return x.room_type_id===rt.id; }),f0,t0); return [rt.name, n, r1(nn), n&&days?r1(nn/(n*days)*100)+'%':'0%']; }) }; }],
+ ['agents','s','Agents report','This report shows the travel agent\'s performance across all key metrics for the selected period.','Stays and revenue from OTAs and agents.','month', async function(f0,t0){ var g = grp((await repBR(f0,t0)).filter(function(x){ return OTA_SRC.indexOf(x.bookings.source)>=0; }), function(x){ return x.bookings.source; }); return { cols:['Agent','Stays','Nights','Revenue'], rows:Object.keys(g).sort().map(function(k){ return [srcName(k), g[k].length, r1(nightsIn(g[k],f0,t0)), peso(revOf(g[k],f0,t0))]; }) }; }]
+];
+async function repOcc(f0,t0,pay){
+  var l = await repBR(f0,t0), days = Math.round((t0-f0)/864e5), cap = S.units.length*days, nn = nightsIn(l,f0,t0), rev = revOf(l,f0,t0);
+  var rows = [['Bookings (room stays)', l.length],['Room nights sold', r1(nn)],['Occupancy', (cap?r1(nn/cap*100):0)+'%'],['Revenue', peso(rev)],['ADR', peso(nn?rev/nn:0)],['RevPAR', peso(cap?rev/cap:0)]];
+  if(pay){ var p = await repPay(f0,t0); rows.push(['Payments received', peso(sum(p,function(x){ return x.amount; }))]); }
+  return { cols:['Metric','Value'], rows: rows };
+}
+S.rp = S.rp || { tab:'g' };
+function renderReports(){
+  var m = document.getElementById('main'), L = RPT.filter(function(r){ return r[1]===S.rp.tab; });
+  m.innerHTML = '<div style="padding:16px 18px"><h2 style="font-weight:400;font-size:30px;margin:0 0 16px">'+(S.rp.tab==='g'?'General reports':'Statistical reports')+'</h2>'
+    + '<div class="rtabs"><button class="'+(S.rp.tab==='g'?'on':'')+'" data-t="g">General reports</button><button class="'+(S.rp.tab==='s'?'on':'')+'" data-t="s">Statistical reports</button></div>'
+    + (S.rp.tab==='s' ? '<div class="infobox">'+ic('info',16)+' Please note: The data in statistical reports is calculated live from your bookings.</div>' : '')
+    + '<div style="overflow-x:auto"><table class="rt reps"><thead><tr><th>Report name</th><th>Report description</th><th>How it works</th><th style="text-align:right">Action</th></tr></thead><tbody>'
+    + L.map(function(r){ return '<tr><td><a class="lnk" data-v="'+r[0]+'">'+esc(r[2])+'</a></td><td>'+esc(r[3])+'</td><td><a class="more" data-m="'+r[0]+'">More</a></td><td style="text-align:right"><button class="ibtn ring" data-a="'+r[0]+'">'+ic('list',16)+'</button></td></tr>'; }).join('')
+    + '</tbody></table></div></div>';
+  Array.prototype.forEach.call(m.querySelectorAll('.rtabs button'), function(b){ b.onclick = function(){ S.rp.tab = b.dataset.t; renderReports(); }; });
+  Array.prototype.forEach.call(m.querySelectorAll('[data-v]'), function(a){ a.onclick = function(){ openReportView(a.dataset.v); }; });
+  Array.prototype.forEach.call(m.querySelectorAll('[data-m]'), function(a){ a.onclick = function(){ var r = RPT.find(function(x){ return x[0]===a.dataset.m; }); openSheet('<h3 style="font-weight:400">'+esc(r[2])+'</h3><p>'+esc(r[4])+'</p><button class="btn sec" id="mo_x">Close</button>'); document.getElementById('mo_x').onclick = closeSheet; }; });
+  Array.prototype.forEach.call(m.querySelectorAll('[data-a]'), function(b){ b.onclick = function(){
+    var id = b.dataset.a, bg = document.createElement('div'); bg.className = 'pop-bg'; var pop = document.createElement('div'); pop.className = 'pop';
+    var r = b.getBoundingClientRect(); pop.style.top = (r.bottom+4)+'px'; pop.style.left = Math.max(6, Math.min(r.right-160, window.innerWidth-170))+'px';
+    pop.innerHTML = '<label style="cursor:pointer" id="ra_v">'+ic('eye',15)+' View</label><label style="cursor:pointer" id="ra_x">'+ic('doc',15)+' Export to XLS</label>';
+    var close = function(){ bg.remove(); pop.remove(); }; bg.onclick = close; document.body.appendChild(bg); document.body.appendChild(pop);
+    document.getElementById('ra_v').onclick = function(){ close(); openReportView(id); };
+    document.getElementById('ra_x').onclick = function(){ close(); openReportView(id, true); };
+  }; });
+}
+function openReportView(id, exportNow){
+  var r = RPT.find(function(x){ return x[0]===id; }), now = new Date(), a, b;
+  if(r[5]==='day'){ a = b = ymd(now); } else if(r[5]==='year'){ a = ymd(new Date(now.getFullYear(),0,1)); b = ymd(new Date(now.getFullYear(),11,31)); } else { a = ymd(new Date(now.getFullYear(), now.getMonth(), 1)); b = ymd(new Date(now.getFullYear(), now.getMonth()+1, 0)); }
+  var sh = openSheet('<h3 style="font-weight:400">'+esc(r[2])+'</h3><div class="row"><div class="grow"><label>From</label><input type="date" id="rv_a" value="'+a+'"></div><div class="grow"><label>To</label><input type="date" id="rv_b" value="'+b+'"></div></div><div class="row" style="margin:10px 0"><button class="btn grow" id="rv_go">Show</button><button class="btn sec" id="rv_xl">Export to XLS</button><button class="btn sec" id="rv_cl">Close</button></div><div id="rv_out"></div>');
+  var cur = null;
+  var run = async function(){
+    var from = document.getElementById('rv_a').value, to = document.getElementById('rv_b').value, out = document.getElementById('rv_out');
+    if(!from || !to || to < from){ out.innerHTML = '<div class="err">Check the dates.</div>'; return null; }
+    out.innerHTML = '<div class="dim">'+t('loading')+'</div>';
+    try{ cur = await r[6](parseLocal(from), addDays(parseLocal(to),1), from, to); }catch(e){ out.innerHTML = '<div class="err">'+esc(errText(e))+'</div>'; return null; }
+    out.innerHTML = '<div style="overflow-x:auto"><table class="rt"><thead><tr>'+cur.cols.map(function(c){ return '<th>'+esc(c)+'</th>'; }).join('')+'</tr></thead><tbody>'+(cur.rows.length ? cur.rows.map(function(x){ return '<tr>'+x.map(function(c){ return '<td>'+esc(c)+'</td>'; }).join('')+'</tr>'; }).join('') : '<tr><td class="dim" colspan="'+cur.cols.length+'">Nothing found.</td></tr>')+'</tbody></table></div>';
+    return cur;
+  };
+  var xls = async function(){
+    var d = cur || await run(); if(!d) return;
+    var h = '<html><head><meta charset="utf-8"></head><body><table border="1"><tr>'+d.cols.map(function(c){ return '<th>'+esc(c)+'</th>'; }).join('')+'</tr>'+d.rows.map(function(x){ return '<tr>'+x.map(function(c){ return '<td>'+esc(c)+'</td>'; }).join('')+'</tr>'; }).join('')+'</table></body></html>';
+    var l = document.createElement('a'); l.href = URL.createObjectURL(new Blob([h], {type:'application/vnd.ms-excel'})); l.download = id+'-'+document.getElementById('rv_a').value+'.xls'; l.click();
+  };
+  document.getElementById('rv_go').onclick = run; document.getElementById('rv_xl').onclick = xls; document.getElementById('rv_cl').onclick = closeSheet;
+  run().then(function(){ if(exportNow) xls(); });
+}
+
+// ---------- old reports sheet (unused) ----------
 function openReports(){
   var now = new Date(), a = ymd(new Date(now.getFullYear(), now.getMonth(), 1)), b = ymd(new Date(now.getFullYear(), now.getMonth()+1, 0));
   var sh = openSheet('<h3>Reports</h3><div class="row"><div><label>From</label><input type="date" id="rp_a" value="'+a+'"></div><div><label>To</label><input type="date" id="rp_b" value="'+b+'"></div></div><button class="btn" id="rp_go" style="width:100%;margin-top:10px">Show</button><div id="rp_out"></div><button class="btn sec" id="rp_x" style="width:100%;margin-top:12px">'+t('back')+'</button>');
