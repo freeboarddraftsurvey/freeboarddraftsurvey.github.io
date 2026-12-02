@@ -65,6 +65,12 @@ input,select,textarea{width:100%;padding:10px;border:1px solid var(--line);borde
 .rbar{position:sticky;bottom:0;background:#fff;border-top:1px solid var(--line);padding:10px 14px;display:flex;gap:8px;align-items:center}
 .rctl{padding:10px 14px 0}
 .dow{display:flex;gap:4px;flex-wrap:wrap}.dow label{display:flex;align-items:center;gap:4px;margin:0;color:var(--text);font-size:13px;border:1px solid var(--line);border-radius:8px;padding:6px 8px}.dow input{width:auto}
+#drw-bg{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:60}
+#drw{position:fixed;top:0;bottom:0;left:0;width:272px;max-width:82%;background:#fff;z-index:61;overflow-y:auto;padding-bottom:20px;box-shadow:2px 0 12px #0004}
+#drw .dh{background:var(--brand);color:#fff;padding:calc(14px + env(safe-area-inset-top)) 16px 14px}#drw .dh b{font-size:18px;display:block}#drw .dh small{opacity:.85}
+#drw button.mi{display:flex;gap:12px;align-items:center;width:100%;text-align:left;background:none;border:0;padding:12px 16px;font:15px system-ui;color:var(--text);cursor:pointer}
+#drw button.mi.on{background:#e0e7ff;color:var(--brand);font-weight:600}#drw .sep{height:1px;background:var(--line);margin:6px 0}#drw .gl{padding:10px 16px 2px;font-size:11px;color:var(--mute);text-transform:uppercase;letter-spacing:.04em}
+#menubtn{background:none;border:0;color:#fff;font-size:22px;padding:2px 8px 2px 0;cursor:pointer}
 </style>
 </head>
 <body>
@@ -221,7 +227,7 @@ async function logout(){ await S.sb.auth.signOut(); S.user=null; renderLogin(); 
 
 // ---------- shell ----------
 function renderShell(){
-  $app.innerHTML = '<div class="top"><div><b>Staylo</b> <small>· '+esc(S.prop.name)+'</small></div><button class="btn sm" style="background:rgba(255,255,255,.2)" id="newbtn">+ Booking</button></div>'
+  $app.innerHTML = '<div class="top"><div style="display:flex;align-items:center"><button id="menubtn" aria-label="Menu">☰</button><div><b>Staylo</b> <small>· '+esc(S.prop.name)+'</small></div></div><button class="btn sm" style="background:rgba(255,255,255,.2)" id="newbtn">+ Booking</button></div>'
     + '<div class="main" id="main"></div>'
     + '<div class="nav">'
     + '<button data-t="cal"><span>📅</span>Calendar</button>'
@@ -229,6 +235,7 @@ function renderShell(){
     + '<button data-t="rates"><span>💰</span>'+t('tab_rates')+'</button>'
     + '<button data-t="more"><span>⚙️</span>More</button></div>';
   document.getElementById('newbtn').onclick = function(){ openNewBooking({}); };
+  document.getElementById('menubtn').onclick = openDrawer;
   Array.prototype.forEach.call(document.querySelectorAll('.nav button'), function(b){ b.onclick = function(){ S.tab = b.dataset.t; renderTab(); }; });
   renderTab();
 }
@@ -331,22 +338,9 @@ function renderMore(){
     + '<div class="kv"><span>'+t('logged_in_as')+'</span><span>'+esc(S.user.email||'')+'</span></div>'
     + '<div class="kv"><span>Role</span><span>'+esc(S.staff.role)+'</span></div>'
     + '<div class="kv"><span>Room types / Units</span><span>'+S.rts.length+' / '+S.units.length+'</span></div></div>'
-    + [['m_hk','🧹 Housekeeping'],['m_guests','👥 Guests'],['m_rep','📊 Reports'],['m_plans','💲 Rate plans'],['m_pol','📜 Cancellation &amp; check-in rules'],['m_promo','🏷️ Promo codes'],['m_svc','🛎️ Extra services']].map(function(x){ return '<button class="btn sec" id="'+x[0]+'" style="width:100%;margin-bottom:8px">'+x[1]+'</button>'; }).join('')
-    + '<button class="btn sec" id="m_plans_x" style="display:none"></button>'
-    + '<button class="btn sec" id="m_rooms" style="width:100%;margin-bottom:8px">🛏️ Room types &amp; units</button>'
-    + '<button class="btn sec" id="m_ci" style="width:100%;margin-bottom:12px">🕑 Early check-in / late check-out fees</button>'
     + '<div class="card"><label style="margin-top:0">'+t('language')+'</label><select id="lang"><option value="en"'+(LANG==='en'?' selected':'')+'>English</option><option value="ceb"'+(LANG==='ceb'?' selected':'')+'>Bisaya</option></select></div>'
     + '<button class="btn bad" id="lo" style="width:100%">Logout</button></div>';
   document.getElementById('lo').onclick = logout;
-  document.getElementById('m_plans').onclick = openPlans;
-  document.getElementById('m_hk').onclick = openHousekeeping;
-  document.getElementById('m_rep').onclick = openReports;
-  document.getElementById('m_guests').onclick = function(){ openCrud(CRUD.guests); };
-  document.getElementById('m_promo').onclick = function(){ openCrud(CRUD.promo); };
-  document.getElementById('m_svc').onclick = function(){ openCrud(CRUD.svc); };
-  document.getElementById('m_pol').onclick = function(){ openCrud(CRUD.cancel); };
-  document.getElementById('m_rooms').onclick = openRooms;
-  document.getElementById('m_ci').onclick = function(){ openCrud(CRUD.ci); };
   document.getElementById('lang').onchange = function(e){ setLang(e.target.value); renderShell(); S.tab='more'; renderTab(); };
 }
 
@@ -849,6 +843,32 @@ function openReports(){
       + '<div class="card"><b>Payments received</b>'+tbl(paid, function(v){ return peso(v); })+'<div class="kv"><span><b>Total</b></span><b>'+peso(Object.keys(paid).reduce(function(a,k){ return a+paid[k]; },0))+'</b></div></div>'
       + '<div class="dim">Revenue counts each stay on its check-in day. Cancelled bookings are not included.</div>';
   };
+}
+
+
+// ---------- left menu (drawer) ----------
+function closeDrawer(){ var a = document.getElementById('drw-bg'), b = document.getElementById('drw'); if(a) a.remove(); if(b) b.remove(); }
+function openDrawer(){
+  closeDrawer();
+  var tab = function(k){ return function(){ S.tab = k; renderTab(); }; };
+  var items = [
+    ['📅','Calendar',tab('cal'),'cal'],['📋','Bookings',tab('list'),'list'],['💰','Rates',tab('rates'),'rates'],['🧹','Housekeeping',openHousekeeping],['👥','Guests',function(){ openCrud(CRUD.guests); }],['📊','Reports',openReports],
+    'Setup',
+    ['💲','Rate plans',openPlans],['🛏️','Room types & units',openRooms],['📜','Cancellation policies',function(){ openCrud(CRUD.cancel); }],['🕑','Early check-in / late check-out',function(){ openCrud(CRUD.ci); }],['🏷️','Promo codes',function(){ openCrud(CRUD.promo); }],['🛎️','Extra services',function(){ openCrud(CRUD.svc); }],
+    '-',
+    ['⚙️','Settings & language',tab('more'),'more'],['🚪','Logout',logout]];
+  var bg = document.createElement('div'); bg.id = 'drw-bg'; bg.onclick = closeDrawer;
+  var d = document.createElement('div'); d.id = 'drw';
+  d.innerHTML = '<div class="dh"><b>Staylo</b><small>'+esc(S.prop.name)+'</small></div>';
+  items.forEach(function(it){
+    if(it==='-'){ d.insertAdjacentHTML('beforeend','<div class="sep"></div>'); return; }
+    if(typeof it==='string'){ d.insertAdjacentHTML('beforeend','<div class="gl">'+it+'</div>'); return; }
+    var b = document.createElement('button'); b.className = 'mi'+(it[3] && it[3]===S.tab ? ' on' : '');
+    b.innerHTML = '<span>'+it[0]+'</span><span>'+esc(it[1])+'</span>';
+    b.onclick = function(){ closeDrawer(); it[2](); };
+    d.appendChild(b);
+  });
+  document.body.appendChild(bg); document.body.appendChild(d);
 }
 
 // ---------- new booking ----------
