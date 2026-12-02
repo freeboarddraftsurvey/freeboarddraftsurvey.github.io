@@ -85,7 +85,14 @@ input,select,textarea{width:100%;padding:10px;border:1px solid var(--line);borde
 .sb-i.on{background:var(--brand);color:#fff}.sb-sep{height:1px;background:var(--line);margin:6px 0}
 .rail{display:none;width:52px;flex-shrink:0;background:var(--brand);flex-direction:column;align-items:center;padding-top:env(safe-area-inset-top);height:100%;overflow-y:auto}
 .rail button{width:52px;height:50px;border:0;background:none;color:#fff;font-size:20px;cursor:pointer}
-@media(max-width:899px){.sidebar{display:none}.rail{display:flex}#menubtn{display:none}}
+@media(max-width:899px){.sidebar{display:none}.rail{display:none!important}
+#menubtn{font-size:26px;color:#9aa0b4;padding:0 12px 0 0}.top{padding:8px 12px}.top small{display:none}
+#fdtitle{font-size:38px!important;font-weight:300;padding:8px 0 6px}.stats{grid-template-columns:1fr;background:#dfe3ec}.sc{padding:16px}.sc h4{font-size:19px}
+.occ .pc{font-size:44px;padding:30px 18px;min-width:130px}.sl{font-size:16px;padding:9px 0}.bars .br{font-size:16px}.bars .br span:first-child{width:96px}
+.fdctl .btn,.fdctl select,.fdctl input{font-size:16px}.fdctl{padding:0 14px 12px}
+#statbtn{border:0;background:none;color:var(--brand);border-bottom:1px dashed var(--brand);border-radius:0;font-size:16px}
+.cal-row .lbl{font-size:13px}.lbl .loc{color:var(--mute);font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}.lbl .un{display:flex;gap:4px;align-items:center;flex-shrink:0;color:var(--text);font-weight:600}
+.cal-grp .lbl b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}}
 
 #drw{width:272px;padding:0}#drw .sidebar{display:block;width:100%;border:0;height:auto}
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;background:#e9e7f3;border-radius:12px;padding:12px;margin:0 14px 12px}
@@ -289,13 +296,12 @@ function wireSide(root, after){
 }
 function renderShell(){
   buildMenu();
-  $app.innerHTML = '<div class="sidebar" id="side"></div><div class="rail" id="rail"><button id="menubtn2" aria-label="Menu">☰</button>'+MENU.map(function(g){ return '<button data-open="1">'+g.ic+'</button>'; }).join('')+'</div>'
+  $app.innerHTML = '<div class="sidebar" id="side"></div>'
     + '<div class="content"><div class="top"><div style="display:flex;align-items:center"><button id="menubtn" aria-label="Menu">☰</button><div><b id="ttl">Front desk</b> <small>· '+esc(S.prop.name)+'</small></div></div><button class="btn sm" id="newbtn">+ Booking</button></div>'
     + '<div class="main" id="main"></div></div>';
   var side = document.getElementById('side'); side.innerHTML = sideHTML(); wireSide(side, null);
   document.getElementById('newbtn').onclick = function(){ openNewBooking({}); };
-  document.getElementById('menubtn').onclick = openDrawer; document.getElementById('menubtn2').onclick = openDrawer;
-  Array.prototype.forEach.call(document.querySelectorAll('[data-open]'), function(b){ b.onclick = openDrawer; });
+  document.getElementById('menubtn').onclick = openDrawer;
   renderTab();
 }
 var TITLES = { cal:'Front desk', list:'Bookings', rates:'Rates', more:'Settings' };
@@ -314,11 +320,11 @@ function openDrawer(){
 }
 
 // ---------- front desk (dashboard + calendar) ----------
-S.view = 'month'; S.showStats = window.innerWidth >= 900; S.fStatus = ''; S.fSource = '';
+S.view = 'month'; S.showStats = true; S.fStatus = ''; S.fSource = '';
 function renderCalendar(){
   var main = document.getElementById('main'), d0 = ymd(S.start);
   var srcs = ['front_desk','official_site','booking_com','agoda','airbnb','other'];
-  main.innerHTML = '<div style="padding:12px 14px 6px;display:flex;justify-content:space-between;align-items:center"><div style="font-size:22px">Front desk</div><button class="chip" id="statbtn">'+(S.showStats?'▴':'▾')+' Statistics</button></div>'
+  main.innerHTML = '<div style="padding:12px 14px 6px;display:flex;justify-content:space-between;align-items:center"><div id="fdtitle" style="font-size:22px">Front desk</div><button class="chip" id="statbtn">'+(S.showStats?'▴':'▾')+' Statistics</button></div>'
     + '<div id="stats"></div>'
     + '<div class="fdctl"><button class="btn" id="fd_new">+ Create a new booking</button><div style="flex:1"></div><input id="fd_q" placeholder="Booking No, guest name" style="min-width:160px"><button class="btn" id="fd_go">Search</button></div>'
     + '<div class="fdctl"><select id="fd_st"><option value="">Status: all</option>'+['new','confirmed','checked_in','checked_out'].map(function(x){ return '<option value="'+x+'"'+(S.fStatus===x?' selected':'')+'>'+t('st_'+x)+'</option>'; }).join('')+'</select>'
@@ -371,12 +377,13 @@ async function loadStats(){
 }
 async function loadCal(){
   var wrap = document.getElementById('calwrap'); if(!wrap) return;
-  var nd = S.view==='month' ? 31 : 14, dw = S.view==='month' ? (isDesk()?32:29) : 64, lw = isDesk() ? 230 : 128;
+  var nd = S.view==='month' ? 31 : 14, dw = S.view==='month' ? (isDesk()?32:29) : 64, lw = isDesk() ? 230 : 210;
   var end = addDays(S.start, nd);
   document.getElementById('rng').textContent = S.start.toLocaleDateString('en-PH',{month:'long',year:'numeric'});
   var q = S.sb.from('booking_rooms').select('id,unit_id,check_in,check_out,price,booking_id,bookings(id,booking_no,status,source,guests(first_name,last_name))')
     .eq('property_id', S.prop.id).eq('active', true).lt('check_in', end.toISOString()).gt('check_out', S.start.toISOString());
   var r = await q;
+  if(!S.locs){ var lq = await S.sb.from('locations').select('id,name,floor_label'); S.locs = {}; (lq.data||[]).forEach(function(x){ S.locs[x.id] = x.name + (x.floor_label ? ' '+x.floor_label : ''); }); }
   wrap = document.getElementById('calwrap'); if(!wrap) return;
   if(r.error){ wrap.innerHTML = '<div class="pad"><div class="err">'+esc(errText(r.error))+'</div></div>'; return; }
   var rows = r.data.filter(function(b){ var bk = b.bookings||{}; return (!S.fStatus || bk.status===S.fStatus) && (!S.fSource || (S.fSource==='other' ? ['front_desk','official_site','booking_com','agoda','airbnb'].indexOf(bk.source)<0 : bk.source===S.fSource)); });
@@ -403,7 +410,7 @@ async function loadCal(){
     if(!open) return;
     us.forEach(function(u){
       var ic = st[u.id]==='dirty' ? '🧹' : (st[u.id]==='inspected' ? '✔' : (st[u.id]==='out_of_order' ? '⛔' : ''));
-      h += '<div class="cal-row"><div class="lbl"><span>'+esc(u.name)+'</span><span>'+ic+'</span></div><div class="track" data-unit="'+u.id+'">';
+      h += '<div class="cal-row"><div class="lbl">'+(isDesk()?'':'<span class="loc">'+esc(S.locs[u.location_id]||'')+'</span>')+'<span class="un">'+esc(u.name)+' '+ic+'</span></div><div class="track" data-unit="'+u.id+'">';
       (byUnit[u.id]||[]).forEach(function(b){
         if(!shown[b.id]) return;
         var ci = Math.max(new Date(b.check_in).getTime(), S.start.getTime()), co = Math.min(new Date(b.check_out).getTime(), end.getTime());
