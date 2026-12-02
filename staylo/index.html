@@ -1223,6 +1223,8 @@ function openGroup(){
 
 
 // ---------- reception, tasks & notes, room inventory, property settings ----------
+var RCCOLS = [['cust','Customer'],['guests','Guest full names'],['room','Room number'],['cin','Check-in time'],['rtype','Room type'],['bal','Balance'],['tags','Tags'],['notes','Notes'],['nights','Number of nights'],['comment','Guest comment']];
+var RCV = (function(){ var d = { nights:false }; try{ return Object.assign(d, JSON.parse(localStorage.getItem('staylo_rcv')||'{}')); }catch(e){ return d; } })();
 S.rc = { tab:'arr', from:null, to:null, q:'', st:'', tags:null, stats:true };
 async function renderReception(){
   var main = document.getElementById('main'), R0 = S.rc;
@@ -1269,13 +1271,36 @@ async function renderReception(){
       var qOk = !qq || guestName(bk).toLowerCase().indexOf(qq)>=0 || String(bk.booking_no)===qq || (bk.guests&&String(bk.guests.phone||'').indexOf(qq)>=0);
       return stOk && tgOk && qOk; });
     var title = TABS.find(function(x){ return x[0]===R0.tab; })[1];
-    var rows = list.map(function(x){ var bk = x.bookings, u = unitById(x.unit_id), rt = rtById(x.room_type_id), bal = Number(bk.total||0)-Number(bk.paid||0), stt = bk.status, tg = bk.tags||[];
+    var CD = RCCOLS.filter(function(c){ return RCV[c[0]]!==false; });
+    var cell = function(k, x){
+      var bk = x.bookings, u = unitById(x.unit_id), rt = rtById(x.room_type_id), bal = Number(bk.total||0)-Number(bk.paid||0), tg = bk.tags||[];
+      if(k==='cust') return esc(guestName(bk));
+      if(k==='guests') return '<span class="gb">'+(x.adults||1)+'</span>';
+      if(k==='room') return (u?statIcon(u.status)+' ':'')+'<a class="lnk" data-open="'+x.id+'">'+esc(u?u.name:'?')+'</a>';
+      if(k==='cin') return esc(fmtDT(x.check_in));
+      if(k==='rtype') return esc(rt?rt.name:'');
+      if(k==='bal') return 'PHP '+(bal>0?bal:0).toLocaleString('en-PH',{maximumFractionDigits:2});
+      if(k==='tags') return tg.length ? esc(tg.join(', ')) : '—';
+      if(k==='notes') return '<span class="gb" style="background:#e2e8f0;color:#475569">'+(bk.notes?'Yes':'No')+'</span>';
+      if(k==='nights') return Math.max(1, Math.round((new Date(x.check_out)-new Date(x.check_in))/864e5));
+      if(k==='comment') return bk.notes ? '<span class="dim">'+esc(String(bk.notes).slice(0,40))+'</span>' : '—';
+      return '';
+    };
+    var rows = list.map(function(x){ var bk = x.bookings, stt = bk.status;
       var chip = stt==='checked_in' ? (new Date(x.check_out)<eod0 ? ['Departure','#f59e0b'] : ['In-house','#7c3aed']) : ['Arrival','#16a34a'];
       var act = stt==='checked_in' ? '<button class="btn sm" data-a="out" data-i="'+x.id+'">'+ic('door',14)+' Check out</button>' : '<button class="btn sm" data-a="in" data-i="'+x.id+'">'+ic('right',14)+' Check in</button>';
-      return '<tr><td><a class="lnk" data-open="'+x.id+'">#'+bk.booking_no+'</a></td><td>'+esc(guestName(bk))+'</td><td><span class="gb">'+(x.adults||1)+'</span></td><td>'+(u?statIcon(u.status)+' ':'')+'<a class="lnk" data-open="'+x.id+'">'+esc(u?u.name:'?')+'</a></td><td>'+esc(fmtDT(x.check_in))+'</td><td>'+esc(rt?rt.name:'')+'</td><td>'+(bal>0?'PHP '+bal.toLocaleString('en-PH',{maximumFractionDigits:2}):'PHP 0')+'</td><td>'+(tg.length?esc(tg.join(', ')):'—')+'</td><td><span class="gb" style="background:#e2e8f0;color:#475569">'+(bk.notes?'Yes':'No')+'</span></td><td><span class="chp" style="border-color:'+chip[1]+';color:'+chip[1]+'">'+chip[0]+'</span></td><td style="white-space:nowrap">'+act+' <button class="ibtn" data-open="'+x.id+'" style="width:30px;height:30px">'+ic('list',15)+'</button></td></tr>'; }).join('');
-    document.getElementById('rc_tbl').innerHTML = '<div class="row" style="align-items:center;padding:12px 14px"><h4 class="grow" style="margin:0;font-weight:400;font-size:20px">'+title+'</h4><button class="pill" id="rc_xl">Export to CSV</button></div>'
+      return '<tr><td><a class="lnk" data-open="'+x.id+'">#'+bk.booking_no+'</a></td>'+CD.map(function(c){ return '<td>'+cell(c[0], x)+'</td>'; }).join('')+'<td><span class="chp" style="border-color:'+chip[1]+';color:'+chip[1]+'">'+chip[0]+'</span></td><td style="white-space:nowrap">'+act+' <button class="ibtn" data-open="'+x.id+'" style="width:30px;height:30px">'+ic('list',15)+'</button></td></tr>'; }).join('');
+    document.getElementById('rc_tbl').innerHTML = '<div class="row" style="align-items:center;padding:12px 14px"><h4 class="grow" style="margin:0;font-weight:400;font-size:20px">'+title+'</h4><button class="pill" id="rc_xl">Export to CSV</button><button class="pill" id="rc_view">'+ic('gear',14)+' View</button></div>'
       + '<div class="fdctl"><span class="dim">Period:</span><input type="date" id="rc_f" value="'+R0.from+'" style="border-radius:8px"><span>—</span><input type="date" id="rc_t" value="'+R0.to+'" style="border-radius:8px"><button class="pill" id="rc_st"></button><button class="pill" id="rc_tags"></button><button class="btn sm" id="rc_ap">Apply</button><input id="rc_q" placeholder="Booking No, guest name or phone" value="'+esc(R0.q)+'" style="border-radius:8px;min-width:200px"></div>'
-      + '<div style="overflow-x:auto;margin:0 14px 14px"><table class="rt"><thead><tr><th>Booking</th><th>Customer</th><th>Guests</th><th>Room</th><th>Check-in</th><th>Room type</th><th>Balance</th><th>Tags</th><th>Notes</th><th>Status</th><th>Action</th></tr></thead><tbody>'+(rows || '<tr><td colspan="11" class="dim" style="text-align:center;padding:20px">Nothing found.</td></tr>')+'</tbody></table></div>';
+      + '<div style="overflow-x:auto;margin:0 14px 14px"><table class="rt"><thead><tr><th>Booking</th>'+CD.map(function(c){ return '<th>'+c[1]+'</th>'; }).join('')+'<th>Status</th><th>Action</th></tr></thead><tbody>'+(rows || '<tr><td colspan="'+(CD.length+3)+'" class="dim" style="text-align:center;padding:20px">Nothing found.</td></tr>')+'</tbody></table></div>';
+    document.getElementById('rc_view').onclick = function(){
+      var W = {}; RCCOLS.forEach(function(c){ W[c[0]] = RCV[c[0]]!==false && !(c[0]==='nights' && RCV.nights===undefined); });
+      var sh = openSheet('<h3 style="font-weight:400">Data display</h3>'+RCCOLS.map(function(c){ return '<label class="r" style="display:flex;gap:10px;align-items:center;margin:0;padding:8px 0;color:var(--text);font-size:15px"><input type="checkbox" style="width:auto" data-k="'+c[0]+'"'+(W[c[0]]?' checked':'')+'>'+c[1]+'</label>'; }).join('')
+        + '<div class="row" style="margin-top:14px;align-items:center"><button class="btn sm" id="rv_s">Save</button><button class="btn sm sec" id="rv_x">Cancel</button><a class="lnk" id="rv_r" style="margin-left:auto">Reset to defaults</a></div>');
+      document.getElementById('rv_x').onclick = closeSheet;
+      document.getElementById('rv_r').onclick = function(){ RCV = { nights:false }; try{ localStorage.removeItem('staylo_rcv'); }catch(e){} closeSheet(); draw(); };
+      document.getElementById('rv_s').onclick = function(){ Array.prototype.forEach.call(sh.querySelectorAll('input[data-k]'), function(i){ RCV[i.dataset.k] = i.checked; }); try{ localStorage.setItem('staylo_rcv', JSON.stringify(RCV)); }catch(e){} closeSheet(); draw(); };
+    };
     var lab = function(){ document.getElementById('rc_st').innerHTML = '<b>Status:</b> '+esc(STAT.find(function(x){ return x[0]===R0.st; })[1])+' '+ic('down',14); document.getElementById('rc_tags').innerHTML = '<b>Tags:</b> '+(R0.tags===null?'all':R0.tags.length)+' '+ic('down',14); }; lab();
     document.getElementById('rc_st').onclick = function(){ popMenu(this, STAT, R0.st, false, function(v){ R0.st = v; draw(); }); };
     document.getElementById('rc_tags').onclick = function(){ var opts = [['__none','No tags']].concat(S.tagList.map(function(z){ return [z,z]; })); popMenu(this, opts, R0.tags===null ? opts.map(function(o){ return o[0]; }) : R0.tags, true, function(cur){ R0.tags = cur.length===opts.length ? null : cur; lab(); draw(); }, function(){ R0.tags = []; draw(); }); };
