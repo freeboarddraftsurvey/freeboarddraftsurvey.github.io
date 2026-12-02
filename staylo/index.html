@@ -336,7 +336,7 @@ var MENU = null, ACT = [];
 function buildMenu(){
   var tab = function(k){ return function(){ S.tab = k; renderTab(); }; };
   MENU = [
-    { id:'pm', ic:'hotel', l:'Property management', items:[['Front desk',tab('cal'),'cal'],['Reception',tab('recep'),'recep'],['Bookings',tab('list'),'list'],['Reports',tab('rep'),'rep'],['Tasks and notes',tab('tasks'),'tasks'],['Room inventory',tab('inv'),'inv'],['Housekeeping',tab('hk'),'hk'],['Guest profiles',function(){ S.gp.view='home'; S.tab='guests'; renderTab(); },'guests'],['Companies',function(){ openCrud(CRUD.companies); }],['Settings',openPropSettings]] },
+    { id:'pm', ic:'hotel', l:'Property management', items:[['Front desk',tab('cal'),'cal'],['Reception',tab('recep'),'recep'],['Bookings',tab('list'),'list'],['Reports',tab('rep'),'rep'],['Tasks and notes',tab('tasks'),'tasks'],['Room inventory',tab('inv'),'inv'],['Housekeeping',tab('hk'),'hk'],['Guest profiles',function(){ S.gp.view='home'; S.tab='guests'; renderTab(); },'guests'],['Companies',function(){ S.tab='companies'; renderTab(); },'companies'],['Settings',openPropSettings]] },
     { id:'rm', ic:'bed', l:'Room management', items:[['Rates',tab('rates'),'rates'],['Rate plans',openPlans],['Room types & units',openRooms]] },
     { id:'ps', ic:'gear', l:'Property settings', items:[['Cancellation policies',function(){ openCrud(CRUD.cancel); }],['Early check-in / late check-out',function(){ openCrud(CRUD.ci); }],['Promo codes',function(){ openCrud(CRUD.promo); }],['Extra services',function(){ openCrud(CRUD.svc); }],['Account & language',tab('more'),'more']] }
   ];
@@ -368,11 +368,11 @@ function renderShell(){
   document.getElementById('tb_set').onclick = function(){ S.tab='more'; renderTab(); }; document.getElementById('tb_usr').onclick = function(){ S.tab='more'; renderTab(); };
   renderTab();
 }
-var TITLES = { cal:'Front desk', recep:'Reception', inv:'Room inventory', rep:'Reports', tasks:'Tasks and notes', hk:'Housekeeping', guests:'Guest profiles', list:'Bookings', rates:'Rates', more:'Account' };
+var TITLES = { cal:'Front desk', recep:'Reception', inv:'Room inventory', rep:'Reports', tasks:'Tasks and notes', hk:'Housekeeping', guests:'Guest profiles', companies:'Companies', list:'Bookings', rates:'Rates', more:'Account' };
 function renderTab(){
   var side = document.getElementById('side'); if(side){ side.innerHTML = sideHTML(); wireSide(side, null); }
   var tt = document.getElementById('ttl'); if(tt) tt.textContent = TITLES[S.tab] || '';
-  if(S.tab==='cal') renderCalendar(); else if(S.tab==='list') renderList(); else if(S.tab==='rates') renderRates(); else if(S.tab==='recep') renderReception(); else if(S.tab==='inv') renderInventory(); else if(S.tab==='rep') renderReports(); else if(S.tab==='tasks') renderTasks(); else if(S.tab==='hk') renderHousekeeping(); else if(S.tab==='guests') renderGuests(); else renderMore();
+  if(S.tab==='cal') renderCalendar(); else if(S.tab==='list') renderList(); else if(S.tab==='rates') renderRates(); else if(S.tab==='recep') renderReception(); else if(S.tab==='inv') renderInventory(); else if(S.tab==='rep') renderReports(); else if(S.tab==='tasks') renderTasks(); else if(S.tab==='hk') renderHousekeeping(); else if(S.tab==='guests') renderGuests(); else if(S.tab==='companies') renderCompanies(); else renderMore();
 }
 function closeDrawer(){ var a = document.getElementById('drw-bg'), b = document.getElementById('drw'); if(a) a.remove(); if(b) b.remove(); }
 function openDrawer(){
@@ -1213,6 +1213,146 @@ function openGuest(g){
     if(r.error){ $('gf_err').innerHTML = '<div class="err">'+esc(errText(r.error))+'</div>'; return; }
     closeSheet(); toast('Saved'); if(S.tab==='guests') renderGuests();
   };
+}
+
+// ---------- companies (like Exely) ----------
+var CPC = [['type','Company type'],['comm','Commission rate'],['tin','Tax ID'],['reg','Registration number'],['phone','Phone'],['email','Email'],['fax','Fax'],['contact','Contact person'],['status','Status']];
+var CPD = { type:1, comm:1, tin:1, phone:1, email:1, fax:1, contact:1, status:1 };
+var CPV = (function(){ try{ return JSON.parse(localStorage.getItem('staylo_cpv')||'null') || Object.assign({}, CPD); }catch(e){ return Object.assign({}, CPD); } })();
+S.cp = { st:'', ty:'', q:'', tab:'p' };
+var CST = [['','all'],['active','Active'],['inactive','Inactive']], CTY = [['','all'],['customer','Customer company'],['agent','Agent company']];
+function cpContact(c){ return [c.contact_last,c.contact_first,c.contact_middle].filter(Boolean).join(' '); }
+function cpBadge(a){ var c = a ? '#16a34a' : '#94a3b8'; return '<span class="chp" style="border-color:'+c+';color:'+c+'">'+(a?'Active':'Inactive')+'</span>'; }
+async function renderCompanies(){
+  var m = document.getElementById('main'), P = S.cp;
+  m.innerHTML = '<div class="dim" style="padding:20px">'+t('loading')+'</div>';
+  var r = await S.sb.from('companies').select('*').order('name').limit(1000);
+  if(r.error){ m.innerHTML = '<div class="err" style="margin:16px">'+esc(errText(r.error))+'</div>'; return; }
+  var rows = r.data, dash = '—', v = function(x){ return x ? esc(x) : dash; };
+  var cell = function(c,k){ return { type: c.company_type==='agent'?'Agent company':'Customer company', comm: c.company_type==='agent' ? (c.commission_rate!=null ? c.commission_rate+'%' : 'Commission not set') : dash, tin:v(c.tin), reg:v(c.registration_number), phone:v(c.phone), email:v(c.email), fax:v(c.fax), contact:v(cpContact(c)), status:cpBadge(c.active!==false) }[k]; };
+  var filt = function(){ var f = P.q.trim().toLowerCase(); return rows.filter(function(c){
+    if(P.st==='active' && c.active===false) return false; if(P.st==='inactive' && c.active!==false) return false;
+    if(P.ty && (c.company_type||'customer')!==P.ty) return false;
+    return !f || [c.name,c.tin].join(' ').toLowerCase().indexOf(f)>=0; }); };
+  m.innerHTML = '<div style="padding:16px 18px"><h2 style="font-weight:400;font-size:30px;margin:0 0 16px">Companies</h2><div class="row" style="align-items:center"><button class="btn sm" id="cp_add">'+ic('plus',14)+' Add a company</button><span class="grow"></span><button class="pill" id="cp_xl">Export to XLS</button><button class="pill" id="cp_view">'+ic('gear',14)+' View</button></div>'
+    + '<div class="row" style="margin:14px 0;align-items:center;border-top:1px solid #e2e8f0;padding-top:14px"><button class="pill" id="cp_fs"></button><button class="pill" id="cp_ft"></button><span class="grow"></span><input id="cp_q" placeholder="Search by name, Tax ID" value="'+esc(P.q)+'" style="width:260px;max-width:50%"><button class="ibtn ring" id="cp_s" aria-label="Search">'+ic('search',15)+'</button></div><div id="cp_tbl" style="overflow-x:auto"></div></div>';
+  var lb = function(a,x){ return a.find(function(o){ return o[0]===x; })[1]; };
+  var CD = function(){ return CPC.filter(function(c){ return CPV[c[0]]; }); };
+  var draw = function(){
+    document.getElementById('cp_fs').innerHTML = '<b>Status:</b> '+lb(CST,P.st)+' ▾'; document.getElementById('cp_ft').innerHTML = '<b>Type:</b> '+lb(CTY,P.ty)+' ▾';
+    var F = filt(), cd = CD();
+    document.getElementById('cp_tbl').innerHTML = '<table class="rt"><thead><tr><th>Company name</th>'+cd.map(function(c){ return '<th>'+c[1]+'</th>'; }).join('')+'<th style="text-align:right">Action</th></tr></thead><tbody>'
+      + (F.map(function(c){ return '<tr><td><a class="lnk" data-e="'+c.id+'">'+esc(c.name)+'</a></td>'+cd.map(function(k){ return '<td>'+cell(c,k[0])+'</td>'; }).join('')+'<td style="text-align:right"><button class="ibtn ring" data-a="'+c.id+'" aria-label="Action">'+ic('list',15)+'</button></td></tr>'; }).join('') || '<tr><td colspan="'+(cd.length+2)+'" class="dim" style="text-align:center;padding:18px">No companies.</td></tr>')+'</tbody></table>';
+    var byId = function(id){ return rows.find(function(x){ return x.id===id; }); };
+    Array.prototype.forEach.call(document.querySelectorAll('#cp_tbl [data-e]'), function(e){ e.onclick = function(){ openCompany(byId(e.dataset.e)); }; });
+    Array.prototype.forEach.call(document.querySelectorAll('#cp_tbl [data-a]'), function(b){ b.onclick = function(){ var c = byId(b.dataset.a);
+      var bg = document.createElement('div'); bg.className = 'pop-bg'; var pop = document.createElement('div'); pop.className = 'pop'; var rc = b.getBoundingClientRect(); pop.style.top = (rc.bottom+4)+'px'; pop.style.left = Math.max(6, Math.min(rc.right-150, window.innerWidth-160))+'px';
+      pop.innerHTML = '<label style="cursor:pointer" id="ca_e">'+ic('edit',15)+' Edit</label><label style="cursor:pointer" id="ca_d">'+ic('trash',15)+' Delete</label>';
+      var close = function(){ bg.remove(); pop.remove(); }; bg.onclick = close; document.body.appendChild(bg); document.body.appendChild(pop);
+      document.getElementById('ca_e').onclick = function(){ close(); openCompany(c); };
+      document.getElementById('ca_d').onclick = async function(){ close(); if(!confirm('Delete this company?')) return; var rr = await S.sb.from('companies').delete().eq('id', c.id); if(rr.error){ toast(errText(rr.error)); return; } toast('Deleted'); renderCompanies(); }; }; });
+  };
+  draw();
+  var apply = function(){ P.q = document.getElementById('cp_q').value; draw(); };
+  document.getElementById('cp_s').onclick = apply; document.getElementById('cp_q').onkeydown = function(e){ if(e.key==='Enter') apply(); };
+  document.getElementById('cp_fs').onclick = function(){ popMenu(this, CST, P.st, false, function(x){ P.st = x; draw(); }); };
+  document.getElementById('cp_ft').onclick = function(){ popMenu(this, CTY, P.ty, false, function(x){ P.ty = x; draw(); }); };
+  document.getElementById('cp_add').onclick = function(){ openCompany(null); };
+  document.getElementById('cp_view').onclick = function(){
+    var sh = openSheet('<div class="dlg"><button class="dx" id="cv_xx">×</button><h3>Data display</h3>'+CPC.map(function(c){ return '<label class="r" style="display:flex;gap:10px;align-items:center;margin:0;padding:8px 0;color:var(--text);font-size:15px"><input type="checkbox" style="width:auto" data-k="'+c[0]+'"'+(CPV[c[0]]?' checked':'')+'>'+c[1]+'</label>'; }).join('')
+      + '<div class="dfoot"><button class="btn sm" id="cv_s">Save</button><button class="pill" id="cv_x">Cancel</button><a class="lnk" id="cv_r" style="margin-left:auto">Reset to defaults</a></div></div>');
+    document.getElementById('cv_x').onclick = closeSheet; document.getElementById('cv_xx').onclick = closeSheet;
+    document.getElementById('cv_r').onclick = function(){ CPV = Object.assign({}, CPD); try{ localStorage.removeItem('staylo_cpv'); }catch(e){} closeSheet(); draw(); };
+    document.getElementById('cv_s').onclick = function(){ CPV = {}; Array.prototype.forEach.call(sh.querySelectorAll('input[data-k]'), function(i){ CPV[i.dataset.k] = i.checked; }); try{ localStorage.setItem('staylo_cpv', JSON.stringify(CPV)); }catch(e){} closeSheet(); draw(); };
+  };
+  document.getElementById('cp_xl').onclick = function(){ var F = filt(), cd = CD();
+    var h = '<html><head><meta charset="utf-8"></head><body><table border="1"><tr><th>Company name</th>'+cd.map(function(c){ return '<th>'+c[1]+'</th>'; }).join('')+'</tr>'+F.map(function(c){ return '<tr><td>'+esc(c.name)+'</td>'+cd.map(function(k){ return '<td>'+(k[0]==='status'?(c.active===false?'Inactive':'Active'):cell(c,k[0]))+'</td>'; }).join('')+'</tr>'; }).join('')+'</table></body></html>';
+    var l = document.createElement('a'); l.href = URL.createObjectURL(new Blob([h], {type:'application/vnd.ms-excel'})); l.download = 'companies.xls'; l.click(); };
+}
+function openCompany(c, tab){
+  var m = document.getElementById('main'), P = S.cp, isNew = !c; c = c || { company_type:'customer', active:true, postal_same:true };
+  P.tab = tab || 'p';
+  var tabs = '<div class="rtabs"><button data-t="p"'+(P.tab==='p'?' class="on"':'')+'>Profile details</button>'+(isNew?'':'<button data-t="s"'+(P.tab==='s'?' class="on"':'')+'>Company staff</button><button data-t="h"'+(P.tab==='h'?' class="on"':'')+'>Booking history</button>')+'</div>';
+  var head = '<div style="padding:16px 18px"><div class="row" style="align-items:center"><a class="lnk" id="co_back" style="border:0">'+ic('left',18)+'</a><button class="btn sm" id="co_save"'+(P.tab==='p'?'':' style="display:none"')+'>Save</button></div><h2 style="font-weight:400;font-size:30px;margin:10px 0 6px">Company profile</h2><div style="font-size:18px;margin-bottom:16px">'+(isNew?'New company':esc(c.name))+'</div>'+tabs+'<div id="co_body"></div></div>';
+  m.innerHTML = head;
+  var $ = function(id){ return document.getElementById(id); };
+  $('co_back').onclick = function(){ renderCompanies(); };
+  Array.prototype.forEach.call(m.querySelectorAll('.rtabs [data-t]'), function(b){ b.onclick = function(){ openCompany(c, b.dataset.t); }; });
+  var body = $('co_body'), card = function(h, inner){ return '<div style="background:#fff;border:1px solid #e2e8f0;padding:6px 22px 18px;margin-bottom:18px"><h3 style="font-weight:400;font-size:20px;margin:14px 0;padding-bottom:12px;border-bottom:1px solid #e2e8f0">'+h+'</h3>'+inner+'</div>'; };
+  var fr = function(l,id,val,ty){ return '<div class="frow"><label>'+l+'</label><input id="'+id+'" type="'+(ty||'text')+'" value="'+esc(val||'')+'"></div>'; };
+  if(P.tab==='p'){
+    var ag = c.company_type==='agent';
+    body.innerHTML = (ag ? '<div class="infobox">'+ic('info',15)+' Agent companies are used for bookings made through agents or channels.</div>' : '')
+      + card('Profile parameters', '<div class="frow"><label>Status</label><label style="display:flex;gap:10px;align-items:center;margin:0;cursor:pointer"><input type="checkbox" id="co_act" style="width:auto"'+(c.active!==false?' checked':'')+'> <span id="co_actl">'+(c.active!==false?'Active':'Inactive')+'</span></label></div>'
+        + '<div class="frow"><label>Company type</label><div><label style="display:flex;gap:8px;align-items:center;margin:0 0 8px"><input type="radio" name="co_ty" value="customer" style="width:auto"'+(!ag?' checked':'')+'> Customer company</label><label style="display:flex;gap:8px;align-items:center;margin:0"><input type="radio" name="co_ty" value="agent" style="width:auto"'+(ag?' checked':'')+'> Agent company</label></div></div>'
+        + '<div class="frow" id="co_cmr"><label>Commission rate</label><div><button class="pill" id="co_comm" type="button">'+ic('gear',14)+' Set commission</button> <span id="co_cv" class="dim">'+(c.commission_rate!=null?c.commission_rate+'%':'')+'</span></div></div>'
+        + '<div class="frow"><label>Comment</label><div><textarea id="co_cmt" rows="3" maxlength="512">'+esc(c.comment||'')+'</textarea><div class="dim" style="font-size:12px">512 characters max · Visible to property staff only</div></div></div>')
+      + card('Company bank details', fr('Country','co_cty',c.country) + fr('Company name','co_name',c.name) + fr('Company phone','co_ph',c.phone) + fr('Company email','co_em',c.email,'email') + fr('Company fax','co_fax',c.fax) + fr('Tax ID','co_tin',c.tin) + fr('Registration number','co_reg',c.registration_number)
+        + '<div class="frow"><label>Registered address</label><textarea id="co_ra" rows="2">'+esc(c.reg_address||c.address||'')+'</textarea></div>'
+        + '<div class="frow"><label>Postal address</label><div><label style="display:flex;gap:8px;align-items:center;margin:0 0 8px"><input type="checkbox" id="co_ps" style="width:auto"'+(c.postal_same===false?' checked':'')+'> Not the same as the registered address</label><textarea id="co_pa" rows="2" style="'+(c.postal_same===false?'':'display:none')+'">'+esc(c.postal_address||'')+'</textarea></div></div>')
+      + card('Bank account', '<div class="frow"><label>Currency</label><div style="margin-top:8px">PHP</div></div>')
+      + card('Foreign currency accounts', '<div class="dim" style="padding:8px 0">Not available yet.</div>')
+      + card('Contact person details', '<h4 style="margin:6px 0">Contact person</h4>'+fr('Last name','co_cl',c.contact_last)+fr('First name','co_cf',c.contact_first)+fr('Middle name','co_cm',c.contact_middle)+fr('Phone','co_cp',c.contact_phone)+fr('Email','co_ce',c.contact_email,'email'))
+      + '<div id="co_err"></div>';
+    var comm = c.commission_rate;
+    var sync = function(){ var a = document.querySelector('input[name=co_ty]:checked').value==='agent'; $('co_cmr').style.display = a?'':'none'; };
+    Array.prototype.forEach.call(document.querySelectorAll('input[name=co_ty]'), function(i){ i.onchange = sync; }); sync();
+    $('co_act').onchange = function(){ $('co_actl').textContent = this.checked?'Active':'Inactive'; };
+    $('co_ps').onchange = function(){ $('co_pa').style.display = this.checked?'':'none'; };
+    $('co_comm').onclick = function(){ var x = prompt('Commission rate (%)', comm!=null?comm:''); if(x===null) return; x = x.trim(); comm = x===''?null:parseFloat(x); if(comm!=null && isNaN(comm)) comm = null; $('co_cv').textContent = comm!=null?comm+'%':''; };
+    $('co_save').onclick = async function(){
+      var g = function(id){ var x = $(id).value.trim(); return x||null; };
+      var o = { name:g('co_name'), tin:g('co_tin'), email:g('co_em'), phone:g('co_ph'), address:g('co_ra'), company_type:document.querySelector('input[name=co_ty]:checked').value, commission_rate:comm, registration_number:g('co_reg'), fax:g('co_fax'), comment:g('co_cmt'), active:$('co_act').checked, country:g('co_cty'), reg_address:g('co_ra'), postal_same:!$('co_ps').checked, postal_address:g('co_pa'), contact_last:g('co_cl'), contact_first:g('co_cf'), contact_middle:g('co_cm'), contact_phone:g('co_cp'), contact_email:g('co_ce') };
+      if(!o.name){ $('co_err').innerHTML = '<div class="err">Enter the company name.</div>'; return; }
+      var mk = function(x){ return isNew ? S.sb.from('companies').insert(Object.assign({ property_id:S.prop.id }, x)).select('*').single() : S.sb.from('companies').update(x).eq('id', c.id).select('*').single(); };
+      var r = await mk(o);
+      if(r.error && /column|schema/i.test(String(r.error.message||''))){ r = await mk({ name:o.name, tin:o.tin, email:o.email, phone:o.phone, address:o.address }); if(!r.error) toast('Run the companies SQL to save the other fields.'); }
+      if(r.error){ $('co_err').innerHTML = '<div class="err">'+esc(errText(r.error))+'</div>'; return; }
+      toast('Saved'); if(isNew) openCompany(r.data, 'p'); else renderCompanies();
+    };
+  } else if(P.tab==='s'){
+    var SF = { st:'', q:'' };
+    body.innerHTML = card('Staff list', '<div class="row" style="padding:8px 0;align-items:center"><button class="btn sm" id="cs_add">'+ic('plus',14)+' Add a staff member</button></div><div class="row" style="margin:10px 0;align-items:center;border-top:1px solid #e2e8f0;padding-top:12px"><button class="pill" id="cs_st"></button><span class="grow"></span><input id="cs_q" placeholder="Enter a full name, email or phone" style="width:260px;max-width:50%"><button class="ibtn ring" id="cs_s">'+ic('search',15)+'</button></div><div id="cs_tbl" style="overflow-x:auto"></div>');
+    (async function(){
+      var r = await S.sb.from('company_staff').select('*').eq('company_id', c.id).order('created_at');
+      if(r.error){ $('cs_tbl').innerHTML = '<div class="err">'+(/relation|schema|exist/i.test(String(r.error.message||''))?'Run the companies SQL first.':esc(errText(r.error)))+'</div>'; return; }
+      var rows = r.data, drawS = function(){
+        $('cs_st').innerHTML = '<b>Status:</b> '+CST.find(function(o){ return o[0]===SF.st; })[1]+' ▾'; var f = SF.q.toLowerCase();
+        var F = rows.filter(function(x){ if(SF.st==='active' && x.active===false) return false; if(SF.st==='inactive' && x.active!==false) return false; return !f || [x.last_name,x.first_name,x.email,x.phone].join(' ').toLowerCase().indexOf(f)>=0; });
+        $('cs_tbl').innerHTML = '<table class="rt" style="min-width:600px"><thead><tr><th>Full name</th><th>Phone</th><th>Email</th><th>Status</th><th style="text-align:right">Action</th></tr></thead><tbody>'+(F.map(function(x){ return '<tr><td><a class="lnk" data-s="'+x.id+'">'+esc([x.last_name,x.first_name].filter(Boolean).join(' ')||'(no name)')+'</a></td><td>'+esc(x.phone||'—')+'</td><td>'+esc(x.email||'—')+'</td><td>'+cpBadge(x.active!==false)+'</td><td style="text-align:right"><button class="ibtn ring" data-d="'+x.id+'" aria-label="Delete">'+ic('trash',15)+'</button></td></tr>'; }).join('') || '<tr><td colspan="5" class="dim" style="text-align:center;padding:16px">No staff members.</td></tr>')+'</tbody></table>';
+        Array.prototype.forEach.call(document.querySelectorAll('#cs_tbl [data-s]'), function(e){ e.onclick = function(){ staffDlg(rows.find(function(x){ return x.id===e.dataset.s; })); }; });
+        Array.prototype.forEach.call(document.querySelectorAll('#cs_tbl [data-d]'), function(e){ e.onclick = async function(){ if(!confirm('Delete this staff member?')) return; var rr = await S.sb.from('company_staff').delete().eq('id', e.dataset.d); if(rr.error){ toast(errText(rr.error)); return; } openCompany(c,'s'); }; });
+      };
+      drawS();
+      $('cs_st').onclick = function(){ popMenu(this, CST, SF.st, false, function(x){ SF.st = x; drawS(); }); };
+      $('cs_s').onclick = function(){ SF.q = $('cs_q').value; drawS(); }; $('cs_q').onkeydown = function(e){ if(e.key==='Enter'){ SF.q = this.value; drawS(); } };
+    })();
+    var staffDlg = function(x){
+      var f2 = function(l,k){ return '<div class="frow"><label>'+l+'</label><input id="sf_'+k+'" value="'+esc(x&&x[k]||'')+'"></div>'; };
+      openSheet('<div class="dlg"><button class="dx" id="sf_xx">×</button><h3>'+(x?'Edit staff member':'Add a staff member')+'</h3>'+f2('Last name','last_name')+f2('First name','first_name')+f2('Phone','phone')+f2('Email','email')+'<div class="frow"><label>Status</label><label style="display:flex;gap:8px;align-items:center;margin:0"><input type="checkbox" id="sf_act" style="width:auto"'+(!x||x.active!==false?' checked':'')+'> Active</label></div><div id="sf_err"></div><div class="dfoot"><button class="btn sm" id="sf_s">Save</button><button class="pill" id="sf_x">Cancel</button></div></div>');
+      $('sf_xx').onclick = closeSheet; $('sf_x').onclick = closeSheet;
+      $('sf_s').onclick = async function(){ var o = {}; ['last_name','first_name','phone','email'].forEach(function(k){ o[k] = $('sf_'+k).value.trim()||null; }); o.active = $('sf_act').checked;
+        if(!o.last_name && !o.first_name){ $('sf_err').innerHTML = '<div class="err">Enter a name.</div>'; return; }
+        var rr = x ? await S.sb.from('company_staff').update(o).eq('id', x.id) : await S.sb.from('company_staff').insert(Object.assign({ property_id:S.prop.id, company_id:c.id }, o));
+        if(rr.error){ $('sf_err').innerHTML = '<div class="err">'+esc(errText(rr.error))+'</div>'; return; } closeSheet(); openCompany(c,'s'); };
+    };
+    $('cs_add').onclick = function(){ staffDlg(null); };
+  } else {
+    var HF = { from:'', to:'', q:'' };
+    body.innerHTML = card('Bookings made by staff members', '<div class="infobox" id="ch_info" style="margin-top:10px">'+ic('info',15)+' Total bookings: <b>0</b>. Total amount: <b>0</b>.</div><div class="row" style="margin:10px 0;align-items:center"><span>Booking period:</span><input type="date" id="ch_f" style="width:auto"><span>—</span><input type="date" id="ch_t" style="width:auto"><span class="grow"></span><input id="ch_q" placeholder="Last name or booking number" style="width:240px;max-width:45%"><button class="ibtn ring" id="ch_s">'+ic('search',15)+'</button></div><div id="ch_tbl" style="overflow-x:auto"></div>');
+    (async function(){
+      var r = await S.sb.from('bookings').select('booking_no,status,total,booked_at,guests(first_name,last_name),booking_rooms(check_in,check_out,active)').eq('company_id', c.id).order('booked_at',{ascending:false}).limit(1000);
+      if(r.error){ $('ch_tbl').innerHTML = '<div class="err">'+esc(errText(r.error))+'</div>'; return; }
+      var drawH = function(){ var f = HF.q.toLowerCase();
+        var F = r.data.filter(function(b){ var d = String(b.booked_at||'').slice(0,10); if(HF.from && d<HF.from) return false; if(HF.to && d>HF.to) return false; return !f || (String(b.booking_no)+' '+guestName(b)).toLowerCase().indexOf(f)>=0; });
+        var tot = F.reduce(function(a,b){ return a+(+b.total||0); },0);
+        $('ch_info').innerHTML = ic('info',15)+' Total bookings: <b>'+F.length+'</b>. Total amount: <b>'+peso(tot)+'</b>.';
+        $('ch_tbl').innerHTML = '<table class="rt" style="min-width:640px"><thead><tr><th>Booking number</th><th>Guest</th><th>Dates</th><th>Status</th><th>Amount</th></tr></thead><tbody>'+(F.map(function(b){ var br = (b.booking_rooms||[]).filter(function(x){ return x.active!==false; })[0]; return '<tr><td>#'+b.booking_no+'</td><td>'+esc(guestName(b))+'</td><td>'+(br?esc(String(br.check_in).slice(0,10)+' – '+String(br.check_out).slice(0,10)):'—')+'</td><td>'+esc(b.status)+'</td><td>'+peso(b.total)+'</td></tr>'; }).join('') || '<tr><td colspan="5" class="dim" style="text-align:center;padding:16px">No bookings.</td></tr>')+'</tbody></table>'; };
+      drawH();
+      var ap = function(){ HF.from = $('ch_f').value; HF.to = $('ch_t').value; HF.q = $('ch_q').value; drawH(); };
+      $('ch_s').onclick = ap; $('ch_f').onchange = ap; $('ch_t').onchange = ap; $('ch_q').onkeydown = function(e){ if(e.key==='Enter') ap(); };
+    })();
+  }
 }
 
 // ---------- housekeeping ----------
