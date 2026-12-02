@@ -339,7 +339,7 @@ function buildMenu(){
   MENU = [
     { id:'pm', ic:'hotel', l:'Property management', items:[['Front desk',tab('cal'),'cal'],['Reception',tab('recep'),'recep'],['Bookings',tab('list'),'list'],['Reports',tab('rep'),'rep'],['Tasks and notes',tab('tasks'),'tasks'],['Room inventory',tab('inv'),'inv'],['Housekeeping',tab('hk'),'hk'],['Guest profiles',function(){ S.gp.view='home'; S.tab='guests'; renderTab(); },'guests'],['Companies',function(){ S.tab='companies'; renderTab(); },'companies'],['Settings',function(){ S.stt.tab='main'; S.stt.ref=null; S.tab='settings'; renderTab(); },'settings']] },
     { id:'rm', ic:'bed', l:'Room management', items:[['Room types',tab('rtypes'),'rtypes'],['Availability',tab('availab'),'availab'],['Advanced availability settings',tab('avail'),'avail',1],['Rates',tab('rates'),'rates'],['Rate plans',tab('rplans'),'rplans'],['Promotions',tab('promos'),'promos'],['Seasons',tab('seasons'),'seasons']] },
-    { id:'ps', ic:'gear', l:'Property settings', items:[['Main settings',tab('pmain'),'pmain'],['Payment methods',tab('paym'),'paym'],['Comments',tab('comments'),'comments'],['Early check-in / Late check-out',function(){ openCrud(CRUD.ci); }],['Cancellation policy',function(){ openCrud(CRUD.cancel); }],['Extra services',function(){ openCrud(CRUD.svc); }],['Transfers',function(){ toast('Transfers: waiting for the Exely layout.'); }],['Description, photos and amenities',function(){ toast('Description, photos and amenities: waiting for the Exely layout.'); }],['Translation settings',function(){ toast('Translation settings: waiting for the Exely layout.'); }],['Promo codes',function(){ openCrud(CRUD.promo); }],['Rounding policy',function(){ toast('Rounding policy: waiting for the Exely layout.'); }],['API connections',function(){ toast('API connections: waiting for the Exely layout.'); }],['Account & language',tab('more'),'more']] }
+    { id:'ps', ic:'gear', l:'Property settings', items:[['Main settings',tab('pmain'),'pmain'],['Payment methods',tab('paym'),'paym'],['Comments',tab('comments'),'comments'],['Early check-in / Late check-out',function(){ S.cir.edit=undefined; S.cir.draft=null; S.cir.band=null; S.tab='cinrules'; renderTab(); },'cinrules'],['Cancellation policy',function(){ openCrud(CRUD.cancel); }],['Extra services',function(){ openCrud(CRUD.svc); }],['Transfers',function(){ toast('Transfers: waiting for the Exely layout.'); }],['Description, photos and amenities',function(){ toast('Description, photos and amenities: waiting for the Exely layout.'); }],['Translation settings',function(){ toast('Translation settings: waiting for the Exely layout.'); }],['Promo codes',function(){ openCrud(CRUD.promo); }],['Rounding policy',function(){ toast('Rounding policy: waiting for the Exely layout.'); }],['API connections',function(){ toast('API connections: waiting for the Exely layout.'); }],['Account & language',tab('more'),'more']] }
   ];
 }
 S.open = { pm:true, rm:true, ps:false };
@@ -369,11 +369,11 @@ function renderShell(){
   document.getElementById('tb_set').onclick = function(){ S.tab='more'; renderTab(); }; document.getElementById('tb_usr').onclick = function(){ S.tab='more'; renderTab(); };
   renderTab();
 }
-var TITLES = { cal:'Front desk', recep:'Reception', inv:'Room inventory', rep:'Reports', tasks:'Tasks and notes', hk:'Housekeeping', guests:'Guest profiles', companies:'Companies', settings:'Settings', avail:'Advanced availability settings', rtypes:'Room types', availab:'Availability', rplans:'Rate plans', promos:'Promotions', seasons:'Seasons', pmain:'Main settings', paym:'Payment methods', comments:'Comments', list:'Bookings', rates:'Rates', more:'Account' };
+var TITLES = { cal:'Front desk', recep:'Reception', inv:'Room inventory', rep:'Reports', tasks:'Tasks and notes', hk:'Housekeeping', guests:'Guest profiles', companies:'Companies', settings:'Settings', avail:'Advanced availability settings', rtypes:'Room types', availab:'Availability', rplans:'Rate plans', promos:'Promotions', seasons:'Seasons', pmain:'Main settings', paym:'Payment methods', comments:'Comments', cinrules:'Early check-in / Late check-out', list:'Bookings', rates:'Rates', more:'Account' };
 function renderTab(){
   var side = document.getElementById('side'); if(side){ side.innerHTML = sideHTML(); wireSide(side, null); }
   var tt = document.getElementById('ttl'); if(tt) tt.textContent = TITLES[S.tab] || '';
-  if(S.tab==='cal') renderCalendar(); else if(S.tab==='list') renderList(); else if(S.tab==='rates') renderRates(); else if(S.tab==='recep') renderReception(); else if(S.tab==='inv') renderInventory(); else if(S.tab==='rep') renderReports(); else if(S.tab==='tasks') renderTasks(); else if(S.tab==='hk') renderHousekeeping(); else if(S.tab==='guests') renderGuests(); else if(S.tab==='companies') renderCompanies(); else if(S.tab==='settings') renderSettings(); else if(S.tab==='avail') renderAvail(); else if(S.tab==='rtypes') renderRoomTypes(); else if(S.tab==='availab') renderAvailBlock(); else if(S.tab==='rplans') renderRatePlans(); else if(S.tab==='promos') renderPromotions(); else if(S.tab==='seasons') renderSeasons(); else if(S.tab==='pmain') renderPropMain(); else if(S.tab==='paym') renderPayMethods(); else if(S.tab==='comments') renderComments(); else renderMore();
+  if(S.tab==='cal') renderCalendar(); else if(S.tab==='list') renderList(); else if(S.tab==='rates') renderRates(); else if(S.tab==='recep') renderReception(); else if(S.tab==='inv') renderInventory(); else if(S.tab==='rep') renderReports(); else if(S.tab==='tasks') renderTasks(); else if(S.tab==='hk') renderHousekeeping(); else if(S.tab==='guests') renderGuests(); else if(S.tab==='companies') renderCompanies(); else if(S.tab==='settings') renderSettings(); else if(S.tab==='avail') renderAvail(); else if(S.tab==='rtypes') renderRoomTypes(); else if(S.tab==='availab') renderAvailBlock(); else if(S.tab==='rplans') renderRatePlans(); else if(S.tab==='promos') renderPromotions(); else if(S.tab==='seasons') renderSeasons(); else if(S.tab==='pmain') renderPropMain(); else if(S.tab==='paym') renderPayMethods(); else if(S.tab==='comments') renderComments(); else if(S.tab==='cinrules') renderCheckinRules(); else renderMore();
 }
 function closeDrawer(){ var a = document.getElementById('drw-bg'), b = document.getElementById('drw'); if(a) a.remove(); if(b) b.remove(); }
 function openDrawer(){
@@ -1889,6 +1889,77 @@ async function renderComments(){
     return o; };
   Array.prototype.forEach.call(m.querySelectorAll('[data-t]'), function(b){ b.onclick = function(){ P.tab = b.dataset.t; renderComments(); }; });
   $('cm_save').onclick = async function(){ var r = await savePS({ comments:collect() }); if(r.error){ toast(errText(r.error)); return; } toast('Saved'); };
+}
+
+// ---------- early check-in / late check-out (like Exely) ----------
+S.cir = { edit:undefined, band:null };
+var CI_CH = [['none','No early check-in/late check-out'],['percent','Percentage of the daily rate'],['fixed','Fixed amount']];
+function ciMin(s){ var a = String(s||'0:0').split(':'); return (parseInt(a[0],10)||0)*60 + (parseInt(a[1],10)||0); }
+function ciStr(n){ return pad(Math.floor(n/60))+':'+pad(n%60); }
+function ciSide(kind, mainT, cfg){
+  var c = Object.assign({ main:true, time:mainT, bands:null, surch:true, allow:true }, cfg||{});
+  var t0 = c.main ? mainT : c.time, lo = kind==='early' ? 0 : ciMin(t0)+1, hi = kind==='early' ? ciMin(t0)-1 : 1439;
+  var ok = c.bands && c.bands.length && c.bands[0].from===lo && c.bands[c.bands.length-1].to===hi;
+  if(!ok) c.bands = hi>=lo ? [{ from:lo, to:hi, type:'percent', val:50, avail:true }] : [];
+  return c;
+}
+async function renderCheckinRules(){
+  var m = document.getElementById('main'), P = S.cir, $ = function(id){ return document.getElementById(id); }; await loadTagList();
+  var r = await S.sb.from('checkin_rules').select('*').order('name'); if(r.error){ m.innerHTML = '<div class="err" style="margin:16px">'+esc(errText(r.error))+'</div>'; return; }
+  var rows = r.data||[], store = (S.psettings||{}).ci_rules || {}, mainIn = String(S.prop.default_check_in||'14:00').slice(0,5), mainOut = String(S.prop.default_check_out||'12:00').slice(0,5);
+  var card = function(h, inner){ return '<div style="background:#fff;border:1px solid #e2e8f0;padding:6px 22px 18px;margin-bottom:18px"><h3 style="font-weight:400;font-size:20px;margin:14px 0;padding-bottom:12px;border-bottom:1px solid #e2e8f0">'+h+'</h3>'+inner+'</div>'; };
+  if(P.edit===undefined){
+    m.innerHTML = '<div style="padding:16px 18px"><h2 style="font-weight:400;font-size:30px;margin:0 0 14px">Early check-in / Late check-out</h2><button class="btn sm" id="ci_add">'+ic('plus',14)+' Add a rule</button><div style="overflow-x:auto;margin-top:14px"><table class="rt" style="min-width:560px"><thead><tr><th>Name</th><th>Early check-in</th><th>Late check-out</th><th style="text-align:right">Action</th></tr></thead><tbody>'
+      + (rows.length ? rows.map(function(x){ var s = store[x.id]||{}, e = ciSide('early',mainIn,s.early), l = ciSide('late',mainOut,s.late); var d = function(c){ var b = c.bands[0]; return b ? (b.type==='percent'?b.val+'% of daily rate':b.type==='fixed'?'₱'+b.val:'No') : '—'; };
+        return '<tr><td><a class="lnk" data-e="'+x.id+'">'+esc(x.name)+'</a></td><td>'+d(e)+'</td><td>'+d(l)+'</td><td style="text-align:right;white-space:nowrap"><button class="btn sm sec" data-e="'+x.id+'">'+ic('edit',13)+' Edit</button> <button class="ibtn ring" data-x="'+x.id+'">'+ic('trash',15)+'</button></td></tr>'; }).join('') : '<tr><td colspan="4" class="dim" style="padding:16px">No rules yet</td></tr>')+'</tbody></table></div></div>';
+    $('ci_add').onclick = function(){ P.edit = { id:null, name:'', description:'' }; P.band = null; P.draft = null; renderCheckinRules(); };
+    Array.prototype.forEach.call(m.querySelectorAll('[data-e]'), function(a){ a.onclick = function(){ P.edit = rows.find(function(x){ return x.id===a.dataset.e; }); P.band = null; P.draft = null; renderCheckinRules(); }; });
+    Array.prototype.forEach.call(m.querySelectorAll('[data-x]'), function(b){ b.onclick = async function(){ if(!confirm('Delete this rule?')) return; var d = await S.sb.from('checkin_rules').delete().eq('id',b.dataset.x); if(d.error){ toast('Used by a rate plan — remove it there first.'); return; } renderCheckinRules(); }; });
+    return;
+  }
+  var x = P.edit, n = !x.id, s0 = store[x.id]||{};
+  var D = P.draft || (P.draft = { name:x.name||'', description:x.description||'', early:ciSide('early',mainIn,s0.early), late:ciSide('late',mainOut,s0.late) });
+  var side = function(kind, c, mainT){
+    var K = kind, label = K==='early' ? 'Early check-in' : 'Late check-out', t0 = c.main ? mainT : c.time;
+    var bandRow = function(b,i){ var open = P.band && P.band[0]===K && P.band[1]===i, rate = b.type==='percent' ? b.val+'%' : b.type==='fixed' ? '₱'+b.val : '—';
+      var head = '<tr style="'+(open?'background:#eef2fb':'')+'"><td><a class="lnk" data-be="'+K+'|'+i+'" style="font-weight:600">'+ciStr(b.from)+' - '+ciStr(b.to)+'</a></td><td>'+CI_CH.find(function(z){ return z[0]===b.type; })[1]+'</td><td>'+rate+'</td><td>'+(b.avail?'Yes':'No')+'</td><td style="text-align:right"><button class="ibtn ring" data-ba="'+K+'|'+i+'">'+ic('list',15)+'</button></td></tr>';
+      if(!open) return head;
+      var tills = []; for(var q = b.from+29; q<=b.to; q+=30){ tills.push(q); } if(tills.indexOf(b.to)<0) tills.push(b.to);
+      return head+'<tr><td colspan="5" style="background:#f5f8fe;padding:14px"><b>Check-in time - '+esc(mainIn)+', Check-out time - '+esc(mainOut)+'</b><div style="margin:10px 0">The rule is valid from '+ciStr(b.from)+' till<br><select id="bd_till" style="width:auto;margin-top:6px">'+tills.map(function(v){ return '<option value="'+v+'"'+(v===b.to?' selected':'')+'>'+ciStr(v)+'</option>'; }).join('')+'</select></div><div>Charge for '+label.toLowerCase()+'</div><div class="row" style="flex-wrap:wrap;align-items:center;margin:6px 0"><select id="bd_type" style="width:auto">'+CI_CH.map(function(z){ return '<option value="'+z[0]+'"'+(z[0]===b.type?' selected':'')+'>'+z[1]+'</option>'; }).join('')+'</select><input type="number" id="bd_val" min="0" step="any" value="'+b.val+'" style="width:90px"><span id="bd_u">'+(b.type==='fixed'?'₱':'%')+'</span></div><label style="display:flex;gap:8px;align-items:center;margin:6px 0"><input type="checkbox" id="bd_av" style="width:auto"'+(b.avail?' checked':'')+'> Select the availability</label><div class="row" style="margin-top:8px"><button class="btn sm" id="bd_ok">Done</button><button class="btn sm sec" id="bd_x">Cancel</button></div></td></tr>'; };
+    return card(label+' setting ('+(K==='early'?'check-in':'check-out')+' time - '+esc(t0)+')', '<div class="frow"><label>'+(K==='early'?'Check-in':'Check-out')+' time</label><div class="row" style="align-items:center;flex-wrap:wrap"><input type="time" id="'+K+'_t" value="'+esc(t0)+'" style="width:auto"'+(c.main?' disabled':'')+'><label style="display:flex;gap:6px;align-items:center;margin:0"><input type="checkbox" id="'+K+'_m" style="width:auto"'+(c.main?' checked':'')+'> From "Main settings" section</label></div></div>'
+      + '<div style="overflow-x:auto"><table class="rt" style="min-width:520px;border:1px dashed #94a3b8"><thead><tr><th>Time</th><th>Charge rule</th><th>Rate plan</th><th>Select the availability</th><th style="text-align:right">Action</th></tr></thead><tbody>'+(c.bands.length ? c.bands.map(bandRow).join('') : '<tr><td colspan="5" class="dim">No interval</td></tr>')+'</tbody></table></div>'
+      + '<label style="display:flex;gap:10px;align-items:center;margin:14px 0 8px"><input type="checkbox" id="'+K+'_s" style="width:auto"'+(c.surch?' checked':'')+'> Include a surcharge for '+label.toLowerCase()+' in the prepayment</label><label style="display:flex;gap:10px;align-items:center;margin:0"><input type="checkbox" id="'+K+'_a" style="width:auto"'+(c.allow?' checked':'')+'> Allow guests to book '+label.toLowerCase()+' in Staylo Booking Engine</label>'); };
+  m.innerHTML = '<div style="padding:16px 18px"><div class="row" style="align-items:center"><a class="lnk" id="cr_back" style="border:0">'+ic('left',18)+'</a><button class="btn sm" id="cr_save">Save</button></div><h2 style="font-weight:400;font-size:28px;margin:10px 0 16px">'+(n?'Add a rule':esc(x.name))+'</h2>'
+    + card('Main settings','<div class="frow"><label>Name</label><div><input id="cr_n" value="'+esc(D.name)+'"></div></div><div class="frow"><label>Early check-in/late check-out rule description</label><div><textarea id="cr_d" rows="3" maxlength="4000" style="width:100%">'+esc(D.description)+'</textarea><div class="dim" style="font-size:12px"><span id="cr_l">'+(4000-D.description.length)+'</span> characters left</div></div></div>')
+    + side('early',D.early,mainIn) + side('late',D.late,mainOut) + '<div id="cr_err"></div><button class="btn sm" id="cr_save2">Save</button></div>';
+  var sync = function(){ D.name = $('cr_n').value; D.description = $('cr_d').value;
+    [['early',mainIn],['late',mainOut]].forEach(function(p){ var K = p[0], c = D[K]; c.main = $(K+'_m').checked; c.time = c.main ? p[1] : $(K+'_t').value; c.surch = $(K+'_s').checked; c.allow = $(K+'_a').checked; }); };
+  $('cr_d').oninput = function(){ $('cr_l').textContent = 4000-this.value.length; };
+  $('cr_back').onclick = function(){ P.edit = undefined; P.draft = null; renderCheckinRules(); };
+  ['early','late'].forEach(function(K){ var mn = K==='early' ? mainIn : mainOut;
+    $(K+'_m').onchange = function(){ sync(); D[K] = ciSide(K, mn, Object.assign({}, D[K], { bands:null })); renderCheckinRules(); };
+    $(K+'_t').onchange = function(){ sync(); D[K] = ciSide(K, mn, Object.assign({}, D[K], { bands:null })); renderCheckinRules(); }; });
+  Array.prototype.forEach.call(m.querySelectorAll('[data-be],[data-ba]'), function(a){ a.onclick = function(){ sync(); var k = (a.dataset.be||a.dataset.ba).split('|'); if(a.dataset.ba){ var c = D[k[0]], i = +k[1];
+      var bg = document.createElement('div'); bg.className = 'pop-bg'; var pop = document.createElement('div'); pop.className = 'pop'; var rc = a.getBoundingClientRect(); pop.style.top = (rc.bottom+4)+'px'; pop.style.left = 'auto'; pop.style.right = '8px';
+      pop.innerHTML = '<label style="cursor:pointer" id="bm_e">'+ic('edit',15)+' Edit</label>'+(c.bands.length>1&&i>0?'<label style="cursor:pointer" id="bm_d">'+ic('trash',15)+' Delete</label>':''); var close = function(){ bg.remove(); pop.remove(); }; bg.onclick = close; document.body.appendChild(bg); document.body.appendChild(pop);
+      $('bm_e').onclick = function(){ close(); P.band = [k[0],i]; renderCheckinRules(); };
+      if($('bm_d')) $('bm_d').onclick = function(){ close(); var prev = c.bands[i-1]; prev.to = c.bands[i].to; c.bands.splice(i,1); renderCheckinRules(); };
+      return; }
+    P.band = [k[0],+k[1]]; renderCheckinRules(); }; });
+  if(P.band){ var K = P.band[0], c = D[K], b = c.bands[P.band[1]];
+    $('bd_type').onchange = function(){ $('bd_u').textContent = this.value==='fixed' ? '₱' : '%'; $('bd_val').style.display = this.value==='none' ? 'none' : ''; $('bd_u').style.display = this.value==='none' ? 'none' : ''; }; $('bd_type').onchange();
+    $('bd_x').onclick = function(){ P.band = null; renderCheckinRules(); };
+    $('bd_ok').onclick = function(){ var till = parseInt($('bd_till').value,10), i = P.band[1]; b.type = $('bd_type').value; b.val = parseFloat($('bd_val').value)||0; b.avail = $('bd_av').checked;
+      if(till<b.to){ var nb = { from:till+1, to:b.to, type:b.type, val:b.val, avail:b.avail }; b.to = till; c.bands.splice(i+1,0,nb); }
+      P.band = null; renderCheckinRules(); }; }
+  var go = async function(){ sync(); var er = $('cr_err'); if(!D.name.trim()){ er.innerHTML = '<div class="err">Enter the name.</div>'; return; }
+    var id = x.id, row = { name:D.name.trim(), description:D.description||null };
+    if(n){ row.property_id = S.prop.id; var ins = await S.sb.from('checkin_rules').insert(row).select('id').single(); if(ins.error){ er.innerHTML = '<div class="err">'+esc(errText(ins.error))+'</div>'; return; } id = ins.data && ins.data.id; if(!id){ er.innerHTML = '<div class="err">Could not create the rule.</div>'; return; } }
+    else { var up = await S.sb.from('checkin_rules').update(row).eq('id',id); if(up.error){ er.innerHTML = '<div class="err">'+esc(errText(up.error))+'</div>'; return; } }
+    var st2 = Object.assign({}, store); st2[id] = { early:D.early, late:D.late };
+    var r2 = await savePS({ ci_rules:st2 }); if(r2.error){ er.innerHTML = '<div class="err">'+esc(errText(r2.error))+'</div>'; return; }
+    toast('Saved'); P.edit = undefined; P.draft = null; await reloadSetup(); renderCheckinRules(); };
+  $('cr_save').onclick = go; $('cr_save2').onclick = go;
 }
 
 // ---------- room types (like Exely) ----------
