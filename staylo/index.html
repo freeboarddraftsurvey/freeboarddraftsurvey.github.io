@@ -57,6 +57,14 @@ input,select,textarea{width:100%;padding:10px;border:1px solid var(--line);borde
 .kv{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px dashed var(--line);font-size:14px}
 .kv:last-child{border:0}
 .bk{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+.rgrid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;padding:8px 10px}
+.rw{text-align:center;font-size:11px;color:var(--mute);padding:2px 0}
+.rc{border:1px solid var(--line);background:#fff;border-radius:8px;padding:4px 1px;min-height:56px;text-align:center;font-size:10px;line-height:1.25;overflow:hidden}
+.rc i{font-style:normal;color:var(--mute);display:block;font-size:11px}.rc b{font-size:12px;display:block}
+.rc.sel{background:#e0e7ff;border-color:var(--brand)}.rc.closed{background:#fee2e2;border-color:#fca5a5}.rc.none b{color:#cbd5e1}
+.rbar{position:sticky;bottom:0;background:#fff;border-top:1px solid var(--line);padding:10px 14px;display:flex;gap:8px;align-items:center}
+.rctl{padding:10px 14px 0}
+.dow{display:flex;gap:4px;flex-wrap:wrap}.dow label{display:flex;align-items:center;gap:4px;margin:0;color:var(--text);font-size:13px;border:1px solid var(--line);border-radius:8px;padding:6px 8px}.dow input{width:auto}
 </style>
 </head>
 <body>
@@ -88,7 +96,14 @@ var EN = {
   hours_lbl:'{n} hours', per_night:'per night', no_rate_plan:'No rate plan', no_units:'No available unit',
   price_missing:'No price for {n} date(s). Enter it manually.', price_per_stay:'Price per stay.', n_nights:'{n} night(s)',
   err_incomplete:'Complete the rate plan, date and time.', err_nounit:'No unit selected.', err_price:'Enter a price.', err_name:'Enter the guest name.',
-  booking_saved:'Booking #{n} saved', pay_not_saved:'Booking saved, but the payment was not: '
+  booking_saved:'Booking #{n} saved', pay_not_saved:'Booking saved, but the payment was not: ',
+  tab_cal:'Calendar', tab_book:'Bookings', tab_rates:'Rates', tab_more:'More', rate_plan:'Rate plan', room_type:'Room type', edit:'Edit', clear:'Clear',
+  days_sel:'{n} day(s) selected', tap_hint:'Tap a day, then tap another day to select a range. Then press Edit.',
+  derived_note:'Derived plan: {v} from "{parent}". Change the parent plan prices instead (read-only here).', hourly_note:'Hourly plan: prices are per stay.',
+  price_1g:'Price, 1 guest (₱)', price_2g:'Price, 2 guests (₱)', sales:'Sales', no_change:'No change', open:'Open', closed:'Closed',
+  min_los:'Min nights (0 = remove)', max_los:'Max nights (0 = remove)', weekdays:'Days of the week', leave_blank:'Leave a field empty to keep the current value.',
+  apply:'Apply', extend:'Extend to another year', from_year:'Copy from year', to_year:'Copy to year', pct:'Change % (example: 5 or -5)', copy_restr:'Also copy open/closed and min/max stay',
+  extend_confirm:'Prices already set in the target year will be overwritten. Continue?', extending:'Copying...', saved_n:'{n} day(s) saved', copied_n:'{n} day(s) copied', no_rooms:'This plan has no room types.', nothing:'Nothing to copy from that year.'
 };
 var CEB = {
   noname:'Walay ngalan', st_new:'Bag-o', st_checked_out:'Naka-check-out',
@@ -104,7 +119,13 @@ var CEB = {
   hours_lbl:'{n} oras', per_night:'kada gabii', no_rate_plan:'Walay rate plan', no_units:'Walay available nga unit',
   price_missing:'Walay presyo sa {n} ka petsa. Butangi nang mano-mano.', price_per_stay:'Presyo kada stay.', n_nights:'{n} ka gabii',
   err_incomplete:'Kompletoha ang rate plan, petsa ug oras.', err_nounit:'Walay unit nga napili.', err_price:'Butangi ug presyo.', err_name:'Butangi ug ngalan sa bisita.',
-  booking_saved:'Booking #{n} nasave', pay_not_saved:'Nasave ang booking, pero wala ang bayad: '
+  booking_saved:'Booking #{n} nasave', pay_not_saved:'Nasave ang booking, pero wala ang bayad: ',
+  tab_rates:'Presyo', tab_book:'Mga booking', tab_more:'Dugang', room_type:'Klase sa kwarto', edit:'Usba', clear:'Hawani',
+  days_sel:'{n} ka adlaw ang napili', tap_hint:'I-tap ang adlaw, dayon i-tap ang lain nga adlaw para sa range. Dayon i-press ang Usba.',
+  price_1g:'Presyo, 1 ka bisita (₱)', price_2g:'Presyo, 2 ka bisita (₱)', sales:'Baligya', no_change:'Walay usba', open:'Bukas', closed:'Sirado',
+  min_los:'Minimum nga gabii (0 = tangtangon)', max_los:'Maximum nga gabii (0 = tangtangon)', weekdays:'Mga adlaw sa semana', leave_blank:'Pasagdi nga blangko aron magpabilin ang karon nga presyo.',
+  apply:'I-apply', extend:'I-extend sa lain nga tuig', from_year:'Kopyaha gikan sa tuig', to_year:'Kopyaha ngadto sa tuig', pct:'Usba nga % (pananglitan: 5 o -5)',
+  extend_confirm:'Ma-overwrite ang mga presyo nga naa na sa target nga tuig. Padayon?', extending:'Nagkopya...', saved_n:'{n} ka adlaw ang nasave', copied_n:'{n} ka adlaw ang nakopya'
 };
 var LANG = 'en';
 try { var _l = localStorage.getItem('staylo_lang'); if(_l==='ceb' || _l==='en') LANG = _l; } catch(e){}
@@ -205,6 +226,7 @@ function renderShell(){
     + '<div class="nav">'
     + '<button data-t="cal"><span>📅</span>Calendar</button>'
     + '<button data-t="list"><span>📋</span>Bookings</button>'
+    + '<button data-t="rates"><span>💰</span>'+t('tab_rates')+'</button>'
     + '<button data-t="more"><span>⚙️</span>More</button></div>';
   document.getElementById('newbtn').onclick = function(){ openNewBooking({}); };
   Array.prototype.forEach.call(document.querySelectorAll('.nav button'), function(b){ b.onclick = function(){ S.tab = b.dataset.t; renderTab(); }; });
@@ -212,7 +234,7 @@ function renderShell(){
 }
 function renderTab(){
   Array.prototype.forEach.call(document.querySelectorAll('.nav button'), function(b){ b.classList.toggle('on', b.dataset.t===S.tab); });
-  if(S.tab==='cal') renderCalendar(); else if(S.tab==='list') renderList(); else renderMore();
+  if(S.tab==='cal') renderCalendar(); else if(S.tab==='list') renderList(); else if(S.tab==='rates') renderRates(); else renderMore();
 }
 
 // ---------- calendar ----------
@@ -388,6 +410,168 @@ function payForm(bk, bal){
     var u = await S.sb.from('bookings').update({ paid: Number(bk.paid||0) + amt }).eq('id', bk.id);
     if(u.error){ document.getElementById('perr').innerHTML = '<div class="err">'+esc(errText(u.error))+'</div>'; return; }
     closeSheet(); toast(t('payment_saved')); renderTab();
+  };
+}
+
+
+// ---------- rates editor ----------
+var R = { plans: null, plan: null, rt: null, month: monthStart(new Date()), a: null, b: null, rows: {} };
+function monthStart(d){ return new Date(d.getFullYear(), d.getMonth(), 1); }
+function planRts(p){ var ids = (p.rate_plan_room_types||[]).map(function(x){ return x.room_type_id; }); return S.rts.filter(function(r){ return ids.indexOf(r.id)>=0; }); }
+function rangeDates(a, b){ var out = [], d = parseLocal(a), e = parseLocal(b); while(d <= e){ out.push(ymd(d)); d = addDays(d,1); } return out; }
+async function renderRates(){
+  var main = document.getElementById('main');
+  if(!R.plans){
+    main.innerHTML = '<div class="pad dim">'+t('loading')+'</div>';
+    var pr = await S.sb.from('rate_plans').select('id,code,name,kind,parent_id,derive_mode,derive_value,stay_type,duration_hours,active,rate_plan_room_types(room_type_id)').order('name');
+    if(pr.error){ main.innerHTML = '<div class="pad"><div class="err">'+esc(errText(pr.error))+'</div></div>'; return; }
+    R.plans = pr.data;
+  }
+  if(!R.plan || !R.plans.some(function(p){ return p.id===R.plan.id; })){
+    R.plan = R.plans.filter(function(p){ return p.kind!=='derived' && p.active; })[0] || R.plans[0];
+    if(!R.plan){ main.innerHTML = '<div class="pad dim">No rate plans.</div>'; return; }
+  }
+  var rts = planRts(R.plan);
+  if(!rts.length){ main.innerHTML = '<div class="pad"><div class="note">'+t('no_rooms')+'</div></div>'; return; }
+  if(!R.rt || !rts.some(function(r){ return r.id===R.rt.id; })) R.rt = rts[0];
+  var derived = R.plan.kind==='derived';
+  var parent = derived ? R.plans.find(function(p){ return p.id===R.plan.parent_id; }) : null;
+  var first = R.month, last = new Date(first.getFullYear(), first.getMonth()+1, 0);
+  main.innerHTML = '<div class="rctl"><label style="margin-top:0">'+t('rate_plan')+'</label><select id="r_plan">'
+    + R.plans.map(function(p){ return '<option value="'+p.id+'"'+(p.id===R.plan.id?' selected':'')+'>'+esc(p.name)+(p.active?'':' (inactive)')+'</option>'; }).join('')+'</select>'
+    + '<label>'+t('room_type')+'</label><select id="r_rt">'+rts.map(function(r){ return '<option value="'+r.id+'"'+(r.id===R.rt.id?' selected':'')+'>'+esc(r.code)+' · '+esc(r.name)+'</option>'; }).join('')+'</select></div>'
+    + '<div class="row" style="padding:10px 14px 0"><button class="btn sm sec" id="r_prev">‹</button><div class="grow" style="text-align:center"><b>'+first.toLocaleDateString('en-PH',{month:'long',year:'numeric'})+'</b></div><button class="btn sm sec" id="r_next">›</button></div>'
+    + (derived ? '<div class="note" style="margin:10px 14px 0">'+esc(t('derived_note',{v:(R.plan.derive_mode==='percent'?(R.plan.derive_value>0?'+':'')+R.plan.derive_value+'%':(R.plan.derive_value>0?'+':'')+R.plan.derive_value+' ₱'), parent: parent?parent.name:'?'}))+'</div>' : '')
+    + (R.plan.stay_type==='hourly' ? '<div class="dim" style="padding:8px 14px 0">'+t('hourly_note')+'</div>' : '')
+    + '<div class="rgrid" id="r_grid"><div class="dim" style="grid-column:1/8">'+t('loading')+'</div></div>'
+    + '<div id="r_foot"></div>'
+    + (derived ? '' : '<div class="pad"><button class="btn sec" id="r_ext" style="width:100%">'+t('extend')+'</button></div>');
+  document.getElementById('r_plan').onchange = function(e){ R.plan = R.plans.find(function(p){ return p.id===e.target.value; }); R.a = R.b = null; renderRates(); };
+  document.getElementById('r_rt').onchange = function(e){ R.rt = S.rts.find(function(r){ return r.id===e.target.value; }); R.a = R.b = null; renderRates(); };
+  document.getElementById('r_prev').onclick = function(){ R.month = new Date(first.getFullYear(), first.getMonth()-1, 1); renderRates(); };
+  document.getElementById('r_next').onclick = function(){ R.month = new Date(first.getFullYear(), first.getMonth()+1, 1); renderRates(); };
+  var ext = document.getElementById('r_ext'); if(ext) ext.onclick = openExtend;
+  var tbl = derived ? 'effective_rates' : 'daily_rates';
+  var q = await S.sb.from(tbl).select(derived ? 'rate_date,price_1,price_2,closed' : 'rate_date,price_1,price_2,closed,min_los,max_los')
+    .eq('rate_plan_id', R.plan.id).eq('room_type_id', R.rt.id).gte('rate_date', ymd(first)).lte('rate_date', ymd(last));
+  var grid = document.getElementById('r_grid'); if(!grid) return;
+  if(q.error){ grid.innerHTML = '<div class="err" style="grid-column:1/8">'+esc(errText(q.error))+'</div>'; return; }
+  R.rows = {}; q.data.forEach(function(r){ R.rows[r.rate_date] = r; });
+  drawRateGrid(derived);
+}
+function inSel(d){ return R.a && d >= R.a && d <= R.b; }
+function drawRateGrid(derived){
+  var grid = document.getElementById('r_grid'); if(!grid) return;
+  var first = R.month, nd = new Date(first.getFullYear(), first.getMonth()+1, 0).getDate(), off = (first.getDay()+6)%7;
+  var h = ['Mo','Tu','We','Th','Fr','Sa','Su'].map(function(x){ return '<div class="rw">'+x+'</div>'; }).join('');
+  for(var i=0;i<off;i++) h += '<div></div>';
+  var two = R.rt.max_guests >= 2;
+  for(var d=1; d<=nd; d++){
+    var ds = ymd(new Date(first.getFullYear(), first.getMonth(), d)), r = R.rows[ds];
+    var pr = r && r.price_1!=null ? Number(r.price_1) : null, p2 = r && r.price_2!=null ? Number(r.price_2) : null;
+    var txt = pr==null ? '–' : pr.toLocaleString('en-PH',{maximumFractionDigits:2});
+    var sub = (two && pr!=null && p2!=null && p2!==pr) ? '<small>'+p2.toLocaleString('en-PH',{maximumFractionDigits:2})+'</small>' : '';
+    var los = r && (r.min_los || r.max_los) ? '<small>'+(r.min_los?'≥'+r.min_los:'')+(r.max_los?' ≤'+r.max_los:'')+'</small>' : '';
+    h += '<button class="rc'+(inSel(ds)?' sel':'')+(r&&r.closed?' closed':'')+(pr==null?' none':'')+'" data-d="'+ds+'"><i>'+d+'</i><b>'+txt+'</b>'+sub+los+'</button>';
+  }
+  grid.innerHTML = h;
+  if(!derived){ Array.prototype.forEach.call(grid.querySelectorAll('.rc'), function(c){ c.onclick = function(){ pickDay(c.dataset.d); }; }); }
+  drawRateFoot(derived);
+}
+function pickDay(d){
+  if(!R.a || R.a!==R.b){ R.a = R.b = d; }
+  else { R.b = d; if(R.b < R.a){ var x = R.a; R.a = R.b; R.b = x; } }
+  drawRateGrid(false);
+}
+function drawRateFoot(derived){
+  var f = document.getElementById('r_foot'); if(!f) return;
+  if(derived){ f.innerHTML = ''; return; }
+  if(!R.a){ f.innerHTML = '<div class="dim" style="padding:6px 14px">'+t('tap_hint')+'</div>'; return; }
+  var n = rangeDates(R.a, R.b).length;
+  f.innerHTML = '<div class="rbar"><span class="grow">'+t('days_sel',{n:n})+'</span><button class="btn sm" id="r_edit">'+t('edit')+'</button><button class="btn sm sec" id="r_clear">'+t('clear')+'</button></div>';
+  document.getElementById('r_edit').onclick = openRateEdit;
+  document.getElementById('r_clear').onclick = function(){ R.a = R.b = null; drawRateGrid(false); };
+}
+function numOrNull(v){ v = String(v==null?'':v).trim(); if(v==='') return null; var n = parseFloat(v); return isNaN(n) ? null : n; }
+function openRateEdit(){
+  var two = R.rt.max_guests >= 2, days = ['Mo','Tu','We','Th','Fr','Sa','Su'];
+  var sh = openSheet('<h3>'+esc(R.plan.name)+' · '+esc(R.rt.code)+'</h3><div class="dim">'+esc(R.a)+(R.b!==R.a?' → '+esc(R.b):'')+'</div><div class="dim">'+t('leave_blank')+'</div>'
+    + '<label>'+t('price_1g')+'</label><input id="e_p1" type="number" inputmode="decimal">'
+    + (two ? '<label>'+t('price_2g')+'</label><input id="e_p2" type="number" inputmode="decimal">' : '')
+    + '<label>'+t('sales')+'</label><select id="e_cl"><option value="">'+t('no_change')+'</option><option value="open">'+t('open')+'</option><option value="closed">'+t('closed')+'</option></select>'
+    + '<div class="row"><div class="grow"><label>'+t('min_los')+'</label><input id="e_min" type="number" inputmode="numeric"></div><div class="grow"><label>'+t('max_los')+'</label><input id="e_max" type="number" inputmode="numeric"></div></div>'
+    + '<label>'+t('weekdays')+'</label><div class="dow">'+days.map(function(d,i){ return '<label><input type="checkbox" class="e_dw" value="'+i+'" checked>'+d+'</label>'; }).join('')+'</div>'
+    + '<div id="e_err"></div><div class="row" style="margin-top:14px"><button class="btn grow" id="e_save">'+t('apply')+'</button><button class="btn sec" id="e_cancel">'+t('back')+'</button></div>');
+  document.getElementById('e_cancel').onclick = closeSheet;
+  document.getElementById('e_save').onclick = async function(){
+    var btn = this, $ = function(id){ var e = document.getElementById(id); return e ? e.value : ''; };
+    var p1 = numOrNull($('e_p1')), p2 = numOrNull($('e_p2')), cl = $('e_cl'), mn = numOrNull($('e_min')), mx = numOrNull($('e_max'));
+    var dw = Array.prototype.map.call(document.querySelectorAll('.e_dw:checked'), function(c){ return parseInt(c.value,10); });
+    var dates = rangeDates(R.a, R.b).filter(function(d){ return dw.indexOf((parseLocal(d).getDay()+6)%7) >= 0; });
+    var errEl = document.getElementById('e_err');
+    if(!dates.length){ errEl.innerHTML = '<div class="err">No days match.</div>'; return; }
+    btn.disabled = true;
+    var ex = await S.sb.from('daily_rates').select('*').eq('rate_plan_id', R.plan.id).eq('room_type_id', R.rt.id).gte('rate_date', R.a).lte('rate_date', R.b);
+    if(ex.error){ errEl.innerHTML = '<div class="err">'+esc(errText(ex.error))+'</div>'; btn.disabled = false; return; }
+    var old = {}; ex.data.forEach(function(r){ old[r.rate_date] = r; });
+    var rows = dates.map(function(d){
+      var o = old[d] || {};
+      var n1 = p1!=null ? p1 : o.price_1;
+      var n2 = p2!=null ? p2 : (o.price_2!=null ? o.price_2 : (p1!=null ? p1 : null));
+      if(p1!=null && p2==null && o.price_2!=null && o.price_1===o.price_2) n2 = p1; // keep 1 and 2 guests equal if they were equal
+      return { rate_plan_id: R.plan.id, room_type_id: R.rt.id, rate_date: d,
+        price_1: n1==null?null:n1, price_2: n2==null?null:n2, price_child: o.price_child!=null?o.price_child:0,
+        closed: cl==='closed' ? true : (cl==='open' ? false : !!o.closed),
+        min_los: mn==null ? (o.min_los||null) : (mn===0?null:mn), max_los: mx==null ? (o.max_los||null) : (mx===0?null:mx),
+        min_adv_days: o.min_adv_days||null, max_adv_days: o.max_adv_days||null, closed_to_arrival: !!o.closed_to_arrival, closed_to_departure: !!o.closed_to_departure };
+    });
+    var er = await upsertRates(rows);
+    if(er){ errEl.innerHTML = '<div class="err">'+esc(errText(er))+'</div>'; btn.disabled = false; return; }
+    closeSheet(); toast(t('saved_n',{n:rows.length})); R.a = R.b = null; renderRates();
+  };
+}
+async function upsertRates(rows){
+  for(var i=0;i<rows.length;i+=400){
+    var r = await S.sb.from('daily_rates').upsert(rows.slice(i,i+400), { onConflict: 'rate_plan_id,room_type_id,rate_date' });
+    if(r.error) return r.error;
+  }
+  return null;
+}
+function openExtend(){
+  var y = new Date().getFullYear(), opts = function(sel){ var o=''; for(var i=y-1;i<=y+4;i++) o += '<option'+(i===sel?' selected':'')+'>'+i+'</option>'; return o; };
+  var sh = openSheet('<h3>'+t('extend')+'</h3><div class="dim">'+esc(R.plan.name)+' · '+t('rate_plan')+'</div>'
+    + '<div class="row"><div class="grow"><label>'+t('from_year')+'</label><select id="x_from">'+opts(y)+'</select></div><div class="grow"><label>'+t('to_year')+'</label><select id="x_to">'+opts(y+1)+'</select></div></div>'
+    + '<label>'+t('pct')+'</label><input id="x_pct" type="number" inputmode="decimal" value="0">'
+    + '<label class="row" style="color:var(--text);font-size:14px"><input type="checkbox" id="x_rs" style="width:auto" checked> '+t('copy_restr')+'</label>'
+    + '<div id="x_err"></div><div class="row" style="margin-top:14px"><button class="btn grow" id="x_go">'+t('apply')+'</button><button class="btn sec" id="x_cancel">'+t('back')+'</button></div>');
+  document.getElementById('x_cancel').onclick = closeSheet;
+  document.getElementById('x_go').onclick = async function(){
+    var btn = this, fy = parseInt(document.getElementById('x_from').value,10), ty = parseInt(document.getElementById('x_to').value,10);
+    var pct = parseFloat(document.getElementById('x_pct').value)||0, rs = document.getElementById('x_rs').checked, errEl = document.getElementById('x_err');
+    if(fy===ty){ errEl.innerHTML = '<div class="err">From and to year are the same.</div>'; return; }
+    if(!confirm(t('extend_confirm'))) return;
+    btn.disabled = true; btn.textContent = t('extending');
+    var all = [], from = 0;
+    for(;;){
+      var r = await S.sb.from('daily_rates').select('*').eq('rate_plan_id', R.plan.id).gte('rate_date', fy+'-01-01').lte('rate_date', fy+'-12-31').order('rate_date').order('room_type_id').range(from, from+999);
+      if(r.error){ errEl.innerHTML = '<div class="err">'+esc(errText(r.error))+'</div>'; btn.disabled = false; btn.textContent = t('apply'); return; }
+      all = all.concat(r.data); if(r.data.length < 1000) break; from += 1000;
+    }
+    if(!all.length){ errEl.innerHTML = '<div class="err">'+t('nothing')+'</div>'; btn.disabled = false; btn.textContent = t('apply'); return; }
+    var leap = (ty%4===0 && ty%100!==0) || ty%400===0;
+    var scale = function(v){ return v==null ? null : Math.round(Number(v)*(1+pct/100)*100)/100; };
+    var rows = [];
+    all.forEach(function(o){
+      var md = o.rate_date.slice(5); if(md==='02-29' && !leap) return;
+      rows.push({ rate_plan_id: o.rate_plan_id, room_type_id: o.room_type_id, rate_date: ty+'-'+md,
+        price_1: scale(o.price_1), price_2: scale(o.price_2), price_child: o.price_child!=null?o.price_child:0,
+        closed: rs ? !!o.closed : false, min_los: rs ? o.min_los : null, max_los: rs ? o.max_los : null,
+        min_adv_days: rs ? o.min_adv_days : null, max_adv_days: rs ? o.max_adv_days : null,
+        closed_to_arrival: rs ? !!o.closed_to_arrival : false, closed_to_departure: rs ? !!o.closed_to_departure : false });
+    });
+    var er = await upsertRates(rows);
+    if(er){ errEl.innerHTML = '<div class="err">'+esc(errText(er))+'</div>'; btn.disabled = false; btn.textContent = t('apply'); return; }
+    closeSheet(); toast(t('copied_n',{n:rows.length})); renderRates();
   };
 }
 
