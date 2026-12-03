@@ -3406,7 +3406,7 @@ var AN_TABS = { an_sales:renderAnSales, an_dem:renderAnDemand, an_win:renderAnWi
 // ===== Analytics > Revenue > Occupancy rate (+ landing pages) =====
 function anLanding(title, cards){
   var m = document.getElementById('main');
-  m.innerHTML = '<div style="padding:16px 18px">'+cmPageHead(title)+cards.map(function(c, i){ return '<div style="background:#fff;border:1px solid #e2e8f0;margin-bottom:16px"><div class="row" style="align-items:center;padding:14px 22px;border-bottom:1px solid #e2e8f0"><h3 style="font-weight:400;font-size:22px;margin:0;flex:1">'+esc(c[0])+'</h3><a class="lnk" data-v="'+i+'" style="border:0;font-weight:600">View →</a></div><div style="padding:18px 22px" class="dim">'+esc(c[1])+'</div></div>'; }).join('')+'</div>';
+  m.innerHTML = '<div style="padding:16px 18px">'+cmPageHead(title)+cards.map(function(c, i){ return '<div style="background:#fff;border:1px solid #e2e8f0;margin-bottom:16px"><div class="row" style="align-items:center;padding:14px 22px;border-bottom:1px solid #e2e8f0"><h3 style="font-weight:400;font-size:22px;margin:0;flex:1">'+esc(c[0])+'</h3><a class="lnk" data-v="'+i+'" style="border:0;font-weight:600">View →</a></div><div style="padding:18px 22px"><div class="dim" style="margin-bottom:12px">'+esc(c[1])+'</div>'+(c[3]?'<div style="background:#eef1f5;border-radius:14px;padding:12px;pointer-events:none;overflow-x:auto">'+c[3]+'</div>':'')+'</div></div>'; }).join('')+'</div>';
   Array.prototype.forEach.call(m.querySelectorAll('[data-v]'), function(a){ a.onclick = function(){ S.tab = cards[+a.dataset.v][2]; renderTab(); }; });
 }
 var AN_PV = {
