@@ -339,7 +339,7 @@ function buildMenu(){
   MENU = [
     { id:'pm', ic:'hotel', l:'Property management', items:[['Front desk',tab('cal'),'cal'],['Reception',tab('recep'),'recep'],['Bookings',tab('list'),'list'],['Reports',tab('rep'),'rep'],['Tasks and notes',tab('tasks'),'tasks'],['Room inventory',tab('inv'),'inv'],['Housekeeping',tab('hk'),'hk'],['Guest profiles',function(){ S.gp.view='home'; S.tab='guests'; renderTab(); },'guests'],['Companies',function(){ S.tab='companies'; renderTab(); },'companies'],['Settings',function(){ S.stt.tab='main'; S.stt.ref=null; S.tab='settings'; renderTab(); },'settings']] },
     { id:'rm', ic:'bed', l:'Room management', items:[['Room types',tab('rtypes'),'rtypes'],['Availability',tab('availab'),'availab'],['Advanced availability settings',tab('avail'),'avail',1],['Rates',tab('rates'),'rates'],['Rate plans',tab('rplans'),'rplans'],['Promotions',tab('promos'),'promos'],['Seasons',tab('seasons'),'seasons']] },
-    { id:'ps', ic:'gear', l:'Property settings', items:[['Main settings',tab('pmain'),'pmain'],['Payment methods',tab('paym'),'paym'],['Comments',tab('comments'),'comments'],['Early check-in / Late check-out',function(){ S.cir.edit=undefined; S.cir.draft=null; S.cir.band=null; S.tab='cinrules'; renderTab(); },'cinrules'],['Cancellation policy',function(){ S.cxr.edit=undefined; S.cxr.draft=null; S.cxr.term=null; S.cxr.prio=false; S.tab='cxrules'; renderTab(); },'cxrules'],['Extra services',function(){ S.exs.edit=undefined; S.exs.draft=null; S.exs.tab='svc'; S.tab='exsvc'; renderTab(); },'exsvc'],['Transfers',function(){ S.trf.edit=undefined; S.trf.draft=null; S.trf.tab='all'; S.tab='transf'; renderTab(); },'transf'],['Description, photos and amenities',function(){ S.amn.d=null; S.tab='amen'; renderTab(); },'amen'],['Translation settings',function(){ S.trn.src=null; S.trn.sec=0; S.trn.q=''; S.trn.only=false; S.tab='trans'; renderTab(); },'trans'],['Promo codes',function(){ openCrud(CRUD.promo); }],['Rounding policy',function(){ toast('Rounding policy: waiting for the Exely layout.'); }],['API connections',function(){ toast('API connections: waiting for the Exely layout.'); }],['Account & language',tab('more'),'more']] }
+    { id:'ps', ic:'gear', l:'Property settings', items:[['Main settings',tab('pmain'),'pmain'],['Payment methods',tab('paym'),'paym'],['Comments',tab('comments'),'comments'],['Early check-in / Late check-out',function(){ S.cir.edit=undefined; S.cir.draft=null; S.cir.band=null; S.tab='cinrules'; renderTab(); },'cinrules'],['Cancellation policy',function(){ S.cxr.edit=undefined; S.cxr.draft=null; S.cxr.term=null; S.cxr.prio=false; S.tab='cxrules'; renderTab(); },'cxrules'],['Extra services',function(){ S.exs.edit=undefined; S.exs.draft=null; S.exs.tab='svc'; S.tab='exsvc'; renderTab(); },'exsvc'],['Transfers',function(){ S.trf.edit=undefined; S.trf.draft=null; S.trf.tab='all'; S.tab='transf'; renderTab(); },'transf'],['Description, photos and amenities',function(){ S.amn.d=null; S.tab='amen'; renderTab(); },'amen'],['Translation settings',function(){ S.trn.src=null; S.trn.sec=0; S.trn.q=''; S.trn.only=false; S.tab='trans'; renderTab(); },'trans'],['Promo codes',function(){ S.pcd.tab='list'; S.tab='pcodes'; renderTab(); },'pcodes'],['Rounding policy',function(){ toast('Rounding policy: waiting for the Exely layout.'); }],['API connections',function(){ toast('API connections: waiting for the Exely layout.'); }],['Account & language',tab('more'),'more']] }
   ];
 }
 S.open = { pm:true, rm:true, ps:false };
@@ -369,11 +369,11 @@ function renderShell(){
   document.getElementById('tb_set').onclick = function(){ S.tab='more'; renderTab(); }; document.getElementById('tb_usr').onclick = function(){ S.tab='more'; renderTab(); };
   renderTab();
 }
-var TITLES = { cal:'Front desk', recep:'Reception', inv:'Room inventory', rep:'Reports', tasks:'Tasks and notes', hk:'Housekeeping', guests:'Guest profiles', companies:'Companies', settings:'Settings', avail:'Advanced availability settings', rtypes:'Room types', availab:'Availability', rplans:'Rate plans', promos:'Promotions', seasons:'Seasons', pmain:'Main settings', paym:'Payment methods', comments:'Comments', cinrules:'Early check-in / Late check-out', cxrules:'Cancellation policy', exsvc:'Extra services', transf:'Transfers', amen:'Description, photos and amenities', trans:'Translation settings', list:'Bookings', rates:'Rates', more:'Account' };
+var TITLES = { cal:'Front desk', recep:'Reception', inv:'Room inventory', rep:'Reports', tasks:'Tasks and notes', hk:'Housekeeping', guests:'Guest profiles', companies:'Companies', settings:'Settings', avail:'Advanced availability settings', rtypes:'Room types', availab:'Availability', rplans:'Rate plans', promos:'Promotions', seasons:'Seasons', pmain:'Main settings', paym:'Payment methods', comments:'Comments', cinrules:'Early check-in / Late check-out', cxrules:'Cancellation policy', exsvc:'Extra services', transf:'Transfers', amen:'Description, photos and amenities', trans:'Translation settings', pcodes:'Promo codes', list:'Bookings', rates:'Rates', more:'Account' };
 function renderTab(){
   var side = document.getElementById('side'); if(side){ side.innerHTML = sideHTML(); wireSide(side, null); }
   var tt = document.getElementById('ttl'); if(tt) tt.textContent = TITLES[S.tab] || '';
-  if(S.tab==='cal') renderCalendar(); else if(S.tab==='list') renderList(); else if(S.tab==='rates') renderRates(); else if(S.tab==='recep') renderReception(); else if(S.tab==='inv') renderInventory(); else if(S.tab==='rep') renderReports(); else if(S.tab==='tasks') renderTasks(); else if(S.tab==='hk') renderHousekeeping(); else if(S.tab==='guests') renderGuests(); else if(S.tab==='companies') renderCompanies(); else if(S.tab==='settings') renderSettings(); else if(S.tab==='avail') renderAvail(); else if(S.tab==='rtypes') renderRoomTypes(); else if(S.tab==='availab') renderAvailBlock(); else if(S.tab==='rplans') renderRatePlans(); else if(S.tab==='promos') renderPromotions(); else if(S.tab==='seasons') renderSeasons(); else if(S.tab==='pmain') renderPropMain(); else if(S.tab==='paym') renderPayMethods(); else if(S.tab==='comments') renderComments(); else if(S.tab==='cinrules') renderCheckinRules(); else if(S.tab==='cxrules') renderCancelRules(); else if(S.tab==='exsvc') renderExtraServices(); else if(S.tab==='transf') renderTransfers(); else if(S.tab==='amen') renderAmenities(); else if(S.tab==='trans') renderTranslations(); else renderMore();
+  if(S.tab==='cal') renderCalendar(); else if(S.tab==='list') renderList(); else if(S.tab==='rates') renderRates(); else if(S.tab==='recep') renderReception(); else if(S.tab==='inv') renderInventory(); else if(S.tab==='rep') renderReports(); else if(S.tab==='tasks') renderTasks(); else if(S.tab==='hk') renderHousekeeping(); else if(S.tab==='guests') renderGuests(); else if(S.tab==='companies') renderCompanies(); else if(S.tab==='settings') renderSettings(); else if(S.tab==='avail') renderAvail(); else if(S.tab==='rtypes') renderRoomTypes(); else if(S.tab==='availab') renderAvailBlock(); else if(S.tab==='rplans') renderRatePlans(); else if(S.tab==='promos') renderPromotions(); else if(S.tab==='seasons') renderSeasons(); else if(S.tab==='pmain') renderPropMain(); else if(S.tab==='paym') renderPayMethods(); else if(S.tab==='comments') renderComments(); else if(S.tab==='cinrules') renderCheckinRules(); else if(S.tab==='cxrules') renderCancelRules(); else if(S.tab==='exsvc') renderExtraServices(); else if(S.tab==='transf') renderTransfers(); else if(S.tab==='amen') renderAmenities(); else if(S.tab==='trans') renderTranslations(); else if(S.tab==='pcodes') renderPromoCodes(); else renderMore();
 }
 function closeDrawer(){ var a = document.getElementById('drw-bg'), b = document.getElementById('drw'); if(a) a.remove(); if(b) b.remove(); }
 function openDrawer(){
@@ -2361,6 +2361,151 @@ async function renderTranslations(){
       TT = all; ta.style.borderLeftColor = val ? '#6cbf4b' : '#e0a62a'; ta.value = val || it.tx; hideAll(); ta.blur(); toast('Saved'); refresh();
     };
   });
+}
+
+// ---------- promo codes (like Exely) ----------
+S.pcd = { tab:'list', f:{ q:'', g:'', st:'active', stay:'' }, sel:{}, gsel:{} };
+function pcData(){
+  var ps = S.psettings||{};
+  var G = ps.pc_groups || [{ id:'g1', name:'8Hostel Promo', on:true, all:true, codes:['c1','c2','c3','c4'] },{ id:'g2', name:'Incomplete Booking', on:true, all:true, codes:['c4'] },{ id:'g3', name:'Leave website Promo Code', on:true, all:true, codes:['c5'] },{ id:'g4', name:'Referral', on:true, all:true, codes:['c6'] }];
+  var C = ps.pc_codes || [{ id:'c1', code:'8hostel1', on:true, lim:4 },{ id:'c2', code:'8hostel12', on:true, lim:4 },{ id:'c3', code:'8hostel4', on:true, lim:4 },{ id:'c4', code:'8hostel7', on:true, lim:null },{ id:'c5', code:'8hostel0', on:true, lim:null },{ id:'c6', code:'Raymund', on:true, lim:null },{ id:'c7', code:'014533', on:true, lim:null }];
+  var R = ps.pc_rp || { '__seed':1 };
+  return { G:G, C:C, R:R };
+}
+async function pcSave(patch){ var r = await savePS(patch); if(r && r.error){ toast(errText(r.error)); return false; } return true; }
+function pcDual(box, all, sel, title){
+  var draw = function(){
+    var left = sel.map(function(id){ var a = all.find(function(x){ return x[0]===id; }); return a ? '<div style="display:flex;justify-content:space-between;padding:4px 8px;font-size:13px"><b>'+esc(a[1])+'</b><a data-rm="'+a[0]+'" style="cursor:pointer;color:#2a6fd6">−</a></div>' : ''; }).join('');
+    var rest = all.filter(function(x){ return sel.indexOf(x[0])<0; });
+    var right = rest.map(function(a){ return '<div style="display:flex;justify-content:space-between;padding:4px 8px;font-size:13px"><b>'+esc(a[1])+'</b><a data-ad="'+a[0]+'" style="cursor:pointer;color:#2a6fd6">+</a></div>'; }).join('');
+    box.innerHTML = '<div style="font-size:13px;margin:6px 0">'+esc(title)+'</div><div style="display:flex;border:1px solid #c8ccd6;min-height:130px"><div style="flex:1;border-right:1px solid #c8ccd6"><div style="background:#9a9aa0;color:#fff;font-size:12px;padding:4px 8px;display:flex;justify-content:space-between"><b>Selected: '+sel.length+'</b><u data-clr style="cursor:pointer">Clear</u></div>'+left+'</div><div style="flex:1"><div style="background:#9a9aa0;color:#fff;font-size:12px;padding:4px 8px;text-align:right"><u data-all style="cursor:pointer">Add all groups</u></div>'+right+'</div></div>';
+    Array.prototype.forEach.call(box.querySelectorAll('[data-rm]'), function(a){ a.onclick = function(){ sel.splice(sel.indexOf(a.dataset.rm),1); draw(); }; });
+    Array.prototype.forEach.call(box.querySelectorAll('[data-ad]'), function(a){ a.onclick = function(){ sel.push(a.dataset.ad); draw(); }; });
+    box.querySelector('[data-clr]').onclick = function(){ sel.length = 0; draw(); };
+    box.querySelector('[data-all]').onclick = function(){ all.forEach(function(x){ if(sel.indexOf(x[0])<0) sel.push(x[0]); }); draw(); };
+  };
+  draw();
+}
+function pcOpts(o, lim, stay){ return '<div style="margin-top:8px"><label style="display:flex;gap:6px;align-items:center;font-size:13px;margin:4px 0"><input type="checkbox" id="pc_on" style="width:auto"'+(o.on!==false?' checked':'')+'>Active (available on Booking Engine)</label>'
+  + '<div style="font-size:13px;margin-top:6px">Usage:</div><label style="display:flex;gap:6px;align-items:center;font-size:13px"><input type="radio" name="pc_u" value="n" style="width:auto"'+(lim==null?' checked':'')+'>not limited</label><label style="display:flex;gap:6px;align-items:center;font-size:13px"><input type="radio" name="pc_u" value="l" style="width:auto"'+(lim!=null?' checked':'')+'>limited to <input id="pc_lim" type="number" min="1" value="'+(lim==null?'':lim)+'" style="width:80px"></label>'
+  + '<div style="font-size:13px;margin-top:6px">Period of stay:</div><select id="pc_stay" style="width:auto"><option value="">not limited</option><option value="v"'+(stay&&stay.from?' selected':'')+'>valid through</option></select> <span id="pc_dts" style="'+(stay&&stay.from?'':'display:none')+'"><input type="date" id="pc_f" value="'+esc(stay&&stay.from||'')+'" style="width:auto"> – <input type="date" id="pc_t" value="'+esc(stay&&stay.to||'')+'" style="width:auto"></span></div>'; }
+async function renderPromoCodes(){
+  var m = document.getElementById('main'), P = S.pcd, $ = function(id){ return document.getElementById(id); };
+  await loadTagList(); var D = pcData(), G = D.G, C = D.C, R = D.R; delete R.__seed;
+  var gOf = function(c){ return G.filter(function(g){ return g.codes.indexOf(c.id)>=0; }); };
+  var uid = function(){ return 'x'+Date.now().toString(36)+Math.random().toString(36).slice(2,6); };
+  var warn = function(h){ return '<div style="background:#fff7e0;border:1px solid #f1dfa8;padding:10px 14px;font-size:13px;margin:10px 0;color:#444"><span style="color:#d49a00">⚠</span> '+h+'</div>'; };
+  var pill = function(id, t){ return '<button class="btn sm" id="'+id+'" style="border-radius:18px;margin:0 8px 8px 0">'+t+'</button>'; };
+  var tabs = [['list','List of promo codes'],['groups','Groups of promo codes'],['rp','Rate plans and special offers']];
+  var head = '<div style="padding:16px 18px"><h2 style="font-weight:400;font-size:28px;margin:6px 0 14px">Promo codes</h2><div class="rtabs">'+tabs.map(function(t){ return '<button data-t="'+t[0]+'" class="'+(P.tab===t[0]?'on':'')+'">'+t[1]+'</button>'; }).join('')+'</div>';
+  var body = '';
+  var th = 'background:#9a9aa0;color:#fff;text-align:left;padding:8px 10px;font-weight:400', td = 'padding:7px 10px;background:#ede7f6;border-bottom:1px solid #fff;font-size:13px';
+  var filt = [];
+  if(P.tab==='list'){
+    var f = P.f;
+    filt = C.filter(function(c){ var gs = gOf(c); return (!f.q || c.code.toLowerCase().indexOf(f.q.toLowerCase())>=0) && (!f.g || (f.g==='none' ? !gs.length : gs.some(function(g){ return g.id===f.g; }))) && (f.st==='' || (f.st==='active')===(c.on!==false)) && (!f.stay || (f.stay==='v')===!!(c.stay&&c.stay.from)); });
+    body = warn('A promo code is a combination of letters and numbers. With the help of promo codes, you can limit access to a specific rate plan or a special offer. A guest must enter the correct promo code into a special field in the Booking Engine to get a discount.')
+      + warn('Add promo codes and go to the "Rate plans and special offers" tab to link these codes to the necessary rate plans and special offers. For example, if you have multiple rate plans or special offers for repeat guests or conference participants, go to the "Groups of promo codes" tab to create groups of promo codes. Rate plans and special offers must be linked to groups of promo codes, not individual codes. Ensure that your promo codes are included in one or more groups.')
+      + '<div>'+pill('pc_add','+ Add promo codes')+pill('pc_gen','+ Generate promo codes')+pill('pc_up','Upload promo codes')+'</div>'
+      + '<div style="background:#ede7f6;padding:8px 10px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;font-size:13px">Promo code: <input id="pf_q" value="'+esc(f.q)+'" style="width:130px"> Group: <select id="pf_g" style="width:auto"><option value="">All groups</option>'+G.map(function(g){ return '<option value="'+g.id+'"'+(f.g===g.id?' selected':'')+'>'+esc(g.name)+'</option>'; }).join('')+'<option value="none"'+(f.g==='none'?' selected':'')+'>No group</option></select> Status: <select id="pf_s" style="width:auto"><option value="active"'+(f.st==='active'?' selected':'')+'>Active</option><option value="inactive"'+(f.st==='inactive'?' selected':'')+'>Inactive</option><option value=""'+(f.st===''?' selected':'')+'>All</option></select> Period of stay: <select id="pf_p" style="width:auto"><option value="">All</option><option value="n"'+(f.stay==='n'?' selected':'')+'>not limited</option><option value="v"'+(f.stay==='v'?' selected':'')+'>valid through</option></select><button class="btn sm" id="pf_go" style="border-radius:18px">Search</button></div>'
+      + '<div style="font-size:13px;font-weight:600;margin:10px 0 4px">Promo codes found: '+filt.length+'</div><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;min-width:560px"><tr><th style="'+th+'"><input type="checkbox" id="pc_all" style="width:auto"></th><th style="'+th+'">Active/inactive</th><th style="'+th+'">Promo code</th><th style="'+th+'">Remaining</th><th style="'+th+'">Used</th><th style="'+th+'">Group</th><th style="'+th+';text-align:center">Delete</th></tr>'
+      + filt.map(function(c){ var gs = gOf(c).map(function(g){ return g.name; }).join(', ') || 'No group';
+        return '<tr><td style="'+td+'"><input type="checkbox" data-s="'+c.id+'" style="width:auto"'+(P.sel[c.id]?' checked':'')+'></td><td style="'+td+'"><i style="display:inline-block;width:16px;height:16px;border-radius:50%;background:'+(c.on!==false?'#13a89e':'#bbb')+';color:#fff;font-size:11px;text-align:center;line-height:16px;font-style:normal">a</i></td><td style="'+td+'"><a class="lnk" data-e="'+c.id+'" style="text-decoration:underline">'+esc(c.code)+'</a></td><td style="'+td+'">'+(c.lim==null?'not limited':Math.max(0,c.lim-(c.used||0)))+'</td><td style="'+td+'">'+(c.used||0)+'</td><td style="'+td+'">'+esc(gs)+'</td><td style="'+td+';text-align:center"><a data-d="'+c.id+'" style="color:#e8590c;cursor:pointer;font-weight:700">✕</a></td></tr>'; }).join('')
+      + '</table></div><div style="margin-top:12px;font-size:13px">Manage promo codes <select id="pc_act" style="width:auto"><option value="">— Choose an action—</option><option value="on">Activate</option><option value="off">Deactivate</option><option value="del">Delete</option></select> <button class="btn sm" id="pc_do" style="border-radius:18px">Complete</button></div>';
+  } else if(P.tab==='groups'){
+    body = warn('If you provide multiple rate plans or special offers for different types of guests, add the appropriate promo codes for each type. Rate plans and special offers must be linked to groups of promo codes, not individual codes. Ensure that your promo codes are included in one or more groups.')
+      + pill('pg_new','+ Create a group of promo codes')
+      + '<div style="font-size:13px;font-weight:600;margin:6px 0 4px">Groups found: '+G.length+'</div><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;min-width:420px"><tr><th style="'+th+'"><input type="checkbox" id="pg_all" style="width:auto"></th><th style="'+th+'">Enabled</th><th style="'+th+'">Group</th><th style="'+th+'">Number of codes</th></tr>'
+      + G.map(function(g){ return '<tr><td style="'+td+'"><input type="checkbox" data-gs="'+g.id+'" style="width:auto"'+(P.gsel[g.id]?' checked':'')+'></td><td style="'+td+'"><i style="display:inline-block;width:16px;height:16px;border-radius:50%;background:'+(g.on!==false?'#13a89e':'#bbb')+';color:#fff;font-size:11px;text-align:center;line-height:16px;font-style:normal">a</i></td><td style="'+td+'"><a class="lnk" data-ge="'+g.id+'" style="text-decoration:underline">'+esc(g.name)+'</a></td><td style="'+td+'">'+g.codes.length+'</td></tr>'; }).join('')
+      + '</table></div><div style="margin-top:12px;font-size:13px">Manage a group of promo codes <select id="pg_act" style="width:auto"><option value="">— Choose an action—</option><option value="on">Enable</option><option value="off">Disable</option><option value="del">Delete</option></select> <button class="btn sm" id="pg_do" style="border-radius:18px">Complete</button></div>';
+  } else {
+    var rpq = await S.sb.from('rate_plans').select('id,name').order('name'); var plans = Array.isArray(rpq.data) ? rpq.data : (S.plans||[]);
+    if(!(S.psettings||{}).pc_rp && plans.length){ var hp = plans.find(function(p){ return p.name==='8Hostel promotional Rate'; }); if(hp) R[hp.id] = { mode:'with', groups:['g1','g3','g4'] }; }
+    var shown = plans.filter(function(p){ return !P.rpf || p.id===P.rpf; });
+    body = warn('Below are the rate plans and special offers with promo codes. If you want to link a promo code to a rate plan or special offer, click on the name of the desired rate plan or special offer. You can add promo codes to new rate plans or special offers on the Rate plans and special offers page in the "Promo codes" section.')
+      + '<div style="display:flex;gap:10px;align-items:center;font-size:13px;margin-bottom:8px">Rate plans and special offers: <select id="pr_f" style="width:auto;max-width:55%"><option value="">All</option>'+plans.map(function(p){ return '<option value="'+p.id+'"'+(P.rpf===p.id?' selected':'')+'>'+esc(p.name)+'</option>'; }).join('')+'</select><button class="btn sm" id="pr_go" style="border-radius:18px">Search</button></div>'
+      + '<div style="font-size:13px;font-weight:600;margin:6px 0 4px">Rate plans and special offers found: '+shown.length+'</div><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;min-width:420px"><tr><th style="background:#e4e4e7;padding:8px 10px;font-weight:400;text-align:left">Rate plan and special offer</th><th style="'+th+'">Groups of promo codes linked to a rate plan or special offer</th></tr>'
+      + shown.map(function(p){ var r = R[p.id], gn = r && r.groups ? r.groups.map(function(id){ var g = G.find(function(x){ return x.id===id; }); return g && g.name; }).filter(Boolean).join(', ') : ''; return '<tr><td style="padding:7px 10px;border-bottom:1px solid #e2e8f0;font-size:13px"><a class="lnk" data-rp="'+p.id+'" style="text-decoration:underline">'+esc(p.name)+'</a></td><td style="'+td+'">'+esc(gn||'-')+'</td></tr>'; }).join('')+'</table></div>';
+    P.plans = plans;
+  }
+  m.innerHTML = head + body + '</div>';
+  var go = function(){ renderPromoCodes(); };
+  Array.prototype.forEach.call(m.querySelectorAll('.rtabs button'), function(b){ b.onclick = function(){ P.tab = b.dataset.t; go(); }; });
+  var save = async function(patch){ var ok = await pcSave(patch); if(ok) go(); return ok; };
+  // shared modal body for codes
+  var codeModal = function(title, top, o, selG, okText, onOk){
+    var sh = openSheet('<h3>'+title+'</h3>'+top+pcOpts(o, o.lim==null?null:o.lim, o.stay)+'<div id="pc_dl"></div><div id="pc_err"></div><div style="display:flex;justify-content:flex-end;gap:14px;align-items:center;margin-top:12px"><a id="pc_x" style="cursor:pointer;text-decoration:underline;color:#4c3bb5">Cancel</a><button class="btn sm" id="pc_ok" style="border-radius:18px">'+okText+'</button></div>');
+    pcDual($('pc_dl'), G.map(function(g){ return [g.id,g.name]; }), selG, 'Groups which include the promo code:');
+    $('pc_stay').onchange = function(){ $('pc_dts').style.display = this.value==='v' ? '' : 'none'; };
+    $('pc_x').onclick = closeSheet;
+    $('pc_ok').onclick = function(){ var u = document.querySelector('input[name=pc_u]:checked').value; var lim = u==='l' ? parseInt($('pc_lim').value,10) : null; if(u==='l' && !(lim>0)){ $('pc_err').innerHTML = '<div class="err">Enter the usage limit.</div>'; return; }
+      var stay = $('pc_stay').value==='v' ? { from:$('pc_f').value, to:$('pc_t').value } : null; if(stay && !stay.from){ $('pc_err').innerHTML = '<div class="err">Choose the start date.</div>'; return; }
+      onOk({ on:$('pc_on').checked, lim:lim, stay:stay }); };
+  };
+  var addCodes = async function(codes, o, selG){
+    var have = C.map(function(c){ return c.code.toLowerCase(); }), nc = [];
+    codes.forEach(function(x){ x = x.trim(); if(x && have.indexOf(x.toLowerCase())<0){ have.push(x.toLowerCase()); nc.push({ id:uid(), code:x, on:o.on, lim:o.lim, stay:o.stay, used:0 }); } });
+    if(!nc.length){ toast('No new promo codes to add.'); return; }
+    var G2 = G.map(function(g){ return selG.indexOf(g.id)>=0 ? Object.assign({}, g, { codes:g.codes.concat(nc.map(function(c){ return c.id; })) }) : g; });
+    if(await save({ pc_codes:C.concat(nc), pc_groups:G2 })){ closeSheet(); toast(nc.length+' promo code(s) added'); }
+  };
+  if(P.tab==='list'){
+    $('pf_go').onclick = function(){ P.f = { q:$('pf_q').value, g:$('pf_g').value, st:$('pf_s').value, stay:$('pf_p').value }; go(); };
+    $('pc_all').onchange = function(){ var v = this.checked; filt.forEach(function(c){ P.sel[c.id] = v; }); go(); };
+    Array.prototype.forEach.call(m.querySelectorAll('[data-s]'), function(c){ c.onchange = function(){ P.sel[c.dataset.s] = c.checked; }; });
+    $('pc_add').onclick = function(){
+      var n = 5; var top = '<div style="font-size:13px;margin:6px 0">How many promo codes do you want to add? <select id="pa_n" style="width:auto">'+[1,2,3,4,5,10,20].map(function(x){ return '<option'+(x===5?' selected':'')+'>'+x+'</option>'; }).join('')+'</select></div><div id="pa_rows"></div><a id="pa_more" style="cursor:pointer;color:#2a6fd6;font-size:13px">+ Add a new row</a>';
+      codeModal('Add promo codes', top, { on:true, lim:null, stay:null }, [], 'Create', function(o){ addCodes(Array.prototype.map.call(document.querySelectorAll('.pa_i'), function(i){ return i.value; }), o, SEL); });
+      var SEL = []; pcDual($('pc_dl'), G.map(function(g){ return [g.id,g.name]; }), SEL, 'Groups which include the promo code:');
+      var rows = function(k){ var cur = Array.prototype.map.call(document.querySelectorAll('.pa_i'), function(i){ return i.value; }); var h = ''; for(var i=0;i<k;i++) h += '<input class="pa_i" value="'+esc(cur[i]||'')+'" style="width:100%;margin:3px 0">'; $('pa_rows').innerHTML = h; };
+      rows(5); $('pa_n').onchange = function(){ rows(+this.value); }; $('pa_more').onclick = function(){ var k = document.querySelectorAll('.pa_i').length+1; rows(k); };
+    };
+    $('pc_gen').onclick = function(){
+      var top = '<div style="font-size:13px;margin:6px 0">How many promo codes do you want to generate? <select id="pg_n" style="width:auto">'+[5,10,20,50,100,200].map(function(x){ return '<option'+(x===50?' selected':'')+'>'+x+'</option>'; }).join('')+'</select></div><div style="display:flex;gap:14px;flex-wrap:wrap;font-size:13px"><div>Prefix<br><input id="pg_p" style="width:110px"></div><div>Length<br><input id="pg_l" type="number" value="6" min="3" max="20" style="width:80px"></div><div>Promo code structure:<br><label><input type="checkbox" id="pg_d" checked style="width:auto"> Digits</label><br><label><input type="checkbox" id="pg_a" style="width:auto"> Letters</label></div></div><label style="display:flex;gap:6px;font-size:13px;margin-top:8px"><input type="checkbox" id="pg_f" style="width:auto"> Download a file of generated promo codes</label>';
+      var SEL = []; codeModal('Generate promo codes', top, { on:true, lim:null, stay:null }, SEL, 'Create', function(o){
+        var n = +$('pg_n').value, len = Math.max(3, +$('pg_l').value||6), pre = $('pg_p').value, ch = ($('pg_d').checked?'0123456789':'')+($('pg_a').checked?'ABCDEFGHJKLMNPQRSTUVWXYZ':''); if(!ch){ $('pc_err').innerHTML = '<div class="err">Choose digits or letters.</div>'; return; }
+        var set = {}, out = [], tries = 0; while(out.length<n && tries++<n*50){ var s = pre; for(var i=0;i<len;i++) s += ch[Math.floor(Math.random()*ch.length)]; if(!set[s]){ set[s] = 1; out.push(s); } }
+        if($('pg_f').checked){ var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([out.join('\n')],{type:'text/plain'})); a.download = 'promo-codes.txt'; a.click(); }
+        addCodes(out, o, SEL); });
+    };
+    $('pc_up').onclick = function(){
+      var top = '<div style="font-size:13px;margin:6px 0">Select a file with a list of promo codes.<br><input type="file" id="pu_f" accept=".txt,text/plain"></div><div class="dim" style="font-size:12px">The selected file must be in the TXT format. Each promo code should start on a new line.</div>';
+      var SEL = []; codeModal('Upload promo codes', top, { on:true, lim:null, stay:null }, SEL, 'Upload', function(o){ var f = $('pu_f').files[0]; if(!f){ $('pc_err').innerHTML = '<div class="err">Select a file.</div>'; return; } var rd = new FileReader(); rd.onload = function(){ addCodes(String(rd.result).split(/\r?\n/), o, SEL); }; rd.readAsText(f); });
+    };
+    Array.prototype.forEach.call(m.querySelectorAll('[data-e]'), function(a){ a.onclick = function(){ var c = C.find(function(x){ return x.id===a.dataset.e; }); var SEL = gOf(c).map(function(g){ return g.id; });
+      codeModal('Edit a promo code', '<div style="font-size:13px;margin:6px 0">Promo code:<br><input id="pe_c" value="'+esc(c.code)+'" style="width:100%"></div>', c, SEL, 'Save', function(o){ var nm = $('pe_c').value.trim(); if(!nm){ $('pc_err').innerHTML = '<div class="err">Enter the promo code.</div>'; return; } if(C.some(function(x){ return x.id!==c.id && x.code.toLowerCase()===nm.toLowerCase(); })){ $('pc_err').innerHTML = '<div class="err">This promo code already exists.</div>'; return; }
+        var C2 = C.map(function(x){ return x.id===c.id ? Object.assign({}, x, o, { code:nm }) : x; }), G2 = G.map(function(g){ var has = g.codes.indexOf(c.id)>=0, want = SEL.indexOf(g.id)>=0; return has===want ? g : Object.assign({}, g, { codes: want ? g.codes.concat([c.id]) : g.codes.filter(function(i){ return i!==c.id; }) }); });
+        save({ pc_codes:C2, pc_groups:G2 }).then(function(ok){ if(ok){ closeSheet(); toast('Saved'); } }); }); }; });
+    var delCodes = function(ids){ if(!ids.length) return; if(!confirm('Delete '+ids.length+' promo code(s)?')) return; save({ pc_codes:C.filter(function(c){ return ids.indexOf(c.id)<0; }), pc_groups:G.map(function(g){ return Object.assign({}, g, { codes:g.codes.filter(function(i){ return ids.indexOf(i)<0; }) }); }) }); };
+    Array.prototype.forEach.call(m.querySelectorAll('[data-d]'), function(a){ a.onclick = function(){ delCodes([a.dataset.d]); }; });
+    $('pc_do').onclick = function(){ var v = $('pc_act').value, ids = Object.keys(P.sel).filter(function(k){ return P.sel[k] && C.some(function(c){ return c.id===k; }); }); if(!v){ toast('Choose an action.'); return; } if(!ids.length){ toast('Select promo codes first.'); return; } P.sel = {};
+      if(v==='del') delCodes(ids); else save({ pc_codes:C.map(function(c){ return ids.indexOf(c.id)>=0 ? Object.assign({}, c, { on:v==='on' }) : c; }) }); };
+  } else if(P.tab==='groups'){
+    var gModal = function(g){
+      var n = !g, o = g || { name:'', on:true, all:true, codes:[] }, SEL = o.codes.slice();
+      var sh = openSheet('<h3>Manage a group of promo codes</h3><div style="font-size:13px;margin:6px 0">Name: <input id="gm_n" value="'+esc(o.name)+'" style="width:60%"></div><div style="font-size:13px;margin-top:8px"><b>Promo codes included in this group:</b><br>A rate plan must be linked with a promo code category rather than with an individual promo code. Add necessary promo codes to this category.</div><div id="gm_dl"></div><label style="display:flex;gap:6px;font-size:13px;margin-top:10px"><input type="checkbox" id="gm_on" style="width:auto"'+(o.on!==false?' checked':'')+'>enabled (can be booked on Booking Engine).</label><label style="display:flex;gap:6px;font-size:13px;margin-top:6px"><input type="checkbox" id="gm_all" style="width:auto"'+(o.all!==false?' checked':'')+'>show all rate plans once a promo code is applied.</label><div id="gm_err"></div><div style="display:flex;justify-content:flex-end;gap:14px;align-items:center;margin-top:12px"><a id="gm_x" style="cursor:pointer;text-decoration:underline;color:#4c3bb5">Cancel</a><button class="btn sm" id="gm_ok" style="border-radius:18px">Save</button></div>');
+      pcDual($('gm_dl'), C.map(function(c){ return [c.id,c.code]; }), SEL, 'Selected promo codes:');
+      $('gm_x').onclick = closeSheet;
+      $('gm_ok').onclick = async function(){ var nm = $('gm_n').value.trim(); if(!nm){ $('gm_err').innerHTML = '<div class="err">Enter the name.</div>'; return; }
+        var row = { id:n?uid():g.id, name:nm, on:$('gm_on').checked, all:$('gm_all').checked, codes:SEL };
+        if(await save({ pc_groups: n ? G.concat([row]) : G.map(function(x){ return x.id===g.id ? row : x; }) })){ closeSheet(); toast('Saved'); } };
+    };
+    $('pg_new').onclick = function(){ gModal(null); };
+    Array.prototype.forEach.call(m.querySelectorAll('[data-ge]'), function(a){ a.onclick = function(){ gModal(G.find(function(g){ return g.id===a.dataset.ge; })); }; });
+    $('pg_all').onchange = function(){ var v = this.checked; G.forEach(function(g){ P.gsel[g.id] = v; }); go(); };
+    Array.prototype.forEach.call(m.querySelectorAll('[data-gs]'), function(c){ c.onchange = function(){ P.gsel[c.dataset.gs] = c.checked; }; });
+    $('pg_do').onclick = function(){ var v = $('pg_act').value, ids = Object.keys(P.gsel).filter(function(k){ return P.gsel[k] && G.some(function(g){ return g.id===k; }); }); if(!v){ toast('Choose an action.'); return; } if(!ids.length){ toast('Select groups first.'); return; } P.gsel = {};
+      if(v==='del'){ if(!confirm('Delete '+ids.length+' group(s)?')) return; var R2 = JSON.parse(JSON.stringify(R)); Object.keys(R2).forEach(function(k){ R2[k].groups = (R2[k].groups||[]).filter(function(i){ return ids.indexOf(i)<0; }); }); save({ pc_groups:G.filter(function(g){ return ids.indexOf(g.id)<0; }), pc_rp:R2 }); }
+      else save({ pc_groups:G.map(function(g){ return ids.indexOf(g.id)>=0 ? Object.assign({}, g, { on:v==='on' }) : g; }) }); };
+  } else {
+    $('pr_go').onclick = function(){ P.rpf = $('pr_f').value; go(); };
+    Array.prototype.forEach.call(m.querySelectorAll('[data-rp]'), function(a){ a.onclick = function(){
+      var pid = a.dataset.rp, p = P.plans.find(function(x){ return x.id===pid; }), r = R[pid] || { mode:'without', groups:[] }, SEL = (r.groups||[]).slice();
+      openSheet('<h3>'+esc(p.name)+'</h3><div class="infobox">By using promo codes, you can limit access to the rate plan. Guests would be able to book accommodation under the rate plan only after they enter the promo code.</div><div style="font-size:13px;margin-top:8px">Booking under rate plan</div><label style="display:flex;gap:6px;font-size:13px"><input type="radio" name="rp_m" value="without" style="width:auto"'+(r.mode!=='with'?' checked':'')+'>Without promo code</label><label style="display:flex;gap:6px;font-size:13px"><input type="radio" name="rp_m" value="with" style="width:auto"'+(r.mode==='with'?' checked':'')+'>With promo code</label><div id="rp_dl"></div><div style="display:flex;justify-content:flex-end;gap:14px;align-items:center;margin-top:12px"><a id="rp_x" style="cursor:pointer;text-decoration:underline;color:#4c3bb5">Cancel</a><button class="btn sm" id="rp_ok" style="border-radius:18px">Save</button></div>');
+      pcDual($('rp_dl'), G.map(function(g){ return [g.id,g.name]; }), SEL, 'Groups of promo codes linked to this rate plan:');
+      $('rp_x').onclick = closeSheet;
+      $('rp_ok').onclick = async function(){ var R2 = Object.assign({}, R); R2[pid] = { mode:document.querySelector('input[name=rp_m]:checked').value, groups:SEL }; if(await save({ pc_rp:R2 })){ closeSheet(); toast('Saved'); } }; }; });
+  }
 }
 
 // ---------- room types (like Exely) ----------
