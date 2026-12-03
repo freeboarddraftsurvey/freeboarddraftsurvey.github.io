@@ -340,6 +340,8 @@ function buildMenu(){
     { id:'pm', ic:'hotel', l:'Property management', items:[['Front desk',tab('cal'),'cal'],['Reception',tab('recep'),'recep'],['Bookings',tab('list'),'list'],['Reports',tab('rep'),'rep'],['Tasks and notes',tab('tasks'),'tasks'],['Room inventory',tab('inv'),'inv'],['Housekeeping',tab('hk'),'hk'],['Guest profiles',function(){ S.gp.view='home'; S.tab='guests'; renderTab(); },'guests'],['Companies',function(){ S.tab='companies'; renderTab(); },'companies'],['Settings',function(){ S.stt.tab='main'; S.stt.ref=null; S.tab='settings'; renderTab(); },'settings']] },
     { id:'rm', ic:'bed', l:'Room management', items:[['Room types',tab('rtypes'),'rtypes'],['Availability',tab('availab'),'availab'],['Advanced availability settings',tab('avail'),'avail',1],['Rate plans',tab('rplans'),'rplans'],['Promotions',tab('promos'),'promos'],['Seasons',tab('seasons'),'seasons']] },
     { id:'cm', ic:'repeat', l:'Channel manager', items:[['Manage channels',tab('channels'),'channels'],['Channel updates',tab('cmupd'),'cmupd'],['Settings',tab('cmset'),'cmset']] },
+    { id:'adv', ic:'pulse', l:'Advisor', items:[['Sales and occupancy',tab('an_sales'),'an_sales',1],['Demand calendar',tab('an_dem'),'an_dem',1],['Booking window',tab('an_win'),'an_win',1],['Booking cancellations',tab('an_canc'),'an_canc',1]] },
+    { id:'an', ic:'target', l:'Analytics', items:[['Channel performance',tab('an_chan'),'an_chan',1],['Online distribution',tab('an_dist'),'an_dist',1],['Audience',tab('an_aud'),'an_aud',1],['Acquisition',tab('an_acq'),'an_acq',1],['Loyalty program',tab('an_loy'),'an_loy',1],['Reports from Staylo PMS',tab('an_rep'),'an_rep']] },
     { id:'ps', ic:'gear', l:'Property settings', items:[['Main settings',tab('pmain'),'pmain'],['Payment methods',tab('paym'),'paym'],['Comments',tab('comments'),'comments'],['Early check-in / Late check-out',function(){ S.cir.edit=undefined; S.cir.draft=null; S.cir.band=null; S.tab='cinrules'; renderTab(); },'cinrules'],['Cancellation policy',function(){ S.cxr.edit=undefined; S.cxr.draft=null; S.cxr.term=null; S.cxr.prio=false; S.tab='cxrules'; renderTab(); },'cxrules'],['Extra services',function(){ S.exs.edit=undefined; S.exs.draft=null; S.exs.tab='svc'; S.tab='exsvc'; renderTab(); },'exsvc'],['Transfers',function(){ S.trf.edit=undefined; S.trf.draft=null; S.trf.tab='all'; S.tab='transf'; renderTab(); },'transf'],['Description, photos and amenities',function(){ S.amn.d=null; S.tab='amen'; renderTab(); },'amen'],['Translation settings',function(){ S.trn.src=null; S.trn.sec=0; S.trn.q=''; S.trn.only=false; S.tab='trans'; renderTab(); },'trans'],['Promo codes',function(){ S.pcd.tab='list'; S.tab='pcodes'; renderTab(); },'pcodes'],['Rounding policy',function(){ S.rdp.L=null; S.rdp.edit=undefined; S.tab='rounding'; renderTab(); },'rounding'],['API connections',function(){ S.apc.edit=undefined; S.apc.d=null; S.tab='apiconn'; renderTab(); },'apiconn'],['Account & language',tab('more'),'more']] }
   ];
 }
@@ -373,11 +375,11 @@ function renderShell(){
   document.getElementById('tb_set').onclick = function(){ S.tab='more'; renderTab(); }; document.getElementById('tb_usr').onclick = function(){ S.tab='more'; renderTab(); };
   renderTab();
 }
-var TITLES = { channels:'Channels', channel1:'Channel', cmupd:'Channel updates', cmset:'Channel manager settings', rplan1:'Rate plan', cal:'Front desk', recep:'Reception', inv:'Room inventory', rep:'Reports', tasks:'Tasks and notes', hk:'Housekeeping', guests:'Guest profiles', companies:'Companies', settings:'Settings', avail:'Advanced availability settings', rtypes:'Room types', availab:'Availability', rplans:'Rate plans', promos:'Promotions', seasons:'Seasons', pmain:'Main settings', paym:'Payment methods', comments:'Comments', cinrules:'Early check-in / Late check-out', cxrules:'Cancellation policy', exsvc:'Extra services', transf:'Transfers', amen:'Description, photos and amenities', trans:'Translation settings', pcodes:'Promo codes', rounding:'Rounding policy', apiconn:'API connections', list:'Bookings', rates:'Rates', more:'Account' };
+var TITLES = { channels:'Channels', channel1:'Channel', cmupd:'Channel updates', cmset:'Channel manager settings', an_sales:'Sales and occupancy', an_dem:'Demand calendar', an_win:'Booking window', an_canc:'Booking cancellations', an_chan:'Channel performance', an_dist:'Online distribution', an_aud:'Audience', an_acq:'Acquisition', an_loy:'Loyalty program', an_rep:'Reports from Staylo PMS', rplan1:'Rate plan', cal:'Front desk', recep:'Reception', inv:'Room inventory', rep:'Reports', tasks:'Tasks and notes', hk:'Housekeeping', guests:'Guest profiles', companies:'Companies', settings:'Settings', avail:'Advanced availability settings', rtypes:'Room types', availab:'Availability', rplans:'Rate plans', promos:'Promotions', seasons:'Seasons', pmain:'Main settings', paym:'Payment methods', comments:'Comments', cinrules:'Early check-in / Late check-out', cxrules:'Cancellation policy', exsvc:'Extra services', transf:'Transfers', amen:'Description, photos and amenities', trans:'Translation settings', pcodes:'Promo codes', rounding:'Rounding policy', apiconn:'API connections', list:'Bookings', rates:'Rates', more:'Account' };
 function renderTab(){
   var side = document.getElementById('side'); if(side){ side.innerHTML = sideHTML(true); side.style.width = S.sbc ? '64px' : ''; wireSide(side, null); }
   var tt = document.getElementById('ttl'); if(tt) tt.textContent = TITLES[S.tab] || '';
-  if(S.tab==='cal') renderCalendar(); else if(S.tab==='list') renderList(); else if(S.tab==='rates') renderRates(); else if(S.tab==='rplan1') renderPlanPage(); else if(S.tab==='channels') renderChannels(); else if(S.tab==='channel1') renderChannelPage(); else if(S.tab==='cmupd') renderChannelUpdates(); else if(S.tab==='cmset') renderCmSettings(); else if(S.tab==='recep') renderReception(); else if(S.tab==='inv') renderInventory(); else if(S.tab==='rep') renderReports(); else if(S.tab==='tasks') renderTasks(); else if(S.tab==='hk') renderHousekeeping(); else if(S.tab==='guests') renderGuests(); else if(S.tab==='companies') renderCompanies(); else if(S.tab==='settings') renderSettings(); else if(S.tab==='avail') renderAvail(); else if(S.tab==='rtypes') renderRoomTypes(); else if(S.tab==='availab') renderAvailBlock(); else if(S.tab==='rplans') renderRatePlans(); else if(S.tab==='promos') renderPromotions(); else if(S.tab==='seasons') renderSeasons(); else if(S.tab==='pmain') renderPropMain(); else if(S.tab==='paym') renderPayMethods(); else if(S.tab==='comments') renderComments(); else if(S.tab==='cinrules') renderCheckinRules(); else if(S.tab==='cxrules') renderCancelRules(); else if(S.tab==='exsvc') renderExtraServices(); else if(S.tab==='transf') renderTransfers(); else if(S.tab==='amen') renderAmenities(); else if(S.tab==='trans') renderTranslations(); else if(S.tab==='pcodes') renderPromoCodes(); else if(S.tab==='rounding') renderRounding(); else if(S.tab==='apiconn') renderApiConns(); else renderMore();
+  if(S.tab==='cal') renderCalendar(); else if(S.tab==='list') renderList(); else if(S.tab==='rates') renderRates(); else if(S.tab==='rplan1') renderPlanPage(); else if(S.tab==='channels') renderChannels(); else if(S.tab==='channel1') renderChannelPage(); else if(S.tab==='cmupd') renderChannelUpdates(); else if(S.tab==='cmset') renderCmSettings(); else if(S.tab==='recep') renderReception(); else if(S.tab==='inv') renderInventory(); else if(S.tab==='rep') renderReports(); else if(S.tab==='tasks') renderTasks(); else if(S.tab==='hk') renderHousekeeping(); else if(S.tab==='guests') renderGuests(); else if(S.tab==='companies') renderCompanies(); else if(S.tab==='settings') renderSettings(); else if(S.tab==='avail') renderAvail(); else if(S.tab==='rtypes') renderRoomTypes(); else if(S.tab==='availab') renderAvailBlock(); else if(S.tab==='rplans') renderRatePlans(); else if(S.tab==='promos') renderPromotions(); else if(S.tab==='seasons') renderSeasons(); else if(S.tab==='pmain') renderPropMain(); else if(S.tab==='paym') renderPayMethods(); else if(S.tab==='comments') renderComments(); else if(S.tab==='cinrules') renderCheckinRules(); else if(S.tab==='cxrules') renderCancelRules(); else if(S.tab==='exsvc') renderExtraServices(); else if(S.tab==='transf') renderTransfers(); else if(S.tab==='amen') renderAmenities(); else if(S.tab==='trans') renderTranslations(); else if(S.tab==='pcodes') renderPromoCodes(); else if(S.tab==='rounding') renderRounding(); else if(S.tab==='apiconn') renderApiConns(); else if(AN_TABS[S.tab]) AN_TABS[S.tab](); else renderMore();
 }
 function closeDrawer(){ var a = document.getElementById('drw-bg'), b = document.getElementById('drw'); if(a) a.remove(); if(b) b.remove(); }
 function openDrawer(){
@@ -3101,6 +3103,300 @@ async function renderCmSettings(){
   Array.prototype.forEach.call(m.querySelectorAll('[data-ce]'), function(b){ b.onclick = function(){ grab(); var k = b.dataset.ce, cu = D.n.ch[k]||{}; var sh = openSheet('<h3>'+esc(k)+' email</h3><label>Email for new booking notifications (empty = default email)</label><input id="ce_v" value="'+esc(cu.email||'')+'"><div id="ce_e"></div><div class="row" style="margin-top:12px"><button class="btn sm" id="ce_s">OK</button><button class="btn sm sec" id="ce_x">Cancel</button></div>'); $('ce_x').onclick = closeSheet; $('ce_s').onclick = function(){ var v = $('ce_v').value.trim(); if(v && !/^[^@\s,]+@[^@\s,]+\.[^@\s,]+$/.test(v)){ $('ce_e').innerHTML = '<div class="err">Enter a valid email.</div>'; return; } D.n.ch[k] = Object.assign({}, cu, { email:v }); closeSheet(); renderCmSettings(); }; }; });
   Array.prototype.forEach.call(m.querySelectorAll('[data-ca]'), function(b){ b.onclick = function(){ var id = b.dataset.ca, r = rts.find(function(z){ return z.id===id; }), o = cmAccOpts(r); popMenu(b, o, D.comb[id]||[], true, function(v){ D.comb[id] = v; b.innerHTML = esc(!v.length?'not selected':v.length===o.length&&o.length>1?'all selected':o.filter(function(x){ return v.indexOf(x[0])>=0; }).map(function(x){ return x[1]; }).join(', '))+' '+ic('down',12); }, function(){ D.comb[id] = []; b.innerHTML = 'not selected '+ic('down',12); }); }; });
 }
+// ---------- Advisor (Booking stats) + Analytics (layout like Exely; real numbers from bookings) ----------
+ICP.pulse = '<path d="M3 12h4l2-5 4 10 2-5h6"/>'; ICP.target = '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r=".8"/>';
+var AN_COL = ['#6ab7f0','#f26a6a','#7bc47f','#f5c242','#9b59b6','#26a69a','#ff8a65','#8d6e63'];
+var AN_SRC = { booking_com:'Booking.com', agoda:'Agoda', airbnb:'Airbnb', expedia:'Expedia/Hotels.com', trip_com:'Trip.com Group', front_desk:'Front desk', official_site:'Official site', other:'Other', channel_manager:'Channel Manager', extranet:'Extranet', mobile_extranet:'Mobile extranet', travel_agent:'Travel agent', tripadvisor:'TripAdvisor', facebook:'Facebook', telegram:'Telegram', mobile_website:'Mobile website' };
+var AN_BK = [[0,1,'0 - 1'],[2,3,'2 - 3'],[4,7,'4 - 7'],[8,14,'8 - 14'],[15,30,'15 - 30'],[31,60,'31 - 60'],[61,90,'61 - 90'],[91,1e9,'91 - ∞']];
+S.an = {};
+function anToday(){ var d = new Date(); return new Date(d.getFullYear(), d.getMonth(), d.getDate()); }
+function anParse(s){ var p = String(s).split('-'); return new Date(+p[0], +p[1]-1, +p[2]); }
+function anD(x){ var d = new Date(x); return new Date(d.getFullYear(), d.getMonth(), d.getDate()); }
+function anShiftY(d, n){ var x = new Date(d); x.setFullYear(x.getFullYear()+n); return x; }
+function anShiftM(d, n){ var x = new Date(d); x.setMonth(x.getMonth()+n); return x; }
+function anRng(f, t){ return { f:ymd(f), t:ymd(t), pf:ymd(anShiftY(f,-1)), pt:ymd(anShiftY(t,-1)) }; }
+function anSt(k, def){ if(!S.an[k]) S.an[k] = def(); return S.an[k]; }
+function anSrc(x){ var s = x.bookings.source; return AN_SRC[s] || srcName(s); }
+function anNights(r){ return Math.max(1, Math.round((anD(r.check_out)-anD(r.check_in))/864e5)); }
+function anLive(x){ return x.active!==false && x.bookings.status!=='cancelled' && x.bookings.status!=='no_show'; }
+function anCanc(x){ return x.bookings.status==='cancelled' || x.bookings.status==='no_show'; }
+function anFmt(v){ v = Number(v)||0; return Math.abs(v)>=1000 ? Math.round(v).toLocaleString('en-PH') : String(Math.round(v*100)/100); }
+function anNice(v){ if(v<=0) return 1; var p = Math.pow(10, Math.floor(Math.log(v)/Math.LN10)), f = v/p; return (f<=1?1:f<=2?2:f<=5?5:10)*p; }
+function anPill(id, l, v){ return '<button class="pill" id="'+id+'"><b>'+l+':</b> '+esc(v)+' '+ic('down',12)+'</button>'; }
+function anEmpty(msg){ return '<div class="dim" style="padding:22px;text-align:center">'+esc(msg)+'</div>'; }
+function anInfo(h){ return '<div class="infobox">'+h+'</div>'; }
+function anDates(a, b, va, vb){ return '<input type="date" id="'+a+'" value="'+esc(va)+'" style="width:auto"> <span>—</span> <input type="date" id="'+b+'" value="'+esc(vb)+'" style="width:auto">'; }
+function anBox(inner){ return '<div style="background:#fff;border:1px solid #e2e8f0;padding:14px 18px;margin-bottom:16px"><div class="row" style="gap:10px;flex-wrap:wrap;align-items:center">'+inner+'</div></div>'; }
+function anPeriod(P, id, open){ return '<div style="width:100%"><a class="lnk" id="'+id+'" style="border:0;border-bottom:1px dotted">'+(open?'▾':'▸')+' Previous period: '+esc(P.pf.split('-').reverse().join('/'))+' – '+esc(P.pt.split('-').reverse().join('/'))+' Edit</a></div>'+(open?'<div class="row" style="gap:8px;width:100%;margin-top:6px">'+anDates(id+'_f', id+'_t', P.pf, P.pt)+'</div>':''); }
+function anSeg(by){ return [['day','Day'],['week','Week'],['month','Month']].find(function(x){ return x[0]===by; })[1]; }
+function anBuckets(f, t, by){
+  var out = [], e0 = addDays(t,1), d;
+  if(by==='day'){ for(d = new Date(f); d<=t; d = addDays(d,1)) out.push({ s:new Date(d), e:addDays(d,1), l:pad(d.getDate())+'/'+pad(d.getMonth()+1) }); }
+  else if(by==='week'){ for(d = new Date(f); d<=t; d = addDays(d,7)){ var e = addDays(d,7); out.push({ s:new Date(d), e:e>e0?e0:e, l:pad(d.getDate())+'/'+pad(d.getMonth()+1) }); } }
+  else { for(d = new Date(f.getFullYear(), f.getMonth(), 1); d<=t; d = new Date(d.getFullYear(), d.getMonth()+1, 1)){ var n = new Date(d.getFullYear(), d.getMonth()+1, 1); out.push({ s:d<f?new Date(f):new Date(d), e:n>e0?e0:n, l:d.toLocaleDateString('en',{month:'long'}) }); } }
+  return out;
+}
+function anVal(rooms, bk, key){
+  var rn = 0, rev = 0;
+  rooms.forEach(function(x){ var ci = anD(x.check_in), n = anNights(x), co = addDays(ci, n), ov = Math.max(0, (Math.min(co.getTime(), bk.e.getTime()) - Math.max(ci.getTime(), bk.s.getTime()))/864e5); rn += ov; rev += ov*(Number(x.price)||0)/n; });
+  return key==='rn' ? rn : key==='rev' ? rev : (rn ? rev/rn : 0);
+}
+async function anRooms(f, t){
+  var r = await S.sb.from('booking_rooms').select('room_type_id,rate_plan_id,check_in,check_out,price,active,bookings(id,status,source,booked_at,total)').eq('property_id', S.prop.id).lt('check_in', addDays(t,1).toISOString()).gt('check_out', f.toISOString()).limit(5000);
+  if(r.error) throw r.error; return (r.data||[]).filter(function(x){ return x.bookings; });
+}
+function anBox2(x){ return x; }
+// --- tiny SVG charts ---
+function anLegend(series){ return '<div class="row" style="gap:14px;flex-wrap:wrap;justify-content:center;font-size:12px;margin-top:4px">'+series.map(function(s){ return '<span style="display:inline-flex;align-items:center;gap:5px"><i style="width:14px;height:10px;background:'+s.color+';display:inline-block"></i>'+esc(s.name)+'</span>'; }).join('')+'</div>'; }
+function anAxis(labels, W, H, L, R, T, B, mx, X){
+  var g = '', ih = H-T-B, k, step = Math.ceil(labels.length/10);
+  for(k = 0; k<=4; k++){ var y = T+ih-ih*k/4; g += '<line x1="'+L+'" x2="'+(W-R)+'" y1="'+y+'" y2="'+y+'" stroke="#e5e7eb"/><text x="'+(L-6)+'" y="'+(y+4)+'" text-anchor="end" font-size="11" fill="#64748b">'+anFmt(mx*k/4)+'</text>'; }
+  labels.forEach(function(lb, i){ if(i%step) return; var x = X(i); g += '<text x="'+x+'" y="'+(H-B+16)+'" text-anchor="end" font-size="11" fill="#64748b" transform="rotate(-35 '+x+' '+(H-B+16)+')">'+esc(lb)+'</text>'; });
+  return g;
+}
+function anLine(labels, series){
+  var W = 640, H = 250, L = 48, R = 14, T = 14, B = 56, n = labels.length, all = []; series.forEach(function(s){ all = all.concat(s.vals); });
+  var mx = anNice(Math.max.apply(null, [0].concat(all))), iw = W-L-R, ih = H-T-B, X = function(i){ return L + (n<2 ? iw/2 : i*iw/(n-1)); }, Y = function(v){ return T+ih-(v/mx)*ih; };
+  var g = anAxis(labels, W, H, L, R, T, B, mx, X);
+  series.forEach(function(s){ g += '<polyline fill="none" stroke="'+s.color+'" stroke-width="2.5" points="'+s.vals.map(function(v,i){ return X(i)+','+Y(v); }).join(' ')+'"/>' + s.vals.map(function(v,i){ return '<circle cx="'+X(i)+'" cy="'+Y(v)+'" r="3.5" fill="'+s.color+'"><title>'+esc(labels[i])+' · '+esc(s.name)+': '+anFmt(v)+'</title></circle>'; }).join(''); });
+  return '<svg viewBox="0 0 '+W+' '+H+'" style="width:100%;height:auto">'+g+'</svg>'+anLegend(series);
+}
+function anBars(labels, series){
+  var W = 640, H = 250, L = 48, R = 14, T = 14, B = 56, n = labels.length, all = []; series.forEach(function(s){ all = all.concat(s.vals); });
+  var mx = anNice(Math.max.apply(null, [0].concat(all))), iw = W-L-R, ih = H-T-B, gw = iw/Math.max(1,n), bw = Math.max(2, gw*0.8/series.length), X = function(i){ return L + gw*i + gw/2; };
+  var g = anAxis(labels, W, H, L, R, T, B, mx, X);
+  series.forEach(function(s, si){ s.vals.forEach(function(v, i){ var h = (v/mx)*ih; g += '<rect x="'+(L+gw*i+gw*0.1+bw*si)+'" y="'+(T+ih-h)+'" width="'+bw+'" height="'+h+'" fill="'+s.color+'"><title>'+esc(labels[i])+' · '+esc(s.name)+': '+anFmt(v)+'</title></rect>'; }); });
+  return '<svg viewBox="0 0 '+W+' '+H+'" style="width:100%;height:auto">'+g+'</svg>'+anLegend(series);
+}
+function anHBars(cats, series, suf){
+  var W = 640, L = 60, R = 70, rowH = 22*series.length+14, H = rowH*cats.length+34, all = []; series.forEach(function(s){ all = all.concat(s.vals); });
+  var mx = anNice(Math.max.apply(null, [0].concat(all))), iw = W-L-R, g = '', k;
+  for(k = 0; k<=4; k++){ var x = L+iw*k/4; g += '<line x1="'+x+'" x2="'+x+'" y1="4" y2="'+(H-26)+'" stroke="#e5e7eb"/><text x="'+x+'" y="'+(H-10)+'" text-anchor="middle" font-size="11" fill="#64748b">'+anFmt(mx*k/4)+'</text>'; }
+  cats.forEach(function(c, i){ var y = 6+i*rowH; g += '<text x="'+(L-8)+'" y="'+(y+rowH/2)+'" text-anchor="end" font-size="11" fill="#475569">'+esc(c)+'</text>';
+    series.forEach(function(s, si){ var v = s.vals[i], w = (v/mx)*iw; g += '<rect x="'+L+'" y="'+(y+si*22)+'" width="'+w+'" height="17" fill="'+s.color+'"><title>'+esc(c)+' · '+esc(s.name)+': '+anFmt(v)+(suf||'')+'</title></rect><text x="'+(L+w+5)+'" y="'+(y+si*22+13)+'" font-size="11" fill="#334155">'+anFmt(v)+(suf||'')+'</text>'; }); });
+  return '<svg viewBox="0 0 '+W+' '+H+'" style="width:100%;height:auto">'+g+'</svg>'+anLegend(series);
+}
+function anDonut(items){
+  var tot = items.reduce(function(a, b){ return a+b.v; }, 0), R = 70, r = 40, cx = 90, cy = 90, a0 = -Math.PI/2, g = '';
+  if(!tot) g = '<circle cx="'+cx+'" cy="'+cy+'" r="'+((R+r)/2)+'" fill="none" stroke="#e5e7eb" stroke-width="'+(R-r)+'"/>';
+  else items.forEach(function(it){ if(!it.v) return; var a1 = a0 + it.v/tot*Math.PI*2, big = (a1-a0)>Math.PI?1:0; if(it.v===tot){ g += '<circle cx="'+cx+'" cy="'+cy+'" r="'+((R+r)/2)+'" fill="none" stroke="'+it.c+'" stroke-width="'+(R-r)+'"/>'; } else g += '<path d="M'+(cx+R*Math.cos(a0))+','+(cy+R*Math.sin(a0))+' A'+R+','+R+' 0 '+big+' 1 '+(cx+R*Math.cos(a1))+','+(cy+R*Math.sin(a1))+' L'+(cx+r*Math.cos(a1))+','+(cy+r*Math.sin(a1))+' A'+r+','+r+' 0 '+big+' 0 '+(cx+r*Math.cos(a0))+','+(cy+r*Math.sin(a0))+' Z" fill="'+it.c+'"><title>'+esc(it.l)+': '+anFmt(it.v)+'</title></path>'; a0 = a1; });
+  return '<div class="row" style="gap:18px;align-items:center;flex-wrap:wrap;justify-content:center"><svg viewBox="0 0 180 180" width="180" height="180">'+g+'</svg><div style="font-size:13px">'+items.map(function(it){ return '<div style="display:flex;gap:6px;align-items:center;margin:3px 0"><i style="width:12px;height:12px;background:'+it.c+';display:inline-block"></i>'+esc(it.l)+' <b>'+(tot?Math.round(it.v/tot*1000)/10:0)+'%</b></div>'; }).join('')+'</div></div>';
+}
+function anStack(labels, groups){
+  var W = 640, H = 250, L = 44, R = 14, T = 14, B = 56, n = labels.length, iw = W-L-R, ih = H-T-B, gw = iw/Math.max(1,n), bw = Math.max(4, gw*0.7), g = '', k;
+  for(k = 0; k<=4; k++){ var y = T+ih-ih*k/4; g += '<line x1="'+L+'" x2="'+(W-R)+'" y1="'+y+'" y2="'+y+'" stroke="#e5e7eb"/><text x="'+(L-6)+'" y="'+(y+4)+'" text-anchor="end" font-size="11" fill="#64748b">'+(k*25)+'%</text>'; }
+  labels.forEach(function(lb, i){ var tot = groups.reduce(function(a, gr){ return a+gr.vals[i]; }, 0), y0 = T+ih, x = L+gw*i+(gw-bw)/2;
+    groups.forEach(function(gr, gi){ var p = tot ? gr.vals[i]/tot : 0, h = p*ih; y0 -= h; if(h>0) g += '<rect x="'+x+'" y="'+y0+'" width="'+bw+'" height="'+h+'" fill="'+AN_COL[gi%AN_COL.length]+'"><title>'+esc(lb)+' · '+esc(gr.name)+': '+Math.round(p*1000)/10+'%</title></rect>'+(h>16&&bw>34?'<text x="'+(x+bw/2)+'" y="'+(y0+h/2+4)+'" text-anchor="middle" font-size="10" fill="#fff">'+Math.round(p*1000)/10+'%</text>':''); });
+    g += '<text x="'+(x+bw/2)+'" y="'+(H-B+16)+'" text-anchor="middle" font-size="11" fill="#64748b">'+esc(lb)+'</text>'; });
+  return '<svg viewBox="0 0 '+W+' '+H+'" style="width:100%;height:auto">'+g+'</svg>'+anLegend(groups.map(function(gr, gi){ return { name:gr.name, color:AN_COL[gi%AN_COL.length] }; }));
+}
+function anGroupKey(g, x){ if(g==='rt') return rnm(x.room_type_id) || '—'; if(g==='rp'){ var p = (S.plans||[]).find(function(z){ return z.id===x.rate_plan_id; }); return p ? p.name : '—'; } return anSrc(x); }
+function anDistBlock(P, rooms, title){
+  var f = anParse(P.f), t = anParse(P.t), bks = anBuckets(f, t, P.by), live = rooms.filter(function(x){ return anLive(x) && posMatch(x.bookings.source, P.pos); }), keys = [], key = P.data==='rev' ? 'rev' : 'rn';
+  live.forEach(function(x){ var k = anGroupKey(P.grp, x); if(keys.indexOf(k)<0) keys.push(k); });
+  var groups = keys.map(function(k){ var rs = live.filter(function(x){ return anGroupKey(P.grp, x)===k; }); return { name:k, vals:bks.map(function(b){ return anVal(rs, b, key); }) }; });
+  var items = groups.map(function(gr, i){ return { l:gr.name, v:gr.vals.reduce(function(a, b){ return a+b; }, 0), c:AN_COL[i%AN_COL.length] }; });
+  return cmCard(esc(title), live.length ? '<div class="row" style="gap:20px;flex-wrap:wrap;align-items:center"><div style="flex:1;min-width:230px">'+anDonut(items)+'</div><div style="flex:2;min-width:300px">'+anStack(bks.map(function(b){ return b.l; }), groups)+'</div></div>' : anEmpty('No bookings in this period.'));
+}
+function anCsv(name, rows){ var csv = rows.map(function(r){ return r.map(function(c){ return '"'+String(c).replace(/"/g,'""')+'"'; }).join(','); }).join('\n'); var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], {type:'text/csv'})); a.download = name+'.csv'; a.click(); }
+var AN_POSOPTS = function(){ return POS.map(function(p){ return [p[0], p[1]]; }); };
+function anTitle(){ return { an_sales:'Sales and occupancy', an_dem:'Demand calendar', an_win:'Booking window', an_canc:'Booking cancellations', an_chan:'Channel performance', an_dist:'Online distribution', an_aud:'Audience', an_acq:'Acquisition', an_loy:'Loyalty program', an_rep:'Reports from Staylo PMS' }; }
+
+// ===== Advisor > Sales and occupancy =====
+async function renderAnSales(){
+  var m = document.getElementById('main'), $ = function(i){ return document.getElementById(i); };
+  var P = anSt('sales', function(){ var t0 = anToday(), o = anRng(anShiftM(t0,-3), anShiftM(t0,3)); o.tab = 'occ'; o.by = 'month'; o.data = 'rn'; o.pos = ''; o.st = 'active'; o.prev = false; o.grp = 'pos'; o.ddata = 'rn'; o.df = ymd(addDays(t0,-14)); o.dt = ymd(t0); o.dty = ''; return o; });
+  m.innerHTML = '<div class="dim" style="padding:20px">'+t('loading')+'</div>';
+  var h = '<div style="padding:16px 18px">'+cmPageHead('Sales and occupancy')+cmTabs([['occ','Occupancy'],['dist','Sales distribution'],['disp','Booking disparity']], P.tab), body = '';
+  var DATA = [['rn','Room nights, RN'],['rev','Revenue, PHP'],['adr','ADR, PHP']];
+  if(P.tab==='occ'){
+    var f = anParse(P.f), t1 = anParse(P.t), pf = anParse(P.pf), pt = anParse(P.pt), cur = await anRooms(f, t1), prv = await anRooms(pf, pt);
+    var fl = function(x){ return (P.st==='cancelled' ? anCanc(x) : P.st==='all' ? true : anLive(x)) && posMatch(x.bookings.source, P.pos); };
+    var A = cur.filter(fl), Bp = prv.filter(fl), bks = anBuckets(f, t1, P.by), pb = anBuckets(pf, pt, P.by);
+    var v1 = bks.map(function(b){ return anVal(A, b, P.data); }), v2 = bks.map(function(b, i){ return pb[i] ? anVal(Bp, pb[i], P.data) : 0; });
+    P.lastCsv = [['Period', 'Review period', 'Previous period']].concat(bks.map(function(b, i){ return [b.l, Math.round(v1[i]*100)/100, Math.round(v2[i]*100)/100]; }));
+    body = anInfo('The room nights chart is based on the dates of guests\' stays. Data is calculated live from your Staylo bookings.')
+      + anBox(anPill('as_by','View by',anSeg(P.by))+anPill('as_da','Data',DATA.find(function(x){ return x[0]===P.data; })[1])+anPill('as_pos','Point of sale',(POS.find(function(p){ return p[0]===P.pos; })||POS[0])[1])+anPill('as_st','Status',{active:'Active',cancelled:'Cancelled',all:'All'}[P.st])+'<span>Review period</span>'+anDates('as_f','as_t',P.f,P.t)+'<button class="ibtn ring" id="as_dl" title="Download">'+ic('down',15)+'</button><button class="btn sm" id="as_go">Refresh</button>'+anPeriod(P,'as_pp',P.prev))
+      + cmCard('Occupancy dynamics of your property for the previous and review periods', anLine(bks.map(function(b){ return b.l; }), [{ name:'Review period', color:'#2f6df6', vals:v1 }, { name:'Previous period', color:'#b7c9d9', vals:v2 }]));
+  } else if(P.tab==='dist'){
+    var f2 = anParse(P.f), t2 = anParse(P.t), rooms = await anRooms(f2, t2);
+    body = anInfo('The room nights chart is based on the dates of guests\' stays. Active bookings only are displayed in the chart.')
+      + anBox(anPill('as_gr','Grouped by',{pos:'Point of sale',rt:'Room type',rp:'Rate plan'}[P.grp])+anPill('as_dd','Data',{rn:'Room nights, RN',rev:'Revenue, PHP'}[P.ddata])+anPill('as_pos','Point of sale',(POS.find(function(p){ return p[0]===P.pos; })||POS[0])[1])+anPill('as_by','View by',anSeg(P.by))+'<span>Review period</span>'+anDates('as_f','as_t',P.f,P.t)+'<button class="btn sm" id="as_go">Refresh</button>')
+      + anDistBlock({ f:P.f, t:P.t, by:P.by, pos:P.pos, grp:P.grp, data:P.ddata }, rooms, 'Grouped by '+{pos:'point of sale',rt:'room type',rp:'rate plan'}[P.grp]);
+  } else {
+    body = anInfo('This table shows the bookings with the cost of stay at the moment of booking which is lower than on the official website without taking into account the rate plans under promo code.')
+      + anBox('<span>Booking dates</span>'+anDates('as_f2','as_t2',P.df,P.dt)+anPill('as_ty','Type',P.dty?P.dty:'all')+'<button class="btn sm" id="as_go2">Refresh</button>')
+      + cmCard('', '<div style="overflow-x:auto"><table class="rt" style="min-width:620px"><thead><tr><th>№</th><th>Booking number</th><th>Point of sale</th><th>Booking date</th><th>Arrival date</th><th>Nights</th><th>Booking cost</th><th>The price on the official website</th><th>Difference</th></tr></thead><tbody><tr><td colspan="9" class="dim" style="padding:16px">No disparities found. Staylo will compare the booking cost with the website price once the website prices are connected (not connected yet).</td></tr></tbody></table></div>')
+      + cmCard('Tools to increase direct bookings', ['Align prices on your website and OTAs|Keep your website price the same as or lower than your OTAs so guests have no reason to leave your site.','Offer benefits instead of discounts|Add free Wi-Fi, a welcome drink or parking to direct rate plans instead of cutting the price.','Offer exclusive discounts on your website|Create a rate plan or promo code that is only available on your own booking page.','Offer promo codes in feedback emails|Send promo codes for the next stay to past guests in automated emails.'].map(function(x){ var p = x.split('|'); return '<div style="border-left:3px solid #6b5bd6;padding:4px 12px;margin:12px 0"><b>'+esc(p[0])+'</b><div class="dim">'+esc(p[1])+'</div></div>'; }).join(''));
+  }
+  m.innerHTML = h+body+'</div>';
+  Array.prototype.forEach.call(m.querySelectorAll('.rtabs [data-t]'), function(b){ b.onclick = function(){ P.tab = b.dataset.t; renderAnSales(); }; });
+  var rd = function(){ if($('as_f') && $('as_f').value) P.f = $('as_f').value; if($('as_t') && $('as_t').value) P.t = $('as_t').value; if($('as_pp_f') && $('as_pp_f').value) P.pf = $('as_pp_f').value; if($('as_pp_t') && $('as_pp_t').value) P.pt = $('as_pp_t').value; if($('as_f2') && $('as_f2').value){ P.df = $('as_f2').value; P.dt = $('as_t2').value; } };
+  var pk = function(id, opts, cur, key){ if($(id)) $(id).onclick = function(){ rd(); popMenu(this, opts, cur, false, function(v){ P[key] = v; renderAnSales(); }); }; };
+  pk('as_by', [['day','Day'],['week','Week'],['month','Month']], P.by, 'by'); pk('as_da', DATA, P.data, 'data'); pk('as_pos', AN_POSOPTS(), P.pos, 'pos'); pk('as_st', [['active','Active'],['cancelled','Cancelled'],['all','All']], P.st, 'st');
+  pk('as_gr', [['pos','Point of sale'],['rt','Room type'],['rp','Rate plan']], P.grp, 'grp'); pk('as_dd', [['rn','Room nights, RN'],['rev','Revenue, PHP']], P.ddata, 'ddata'); pk('as_ty', [['','all']], P.dty, 'dty');
+  if($('as_go')) $('as_go').onclick = function(){ rd(); renderAnSales(); }; if($('as_go2')) $('as_go2').onclick = function(){ rd(); renderAnSales(); };
+  if($('as_pp')) $('as_pp').onclick = function(){ rd(); P.prev = !P.prev; renderAnSales(); };
+  if($('as_dl')) $('as_dl').onclick = function(){ anCsv('sales-and-occupancy', P.lastCsv||[]); };
+}
+
+// ===== Advisor / Analytics > Demand calendar =====
+async function renderAnDemand(){
+  var m = document.getElementById('main'), $ = function(i){ return document.getElementById(i); };
+  var P = anSt('dem', function(){ var t0 = anToday(); return { tab:'det', f:ymd(t0), t:ymd(addDays(t0,60)), wf:ymd(addDays(t0,-3)), wt:ymd(t0), ty:'order', show:true }; });
+  m.innerHTML = '<div class="dim" style="padding:20px">'+t('loading')+'</div>';
+  var h = '<div style="padding:16px 18px">'+cmPageHead('Demand calendar')+cmTabs([['det','Detailed'],['wish','Wish list']], P.tab), body = '';
+  if(P.tab==='det'){
+    var f = anParse(P.f), t1 = anParse(P.t), rooms = (await anRooms(f, t1)).filter(anLive), days = anBuckets(f, t1, 'day');
+    var arr = days.map(function(b){ return rooms.filter(function(x){ return anD(x.check_in).getTime()===b.s.getTime(); }).length; });
+    body = anInfo('This report displays the guests\' unique requests for specific dates and records the arrival dates for which guests search and book rooms. The data is collected from the booking engine on the official website.')
+      + cmCard('Arrival dates popular with your website visitors', '<div class="row" style="gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px"><span>Arrival dates</span>'+anDates('dm_f','dm_t',P.f,P.t)+'<button class="btn sm" id="dm_go">Refresh</button></div>'
+        + '<div class="row" style="gap:14px;flex-wrap:wrap;margin-bottom:8px"><label style="display:flex;gap:5px;align-items:center;margin:0"><input type="checkbox" disabled style="width:auto"> Available rooms</label><label style="display:flex;gap:5px;align-items:center;margin:0"><input type="checkbox" disabled style="width:auto"> No rooms</label><label style="display:flex;gap:5px;align-items:center;margin:0"><input type="checkbox" checked disabled style="width:auto"> Booked rooms</label></div>'
+        + '<div class="dim" style="font-size:12px;margin-bottom:8px">Available rooms and No rooms need search tracking on the booking page (not connected yet). Booked rooms are your real bookings by arrival date.</div>'
+        + anBars(days.map(function(b){ return b.s.toLocaleDateString('en',{day:'numeric',month:'short'}); }), [{ name:'Booked rooms', color:'#6a9fe0', vals:arr }]));
+  } else {
+    body = anInfo('Your website visitors leave booking requests if there are no room types available for the selected dates of stay.')
+      + anBox(anPill('dm_ty','Type',{order:'List by order date',stay:'List by arrival date'}[P.ty])+'<span>Review period</span>'+anDates('dm_wf','dm_wt',P.wf,P.wt)+'<button class="btn sm" id="dm_go2">Refresh</button>')
+      + cmCard('Booking requests from the Wish List', anEmpty('The list is empty.'));
+  }
+  m.innerHTML = h+body+'</div>';
+  Array.prototype.forEach.call(m.querySelectorAll('.rtabs [data-t]'), function(b){ b.onclick = function(){ P.tab = b.dataset.t; renderAnDemand(); }; });
+  var rd = function(){ if($('dm_f') && $('dm_f').value){ P.f = $('dm_f').value; P.t = $('dm_t').value; } if($('dm_wf') && $('dm_wf').value){ P.wf = $('dm_wf').value; P.wt = $('dm_wt').value; } };
+  if($('dm_go')) $('dm_go').onclick = function(){ rd(); renderAnDemand(); }; if($('dm_go2')) $('dm_go2').onclick = function(){ rd(); renderAnDemand(); };
+  if($('dm_ty')) $('dm_ty').onclick = function(){ rd(); popMenu(this, [['order','List by order date'],['stay','List by arrival date']], P.ty, false, function(v){ P.ty = v; renderAnDemand(); }); };
+}
+
+// ===== Advisor > Booking window / Booking cancellations =====
+function anLead(x){ return Math.max(0, Math.round((anD(x.check_in) - anD(x.bookings.booked_at||x.check_in))/864e5)); }
+function anBk(rooms, lo, hi){ return rooms.filter(function(x){ var l = anLead(x); return l>=lo && l<=hi; }); }
+async function renderAnWindow(){
+  var m = document.getElementById('main'), $ = function(i){ return document.getElementById(i); };
+  var P = anSt('win', function(){ var t0 = anToday(), o = anRng(addDays(t0,-8), t0); o.pos = ''; o.prev = false; return o; });
+  m.innerHTML = '<div class="dim" style="padding:20px">'+t('loading')+'</div>';
+  var f = anParse(P.f), t1 = anParse(P.t), pf = anParse(P.pf), pt = anParse(P.pt);
+  var pick = function(rs, a, b){ return rs.filter(function(x){ var c = anD(x.check_in); return c>=a && c<=b && anLive(x) && posMatch(x.bookings.source, P.pos); }); };
+  var cur = pick(await anRooms(f, t1), f, t1), prv = pick(await anRooms(pf, pt), pf, pt);
+  var pc = function(rs){ return AN_BK.map(function(b){ return rs.length ? Math.round(anBk(rs,b[0],b[1]).length/rs.length*10000)/100 : 0; }); };
+  var adr = function(rs){ return AN_BK.map(function(b){ var l = anBk(rs,b[0],b[1]); var n = l.reduce(function(a, x){ return a+anNights(x); }, 0), v = l.reduce(function(a, x){ return a+(Number(x.price)||0); }, 0); return n ? Math.round(v/n) : 0; }); };
+  var cats = AN_BK.map(function(b){ return b[2]; }), S2 = function(a, b){ return [{ name:'Review period', color:'#6ab7f0', vals:a }, { name:'Previous period', color:'#d9dde2', vals:b }]; };
+  m.innerHTML = '<div style="padding:16px 18px">'+cmPageHead('Booking window')
+    + anInfo('Charts display the booking lead time, which is the period between when the booking is made and the check-in date.<br>Active bookings only are displayed in the chart.')
+    + anBox(anPill('bw_pos','Point of sale',(POS.find(function(p){ return p[0]===P.pos; })||POS[0])[1])+'<span>Arrival dates</span>'+anDates('bw_f','bw_t',P.f,P.t)+'<button class="btn sm" id="bw_go">Refresh</button>'+anPeriod(P,'bw_pp',P.prev))
+    + cmCard('Booking lead time', cur.length||prv.length ? anHBars(cats, S2(pc(cur), pc(prv)), '%') : anEmpty('No bookings with arrival dates in this period.'))
+    + cmCard('Average daily rate', cur.length||prv.length ? anHBars(cats, S2(adr(cur), adr(prv))) : anEmpty('No bookings with arrival dates in this period.'))+'</div>';
+  var rd = function(){ if($('bw_f').value) P.f = $('bw_f').value; if($('bw_t').value) P.t = $('bw_t').value; if($('bw_pp_f') && $('bw_pp_f').value){ P.pf = $('bw_pp_f').value; P.pt = $('bw_pp_t').value; } };
+  $('bw_go').onclick = function(){ rd(); renderAnWindow(); }; $('bw_pp').onclick = function(){ rd(); P.prev = !P.prev; renderAnWindow(); };
+  $('bw_pos').onclick = function(){ rd(); popMenu(this, AN_POSOPTS(), P.pos, false, function(v){ P.pos = v; renderAnWindow(); }); };
+}
+async function renderAnCancel(){
+  var m = document.getElementById('main'), $ = function(i){ return document.getElementById(i); };
+  var P = anSt('can', function(){ var t0 = anToday(), o = anRng(addDays(t0,-8), t0); o.pos = ''; o.prev = false; return o; });
+  m.innerHTML = '<div class="dim" style="padding:20px">'+t('loading')+'</div>';
+  var f = anParse(P.f), t1 = anParse(P.t), pf = anParse(P.pf), pt = anParse(P.pt);
+  var pick = function(rs, a, b){ return rs.filter(function(x){ var c = anD(x.check_in); return c>=a && c<=b && anCanc(x) && posMatch(x.bookings.source, P.pos); }); };
+  var cur = pick(await anRooms(f, t1), f, t1), prv = pick(await anRooms(pf, pt), pf, pt);
+  var pc = function(rs){ return AN_BK.map(function(b){ return rs.length ? Math.round(anBk(rs,b[0],b[1]).length/rs.length*10000)/100 : 0; }); };
+  var cats = AN_BK.map(function(b){ return b[2]; }), S2 = function(a, b){ return [{ name:'Review period', color:'#6ab7f0', vals:a }, { name:'Previous period', color:'#d9dde2', vals:b }]; };
+  var days = anBuckets(f, t1, 'day'), pdays = anBuckets(pf, pt, 'day');
+  var byDay = function(rs, ds){ return ds.map(function(b){ return rs.filter(function(x){ return anD(x.check_in).getTime()===b.s.getTime(); }).length; }); };
+  m.innerHTML = '<div style="padding:16px 18px">'+cmPageHead('Booking cancellations')
+    + anBox(anPill('bc_pos','Point of sale',(POS.find(function(p){ return p[0]===P.pos; })||POS[0])[1])+'<span>Arrival dates</span>'+anDates('bc_f','bc_t',P.f,P.t)+'<button class="btn sm" id="bc_go">Refresh</button>'+anPeriod(P,'bc_pp',P.prev))
+    + cmCard('Cancellations from the cancellation date till the check-in date', anEmpty('The cancellation date is not recorded yet in Staylo, so this chart needs that data first.'))
+    + cmCard('Cancellations from the booking date till the check-in date', cur.length||prv.length ? anHBars(cats, S2(pc(cur), pc(prv)), '%') : anEmpty('No cancellations with arrival dates in this period.'))
+    + cmCard('Cancellations by arrival date', anLine(days.map(function(b){ return pad(b.s.getDate())+' '+b.s.toLocaleDateString('en',{month:'long'}); }), [{ name:'Review period', color:'#2f6df6', vals:byDay(cur, days) }, { name:'Previous period', color:'#b7c9d9', vals:byDay(prv, pdays).slice(0, days.length) }]))+'</div>';
+  var rd = function(){ if($('bc_f').value) P.f = $('bc_f').value; if($('bc_t').value) P.t = $('bc_t').value; if($('bc_pp_f') && $('bc_pp_f').value){ P.pf = $('bc_pp_f').value; P.pt = $('bc_pp_t').value; } };
+  $('bc_go').onclick = function(){ rd(); renderAnCancel(); }; $('bc_pp').onclick = function(){ rd(); P.prev = !P.prev; renderAnCancel(); };
+  $('bc_pos').onclick = function(){ rd(); popMenu(this, AN_POSOPTS(), P.pos, false, function(v){ P.pos = v; renderAnCancel(); }); };
+}
+
+// ===== Analytics > Points of sale =====
+async function renderAnChannels(){
+  var m = document.getElementById('main'), $ = function(i){ return document.getElementById(i); };
+  var P = anSt('chan', function(){ var t0 = anToday(), a = new Date(t0.getFullYear(), t0.getMonth(), 1), b = new Date(t0.getFullYear(), t0.getMonth()+1, 0), o = anRng(a, b); o.by = 'stay'; o.cmp = false; o.ch = ''; o.zero = true; return o; });
+  m.innerHTML = '<div class="dim" style="padding:20px">'+t('loading')+'</div>';
+  var L = await cmConns(), f = anParse(P.f), t1 = anParse(P.t), pf = anParse(P.pf), pt = anParse(P.pt);
+  var agg = function(rs, a, b){ var map = {}, e = addDays(b,1);
+    rs.filter(anLive).forEach(function(x){ var k = anSrc(x), ci = anD(x.check_in), n = anNights(x), co = addDays(ci, n), o = map[k] = map[k] || { rn:0, rev:0, ids:{} };
+      if(P.by==='book'){ var bd = anD(x.bookings.booked_at||x.check_in); if(bd<a || bd>b) return; o.rn += n; o.rev += Number(x.price)||0; o.ids[x.bookings.id] = 1; }
+      else { var ov = Math.max(0, (Math.min(co.getTime(), e.getTime())-Math.max(ci.getTime(), a.getTime()))/864e5); if(!ov) return; o.rn += ov; o.rev += ov*(Number(x.price)||0)/n; o.ids[x.bookings.id] = 1; } });
+    return map; };
+  var load = async function(a, b){ if(P.by==='book'){ var r = await S.sb.from('booking_rooms').select('room_type_id,rate_plan_id,check_in,check_out,price,active,bookings!inner(id,status,source,booked_at,total)').eq('property_id', S.prop.id).gte('bookings.booked_at', a.toISOString()).lt('bookings.booked_at', addDays(b,1).toISOString()).limit(5000); if(r.error) throw r.error; return r.data||[]; } return anRooms(a, b); };
+  var cur = agg(await load(f, t1), f, t1), prv = P.cmp ? agg(await load(pf, pt), pf, pt) : {};
+  var names = ['Official site','Front desk'].concat(L.map(function(c){ return c.name; })); Object.keys(cur).concat(Object.keys(prv)).forEach(function(k){ if(names.indexOf(k)<0) names.push(k); });
+  var tot = function(map, key){ return Object.keys(map).reduce(function(a, k){ return a+map[k][key]; }, 0); }, tr = tot(cur,'rev'), tn = tot(cur,'rn'), ptr = tot(prv,'rev');
+  var rows = names.filter(function(n){ return (!P.ch || P.ch===n) && (P.zero || cur[n] || prv[n]); }).map(function(n){ var o = cur[n] || { rn:0, rev:0, ids:{} }, p = prv[n] || { rn:0, rev:0 }, nb = Object.keys(o.ids).length; return { n:n, rev:o.rev, rn:o.rn, nb:nb, adr:o.rn ? o.rev/o.rn : 0, prev:p.rev }; }).sort(function(a, b){ return b.rev-a.rev; });
+  var pc = function(v, t2){ return t2 ? Math.round(v/t2*10000)/100 : 0; };
+  P.csv = [['Channel','Revenue','Revenue share %','Room nights','Room nights share %','Bookings','ADR']].concat(rows.map(function(r){ return [r.n, Math.round(r.rev*100)/100, pc(r.rev,tr), Math.round(r.rn*10)/10, pc(r.rn,tn), r.nb, Math.round(r.adr)]; }));
+  m.innerHTML = '<div style="padding:16px 18px">'+cmPageHead('Channel performance')
+    + anBox(anPill('cp_by','By',P.by==='stay'?'Stay dates':'Booking dates')+'<span>Period:</span>'+anDates('cp_f','cp_t',P.f,P.t)+'<label style="display:flex;gap:5px;align-items:center;margin:0"><input type="checkbox" id="cp_cmp" style="width:auto"'+(P.cmp?' checked':'')+'> Compare with</label>'+(P.cmp?anDates('cp_pf','cp_pt',P.pf,P.pt):'')+anPill('cp_ch','Channel',P.ch||'All')+'<button class="btn sm" id="cp_go">Apply</button>')
+    + '<div class="row" style="align-items:center;margin-bottom:10px;gap:12px"><label style="display:flex;gap:6px;align-items:center;margin:0"><input type="checkbox" id="cp_zero" style="width:auto"'+(P.zero?' checked':'')+'> Show channels with no bookings</label><span class="grow"></span><button class="btn sm sec" id="cp_x">Export to CSV</button></div>'
+    + '<div style="overflow-x:auto"><table class="rt" style="min-width:640px"><thead><tr><th>Channels</th><th>Revenue amount / share %</th><th>Room nights / share %</th><th>Bookings</th><th>ADR</th>'+(P.cmp?'<th>Previous revenue</th>':'')+'</tr></thead><tbody>'
+    + rows.map(function(r){ return '<tr><td>'+esc(r.n)+'</td><td>'+peso(Math.round(r.rev*100)/100)+' / '+pc(r.rev,tr)+'%</td><td>'+Math.round(r.rn*10)/10+' / '+pc(r.rn,tn)+'%</td><td>'+r.nb+'</td><td>'+peso(Math.round(r.adr))+'</td>'+(P.cmp?'<td>'+peso(Math.round(r.prev*100)/100)+'</td>':'')+'</tr>'; }).join('')
+    + '<tr style="font-weight:600;background:#f5f6f8"><td>Total</td><td>'+peso(Math.round(tr*100)/100)+' / '+(tr?'100':'0')+'%</td><td>'+Math.round(tn*10)/10+' / '+(tn?'100':'0')+'%</td><td>'+rows.reduce(function(a, r){ return a+r.nb; }, 0)+'</td><td>'+peso(tn ? Math.round(tr/tn) : 0)+'</td>'+(P.cmp?'<td>'+peso(Math.round(ptr*100)/100)+'</td>':'')+'</tr></tbody></table></div></div>';
+  var rd = function(){ if($('cp_f').value) P.f = $('cp_f').value; if($('cp_t').value) P.t = $('cp_t').value; if($('cp_pf') && $('cp_pf').value){ P.pf = $('cp_pf').value; P.pt = $('cp_pt').value; } P.cmp = $('cp_cmp').checked; P.zero = $('cp_zero').checked; };
+  $('cp_go').onclick = function(){ rd(); renderAnChannels(); }; $('cp_cmp').onchange = function(){ rd(); renderAnChannels(); }; $('cp_zero').onchange = function(){ rd(); renderAnChannels(); };
+  $('cp_by').onclick = function(){ rd(); popMenu(this, [['stay','Stay dates'],['book','Booking dates']], P.by, false, function(v){ P.by = v; renderAnChannels(); }); };
+  $('cp_ch').onclick = function(){ rd(); popMenu(this, [['','All']].concat(names.map(function(n){ return [n,n]; })), P.ch, false, function(v){ P.ch = v; renderAnChannels(); }); };
+  $('cp_x').onclick = function(){ anCsv('channel-performance', P.csv); };
+}
+async function renderAnDist(){
+  var m = document.getElementById('main'), $ = function(i){ return document.getElementById(i); };
+  var P = anSt('dist', function(){ var t0 = anToday(), o = anRng(anShiftM(t0,-3), anShiftM(t0,3)); o.by = 'month'; o.grp = 'pos'; o.data = 'rn'; o.pos = ''; return o; });
+  m.innerHTML = '<div class="dim" style="padding:20px">'+t('loading')+'</div>';
+  var rooms = await anRooms(anParse(P.f), anParse(P.t));
+  m.innerHTML = '<div style="padding:16px 18px">'+cmPageHead('Online distribution')+anInfo('Room-nights distribution by points of sale, room type, and rate plan. Data is calculated live from your Staylo bookings.')
+    + anBox(anPill('od_gr','Grouped by',{pos:'Point of sale',rt:'Room type',rp:'Rate plan'}[P.grp])+anPill('od_da','Data',{rn:'Room nights, RN',rev:'Revenue, PHP'}[P.data])+anPill('od_by','View by',anSeg(P.by))+'<span>Period</span>'+anDates('od_f','od_t',P.f,P.t)+'<button class="btn sm" id="od_go">Refresh</button>')
+    + anDistBlock(P, rooms, 'Distribution by '+{pos:'points of sale',rt:'room types',rp:'rate plans'}[P.grp])+'</div>';
+  var rd = function(){ if($('od_f').value) P.f = $('od_f').value; if($('od_t').value) P.t = $('od_t').value; };
+  $('od_go').onclick = function(){ rd(); renderAnDist(); };
+  var pk = function(id, opts, cur, key){ $(id).onclick = function(){ rd(); popMenu(this, opts, cur, false, function(v){ P[key] = v; renderAnDist(); }); }; };
+  pk('od_gr', [['pos','Point of sale'],['rt','Room type'],['rp','Rate plan']], P.grp, 'grp'); pk('od_da', [['rn','Room nights, RN'],['rev','Revenue, PHP']], P.data, 'data'); pk('od_by', [['day','Day'],['week','Week'],['month','Month']], P.by, 'by');
+}
+
+// ===== Analytics > Website performance (needs website tracking: layout only) =====
+function anMonthPick(P, id){ var d = anToday(), opts = []; for(var i = 0; i<12; i++){ var x = new Date(d.getFullYear(), d.getMonth()-i, 1); opts.push([ymd(x), x.toLocaleDateString('en',{month:'long', year:'numeric'})]); } return opts; }
+function anMonthBox(P){ var lab = anMonthPick(P).find(function(o){ return o[0]===P.mo; }); return anBox('<button class="pill" id="aw_mo" style="border-radius:6px"><span class="dim">Month:</span> '+esc(lab?lab[1]:'')+' '+ic('down',12)+'</button><button class="btn sm" id="aw_go">Apply</button>'); }
+function anWireMonth(P, again){ var $ = function(i){ return document.getElementById(i); }; $('aw_mo').onclick = function(){ popMenu(this, anMonthPick(P), P.mo, false, function(v){ P.mo = v; again(); }); }; $('aw_go').onclick = again; }
+var AN_NODATA = 'No website data yet. This report needs visitor tracking on the Staylo booking page (not connected yet).';
+function anTile(l, v){ return '<div style="background:#fff;border:1px solid #e2e8f0;padding:14px 18px;flex:1;min-width:150px"><div class="dim" style="font-size:13px">'+esc(l)+'</div><div style="font-size:30px;margin-top:6px">'+v+'</div></div>'; }
+function renderAnAudience(){
+  var m = document.getElementById('main'), P = anSt('aud', function(){ var t0 = anToday(); return { mo:ymd(new Date(t0.getFullYear(), t0.getMonth()-1, 1)) }; });
+  m.innerHTML = '<div style="padding:16px 18px">'+cmPageHead('Audience')+'<div class="dim" style="margin:-8px 0 12px">Website visitor data is not connected yet.</div>'+anMonthBox(P)
+    + '<div class="row" style="gap:12px;flex-wrap:wrap;margin-bottom:16px">'+anTile('Booking conversion','—')+anTile('Users','—')+anTile('Pageviews','—')+anTile('Sessions','—')+anTile('Pages per session','—')+anTile('Average session duration','—')+'</div>'
+    + ['Booking conversion','Users','New vs returning','Mobile devices','Mobile vs desktop','Popular cities','Popular pages'].map(function(x){ return cmCard(x, anEmpty(AN_NODATA)); }).join('')+'</div>';
+  anWireMonth(P, renderAnAudience);
+}
+function renderAnAcq(){
+  var m = document.getElementById('main'), P = anSt('aud', function(){ var t0 = anToday(); return { mo:ymd(new Date(t0.getFullYear(), t0.getMonth()-1, 1)) }; });
+  m.innerHTML = '<div style="padding:16px 18px">'+cmPageHead('Acquisition')+'<div class="dim" style="margin:-8px 0 12px">Website visitor data is not connected yet.</div>'+anMonthBox(P)
+    + ['Traffic sources','Source distribution','Referral','Organic search','Direct'].map(function(x){ return cmCard(x, anEmpty(AN_NODATA)); }).join('')+'</div>';
+  anWireMonth(P, renderAnAcq);
+}
+
+// ===== Analytics > Guest management > Loyalty program (no loyalty cards yet) =====
+function renderAnLoyalty(){
+  var m = document.getElementById('main'), $ = function(i){ return document.getElementById(i); };
+  var P = anSt('loy', function(){ var t0 = anToday(); return { tab:'fin', f:ymd(anShiftY(t0,-1)), t:ymd(t0), pf:ymd(anShiftY(t0,-2)), pt:ymd(anShiftY(t0,-1)), lv:'All', by:'month' }; });
+  var body = '';
+  if(P.tab==='fin') body = '<div class="row" style="gap:12px;flex-wrap:wrap;margin-bottom:16px"><div style="flex:1;min-width:240px;background:#fff;border:1px solid #e2e8f0;padding:16px"><b>Average revenue from accommodation and services per loyalty card, PHP</b><div style="font-size:28px;margin-top:10px">0</div><div class="dim">Previous period 0</div></div><div style="flex:1;min-width:240px;background:#fff;border:1px solid #e2e8f0;padding:16px"><b>Revenue from accommodation by loyalty members, PHP</b><div style="font-size:28px;margin-top:10px">0</div><div class="dim">Previous period 0</div></div></div><div style="background:#fff;border:1px solid #e2e8f0;padding:16px;margin-bottom:16px"><b>Total discounts applied to bookings, PHP</b><div style="font-size:28px;margin-top:10px">0</div></div>'+cmCard('Revenue and discounts, PHP', anEmpty('No loyalty cards yet. Loyalty cards and discounts are not built in Staylo yet.'))+cmCard('Revenue from accommodation bookings, PHP', anEmpty('No loyalty cards yet.'));
+  else body = cmCard('', anEmpty('No data yet. The loyalty program (cards, levels, vouchers) is not built in Staylo yet.'));
+  m.innerHTML = '<div style="padding:16px 18px">'+cmPageHead('Analytics')+'<div class="dim" style="margin:-8px 0 12px">Only bookings where at least 5 days have passed since the guest\'s check-out are included.</div>'
+    + anBox('<span>Compare</span>'+anDates('ly_f','ly_t',P.f,P.t)+'<span>with</span>'+anDates('ly_pf','ly_pt',P.pf,P.pt)+'<button class="btn sm" id="ly_go">Apply</button>')
+    + cmTabs([['fin','Financials'],['cards','Loyalty cards'],['act','Guest activity']], P.tab)
+    + (P.tab==='fin' ? anBox(anPill('ly_lv','Loyalty level',P.lv)+anPill('ly_by','View by',anSeg(P.by))) : '') + body+'</div>';
+  Array.prototype.forEach.call(m.querySelectorAll('.rtabs [data-t]'), function(b){ b.onclick = function(){ P.tab = b.dataset.t; renderAnLoyalty(); }; });
+  $('ly_go').onclick = function(){ if($('ly_f').value){ P.f = $('ly_f').value; P.t = $('ly_t').value; P.pf = $('ly_pf').value; P.pt = $('ly_pt').value; } renderAnLoyalty(); };
+  if($('ly_lv')) $('ly_lv').onclick = function(){ popMenu(this, [['All','All'],['Silver','Silver'],['Gold','Gold'],['Premium','Premium']], P.lv, false, function(v){ P.lv = v; renderAnLoyalty(); }); };
+  if($('ly_by')) $('ly_by').onclick = function(){ popMenu(this, [['day','Day'],['week','Week'],['month','Month']], P.by, false, function(v){ P.by = v; renderAnLoyalty(); }); };
+}
+
+// ===== Analytics > Reports from Staylo PMS (cards link to the existing Reports page) =====
+function renderAnReports(){
+  var m = document.getElementById('main'), C = [['Revenue and occupancy','Key property metrics: ADR, RevPAR, RevPAC, ALS','rep','s'],['Payments','Booking payments for the selected period','rep','g'],['Arrivals','List of arriving guests','rep','g'],['Meals, summary statistics, etc.','More property statistics and reports','rep','s']];
+  m.innerHTML = '<div style="padding:16px 18px">'+cmPageHead('Reports from Staylo PMS')+C.map(function(c, i){ return '<div style="background:#fff;border:1px solid #e2e8f0;margin-bottom:16px"><div class="row" style="align-items:center;padding:14px 22px;border-bottom:1px solid #e2e8f0"><h3 style="font-weight:400;font-size:22px;margin:0;flex:1">'+esc(c[0])+'</h3><a class="lnk" data-r="'+i+'" style="border:0;font-weight:600">View →</a></div><div style="padding:18px 22px" class="dim">'+esc(c[1])+'</div></div>'; }).join('')+'</div>';
+  Array.prototype.forEach.call(m.querySelectorAll('[data-r]'), function(a){ a.onclick = function(){ var c = C[+a.dataset.r]; S.rp.tab = c[3]; S.tab = 'rep'; renderTab(); }; });
+}
+var AN_TABS = { an_sales:renderAnSales, an_dem:renderAnDemand, an_win:renderAnWindow, an_canc:renderAnCancel, an_chan:renderAnChannels, an_dist:renderAnDist, an_aud:renderAnAudience, an_acq:renderAnAcq, an_loy:renderAnLoyalty, an_rep:renderAnReports };
 // ---------- room types (like Exely) ----------
 S.rtv = { id:undefined };
 var AMEN = [['Video and audio',['TV','cable TV','satellite TV','radio','speakers','DVD player']],['Electronic devices',['air conditioning','electronic lock','split air conditioning system','water dispenser in the hall','fan','heating','hairdryer','kettle','refrigerator','safe','iron','USB sockets']],['Bathroom',['private bathroom','shared bathroom','shared bathroom and toilet on floor','shower','bathtub','toiletries','towels','slippers']],['Outdoor area and window view',['no window','window','balcony','terrace','city view','garden view','sea view']],['Internet and telephony',['internet','Wi-Fi','telephone']],['Beds',['bunk bed','single bed','double bed','queen bed','king bed','capsule bed','sofa bed']],['Furniture',['clothes rack','mirror','wardrobe','desk','chair','table','locker']],['Other',['drinking water','safe','curtains','power outlet near bed','reading light','luggage storage']]];
