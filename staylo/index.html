@@ -343,18 +343,21 @@ function buildMenu(){
   ];
 }
 S.open = { pm:true, rm:true, ps:false };
-function sideHTML(){
+function sideHTML(main){
   if(!MENU) buildMenu(); ACT = [];
-  var h = '<div class="sb-head" style="display:flex;gap:12px;align-items:center">'+logo(38)+'<div><b>Staylo</b><small>'+esc(S.prop.name)+'</small></div></div>';
+  var col = !!(main && S.sbc);
+  var h = '<div class="sb-head" style="display:flex;gap:'+(col?'0':'12px')+';align-items:center;'+(col?'flex-direction:column;padding:10px 0"':'"')+'>'+(main?'<button id="sbtog" aria-label="Collapse menu" title="Collapse / expand menu" style="background:rgba(255,255,255,.18);border:0;color:#fff;border-radius:50%;width:30px;height:30px;font-size:18px;line-height:1;cursor:pointer;flex:none;margin-right:'+(col?'0;margin-bottom:8px':'4px')+'">⋮</button>':'')+logo(col?30:38)+(col?'':'<div><b>Staylo</b><small>'+esc(S.prop.name)+'</small></div>')+'</div>';
   MENU.forEach(function(g){
-    h += '<button class="sb-g" data-g="'+g.id+'"><span class="gi">'+ic(g.ic,22)+'</span><span>'+g.l+'</span><span class="ch">'+ic(S.open[g.id]?'up':'down',16)+'</span></button>';
-    if(S.open[g.id]) g.items.forEach(function(it){ ACT.push(it[1]); h += '<button class="sb-i'+(it[3]?' sub':'')+(it[2]&&it[2]===S.tab?' on':'')+'" data-a="'+(ACT.length-1)+'">'+esc(it[0])+'</button>'; });
+    h += '<button class="sb-g" data-g="'+g.id+'" title="'+esc(g.l)+'"'+(col?' style="justify-content:center;padding:13px 0"':'')+'><span class="gi">'+ic(g.ic,22)+'</span>'+(col?'':'<span>'+g.l+'</span><span class="ch">'+ic(S.open[g.id]?'up':'down',16)+'</span>')+'</button>';
+    if(S.open[g.id] && !col) g.items.forEach(function(it){ ACT.push(it[1]); h += '<button class="sb-i'+(it[3]?' sub':'')+(it[2]&&it[2]===S.tab?' on':'')+'" data-a="'+(ACT.length-1)+'">'+esc(it[0])+'</button>'; });
   });
   ACT.push(logout);
-  return h + '<div class="sb-sep"></div><button class="sb-g" data-a="'+(ACT.length-1)+'"><span class="gi">'+ic('door',22)+'</span><span>Logout</span></button>';
+  return h + '<div class="sb-sep"></div><button class="sb-g" title="Logout" data-a="'+(ACT.length-1)+'"'+(col?' style="justify-content:center;padding:13px 0"':'')+'><span class="gi">'+ic('door',22)+'</span>'+(col?'':'<span>Logout</span>')+'</button>';
 }
 function wireSide(root, after){
-  Array.prototype.forEach.call(root.querySelectorAll('[data-g]'), function(b){ b.onclick = function(){ S.open[b.dataset.g] = !S.open[b.dataset.g]; root.innerHTML = sideHTML(); wireSide(root, after); }; });
+  var isMain = root.id==='side', redo = function(){ root.innerHTML = sideHTML(isMain); wireSide(root, after); if(isMain) root.style.width = S.sbc ? '64px' : ''; };
+  var tg = root.querySelector('#sbtog'); if(tg) tg.onclick = function(){ S.sbc = !S.sbc; try{ localStorage.setItem('staylo_sbc', S.sbc?'1':''); }catch(e){} redo(); };
+  Array.prototype.forEach.call(root.querySelectorAll('[data-g]'), function(b){ b.onclick = function(){ if(isMain && S.sbc){ S.sbc = false; S.open[b.dataset.g] = true; try{ localStorage.setItem('staylo_sbc',''); }catch(e){} } else S.open[b.dataset.g] = !S.open[b.dataset.g]; redo(); }; });
   Array.prototype.forEach.call(root.querySelectorAll('[data-a]'), function(b){ b.onclick = function(){ var f = ACT[+b.dataset.a]; if(after) after(); f(); }; });
 }
 function renderShell(){
@@ -362,7 +365,7 @@ function renderShell(){
   $app.innerHTML = '<div class="sidebar" id="side"></div>'
     + '<div class="content"><div class="top"><div style="display:flex;align-items:center"><button id="menubtn" aria-label="Menu">'+ic('menu',26)+'</button><div><b id="ttl">Front desk</b> <small>· '+esc(S.prop.name)+'</small></div></div><div class="tbr"><button class="btn sm" id="newbtn">'+ic('plus',15)+' Booking</button><button class="tb" id="tb_rep" title="Reports">'+ic('wallet',22)+'</button><button class="tb" id="tb_set" title="Settings">'+ic('gear',22)+'</button><button class="tb" id="tb_bell" title="Housekeeping">'+ic('bell',22)+'</button><button class="tb tbu" id="tb_usr" title="Account">'+ic('user',22)+'</button></div></div>'
     + '<div class="main" id="main"></div></div>';
-  var side = document.getElementById('side'); side.innerHTML = sideHTML(); wireSide(side, null);
+  var side = document.getElementById('side'); try{ S.sbc = !!localStorage.getItem('staylo_sbc'); }catch(e){} side.innerHTML = sideHTML(true); if(S.sbc) side.style.width = '64px'; wireSide(side, null);
   document.getElementById('newbtn').onclick = function(){ openNewBooking({}); };
   document.getElementById('menubtn').onclick = openDrawer;
   document.getElementById('tb_rep').onclick = function(){ S.tab='rep'; renderTab(); }; document.getElementById('tb_bell').onclick = function(){ S.tab='hk'; renderTab(); };
@@ -371,7 +374,7 @@ function renderShell(){
 }
 var TITLES = { rplan1:'Rate plan', cal:'Front desk', recep:'Reception', inv:'Room inventory', rep:'Reports', tasks:'Tasks and notes', hk:'Housekeeping', guests:'Guest profiles', companies:'Companies', settings:'Settings', avail:'Advanced availability settings', rtypes:'Room types', availab:'Availability', rplans:'Rate plans', promos:'Promotions', seasons:'Seasons', pmain:'Main settings', paym:'Payment methods', comments:'Comments', cinrules:'Early check-in / Late check-out', cxrules:'Cancellation policy', exsvc:'Extra services', transf:'Transfers', amen:'Description, photos and amenities', trans:'Translation settings', pcodes:'Promo codes', rounding:'Rounding policy', apiconn:'API connections', list:'Bookings', rates:'Rates', more:'Account' };
 function renderTab(){
-  var side = document.getElementById('side'); if(side){ side.innerHTML = sideHTML(); wireSide(side, null); }
+  var side = document.getElementById('side'); if(side){ side.innerHTML = sideHTML(true); side.style.width = S.sbc ? '64px' : ''; wireSide(side, null); }
   var tt = document.getElementById('ttl'); if(tt) tt.textContent = TITLES[S.tab] || '';
   if(S.tab==='cal') renderCalendar(); else if(S.tab==='list') renderList(); else if(S.tab==='rates') renderRates(); else if(S.tab==='rplan1') renderPlanPage(); else if(S.tab==='recep') renderReception(); else if(S.tab==='inv') renderInventory(); else if(S.tab==='rep') renderReports(); else if(S.tab==='tasks') renderTasks(); else if(S.tab==='hk') renderHousekeeping(); else if(S.tab==='guests') renderGuests(); else if(S.tab==='companies') renderCompanies(); else if(S.tab==='settings') renderSettings(); else if(S.tab==='avail') renderAvail(); else if(S.tab==='rtypes') renderRoomTypes(); else if(S.tab==='availab') renderAvailBlock(); else if(S.tab==='rplans') renderRatePlans(); else if(S.tab==='promos') renderPromotions(); else if(S.tab==='seasons') renderSeasons(); else if(S.tab==='pmain') renderPropMain(); else if(S.tab==='paym') renderPayMethods(); else if(S.tab==='comments') renderComments(); else if(S.tab==='cinrules') renderCheckinRules(); else if(S.tab==='cxrules') renderCancelRules(); else if(S.tab==='exsvc') renderExtraServices(); else if(S.tab==='transf') renderTransfers(); else if(S.tab==='amen') renderAmenities(); else if(S.tab==='trans') renderTranslations(); else if(S.tab==='pcodes') renderPromoCodes(); else if(S.tab==='rounding') renderRounding(); else if(S.tab==='apiconn') renderApiConns(); else renderMore();
 }
@@ -379,7 +382,7 @@ function closeDrawer(){ var a = document.getElementById('drw-bg'), b = document.
 function openDrawer(){
   closeDrawer();
   var bg = document.createElement('div'); bg.id = 'drw-bg'; bg.onclick = closeDrawer;
-  var d = document.createElement('div'); d.id = 'drw'; d.innerHTML = '<div class="sidebar">'+sideHTML()+'</div>';
+  var d = document.createElement('div'); d.id = 'drw'; d.innerHTML = '<div class="sidebar">'+sideHTML(false)+'</div>';
   document.body.appendChild(bg); document.body.appendChild(d);
   wireSide(d.firstChild, closeDrawer);
 }
