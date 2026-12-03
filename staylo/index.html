@@ -369,11 +369,11 @@ function renderShell(){
   document.getElementById('tb_set').onclick = function(){ S.tab='more'; renderTab(); }; document.getElementById('tb_usr').onclick = function(){ S.tab='more'; renderTab(); };
   renderTab();
 }
-var TITLES = { cal:'Front desk', recep:'Reception', inv:'Room inventory', rep:'Reports', tasks:'Tasks and notes', hk:'Housekeeping', guests:'Guest profiles', companies:'Companies', settings:'Settings', avail:'Advanced availability settings', rtypes:'Room types', availab:'Availability', rplans:'Rate plans', promos:'Promotions', seasons:'Seasons', pmain:'Main settings', paym:'Payment methods', comments:'Comments', cinrules:'Early check-in / Late check-out', cxrules:'Cancellation policy', exsvc:'Extra services', transf:'Transfers', amen:'Description, photos and amenities', trans:'Translation settings', pcodes:'Promo codes', rounding:'Rounding policy', apiconn:'API connections', list:'Bookings', rates:'Rates', more:'Account' };
+var TITLES = { rplan1:'Rate plan', cal:'Front desk', recep:'Reception', inv:'Room inventory', rep:'Reports', tasks:'Tasks and notes', hk:'Housekeeping', guests:'Guest profiles', companies:'Companies', settings:'Settings', avail:'Advanced availability settings', rtypes:'Room types', availab:'Availability', rplans:'Rate plans', promos:'Promotions', seasons:'Seasons', pmain:'Main settings', paym:'Payment methods', comments:'Comments', cinrules:'Early check-in / Late check-out', cxrules:'Cancellation policy', exsvc:'Extra services', transf:'Transfers', amen:'Description, photos and amenities', trans:'Translation settings', pcodes:'Promo codes', rounding:'Rounding policy', apiconn:'API connections', list:'Bookings', rates:'Rates', more:'Account' };
 function renderTab(){
   var side = document.getElementById('side'); if(side){ side.innerHTML = sideHTML(); wireSide(side, null); }
   var tt = document.getElementById('ttl'); if(tt) tt.textContent = TITLES[S.tab] || '';
-  if(S.tab==='cal') renderCalendar(); else if(S.tab==='list') renderList(); else if(S.tab==='rates') renderRates(); else if(S.tab==='recep') renderReception(); else if(S.tab==='inv') renderInventory(); else if(S.tab==='rep') renderReports(); else if(S.tab==='tasks') renderTasks(); else if(S.tab==='hk') renderHousekeeping(); else if(S.tab==='guests') renderGuests(); else if(S.tab==='companies') renderCompanies(); else if(S.tab==='settings') renderSettings(); else if(S.tab==='avail') renderAvail(); else if(S.tab==='rtypes') renderRoomTypes(); else if(S.tab==='availab') renderAvailBlock(); else if(S.tab==='rplans') renderRatePlans(); else if(S.tab==='promos') renderPromotions(); else if(S.tab==='seasons') renderSeasons(); else if(S.tab==='pmain') renderPropMain(); else if(S.tab==='paym') renderPayMethods(); else if(S.tab==='comments') renderComments(); else if(S.tab==='cinrules') renderCheckinRules(); else if(S.tab==='cxrules') renderCancelRules(); else if(S.tab==='exsvc') renderExtraServices(); else if(S.tab==='transf') renderTransfers(); else if(S.tab==='amen') renderAmenities(); else if(S.tab==='trans') renderTranslations(); else if(S.tab==='pcodes') renderPromoCodes(); else if(S.tab==='rounding') renderRounding(); else if(S.tab==='apiconn') renderApiConns(); else renderMore();
+  if(S.tab==='cal') renderCalendar(); else if(S.tab==='list') renderList(); else if(S.tab==='rates') renderRates(); else if(S.tab==='rplan1') renderPlanPage(); else if(S.tab==='recep') renderReception(); else if(S.tab==='inv') renderInventory(); else if(S.tab==='rep') renderReports(); else if(S.tab==='tasks') renderTasks(); else if(S.tab==='hk') renderHousekeeping(); else if(S.tab==='guests') renderGuests(); else if(S.tab==='companies') renderCompanies(); else if(S.tab==='settings') renderSettings(); else if(S.tab==='avail') renderAvail(); else if(S.tab==='rtypes') renderRoomTypes(); else if(S.tab==='availab') renderAvailBlock(); else if(S.tab==='rplans') renderRatePlans(); else if(S.tab==='promos') renderPromotions(); else if(S.tab==='seasons') renderSeasons(); else if(S.tab==='pmain') renderPropMain(); else if(S.tab==='paym') renderPayMethods(); else if(S.tab==='comments') renderComments(); else if(S.tab==='cinrules') renderCheckinRules(); else if(S.tab==='cxrules') renderCancelRules(); else if(S.tab==='exsvc') renderExtraServices(); else if(S.tab==='transf') renderTransfers(); else if(S.tab==='amen') renderAmenities(); else if(S.tab==='trans') renderTranslations(); else if(S.tab==='pcodes') renderPromoCodes(); else if(S.tab==='rounding') renderRounding(); else if(S.tab==='apiconn') renderApiConns(); else renderMore();
 }
 function closeDrawer(){ var a = document.getElementById('drw-bg'), b = document.getElementById('drw'); if(a) a.remove(); if(b) b.remove(); }
 function openDrawer(){
@@ -749,7 +749,7 @@ function monthStart(d){ return new Date(d.getFullYear(), d.getMonth(), 1); }
 function planRts(p){ var ids = (p.rate_plan_room_types||[]).map(function(x){ return x.room_type_id; }); return S.rts.filter(function(r){ return ids.indexOf(r.id)>=0; }); }
 function rangeDates(a, b){ var out = [], d = parseLocal(a), e = parseLocal(b); while(d <= e){ out.push(ymd(d)); d = addDays(d,1); } return out; }
 async function renderRates(){
-  var main = document.getElementById('main');
+  var main = document.getElementById(R.host || 'main');
   if(!R.plans){
     main.innerHTML = '<div class="pad dim">'+t('loading')+'</div>';
     var pr = await S.sb.from('rate_plans').select('id,code,name,kind,parent_id,derive_mode,derive_value,stay_type,duration_hours,active,rate_plan_room_types(room_type_id)').order('name');
@@ -767,16 +767,16 @@ async function renderRates(){
   var derived = R.plan.kind==='derived';
   var parent = derived ? R.plans.find(function(p){ return p.id===R.plan.parent_id; }) : null;
   var first = R.month, last = new Date(first.getFullYear(), first.getMonth()+1, 0);
-  main.innerHTML = '<div class="rctl"><label style="margin-top:0">'+t('rate_plan')+'</label><select id="r_plan">'
-    + R.plans.map(function(p){ return '<option value="'+p.id+'"'+(p.id===R.plan.id?' selected':'')+'>'+esc(p.name)+(p.active?'':' (inactive)')+'</option>'; }).join('')+'</select>'
-    + '<label>'+t('room_type')+'</label><select id="r_rt">'+rts.map(function(r){ return '<option value="'+r.id+'"'+(r.id===R.rt.id?' selected':'')+'>'+esc(r.code)+' · '+esc(r.name)+'</option>'; }).join('')+'</select></div>'
+  main.innerHTML = '<div class="rctl">'+(R.host ? '' : '<label style="margin-top:0">'+t('rate_plan')+'</label><select id="r_plan">'
+    + R.plans.map(function(p){ return '<option value="'+p.id+'"'+(p.id===R.plan.id?' selected':'')+'>'+esc(p.name)+(p.active?'':' (inactive)')+'</option>'; }).join('')+'</select>')
+    + '<label'+(R.host?' style="margin-top:0"':'')+'>'+t('room_type')+'</label><select id="r_rt">'+rts.map(function(r){ return '<option value="'+r.id+'"'+(r.id===R.rt.id?' selected':'')+'>'+esc(r.code)+' · '+esc(r.name)+'</option>'; }).join('')+'</select></div>'
     + '<div class="row" style="padding:10px 14px 0"><button class="btn sm sec" id="r_prev">‹</button><div class="grow" style="text-align:center"><b>'+first.toLocaleDateString('en-PH',{month:'long',year:'numeric'})+'</b></div><button class="btn sm sec" id="r_next">›</button></div>'
     + (derived ? '<div class="note" style="margin:10px 14px 0">'+esc(t('derived_note',{v:(R.plan.derive_mode==='percent'?(R.plan.derive_value>0?'+':'')+R.plan.derive_value+'%':(R.plan.derive_value>0?'+':'')+R.plan.derive_value+' ₱'), parent: parent?parent.name:'?'}))+'</div>' : '')
     + (R.plan.stay_type==='hourly' ? '<div class="dim" style="padding:8px 14px 0">'+t('hourly_note')+'</div>' : '')
     + '<div class="rgrid" id="r_grid"><div class="dim" style="grid-column:1/8">'+t('loading')+'</div></div>'
     + '<div id="r_foot"></div>'
     + (derived ? '' : '<div class="pad"><button class="btn sec" id="r_ext" style="width:100%">'+t('extend')+'</button></div>');
-  document.getElementById('r_plan').onchange = function(e){ R.plan = R.plans.find(function(p){ return p.id===e.target.value; }); R.a = R.b = null; renderRates(); };
+  if(document.getElementById('r_plan')) document.getElementById('r_plan').onchange = function(e){ R.plan = R.plans.find(function(p){ return p.id===e.target.value; }); R.a = R.b = null; renderRates(); };
   document.getElementById('r_rt').onchange = function(e){ R.rt = S.rts.find(function(r){ return r.id===e.target.value; }); R.a = R.b = null; renderRates(); };
   document.getElementById('r_prev').onclick = function(){ R.month = new Date(first.getFullYear(), first.getMonth()-1, 1); renderRates(); };
   document.getElementById('r_next').onclick = function(){ R.month = new Date(first.getFullYear(), first.getMonth()+1, 1); renderRates(); };
@@ -1574,6 +1574,7 @@ var RP_COLS = [['type','Type'],['pos','Point of sale'],['prices','Prices set for
 S.rp.cols = (function(){ try{ return JSON.parse(localStorage.getItem('staylo_rpcols')||'null') || RP_COLS.map(function(c){ return c[0]; }); }catch(e){ return RP_COLS.map(function(c){ return c[0]; }); } })();
 var RP_CH = { channel_manager:['ChM','#0e7490','#e0f2fe'], front_desk:['Staylo PMS','#15803d','#dcfce7'], official_site:['Staylo Booking Engine','#c2410c','#ffedd5'], mobile:['Mobile','#6b21a8','#f3e8ff'] };
 async function renderRatePlans(){
+  S.rpAgain = null; R.host = null;
   var m = document.getElementById('main'), P = S.rp, $ = function(id){ return document.getElementById(id); };
   await loadTagList();
   var meta = (S.psettings||{}).rp_meta || {};
@@ -1610,14 +1611,14 @@ async function renderRatePlans(){
       var pm = Array.isArray(p.payment_methods) ? p.payment_methods.length : 0;
       return '<tr style="'+(p.active?'':'background:#fde8e8')+'"><td style="padding-left:'+(d?30:10)+'px"><a class="lnk" data-e="'+p.id+'">'+esc(p.name)+'</a>'+(mt.internal?'<div class="dim" style="font-size:11px">'+esc(mt.internal)+'</div>':'')+'</td>'+[['type','<td>'+ic(icon,20)+'</td>'],['pos','<td>'+chips+'</td>'],['prices','<td><a class="lnk" data-pr="'+p.id+'" style="border:0">'+(sp?dm(sp[0])+' – '+dm(sp[1]):'<span style="color:#dc2626">✕ No prices</span>')+'</a></td>'],['restr','<td>'+(rsOf(p.id).join(', ')||'—')+'</td>'],['disp','<td>'+(p.display_from?dm(p.display_from):'—')+' – '+(p.display_to?dm(p.display_to):'not limited')+'</td>'],['pay','<td><span class="chp">'+(pm||1)+'</span></td>'],['check','<td><a class="lnk" data-k="'+p.id+'">'+ic('eye',14)+' Check</a></td>']].filter(function(c){ return P.cols.indexOf(c[0])>=0; }).map(function(c){ return c[1]; }).join('')+'<td style="text-align:right;white-space:nowrap"><button class="btn sm sec" data-o="'+p.id+'">Close/Open sales</button> <button class="ibtn ring" data-a="'+p.id+'">'+ic('list',15)+'</button></td></tr>'; }).join('') : '<tr><td colspan="9" class="dim" style="padding:16px">No rate plans</td></tr>')
     + '</tbody></table></div></div>';
-  var again = function(){ renderRatePlans(); };
+  var again = function(){ (S.rpAgain || renderRatePlans)(); };
   $('rp_q').onkeydown = function(e){ if(e.key==='Enter'){ P.q = this.value; again(); } }; $('rp_s').onclick = function(){ P.q = $('rp_q').value; again(); };
   Array.prototype.forEach.call(m.querySelectorAll('[data-f]'), function(b){ b.onclick = function(){ var k = b.dataset.f, T = k==='st' ? stT : k==='promo' ? prT : posT; popMenu(b, Object.keys(T).map(function(x){ return [x,T[x]]; }), P[k], false, function(v){ P[k] = v; again(); }); }; });
   $('rp_cb').onclick = function(){ P.create = 'base'; renderRpCreate(); };
   $('rp_cf').onclick = function(){ P.create = 'default'; renderRpCreate(); };
   $('rp_cd').onclick = function(){ editPlan(null, L, 'derived'); };
   $('rp_xl').onclick = function(){ var h = '<html><head><meta charset="utf-8"></head><body><table border="1"><tr><th>Public name</th><th>Type</th><th>Point of sale</th><th>Prices set for</th><th>Restrictions</th><th>Status</th></tr>'+ord.map(function(o){ var p = o[0], sp = span[p.id]; return '<tr><td>'+esc(p.name)+'</td><td>'+p.kind+'</td><td>'+esc((p.sales_channels||[]).join(', '))+'</td><td>'+(sp?sp[0]+' – '+sp[1]:'No prices')+'</td><td>'+esc(rsOf(p.id).join(', '))+'</td><td>'+(p.active?'open':'closed')+'</td></tr>'; }).join('')+'</table></body></html>'; var l = document.createElement('a'); l.href = URL.createObjectURL(new Blob([h], {type:'application/vnd.ms-excel'})); l.download = 'rate-plans.xls'; l.click(); };
-  Array.prototype.forEach.call(m.querySelectorAll('[data-e]'), function(a){ a.onclick = function(){ editPlan(L.find(function(p){ return p.id===a.dataset.e; }), L); }; });
+  Array.prototype.forEach.call(m.querySelectorAll('[data-e]'), function(a){ a.onclick = function(){ renderPlanPage(a.dataset.e); }; });
   Array.prototype.forEach.call(m.querySelectorAll('[data-k]'), function(a){ a.onclick = function(){ var p = L.find(function(x){ return x.id===a.dataset.k; }), issues = [];
     if(!span[p.id]) issues.push('No prices set'); if(!(p.sales_channels||[]).length) issues.push('No point of sale'); if(!(p.rate_plan_room_types||[]).length) issues.push('No room types'); if(!p.active) issues.push('Sales closed');
     toast(issues.length ? p.name+': '+issues.join(', ') : p.name+': OK'); }; });
@@ -1634,7 +1635,7 @@ async function renderRatePlans(){
     $('co_r').onclick = function(){ popMenu(this, rtOpts(), D.rts, true, function(v){ D.rts = v; $('co_r').innerHTML = (v.length ? v.length+' selected' : 'all')+' '+ic('down',11); }, function(){ D.rts = []; $('co_r').innerHTML = 'all '+ic('down',11); }); };
     $('co_x').onclick = closeSheet;
     $('co_s').onclick = async function(){ D.act = sh.querySelector('input[name=co_a]:checked').value; if(D.periods.some(function(x){ return !x.from || !x.to || x.to<x.from; })){ $('co_e').innerHTML = '<div class="err">Check the dates.</div>'; return; }
-      if(await saveRS(RS.concat([{ id:'q'+Date.now(), plans:[p.id], rts:D.rts, periods:D.periods, keys:{ close:D.act } }]))){ closeSheet(); toast(D.act==='close' ? 'Sales closed for the period' : 'Sales opened for the period'); again(); } };
+      if(await saveRS(((S.psettings||{}).rp_restr||[]).concat([{ id:'q'+Date.now(), plans:[p.id], rts:D.rts, periods:D.periods, keys:{ close:D.act } }]))){ closeSheet(); toast(D.act==='close' ? 'Sales closed for the period' : 'Sales opened for the period'); again(); } };
   };
   var openRestr = function(pre){
     var D = { keys:{}, step:1, plans:pre?[pre]:[], rts:[], periods:[{ from:td0, to:td0 }], vals:{} };
@@ -1661,9 +1662,12 @@ async function renderRatePlans(){
         ks.forEach(function(k){ var v = D.vals[k[0]]; if(['close','cta','ctd'].indexOf(k[0])>=0) keys[k[0]] = v==='open' ? 'open' : 'close'; else { if(v===''||v==null){ bad = 'Enter a value for '+k[1]+'.'; } else keys[k[0]] = +v; } });
         if(!bad && !D.plans.length) bad = 'Choose at least one rate plan.'; if(!bad && D.periods.some(function(x){ return !x.from || !x.to || x.to<x.from; })) bad = 'Check the dates.';
         if(bad){ $('ur_e').innerHTML = '<div class="err">'+bad+'</div>'; return; }
-        if(await saveRS(RS.concat([{ id:'q'+Date.now(), plans:D.plans, rts:D.rts, periods:D.periods, keys:keys }]))){ closeSheet(); toast('Restrictions saved'); again(); } }; };
+        if(await saveRS(((S.psettings||{}).rp_restr||[]).concat([{ id:'q'+Date.now(), plans:D.plans, rts:D.rts, periods:D.periods, keys:keys }]))){ closeSheet(); toast('Restrictions saved'); again(); } }; };
     step1();
   };
+  var openExt = function(p){ var sh = openSheet('<h3>Extend special offer</h3><div class="dim" style="margin-bottom:8px">"'+esc(p.name)+'" — new end of the display period</div><input type="date" id="xo_d" value="'+esc(p.display_to||'')+'"><div id="xo_e"></div><div class="row" style="margin-top:12px"><button class="btn sm" id="xo_s">Save</button><button class="btn sm sec" id="xo_x">Cancel</button></div>'); $('xo_x').onclick = closeSheet;
+      $('xo_s').onclick = async function(){ var v = $('xo_d').value; if(!v){ $('xo_e').innerHTML = '<div class="err">Choose the date.</div>'; return; } var u = await S.sb.from('rate_plans').update({ display_to:v }).eq('id',p.id); if(u.error){ $('xo_e').innerHTML = '<div class="err">'+esc(errText(u.error))+'</div>'; return; } closeSheet(); toast('Special offer extended'); again(); }; };
+  S.rpFn = { ext:openExt, openClose:openClose, openRestr:openRestr, check:function(p){ var a = m.querySelector('[data-k="'+p.id+'"]'); if(a) a.click(); } };
   $('rp_ur').onclick = function(){ openRestr(null); };
   $('rp_vw').onclick = function(){ var sel = P.cols.slice(); var sh = openSheet('<h3>View</h3>'+RP_COLS.map(function(c){ return '<label style="display:flex;gap:8px;margin:8px 0"><input type="checkbox" data-c="'+c[0]+'" style="width:auto"'+(sel.indexOf(c[0])>=0?' checked':'')+'>'+c[1]+'</label>'; }).join('')+'<div class="row" style="margin-top:12px"><button class="btn sm" id="vw_s">Apply</button><button class="btn sm sec" id="vw_x">Cancel</button></div>');
     $('vw_x').onclick = closeSheet; $('vw_s').onclick = function(){ P.cols = RP_COLS.map(function(c){ return c[0]; }).filter(function(c){ return sh.querySelector('[data-c="'+c+'"]').checked; }); try{ localStorage.setItem('staylo_rpcols', JSON.stringify(P.cols)); }catch(e){} closeSheet(); again(); }; };
@@ -1674,17 +1678,16 @@ async function renderRatePlans(){
       Array.prototype.forEach.call(sh.querySelectorAll('[data-d]'), function(b){ b.onclick = function(){ var i = +b.dataset.d; if(i<arr.length-1){ var t = arr[i]; arr[i] = arr[i+1]; arr[i+1] = t; draw(); } }; }); };
     draw(); $('so_x').onclick = closeSheet;
     $('so_s').onclick = async function(){ var r = await savePS({ rp_order:arr }); if(r && r.error){ toast(errText(r.error)); return; } closeSheet(); toast('Saved'); again(); }; };
-  Array.prototype.forEach.call(m.querySelectorAll('[data-pr]'), function(b){ b.onclick = function(){ R.plan = null; R.plans = null; R.want = b.dataset.pr; S.tab = 'rates'; renderTab(); }; });
+  Array.prototype.forEach.call(m.querySelectorAll('[data-pr]'), function(b){ b.onclick = function(){ renderPlanPage(b.dataset.pr, 'prices'); }; });
   Array.prototype.forEach.call(m.querySelectorAll('[data-o]'), function(b){ b.onclick = function(){ openClose(L.find(function(x){ return x.id===b.dataset.o; })); }; });
   Array.prototype.forEach.call(m.querySelectorAll('[data-a]'), function(b){ b.onclick = function(){ var p = L.find(function(x){ return x.id===b.dataset.a; });
     var bg = document.createElement('div'); bg.className = 'pop-bg'; var pop = document.createElement('div'); pop.className = 'pop'; var rc = b.getBoundingClientRect(); pop.style.top = (rc.bottom+4)+'px'; pop.style.left = 'auto'; pop.style.right = '8px';
     pop.innerHTML = [['ra_pr','clock','Prices and restrictions'],['ra_e','edit','Edit'],['ra_k','eye','Check'],['ra_x','dupl','Extend special offer'],['ra_c','dupl','Copy'],['ra_dr','dupl','Create derived rate plan'],['ra_df','clock','Create default rate plan'],['ra_t','ban',p.active?'Disable rate plan':'Enable rate plan'],['ra_u','link','URL to the rate plan'],['ra_d','trash','Delete']].map(function(x){ return '<label style="cursor:pointer" id="'+x[0]+'">'+ic(x[1],15)+' '+x[2]+'</label>'; }).join('');
     var close = function(){ bg.remove(); pop.remove(); }; bg.onclick = close; document.body.appendChild(bg); document.body.appendChild(pop);
-    $('ra_pr').onclick = function(){ close(); R.plan = null; R.plans = null; R.want = p.id; S.tab = 'rates'; renderTab(); };
-    $('ra_e').onclick = function(){ close(); editPlan(p, L); };
+    $('ra_pr').onclick = function(){ close(); renderPlanPage(p.id, 'prices'); };
+    $('ra_e').onclick = function(){ close(); renderPlanPage(p.id); };
     $('ra_k').onclick = function(){ close(); var a = m.querySelector('[data-k="'+p.id+'"]'); if(a) a.click(); else toast(p.name+': check is hidden in View'); };
-    $('ra_x').onclick = function(){ close(); var sh = openSheet('<h3>Extend special offer</h3><div class="dim" style="margin-bottom:8px">"'+esc(p.name)+'" — new end of the display period</div><input type="date" id="xo_d" value="'+esc(p.display_to||'')+'"><div id="xo_e"></div><div class="row" style="margin-top:12px"><button class="btn sm" id="xo_s">Save</button><button class="btn sm sec" id="xo_x">Cancel</button></div>'); $('xo_x').onclick = closeSheet;
-      $('xo_s').onclick = async function(){ var v = $('xo_d').value; if(!v){ $('xo_e').innerHTML = '<div class="err">Choose the date.</div>'; return; } var u = await S.sb.from('rate_plans').update({ display_to:v }).eq('id',p.id); if(u.error){ $('xo_e').innerHTML = '<div class="err">'+esc(errText(u.error))+'</div>'; return; } closeSheet(); toast('Special offer extended'); again(); }; };
+    $('ra_x').onclick = function(){ close(); S.rpFn.ext(p); };
     $('ra_dr').onclick = function(){ close(); editPlan(null, L, 'derived'); };
     $('ra_df').onclick = function(){ close(); P.create = 'default'; renderRpCreate(); };
     $('ra_t').onclick = async function(){ close(); var u = await S.sb.from('rate_plans').update({ active:!p.active }).eq('id',p.id); if(u.error){ toast(errText(u.error)); return; } await reloadSetup(); toast(p.active?'Rate plan disabled':'Rate plan enabled'); again(); };
@@ -2678,6 +2681,114 @@ async function renderApiConns(){
   $('ap_s1').onclick = go; $('ap_s2').onclick = go;
 }
 
+
+// ---------- single rate plan page (like Exely) ----------
+S.rpp = { id:null, tab:'gen', d:null };
+async function renderPlanPage(id, tab){
+  var m = document.getElementById('main'), P = S.rpp, $ = function(i){ return document.getElementById(i); };
+  if(id){ if(P.id!==id) P.d = null; P.id = id; P.tab = tab || 'gen'; } else if(tab) P.tab = tab;
+  S.tab = 'rplan1'; R.host = null; S.rpAgain = function(){ renderPlanPage(); };
+  document.getElementById('title') && (document.getElementById('title').textContent = 'Rate plan');
+  await loadTagList();
+  m.innerHTML = '<div class="dim" style="padding:20px">'+t('loading')+'</div>';
+  var rr = await S.sb.from('rate_plans').select('*,rate_plan_room_types(room_type_id)').order('name');
+  if(rr.error || !Array.isArray(rr.data)){ m.innerHTML = '<div class="err" style="margin:16px">'+esc(errText(rr.error||{message:'No data'}))+'</div>'; return; }
+  var L = rr.data, p = L.find(function(x){ return x.id===P.id; });
+  if(!p){ S.tab = 'rplans'; renderTab(); return; }
+  var pp = await Promise.all([S.sb.from('cancellation_policies').select('id,name').order('name'), S.sb.from('checkin_rules').select('id,name').order('name'), S.sb.from('services').select('*').order('name')]);
+  POL.cp = pp[0].data||[]; POL.ck = pp[1].data||[]; var svcs = pp[2].data||[];
+  var ps = S.psettings||{}, mt = (ps.rp_meta||{})[p.id] || {}, pays = ps.paymethods || [], rules = ps.round_rules || [{ id:'r1', step:0.01, rule:'near' },{ id:'r2', step:1, rule:'up' }], PRc = (ps.pc_rp||{})[p.id] || { mode:'without', groups:[] };
+  if(!P.d){ P.d = { name:p.name, internal:mt.internal||'', rts:(p.rate_plan_room_types||[]).map(function(x){ return x.room_type_id; }), pays:pays.filter(function(x){ return (x.rps||[]).indexOf(p.id)>=0; }).map(function(x){ return x.id; }), ch:(p.sales_channels||[]).slice(), loy:mt.loyalty||'all', cp:p.cancellation_policy_id||'', ck:p.checkin_rule_id||'', rd:mt.rounding||'', par:p.parent_id||'', dm:p.derive_mode||'percent', dv:p.derive_value||0, desc:mt.desc||'', pic:mt.pic||null, motiv:!!mt.motiv, cmp:mt.cmp||'', promo:PRc.mode||'without', sv:(mt.svcs||[]).slice() }; }
+  var D = P.d;
+  var sync = function(){ Array.prototype.forEach.call(m.querySelectorAll('[data-f]'), function(e){ var k = e.dataset.f; if(e.type==='checkbox') D[k] = e.checked; else D[k] = e.value; }); };
+  var tabs = [['gen','General settings'],['prices','Prices and restrictions'],['disp','Rate plan display on the website <span class="chp" style="color:#c2410c;border-color:#c2410c;font-size:10px">STAYLO BOOKING ENGINE</span>'],['svc','Extra services']];
+  var card = function(h, inner){ return '<div style="background:#fff;border:1px solid #e2e8f0;padding:6px 22px 18px;margin-bottom:18px">'+(h?'<h3 style="font-weight:400;font-size:20px;margin:14px 0;padding-bottom:12px;border-bottom:1px solid #e2e8f0">'+h+'</h3>':'')+inner+'</div>'; };
+  var fr = function(l, c){ return '<div class="frow"><label>'+l+'</label><div>'+c+'</div></div>'; };
+  var head = '<div class="row" style="align-items:center;margin-bottom:6px"><button class="btn sm sec" id="pp_back">← Rate plans</button><span class="grow"></span><button class="btn sm" id="pp_save">Save</button></div>'
+    + '<h2 style="font-weight:400;font-size:28px;margin:8px 0 14px">Rate plan "'+esc(p.name)+'"</h2>'
+    + '<div class="row" style="flex-wrap:wrap;gap:8px;align-items:center;background:#eaf5ea;border:1px solid #d5e8d5;padding:10px 14px;margin-bottom:16px"><label style="display:flex;gap:8px;align-items:center;margin:0"><input type="checkbox" id="pp_act" style="width:auto"'+(p.active?' checked':'')+'> '+(p.active?'Active rate plan':'Rate plan is disabled')+'</label><span class="grow"></span><button class="btn sm" id="pp_chk">'+ic('eye',14)+' Check rate plan</button><button class="btn sm sec" id="pp_ext">Extend special offer</button><button class="btn sm sec" id="pp_co">Close/Open sales</button></div>'
+    + '<div class="rtabs">'+tabs.map(function(x){ return '<button data-t="'+x[0]+'"'+(P.tab===x[0]?' class="on"':'')+'>'+x[1]+'</button>'; }).join('')+'</div>';
+  var body = '';
+  var opt = function(arr, cur, first){ return (first?'<option value="">'+first+'</option>':'')+arr.map(function(x){ return '<option value="'+x[0]+'"'+(x[0]===cur?' selected':'')+'>'+esc(x[1])+'</option>'; }).join(''); };
+  var cbx = function(cls, val, label, on){ return '<label style="display:flex;gap:8px;margin:8px 0;align-items:flex-start"><input type="checkbox" class="'+cls+'" value="'+esc(val)+'" style="width:auto;margin-top:3px"'+(on?' checked':'')+'>'+esc(label)+'</label>'; };
+  if(P.tab==='gen'){
+    var derived = p.kind==='derived', par = L.find(function(x){ return x.id===p.parent_id; });
+    body = card('', fr('Public name','<input data-f="name" value="'+esc(D.name)+'"><div class="dim" style="font-size:11px">The rate plan name will be displayed in the booking engine</div>')
+      + fr('Internal name','<input data-f="internal" value="'+esc(D.internal)+'"><div class="dim" style="font-size:11px">Meant for property staff only and not visible to guests</div>')
+      + fr('Type','<input value="'+(derived?'Derived rate plan':'Base rate plan')+'" disabled>')
+      + (derived ? fr('Based on','<select data-f="par">'+opt(L.filter(function(x){ return x.kind!=='derived' && x.id!==p.id; }).map(function(x){ return [x.id,x.name]; }), D.par)+'</select>')+fr('Change by','<select data-f="dm" style="width:auto"><option value="percent"'+(D.dm==='percent'?' selected':'')+'>Percent %</option><option value="amount"'+(D.dm==='amount'?' selected':'')+'>Amount</option></select> <input type="number" data-f="dv" value="'+D.dv+'" style="width:100px">') : '')
+      + fr('Currency','<input value="Philippine peso (PHP)" disabled>')
+      + fr('Room types','<button class="chp" id="pp_rt" style="border:1px solid #c8ccd6;background:#fff;border-radius:16px;padding:5px 12px">'+(D.rts.length===S.rts.length?'all':D.rts.length+' selected')+' '+ic('down',11)+'</button>')
+      + fr('Payment methods for guests', (pays.length ? pays.map(function(x){ return cbx('pp_pm', x.id, x.name, D.pays.indexOf(x.id)>=0); }).join('') : '<span class="dim">No payment methods yet.</span>'))
+      + fr('Point of sale', CHANNELS.map(function(c){ return cbx('pp_ch', c[0], c[1], D.ch.indexOf(c[0])>=0); }).join('')))
+      + card('Loyalty program in Staylo Booking Engine', fr('Who can book the rate plan?','<label style="display:flex;gap:8px"><input type="radio" name="pp_loy" value="all" style="width:auto"'+(D.loy==='all'?' checked':'')+'>All guests</label><label style="display:flex;gap:8px;margin-top:6px"><input type="radio" name="pp_loy" value="members" style="width:auto"'+(D.loy==='members'?' checked':'')+'>Loyalty members only</label>'))
+      + card('Main rules', fr('Cancellation rule','<select data-f="cp" style="width:auto">'+opt(POL.cp.map(function(x){ return [x.id,x.name]; }), D.cp, 'None')+'</select>')
+        + fr('Early check-in and late check-out rule','<select data-f="ck" style="width:auto">'+opt(POL.ck.map(function(x){ return [x.id,x.name]; }), D.ck, 'None')+'</select>')
+        + fr('Rounding rule','<select data-f="rd" style="width:auto">'+opt(rules.map(function(x){ return [x.id,'Round up to PHP '+x.step+', '+(x.rule==='near'?'up to the nearest number':x.rule==='up'?'to the larger number':'down')]; }), D.rd, 'Default')+'</select>'));
+  } else if(P.tab==='prices'){
+    body = '<div id="pp_rates"></div>';
+  } else if(P.tab==='disp'){
+    var others = L.filter(function(x){ return x.id!==p.id; }).map(function(x){ return [x.id,'Rate plan "'+x.name+'"']; });
+    body = card('Rate plan display on the website in Staylo Booking Engine', '<div class="infobox">Make the rate plan more attractive to guests in the booking engine. Please note that the settings below are not delivered to the channel manager.</div>'
+      + fr('Public name','<input value="'+esc(D.name)+'" disabled><div class="dim" style="font-size:11px">The rate plan name will be displayed in the booking engine</div><a class="lnk" id="pp_en" style="border:0">Edit name in main settings</a>')
+      + fr('Detailed description','<textarea data-f="desc" rows="10" style="width:100%" placeholder="Add a detailed description and specify the booking terms">'+esc(D.desc)+'</textarea>')
+      + fr('Promo picture','<div class="infobox">The promo picture is placed on the rate plan page. Recommended image size: 300x857 px (landscape, ratio 2.86:1).</div>'+(D.pic?'<img src="'+D.pic+'" style="max-width:200px;display:block;margin-bottom:8px">':'')+'<button class="btn sm sec" id="pp_pic">'+(D.pic?'Replace picture':'Upload picture')+'</button>'+(D.pic?' <a class="lnk" id="pp_picx" style="border:0">Remove</a>':''))
+      + fr('Discount motivator (price crossed)','<label style="display:flex;gap:8px"><input type="checkbox" data-f="motiv" style="width:auto"'+(D.motiv?' checked':'')+'> Display a discounted price</label>')
+      + fr('Rate plan for price comparison','<select data-f="cmp" style="width:auto">'+opt(others, D.cmp, 'Choose')+'</select>'))
+      + card('Promo codes', '<div class="infobox">By using promo codes, you can limit access to the rate plan. Guests would be able to book accommodation under the rate plan only after they enter the promo code.</div>'
+      + fr('Booking under rate plan','<label style="display:flex;gap:8px"><input type="radio" name="pp_pc" value="without" style="width:auto"'+(D.promo!=='with'?' checked':'')+'>Without promo code</label><label style="display:flex;gap:8px;margin-top:6px"><input type="radio" name="pp_pc" value="with" style="width:auto"'+(D.promo==='with'?' checked':'')+'>With promo code</label>'));
+  } else {
+    var mine = D.sv.map(function(i){ return svcs.find(function(x){ return x.id===i; }); }).filter(Boolean), svm = ps.svc_meta||{};
+    body = card('Services', '<div class="infobox">The list contains the services added to the rate plan manually. You can see other services available under this rate plan in "Property settings" > "Extra services" as they are available for all rate plans.</div><button class="btn sm sec" id="pp_sadd">+ Add a service</button>'
+      + '<div style="overflow-x:auto;margin-top:12px"><table class="rt"><thead><tr><th>Name</th><th>Type</th><th>Room types</th><th>Included or for extra cost</th><th>Charge type</th><th>Status</th><th>Action</th></tr></thead><tbody>'
+      + (mine.length ? mine.map(function(x){ var mm = svm[x.id]||{}; return '<tr><td><u>'+esc(x.name)+'</u></td><td>'+esc(mm.type==='meal'?'Meal plan':'General')+'</td><td><span class="chp" style="background:#2563eb;color:#fff;border-color:#2563eb">'+S.rts.length+'</span></td><td>'+(x.price>0?'For extra cost: '+x.price+' PHP':'Included in the rate plan')+'</td><td>'+esc(x.per||'')+'</td><td><span class="chp" style="color:#15803d;border-color:#15803d">'+(x.active?'Active':'Inactive')+'</span></td><td><button class="ibtn ring" data-sx="'+x.id+'">'+ic('trash',15)+'</button></td></tr>'; }).join('') : '<tr><td colspan="7" class="dim">No services added.</td></tr>')+'</tbody></table></div>');
+  }
+  m.innerHTML = '<div style="padding:16px 18px">'+head+body+(P.tab==='gen'||P.tab==='disp'?'<button class="btn sm" id="pp_save2" style="margin-top:6px">Save</button>':'')+'<div id="pp_err"></div></div>';
+  Array.prototype.forEach.call(m.querySelectorAll('.rtabs [data-t]'), function(b){ b.onclick = function(){ sync(); P.tab = b.dataset.t; renderPlanPage(); }; });
+  $('pp_back').onclick = function(){ P.d = null; S.tab = 'rplans'; renderTab(); };
+  $('pp_chk').onclick = function(){ var iss = []; if(!(p.sales_channels||[]).length) iss.push('No point of sale'); if(!(p.rate_plan_room_types||[]).length) iss.push('No room types'); if(!p.active) iss.push('Sales closed'); toast(iss.length ? p.name+': '+iss.join(', ') : p.name+': OK'); };
+  var needFn = function(f){ return function(){ if(!S.rpFn){ toast('Open the Rate plans list first'); return; } f(); }; };
+  var ensureFn = async function(){ if(!S.rpFn){ var keep = S.rpAgain, hold = document.createElement('div'); var real = document.getElementById('main'); await renderRatePlans(); S.rpAgain = keep; R.host = null; } };
+  $('pp_ext').onclick = async function(){ await ensureFn(); renderPlanPage(); /* restore page */ S.rpFn.ext(p); };
+  $('pp_co').onclick = async function(){ await ensureFn(); renderPlanPage(); S.rpFn.openClose(p); };
+  $('pp_act').onchange = async function(){ var u = await S.sb.from('rate_plans').update({ active:this.checked }).eq('id',p.id); if(u.error){ toast(errText(u.error)); return; } await reloadSetup(); toast(this.checked?'Rate plan enabled':'Rate plan disabled'); renderPlanPage(); };
+  var save = async function(){
+    sync(); var er = $('pp_err'); D.loy = (m.querySelector('input[name=pp_loy]:checked')||{}).value || D.loy; var pc = m.querySelector('input[name=pp_pc]:checked'); if(pc) D.promo = pc.value;
+    if(P.tab==='gen'){ D.ch = Array.prototype.map.call(m.querySelectorAll('.pp_ch:checked'), function(c){ return c.value; }); D.pays = Array.prototype.map.call(m.querySelectorAll('.pp_pm:checked'), function(c){ return c.value; }); }
+    if(!D.name.trim()){ er.innerHTML = '<div class="err">Enter the public name.</div>'; return; }
+    var row = { name:D.name.trim(), sales_channels:D.ch, cancellation_policy_id:D.cp||null, checkin_rule_id:D.ck||null };
+    if(p.kind==='derived'){ row.parent_id = D.par||p.parent_id; row.derive_mode = D.dm; row.derive_value = parseFloat(D.dv)||0; }
+    var u = await S.sb.from('rate_plans').update(row).eq('id',p.id); if(u.error){ er.innerHTML = '<div class="err">'+esc(errText(u.error))+'</div>'; return; }
+    var d = await S.sb.from('rate_plan_room_types').delete().eq('rate_plan_id',p.id); if(!d.error && D.rts.length) d = await S.sb.from('rate_plan_room_types').insert(D.rts.map(function(x){ return { rate_plan_id:p.id, room_type_id:x }; }));
+    if(d.error){ er.innerHTML = '<div class="err">'+esc(errText(d.error))+'</div>'; return; }
+    var meta = Object.assign({}, (S.psettings||{}).rp_meta||{}); meta[p.id] = Object.assign({}, meta[p.id]||{}, { internal:D.internal, loyalty:D.loy, rounding:D.rd, desc:D.desc, pic:D.pic, motiv:D.motiv, cmp:D.cmp, svcs:D.sv });
+    var pm = (S.psettings.paymethods||[]).map(function(x){ var has = (x.rps||[]).indexOf(p.id)>=0, want = D.pays.indexOf(x.id)>=0; if(has===want) return x; return Object.assign({}, x, { rps: want ? (x.rps||[]).concat([p.id]) : (x.rps||[]).filter(function(i){ return i!==p.id; }) }); });
+    var pcr = Object.assign({}, (S.psettings||{}).pc_rp||{}); pcr[p.id] = Object.assign({ groups:[] }, pcr[p.id]||{}, { mode:D.promo });
+    var patch = { rp_meta:meta, pc_rp:pcr }; if(S.psettings.paymethods) patch.paymethods = pm;
+    var r = await savePS(patch); if(r && r.error){ er.innerHTML = '<div class="err">'+esc(errText(r.error))+'</div>'; return; }
+    await reloadSetup(); toast('Saved'); P.d = null; renderPlanPage();
+  };
+  $('pp_save').onclick = save; if($('pp_save2')) $('pp_save2').onclick = save;
+  if(P.tab==='gen'){
+    $('pp_rt').onclick = function(){ sync(); popMenu(this, S.rts.map(function(r){ return [r.id, r.code+' · '+r.name]; }), D.rts, true, function(v){ D.rts = v; $('pp_rt').innerHTML = (v.length===S.rts.length?'all':v.length+' selected')+' '+ic('down',11); }, function(){ D.rts = []; $('pp_rt').innerHTML = '0 selected '+ic('down',11); }); };
+  }
+  if(P.tab==='disp'){
+    $('pp_en').onclick = function(){ sync(); P.tab = 'gen'; renderPlanPage(); };
+    $('pp_pic').onclick = function(){ sync(); imgPick(function(u){ D.pic = u; renderPlanPage(); }); };
+    if($('pp_picx')) $('pp_picx').onclick = function(){ sync(); D.pic = null; renderPlanPage(); };
+  }
+  if(P.tab==='svc'){
+    $('pp_sadd').onclick = function(){ popMenu(this, svcs.filter(function(x){ return D.sv.indexOf(x.id)<0; }).map(function(x){ return [x.id,x.name]; }), [], false, function(v){ D.sv.push(v); save(); }); };
+    Array.prototype.forEach.call(m.querySelectorAll('[data-sx]'), function(b){ b.onclick = function(){ D.sv = D.sv.filter(function(i){ return i!==b.dataset.sx; }); save(); }; });
+  }
+  if(P.tab==='prices'){
+    R.host = 'pp_rates'; R.plans = null; R.plan = null; R.want = p.id;
+    var bar = document.createElement('div'); bar.className = 'row'; bar.style.cssText = 'gap:8px;margin-bottom:10px'; bar.innerHTML = '<button class="btn sm sec" id="pp_ur">'+ic('refresh',14)+' Update restrictions</button><span class="dim" style="align-self:center">Prices, close/open and length-of-stay are edited on the calendar below.</span>';
+    $('pp_rates').parentNode.insertBefore(bar, $('pp_rates'));
+    $('pp_ur').onclick = async function(){ await ensureFn(); renderPlanPage(); S.rpFn.openRestr(p.id); };
+    await renderRates();
+  }
+}
 // ---------- room types (like Exely) ----------
 S.rtv = { id:undefined };
 var AMEN = [['Video and audio',['TV','cable TV','satellite TV','radio','speakers','DVD player']],['Electronic devices',['air conditioning','electronic lock','split air conditioning system','water dispenser in the hall','fan','heating','hairdryer','kettle','refrigerator','safe','iron','USB sockets']],['Bathroom',['private bathroom','shared bathroom','shared bathroom and toilet on floor','shower','bathtub','toiletries','towels','slippers']],['Outdoor area and window view',['no window','window','balcony','terrace','city view','garden view','sea view']],['Internet and telephony',['internet','Wi-Fi','telephone']],['Beds',['bunk bed','single bed','double bed','queen bed','king bed','capsule bed','sofa bed']],['Furniture',['clothes rack','mirror','wardrobe','desk','chair','table','locker']],['Other',['drinking water','safe','curtains','power outlet near bed','reading light','luggage storage']]];
