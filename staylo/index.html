@@ -2684,9 +2684,9 @@ async function renderApiConns(){
 
 
 // ---------- yearly price / restriction grid (like Exely) ----------
-var PG_F = [['price','Prices','PHP',null],['closed','Close/Open','Close/Open sales','closed'],['cta','CTA','Closed to arrival','closed_to_arrival'],['ctd','CTD','Closed to departure','closed_to_departure'],['minlos','MinLOS','Min. length of stay','min_los'],['maxlos','MaxLOS','Max. length of stay','max_los'],['minadv','MinAdvBooking','Min. advanced booking period before the arrival date','min_adv_days'],['maxadv','MaxAdvBooking','Max. advanced booking period before the arrival date','max_adv_days']];
+var PG_F = [['price','Prices','PHP',null],['closed','Close/Open','Close/Open sales','closed'],['minlos','MinLOS','Min. length of stay','min_los'],['maxlos','MaxLOS','Max. length of stay','max_los'],['minarr','MinLOSArrival','Min. length of stay upon arrival date',null],['maxarr','MaxLOSArrival','Max. length of stay upon the arrival date',null],['fullpat','FullPatternLOS','Length of stay',null],['minadv','MinAdvBooking','Min. advanced booking period before the arrival date','min_adv_days'],['maxadv','MaxAdvBooking','Max. advanced booking period before the arrival date','max_adv_days'],['cta','CTA','Closed to arrival','closed_to_arrival'],['ctd','CTD','Closed to departure','closed_to_departure'],['stay','Stay controls','Stay controls stop sales of specific accommodation in Staylo Booking Engine',null],['cico','Check-in and check-out','Early check-in and late check-out rule',null],['paym','Payment methods','Payment methods for guests in Staylo Booking Engine',null]];
 var PG_M = ['January','February','March','April','May','June','July','August','September','October','November','December'], PG_S = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sept','Oct','Nov','Dec'], PG_W = ['Mo','Tu','We','Th','Fr','Sa','Su'];
-S.pg = { id:null, field:'price', years:null, rt:null, sel:[], anchor:null, rows:{} };
+S.pg = { id:null, field:'price', years:null, rt:null, sel:[], anchor:null, rows:{}, hide:false };
 async function renderPriceGrid(hostId, p){
   var G = S.pg, host = document.getElementById(hostId), cy = new Date().getFullYear();
   if(G.id!==p.id){ G.id = p.id; G.sel = []; G.anchor = null; G.rt = null; }
@@ -2694,7 +2694,9 @@ async function renderPriceGrid(hostId, p){
   var rtIds = (p.rate_plan_room_types||[]).map(function(x){ return x.room_type_id; }), rts = S.rts.filter(function(r){ return rtIds.indexOf(r.id)>=0; });
   if(!rts.length){ host.innerHTML = '<div class="note">This rate plan has no room types. Choose them in General settings.</div>'; return; }
   if(!G.rt || !rts.some(function(r){ return r.id===G.rt; })) G.rt = rts[0].id;
-  var rt = rts.find(function(r){ return r.id===G.rt; }), F = PG_F.find(function(f){ return f[0]===G.field; }), derived = p.kind==='derived';
+  var vis = ((S.psettings||{}).rp_tabs || ['closed','minlos','minadv','maxadv']);
+  if(G.field!=='price' && vis.indexOf(G.field)<0) G.field = 'price';
+  var rt = rts.find(function(r){ return r.id===G.rt; }), F = PG_F.find(function(f){ return f[0]===G.field; }), derived = p.kind==='derived', noData = F[0]!=='price' && !F[3];
   host.innerHTML = '<div class="dim" style="padding:12px">'+t('loading')+'</div>';
   var yrs = G.years.slice().sort(), a = yrs[0]+'-01-01', b = yrs[yrs.length-1]+'-12-31', tbl = derived ? 'effective_rates' : 'daily_rates', rows = [], from = 0;
   while(yrs.length && from < 20000){ var q = await S.sb.from(tbl).select('*').eq('rate_plan_id', p.id).eq('room_type_id', G.rt).gte('rate_date', a).lte('rate_date', b).range(from, from+999);
@@ -2704,26 +2706,28 @@ async function renderPriceGrid(hostId, p){
   var inSel = function(d, g){ return G.sel.some(function(x){ return x.g===g && d>=x.a && d<=x.b; }) || (G.anchor && G.anchor.g===g && G.anchor.d===d); };
   var val = function(d, g){ var r = G.rows[d]; if(!r) return null; if(G.field==='price') return r[g===2 ? 'price_2' : 'price_1']; return r[F[3]]; };
   var show = function(v){ if(v==null || v===false || v==='') return ''; if(v===true) return '✕'; return String(Math.round(v*100)/100); };
-  var h = '<div class="rtabs" style="overflow-x:auto;white-space:nowrap;background:#e6eaf3;padding:10px;border:0;margin-bottom:10px">'+PG_F.map(function(f){ return '<button data-f="'+f[0]+'" style="border:1px solid '+(f[0]===G.field?'#6b5bd6':'#c8ccd6')+';background:'+(f[0]===G.field?'#efeafd':'#fff')+';margin-right:8px;text-align:left;min-width:120px"><b>'+f[1]+'</b><div class="dim" style="font-size:11px;white-space:normal;max-width:180px">'+f[2]+'</div></button>'; }).join('')+'</div>';
-  h += '<div style="background:#fff;border:1px solid #e2e8f0;padding:6px 14px 14px"><div class="row" style="align-items:center;flex-wrap:wrap;gap:8px"><h3 style="font-weight:400;font-size:20px;margin:10px 0">'+F[1]+(F[0]==='price'?', PHP':'')+'</h3><span class="grow"></span><button class="btn sm sec" id="pg_bulk">Bulk update</button></div>'
+  var h = '<div class="rtabs" style="overflow-x:auto;white-space:nowrap;background:#e6eaf3;padding:10px;border:0;margin-bottom:10px;align-items:center">'+PG_F.filter(function(f){ return f[0]==='price' || vis.indexOf(f[0])>=0; }).map(function(f){ return '<button data-f="'+f[0]+'" style="border:1px solid '+(f[0]===G.field?'#6b5bd6':'#c8ccd6')+';background:'+(f[0]===G.field?'#efeafd':'#fff')+';margin-right:8px;text-align:left;min-width:120px"><b>'+f[1]+'</b><div class="dim" style="font-size:11px;white-space:normal;max-width:180px">'+f[2]+'</div></button>'; }).join('')+'<button id="pg_gear" class="ibtn ring" style="flex:none;min-width:36px;border-radius:50%;padding:6px">'+ic('gear',18)+'</button></div>';
+  h += '<div style="background:#fff;border:1px solid #e2e8f0;padding:6px 14px 14px"><div class="row" style="align-items:center;flex-wrap:wrap;gap:8px"><h3 style="font-weight:400;font-size:20px;margin:10px 0">'+F[1]+(F[0]==='price'?', PHP':'')+'</h3><span class="grow"></span><label style="display:flex;gap:6px;align-items:center;margin:0;font-size:13px">Hide previous months <input type="checkbox" id="pg_hide" style="width:auto"'+(G.hide?' checked':'')+'></label><button class="btn sm sec" id="pg_leg">'+ic('flag',14)+' Legend</button><button class="btn sm sec" id="pg_bulk"'+(noData?' disabled':'')+'>Bulk update</button></div>'
     + '<div class="row" style="gap:0;margin:6px 0 10px">'+[cy-1,cy,cy+1,cy+2,cy+3].map(function(y){ return '<button data-y="'+y+'" style="border:1px solid #6b5bd6;padding:6px 12px;background:'+(G.years.indexOf(y)>=0?'#d9d1f7':'#fff')+';cursor:pointer;font:inherit;font-size:13px">'+y+'</button>'; }).join('')+'</div>'
     + (derived && F[0]==='price' ? '<div class="infobox">Prices of a derived rate plan follow the base rate plan, so they cannot be edited here.</div>' : '')
     + '<div class="rtabs" style="overflow-x:auto;white-space:nowrap;margin-bottom:0">'+rts.map(function(r){ return '<button data-r="'+r.id+'"'+(r.id===G.rt?' class="on"':'')+'>'+esc(r.code)+'</button>'; }).join('')+'</div>'
-    + '<div style="overflow-x:auto;border:1px solid #dfe3ec"><table style="border-collapse:collapse;font-size:11px;text-align:center;user-select:none">';
+    + (noData ? '<div class="note" style="margin-top:10px">'+esc(F[1])+' is not connected yet. It will work after the booking page is connected.</div><div style="display:none"><table>' : '<div style="overflow-x:auto;border:1px solid #dfe3ec"><table style="border-collapse:collapse;font-size:11px;text-align:center;user-select:none">');
+  var nowY = new Date().getFullYear(), nowM = new Date().getMonth();
   yrs.forEach(function(y){
     h += '<tr style="background:#eef1f7"><td style="min-width:120px;text-align:left;padding:6px;font-weight:700;font-size:13px;position:sticky;left:0;background:#eef1f7">'+y+'</td>';
     for(var i=0;i<37;i++) h += '<td style="min-width:40px;color:#555">'+PG_W[i%7]+'</td>'; h += '</tr>';
     for(var mo=0; mo<12; mo++){
+      if(G.hide && (y<nowY || (y===nowY && mo<nowM))) continue;
       var first = new Date(y,mo,1), nd = new Date(y,mo+1,0).getDate(), off = (first.getDay()+6)%7;
       h += '<tr><td style="text-align:left;padding:4px 6px;font-weight:700;position:sticky;left:0;background:#fff;border-top:1px solid #dfe3ec">'+PG_M[mo]+' '+y+'</td>';
       for(var i=0;i<37;i++){ var dd = i-off+1; if(dd<1||dd>nd){ h += '<td style="background:#e4e8f1;border-top:1px solid #dfe3ec"></td>'; continue; }
-        var ds = y+'-'+pad(mo+1)+'-'+pad(dd), r = G.rows[ds], cl = r && r.closed; h += '<td style="border-top:1px solid #dfe3ec;color:'+(cl?'#fff':'#555')+';background:'+(cl?'#d9453f':'#f7f8fb')+';font-size:10px;padding:2px">'+dd+' '+PG_S[mo]+'</td>'; }
+        var ds = y+'-'+pad(mo+1)+'-'+pad(dd), r = G.rows[ds], cl = r && r.closed; h += '<td style="border-top:1px solid #dfe3ec;color:'+(cl?'#8a1f1b':'#555')+';background:'+(cl?'#f8b4b4':'#f7f8fb')+';font-size:10px;padding:2px">'+dd+' '+PG_S[mo]+'</td>'; }
       h += '</tr>';
       gs.forEach(function(g){
         h += '<tr><td style="text-align:left;padding:4px 6px;color:#444;position:sticky;left:0;background:#fff">'+(F[0]==='price' ? g+' guest(s)' : F[2].length>22 ? F[1] : F[2])+'</td>';
         for(var i=0;i<37;i++){ var dd = i-off+1; if(dd<1||dd>nd){ h += '<td style="background:#e4e8f1"></td>'; continue; }
           var ds = y+'-'+pad(mo+1)+'-'+pad(dd), v = val(ds,g), sel = inSel(ds,g), isB = v===true;
-          h += '<td data-d="'+ds+'" data-g="'+g+'" style="cursor:pointer;padding:5px 2px;background:'+(sel?'#cfe0fb':'#fff')+';'+(sel?'outline:1px dashed #2563eb;outline-offset:-1px;':'')+(isB?'color:#d9453f;font-weight:700;':'')+'">'+show(v)+'</td>'; }
+          h += '<td data-d="'+ds+'" data-g="'+g+'" style="cursor:pointer;padding:5px 2px;background:'+(sel?'#cfe0fb':'#fff')+';'+(sel?'outline:1px dashed #2563eb;outline-offset:-1px;':'')+(isB?'color:#d9453f;font-weight:700;':'')+'">'+(show(v)||(F[0]==='price'?'<span style="color:#bbb">—</span>':''))+'</td>'; }
         h += '</tr>'; });
     }
   });
@@ -2741,6 +2745,12 @@ async function renderPriceGrid(hostId, p){
     if(!G.anchor){ G.anchor = { d:d, g:g }; td.style.background = '#cfe0fb'; return; }
     var x = G.anchor.d, lo = x<d?x:d, hi = x<d?d:x; G.sel.push({ a:lo, b:hi, g:G.anchor.g }); G.anchor = null; redraw(); setTimeout(function(){ var nt = host.querySelector('td[data-d="'+d+'"]'); if(nt) menuAt(nt); }, 350); }; });
   host.querySelector('#pg_bulk').onclick = function(){ openChange(true); };
+  host.querySelector('#pg_hide').onchange = function(){ G.hide = this.checked; renderPriceGrid(hostId, p); };
+  host.querySelector('#pg_leg').onclick = function(){ var it = [['#ef3b36','','Closed availability','Availability is closed for sale'],['#f8b4b4','','Closed rate plan','Rate plan is closed for sale'],['#fff','—','Prices not set','Set prices for sale'],['#fff','<span style="color:#8a6d00">◆</span>','Overriding in the channel/connection','Derivation cancelled "Prices" in the channel/connection. Rate may have been changed'],['#fff','<s style="color:#d9453f;font-size:10px">2400</s>','Stay controls','Stay controls stop sales of specific accommodation in Staylo Booking Engine']];
+    var sh = openSheet('<h3>Legend: '+F[1]+'</h3>'+it.map(function(x){ return '<div class="lgd"><i style="background:'+x[0]+';border:1px solid #ddd;width:44px;height:34px;display:inline-flex;align-items:center;justify-content:center">'+x[1]+'</i><div><b>'+x[2]+'</b><small>'+x[3]+'</small></div></div>'; }).join('')+'<button class="btn sec" id="lg2_x" style="width:100%;margin-top:10px">Close</button>'); document.getElementById('lg2_x').onclick = closeSheet; };
+  host.querySelector('#pg_gear').onclick = function(){ var cur = vis.slice(); var chk = PG_F.slice(1).map(function(f){ return '<label style="display:flex;gap:8px;margin:8px 0;align-items:flex-start"><input type="checkbox" class="pgv" value="'+f[0]+'" style="width:auto;margin-top:3px"'+(cur.indexOf(f[0])>=0?' checked':'')+'><span>'+esc(f[1])+'<div class="dim" style="font-size:12px">'+esc(f[2])+'</div></span></label>'; }).join('');
+    var sh = openSheet('<h3>Restrictions setting</h3>'+chk+'<div class="row" style="margin-top:12px"><button class="btn sm" id="pgv_s">Apply</button><button class="btn sm sec" id="pgv_x">Cancel</button></div>'); document.getElementById('pgv_x').onclick = closeSheet;
+    document.getElementById('pgv_s').onclick = async function(){ var v = Array.prototype.map.call(sh.querySelectorAll('.pgv:checked'), function(c){ return c.value; }); var r = await savePS({ rp_tabs:v }); if(r && r.error){ toast(errText(r.error)); return; } closeSheet(); renderPriceGrid(hostId, p); }; };
   var openChange = function(blank){
     var periods = (!blank && G.sel.length) ? G.sel.map(function(x){ return { from:x.a, to:x.b }; }) : [{ from:ymd(new Date()), to:ymd(new Date()) }], tgt = [G.rt], gsel = G.sel.length ? [G.sel[G.sel.length-1].g] : [1];
     if(derived && F[0]==='price'){ toast('Derived plan prices follow the base plan'); return; }
