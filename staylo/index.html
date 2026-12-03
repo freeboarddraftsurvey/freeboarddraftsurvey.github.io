@@ -339,7 +339,7 @@ function buildMenu(){
   MENU = [
     { id:'pm', ic:'hotel', l:'Property management', items:[['Front desk',tab('cal'),'cal'],['Reception',tab('recep'),'recep'],['Bookings',tab('list'),'list'],['Reports',tab('rep'),'rep'],['Tasks and notes',tab('tasks'),'tasks'],['Room inventory',tab('inv'),'inv'],['Housekeeping',tab('hk'),'hk'],['Guest profiles',function(){ S.gp.view='home'; S.tab='guests'; renderTab(); },'guests'],['Companies',function(){ S.tab='companies'; renderTab(); },'companies'],['Settings',function(){ S.stt.tab='main'; S.stt.ref=null; S.tab='settings'; renderTab(); },'settings']] },
     { id:'rm', ic:'bed', l:'Room management', items:[['Room types',tab('rtypes'),'rtypes'],['Availability',tab('availab'),'availab'],['Advanced availability settings',tab('avail'),'avail',1],['Rates',tab('rates'),'rates'],['Rate plans',tab('rplans'),'rplans'],['Promotions',tab('promos'),'promos'],['Seasons',tab('seasons'),'seasons']] },
-    { id:'ps', ic:'gear', l:'Property settings', items:[['Main settings',tab('pmain'),'pmain'],['Payment methods',tab('paym'),'paym'],['Comments',tab('comments'),'comments'],['Early check-in / Late check-out',function(){ S.cir.edit=undefined; S.cir.draft=null; S.cir.band=null; S.tab='cinrules'; renderTab(); },'cinrules'],['Cancellation policy',function(){ S.cxr.edit=undefined; S.cxr.draft=null; S.cxr.term=null; S.cxr.prio=false; S.tab='cxrules'; renderTab(); },'cxrules'],['Extra services',function(){ S.exs.edit=undefined; S.exs.draft=null; S.exs.tab='svc'; S.tab='exsvc'; renderTab(); },'exsvc'],['Transfers',function(){ S.trf.edit=undefined; S.trf.draft=null; S.trf.tab='all'; S.tab='transf'; renderTab(); },'transf'],['Description, photos and amenities',function(){ S.amn.d=null; S.tab='amen'; renderTab(); },'amen'],['Translation settings',function(){ toast('Translation settings: waiting for the Exely layout.'); }],['Promo codes',function(){ openCrud(CRUD.promo); }],['Rounding policy',function(){ toast('Rounding policy: waiting for the Exely layout.'); }],['API connections',function(){ toast('API connections: waiting for the Exely layout.'); }],['Account & language',tab('more'),'more']] }
+    { id:'ps', ic:'gear', l:'Property settings', items:[['Main settings',tab('pmain'),'pmain'],['Payment methods',tab('paym'),'paym'],['Comments',tab('comments'),'comments'],['Early check-in / Late check-out',function(){ S.cir.edit=undefined; S.cir.draft=null; S.cir.band=null; S.tab='cinrules'; renderTab(); },'cinrules'],['Cancellation policy',function(){ S.cxr.edit=undefined; S.cxr.draft=null; S.cxr.term=null; S.cxr.prio=false; S.tab='cxrules'; renderTab(); },'cxrules'],['Extra services',function(){ S.exs.edit=undefined; S.exs.draft=null; S.exs.tab='svc'; S.tab='exsvc'; renderTab(); },'exsvc'],['Transfers',function(){ S.trf.edit=undefined; S.trf.draft=null; S.trf.tab='all'; S.tab='transf'; renderTab(); },'transf'],['Description, photos and amenities',function(){ S.amn.d=null; S.tab='amen'; renderTab(); },'amen'],['Translation settings',function(){ S.trn.src=null; S.trn.sec=0; S.trn.q=''; S.trn.only=false; S.tab='trans'; renderTab(); },'trans'],['Promo codes',function(){ openCrud(CRUD.promo); }],['Rounding policy',function(){ toast('Rounding policy: waiting for the Exely layout.'); }],['API connections',function(){ toast('API connections: waiting for the Exely layout.'); }],['Account & language',tab('more'),'more']] }
   ];
 }
 S.open = { pm:true, rm:true, ps:false };
@@ -369,11 +369,11 @@ function renderShell(){
   document.getElementById('tb_set').onclick = function(){ S.tab='more'; renderTab(); }; document.getElementById('tb_usr').onclick = function(){ S.tab='more'; renderTab(); };
   renderTab();
 }
-var TITLES = { cal:'Front desk', recep:'Reception', inv:'Room inventory', rep:'Reports', tasks:'Tasks and notes', hk:'Housekeeping', guests:'Guest profiles', companies:'Companies', settings:'Settings', avail:'Advanced availability settings', rtypes:'Room types', availab:'Availability', rplans:'Rate plans', promos:'Promotions', seasons:'Seasons', pmain:'Main settings', paym:'Payment methods', comments:'Comments', cinrules:'Early check-in / Late check-out', cxrules:'Cancellation policy', exsvc:'Extra services', transf:'Transfers', amen:'Description, photos and amenities', list:'Bookings', rates:'Rates', more:'Account' };
+var TITLES = { cal:'Front desk', recep:'Reception', inv:'Room inventory', rep:'Reports', tasks:'Tasks and notes', hk:'Housekeeping', guests:'Guest profiles', companies:'Companies', settings:'Settings', avail:'Advanced availability settings', rtypes:'Room types', availab:'Availability', rplans:'Rate plans', promos:'Promotions', seasons:'Seasons', pmain:'Main settings', paym:'Payment methods', comments:'Comments', cinrules:'Early check-in / Late check-out', cxrules:'Cancellation policy', exsvc:'Extra services', transf:'Transfers', amen:'Description, photos and amenities', trans:'Translation settings', list:'Bookings', rates:'Rates', more:'Account' };
 function renderTab(){
   var side = document.getElementById('side'); if(side){ side.innerHTML = sideHTML(); wireSide(side, null); }
   var tt = document.getElementById('ttl'); if(tt) tt.textContent = TITLES[S.tab] || '';
-  if(S.tab==='cal') renderCalendar(); else if(S.tab==='list') renderList(); else if(S.tab==='rates') renderRates(); else if(S.tab==='recep') renderReception(); else if(S.tab==='inv') renderInventory(); else if(S.tab==='rep') renderReports(); else if(S.tab==='tasks') renderTasks(); else if(S.tab==='hk') renderHousekeeping(); else if(S.tab==='guests') renderGuests(); else if(S.tab==='companies') renderCompanies(); else if(S.tab==='settings') renderSettings(); else if(S.tab==='avail') renderAvail(); else if(S.tab==='rtypes') renderRoomTypes(); else if(S.tab==='availab') renderAvailBlock(); else if(S.tab==='rplans') renderRatePlans(); else if(S.tab==='promos') renderPromotions(); else if(S.tab==='seasons') renderSeasons(); else if(S.tab==='pmain') renderPropMain(); else if(S.tab==='paym') renderPayMethods(); else if(S.tab==='comments') renderComments(); else if(S.tab==='cinrules') renderCheckinRules(); else if(S.tab==='cxrules') renderCancelRules(); else if(S.tab==='exsvc') renderExtraServices(); else if(S.tab==='transf') renderTransfers(); else if(S.tab==='amen') renderAmenities(); else renderMore();
+  if(S.tab==='cal') renderCalendar(); else if(S.tab==='list') renderList(); else if(S.tab==='rates') renderRates(); else if(S.tab==='recep') renderReception(); else if(S.tab==='inv') renderInventory(); else if(S.tab==='rep') renderReports(); else if(S.tab==='tasks') renderTasks(); else if(S.tab==='hk') renderHousekeeping(); else if(S.tab==='guests') renderGuests(); else if(S.tab==='companies') renderCompanies(); else if(S.tab==='settings') renderSettings(); else if(S.tab==='avail') renderAvail(); else if(S.tab==='rtypes') renderRoomTypes(); else if(S.tab==='availab') renderAvailBlock(); else if(S.tab==='rplans') renderRatePlans(); else if(S.tab==='promos') renderPromotions(); else if(S.tab==='seasons') renderSeasons(); else if(S.tab==='pmain') renderPropMain(); else if(S.tab==='paym') renderPayMethods(); else if(S.tab==='comments') renderComments(); else if(S.tab==='cinrules') renderCheckinRules(); else if(S.tab==='cxrules') renderCancelRules(); else if(S.tab==='exsvc') renderExtraServices(); else if(S.tab==='transf') renderTransfers(); else if(S.tab==='amen') renderAmenities(); else if(S.tab==='trans') renderTranslations(); else renderMore();
 }
 function closeDrawer(){ var a = document.getElementById('drw-bg'), b = document.getElementById('drw'); if(a) a.remove(); if(b) b.remove(); }
 function openDrawer(){
@@ -2271,6 +2271,96 @@ async function renderAmenities(){
   if($('am_pet')) $('am_pet').onclick = function(){ sync(); var t = prompt('Pet policy (shown to guests):', D.petnote||''); if(t!==null) D.petnote = t; };
   var go = async function(){ sync(); var r = await savePS({ amen:{ desc:D.desc, stars:D.stars, photos:D.photos, checkin:D.checkin, vals:D.vals, petnote:D.petnote } }); if(r && r.error){ $('am_err').innerHTML = '<div class="err">'+esc(errText(r.error))+'</div>'; return; } toast('Saved'); await reloadSetup(); };
   $('am_s1').onclick = go; $('am_s2').onclick = go;
+}
+
+// ---------- translation settings (like Exely) ----------
+var TR_LANGS = [['es','Spanish (español)','🇪🇸','Spanish'],['fr','French (français)','🇫🇷','French'],['de','German (Deutsch)','🇩🇪','German'],['it','Italian (italiano)','🇮🇹','Italian'],['pt','Portuguese (português)','🇵🇹','Portuguese'],['ru','Russian (русский)','🇷🇺','Russian'],['zh','Chinese (中文)','🇨🇳','Chinese'],['ja','Japanese (日本語)','🇯🇵','Japanese'],['ko','Korean (한국어)','🇰🇷','Korean'],['ar','Arabic (العربية)','🇸🇦','Arabic'],['tr','Turkish (Türkçe)','🇹🇷','Turkish'],['nl','Dutch (Nederlands)','🇳🇱','Dutch'],['pl','Polish (polski)','🇵🇱','Polish'],['th','Thai (ไทย)','🇹🇭','Thai'],['vi','Vietnamese (Tiếng Việt)','🇻🇳','Vietnamese'],['id','Indonesian (Bahasa)','🇮🇩','Indonesian'],['tl','Filipino (Tagalog)','🇵🇭','Filipino'],['hi','Hindi (हिन्दी)','🇮🇳','Hindi']];
+var TR_SECS = ['Room types','Services','Groups of services','Vehicles','Transfer companies','Transfer','Rate plans grouping and sorting','Special offers','Rate plans','Promotions','Property settings','Description, photos and amenities','Payment methods in Exely Booking Engine','Early check-in and late check-out rules','Surveys'];
+var TR_SURVEY = { groups:[{ t:'Reception', q:['How quick and comfortable was the check-in process?','How friendly and polite were the reception staff?','How quick and comfortable was the check-out process?'] },{ t:'Room', q:['How well did the housekeeping staff clean your room?','How clean was your room upon arrival?','Overall, how well-equipped and comfortable was your room?'] },{ t:'Meal', q:['How diverse was the food and beverages offered?','How pleased were you with the quality of the food and beverages offered?','How pleased were you with the restaurant services?'] }] };
+S.trn = { lang:'es', sec:0, only:false, q:'', src:null };
+async function trSource(){
+  var ps = S.psettings||{}, pm = Object.assign({}, PMN_DEF, ps.pmain||{}), out = TR_SECS.map(function(n){ return { name:n, items:[] }; });
+  var add = function(i, g, k, lab, tx, ml){ if(tx && String(tx).trim()) out[i].items.push({ g:g, k:k, lab:lab, tx:String(tx), ml:!!ml || String(tx).length>60 }); };
+  (S.rts||[]).forEach(function(r){ add(0,'rt'+r.id,'rt:'+r.id+':n','Room type',r.name); add(0,'rt'+r.id,'rt:'+r.id+':d','Detailed description',r.description,1); });
+  var sv = await S.sb.from('services').select('*').order('name'); var svl = Array.isArray(sv.data) ? sv.data : [];
+  svl.forEach(function(s){ var d = exMeta(s.id).desc || s.description; add(1,'sv'+s.id,'sv:'+s.id+':n','Service',s.name); add(1,'sv'+s.id,'sv:'+s.id+':d','Detailed description',d,1); });
+  exGroups().forEach(function(g){ add(2,'gr'+g.id,'gr:'+g.id+':n','Group of services',g.name); add(2,'gr'+g.id,'gr:'+g.id+':d','Detailed description',g.desc,1); });
+  (ps.tr_vehicles || [{ id:'v1', name:'Sedan', desc:'A grab Car Taxi' }]).forEach(function(v){ add(3,'ve'+v.id,'ve:'+v.id+':n','Vehicle',v.name); add(3,'ve'+v.id,'ve:'+v.id+':d','Detailed description',v.desc); });
+  (ps.tr_companies || [{ id:'c1', name:'Grabcar' }]).forEach(function(c){ add(4,'co'+c.id,'co:'+c.id+':n','Transfer company name',c.name); });
+  (ps.tr_list || [{ id:'t1', desc:'book with Taxi Grab Car without hassle from your part & advantage for group of 4 person\nReminders : You need to at least 3 hours in advance in order not to late upon your boarding time' }]).forEach(function(t){ add(5,'tr'+t.id,'tr:'+t.id+':d','Description',t.desc,1); });
+  (ps.rp_groups || []).forEach(function(g,i){ add(6,'rg'+i,'rg:'+i+':n','Group of rate plans',g.name || g); });
+  (ps.specials || []).forEach(function(s,i){ add(7,'so'+i,'so:'+i+':n','Public name',s.name); add(7,'so'+i,'so:'+i+':d','Detailed description',s.desc,1); });
+  var rp = await S.sb.from('rate_plans').select('*').order('name'); var rpl = Array.isArray(rp.data) ? rp.data : (S.plans||[]);
+  rpl.forEach(function(p){ add(8,'rp'+p.id,'rp:'+p.id+':n','Public name',p.public_name || p.name); add(8,'rp'+p.id,'rp:'+p.id+':d','Detailed description',p.description,1); });
+  (ps.promos || []).forEach(function(p){ add(9,'pr'+p.id,'pr:'+p.id+':n','Name',p.name); });
+  add(10,'pp','pp:n','Name',S.prop.name); add(10,'pp','pp:s','Short name',S.prop.short_name || S.prop.name); add(10,'pp','pp:a','Address',[pm.street, pm.house].filter(Boolean).join(', ')); add(10,'pp','pp:di','District',pm.district); add(10,'pp','pp:dr','Get directions',pm.directions,1);
+  add(11,'am','am:dr','Get directions',pm.directions,1); add(11,'am','am:d','Description',(ps.amen||{}).desc,1);
+  (ps.paymethods || []).forEach(function(p){ add(12,'pm'+p.id,'pm:'+p.id+':d','Detailed description',p.desc || p.description,1); if(out[12].items.length && out[12].items[out[12].items.length-1].k==='pm:'+p.id+':d') out[12].items[out[12].items.length-1].head = p.name+' [ Prepayment "'+(p.prepay||0)+'%" ]'; });
+  var ck = await S.sb.from('checkin_rules').select('*'); (Array.isArray(ck.data) ? ck.data : []).forEach(function(c){ add(13,'ck'+c.id,'ck:'+c.id+':n','Name',c.name); add(13,'ck'+c.id,'ck:'+c.id+':d','Description',c.description); });
+  var sy = ps.surveys || TR_SURVEY;
+  add(14,'sw','sv:w','Welcome note','Dear #FirstName# #LastName#! Thank you for choosing '+S.prop.name+'!\nPlease help us to serve you even better by filling out an evaluation of your hotel experience.',1);
+  (sy.groups||[]).forEach(function(g,gi){ add(14,'sg'+gi,'sv:'+gi+':t','Room type',g.t); (g.q||[]).forEach(function(q,qi){ add(14,'sg'+gi+'q'+qi,'sv:'+gi+':'+qi,'Question',q); }); });
+  return out;
+}
+async function trAuto(text, lang){ toast('Auto-translate will be connected later. Type the translation and tap the tick.'); return null; }
+async function renderTranslations(){
+  var m = document.getElementById('main'), P = S.trn, $ = function(id){ return document.getElementById(id); };
+  await loadTagList();
+  if(!P.src){ m.innerHTML = '<div class="dim" style="padding:20px">Loading...</div>'; P.src = await trSource(); }
+  var ps = S.psettings||{}, TT = ps.trans || {}, L = TR_LANGS.find(function(l){ return l[0]===P.lang; }) || TR_LANGS[0];
+  var ent = function(k){ return (TT[P.lang]||{})[k]; };
+  var done = function(it){ var e = ent(it.k); return !!(e && e.m && e.t); };
+  var secOpen = function(i){ return P.src[i].items.some(function(it){ return !done(it); }); };
+  var cur = P.src[P.sec], q = P.q.trim().toLowerCase();
+  var items = cur.items.filter(function(it){ var e = ent(it.k), v = (e && e.t) || it.tx; return (!P.only || !done(it)) && (!q || it.tx.toLowerCase().indexOf(q)>=0 || v.toLowerCase().indexOf(q)>=0); });
+  var menuH = function(){ return P.src.map(function(s,i){ return '<div data-sec="'+i+'" style="display:flex;justify-content:space-between;align-items:center;gap:6px;padding:11px 10px;font-size:12px;color:#4c3bb5;cursor:pointer;border-bottom:1px solid #f3f3f6;'+(i===P.sec?'background:#fff;border-left:3px solid #6b5bd6;padding-left:7px;color:#222':'')+'"><span>'+esc(s.name)+'</span>'+(secOpen(i)?'<i style="flex:0 0 8px;height:8px;border-radius:50%;background:#e0a62a"></i>':'')+'</div>'; }).join(''); };
+  var bannerH = function(){ if(!secOpen(P.sec)) return ''; return '<div style="background:#fff7e0;border:1px solid #f1dfa8;padding:12px 14px;font-size:13px;margin:14px 0;color:#444"><span style="color:#d49a00">⚠</span> The "'+esc(cur.name)+'" section isn\'t fully translated. Translate it into the selected language and attract foreign guests.'+(cur.name==='Surveys' ? '<br><br>If you use autofill for the guest\'s or property\'s name, make sure the translated text in the "Welcome note" field includes the following variables: #FirstName#, #LastName#, and #PropertyName#. Please note that only the "Welcome note" field supports variables.' : '')+'</div>'; };
+  var fieldH = function(it, i){
+    var e = ent(it.k), v = (e && e.t) || it.tx, ok = done(it), col = ok ? '#6cbf4b' : '#e0a62a';
+    var prev = items[i-1], sep = (!prev || prev.g!==it.g) ? (i ? '<div style="border-top:1px solid #e2e8f0;margin:18px 0 14px"></div>' : '') + (it.head ? '<div style="font-size:13px;color:#444;margin-bottom:2px">'+esc(it.head)+'</div>' : '') : '';
+    return sep + '<div style="font-size:13px;color:#444;margin:8px 0 4px">'+esc(it.lab)+'</div>'
+      + '<div style="background:#f7f7f8;padding:8px 12px;font-size:13px;color:#444;white-space:pre-wrap;border-radius:3px">'+esc(it.tx)+'</div>'
+      + '<div data-w="'+i+'" style="margin-top:4px"><textarea data-f="'+i+'" rows="'+(it.ml ? Math.min(8, Math.max(2, Math.ceil(v.length/34))) : 1)+'" style="width:100%;resize:vertical;border:1px solid #d4d7de;border-left:3px solid '+col+';border-radius:4px;padding:7px 10px;font:inherit;font-size:13px;box-sizing:border-box">'+esc(v)+'</textarea>'
+      + '<div data-a="'+i+'" style="display:none;gap:8px;align-items:center;margin-top:6px"><button type="button" data-tr="'+i+'" style="border:1px solid #6b5bd6;background:#fff;color:#4c3bb5;border-radius:14px;padding:3px 14px;font-size:12px;cursor:pointer">Translate</button><span style="flex:1"></span><button type="button" data-ok="'+i+'" style="width:34px;height:26px;border-radius:13px;border:0;background:#4c3bb5;color:#fff;cursor:pointer">✓</button><button type="button" data-no="'+i+'" style="width:34px;height:26px;border-radius:13px;border:1px solid #d4d7de;background:#fff;color:#888;cursor:pointer">✕</button></div></div>';
+  };
+  m.innerHTML = '<div style="padding:16px 18px"><h2 style="font-weight:400;font-size:28px;margin:6px 0 10px">Translation settings</h2><div style="font-size:14px;margin-bottom:16px">Translations for '+esc(S.prop.name)+' booking engine and booking confirmations for guests</div>'
+    + '<div style="display:flex;align-items:center;gap:12px;margin-bottom:10px"><span style="font-size:34px;line-height:1">'+L[2]+'</span><b style="font-size:20px;color:#2b4a7a">'+L[3]+' language</b></div>'
+    + '<button class="chp" id="tn_lang" style="border:1px solid #c8ccd6;background:#fff;border-radius:4px;padding:7px 12px;font-size:14px;margin-bottom:16px">'+esc(L[1])+' '+ic('down',11)+'</button>'
+    + '<div style="display:flex;align-items:flex-start;background:#fff;border:1px solid #e2e8f0"><div id="tn_menu" style="flex:0 0 36%;max-width:260px;background:#efeff2;align-self:stretch">'+menuH()+'</div>'
+    + '<div style="flex:1;min-width:0;padding:16px 16px 20px"><h3 style="font-weight:400;font-size:20px;margin:0 0 10px">'+esc(cur.name)+'</h3>'
+    + '<label style="display:flex;gap:8px;align-items:center;margin:0 0 8px;font-size:13px"><input type="checkbox" id="tn_only" style="width:auto"'+(P.only?' checked':'')+'>Show untranslated texts only</label>'
+    + '<div style="display:flex;gap:8px;margin-bottom:6px"><input id="tn_q" placeholder="Search" value="'+esc(P.q)+'" style="flex:1;min-width:0"><button id="tn_leg" style="border:1px solid #6b5bd6;background:#fff;color:#4c3bb5;border-radius:16px;padding:4px 14px;font-size:13px;cursor:pointer">⚑ Legend</button></div>'
+    + '<div style="border-top:1px solid #e2e8f0;margin-top:10px"></div><div id="tn_ban">'+bannerH()+'</div>'
+    + (items.length ? items.map(fieldH).join('') : '<div class="dim" style="padding:20px 0;font-size:13px">'+(cur.items.length ? 'No texts match the filter.' : 'Nothing to translate in this section yet.')+'</div>')
+    + '</div></div></div>';
+  var refresh = function(){ $('tn_menu').innerHTML = menuH(); $('tn_ban').innerHTML = bannerH(); wireMenu(); };
+  var wireMenu = function(){ Array.prototype.forEach.call($('tn_menu').querySelectorAll('[data-sec]'), function(d){ d.onclick = function(){ P.sec = +d.dataset.sec; P.q = ''; renderTranslations(); }; }); };
+  wireMenu();
+  $('tn_lang').onclick = function(){ popMenu(this, TR_LANGS.map(function(l){ return [l[0], l[2]+' '+l[1]]; }), P.lang, false, function(v){ P.lang = v; renderTranslations(); }); };
+  $('tn_only').onchange = function(){ P.only = this.checked; renderTranslations(); };
+  $('tn_q').onchange = function(){ P.q = this.value; renderTranslations(); };
+  $('tn_leg').onclick = function(){ var sh = openSheet('<h3>Legend: Translation settings</h3>'
+    + '<div class="lgd"><span style="border:1px solid #6b5bd6;color:#4c3bb5;border-radius:14px;padding:2px 12px;font-size:12px;flex:0 0 auto">Translate</span><div><b>The "Translate" button</b><small>It appears when you click on the translation field. By clicking on this button, the text will be translated automatically.</small></div></div>'
+    + '<div class="lgd"><span style="flex:0 0 auto;white-space:nowrap"><span style="display:inline-block;width:34px;height:24px;line-height:24px;text-align:center;border-radius:12px;background:#4c3bb5;color:#fff">✓</span> <span style="display:inline-block;width:34px;height:24px;line-height:24px;text-align:center;border-radius:12px;border:1px solid #d4d7de;color:#888">✕</span></span><div><b>Translation confirmed or cancelled</b><small>Buttons appear when you click on the translation field. The tick button confirms the translation. The close button cancels the changes.</small></div></div>'
+    + '<div class="lgd"><span style="flex:0 0 74px;border-left:3px solid #e0a62a;background:#f1f3f8;padding:6px 8px;color:#9aa;font-size:12px">Breakfast</span><div><b>Orange mark</b><small>The translation is either missing or automatically generated.</small></div></div>'
+    + '<div class="lgd"><span style="flex:0 0 74px;border-left:3px solid #6cbf4b;background:#f1f3f8;padding:6px 8px;font-size:12px">Desayuno</span><div><b>Green mark</b><small>The translation has been done manually.</small></div></div>'
+    + '<div class="lgd"><span style="flex:0 0 74px;text-align:right"><i style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#e0a62a"></i></span><div><b>Orange indicator in the menu on the left</b><small>The section contains untranslated texts.</small></div></div>'
+    + '<button class="btn sec" id="tn_lx" style="width:100%;margin-top:10px">'+t('close')+'</button>'); $('tn_lx').onclick = closeSheet; };
+  var hideAll = function(){ Array.prototype.forEach.call(m.querySelectorAll('[data-a]'), function(a){ a.style.display = 'none'; }); };
+  Array.prototype.forEach.call(m.querySelectorAll('[data-f]'), function(ta){
+    var i = +ta.dataset.f, it = items[i];
+    ta.onfocus = function(){ hideAll(); m.querySelector('[data-a="'+i+'"]').style.display = 'flex'; };
+    var stop = function(b){ b.onmousedown = function(ev){ ev.preventDefault(); }; };
+    var bt = m.querySelectorAll('[data-a="'+i+'"] button'); Array.prototype.forEach.call(bt, stop);
+    m.querySelector('[data-tr="'+i+'"]').onclick = async function(){ var r = await trAuto(it.tx, P.lang); if(r){ ta.value = r; } };
+    m.querySelector('[data-no="'+i+'"]').onclick = function(){ var e = ent(it.k); ta.value = (e && e.t) || it.tx; hideAll(); ta.blur(); };
+    m.querySelector('[data-ok="'+i+'"]').onclick = async function(){
+      var val = ta.value.trim(), all = JSON.parse(JSON.stringify(((S.psettings||{}).trans)||{})); all[P.lang] = all[P.lang] || {};
+      if(!val){ delete all[P.lang][it.k]; } else { all[P.lang][it.k] = { t:val, m:1 }; }
+      var r = await savePS({ trans:all }); if(r && r.error){ toast(errText(r.error)); return; }
+      TT = all; ta.style.borderLeftColor = val ? '#6cbf4b' : '#e0a62a'; ta.value = val || it.tx; hideAll(); ta.blur(); toast('Saved'); refresh();
+    };
+  });
 }
 
 // ---------- room types (like Exely) ----------
