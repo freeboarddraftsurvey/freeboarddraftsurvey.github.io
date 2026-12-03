@@ -167,8 +167,13 @@
   "file": "media/reels/PortToPort_Reel_Tip06.mp4",
   "raw": "https://raw.githubusercontent.com/freeboarddraftsurvey/freeboarddraftsurvey.github.io/main/media/reels/PortToPort_Reel_Tip06.mp4",
   "caption": "🧭 Port to Port | Tip 6: Passage plan PDF report\n\nFree passage planning app on your phone, made by a ship master ⚓\nFull tutorial 6 on our YouTube · App: freeboarddraftsurvey.github.io/porttoport.html\n\n#seafarer #maritime #shipmaster #pinoyseaman #passageplan #SOLAS #freeboard",
-  "posted": false,
-  "app": "Port to Port"
+  "posted": true,
+  "app": "Port to Port",
+  "links": {
+   "youtube": "https://youtube.com/shorts/iM-cxpP7PK0",
+   "facebook": "https://www.facebook.com/reel/1490569955926671",
+   "instagram": "https://www.instagram.com/reel/Dge-XhStNRo/"
+  }
  },
  {
   "app": "Draft Survey",
