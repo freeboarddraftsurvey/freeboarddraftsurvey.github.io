@@ -184,7 +184,13 @@
   "file": "media/reels/DraftSurvey_Reel_Tip06.mp4",
   "raw": "https://raw.githubusercontent.com/freeboarddraftsurvey/freeboarddraftsurvey.github.io/main/media/reels/DraftSurvey_Reel_Tip06.mp4",
   "caption": "📐 Draft Survey | Tip 6: List calculator\n\nFree draft survey app on your phone — works offline. Made by a ship master ⚓\nfreeboarddraftsurvey.github.io\n\n#seafarer #maritime #chiefofficer #cargosurveyor #pinoyseaman #list #heel #freeboard",
-  "posted": false
+  "posted": true,
+  "posted_note": "posted late 2026-12-05 19:00 Manila",
+  "links": {
+   "youtube": "https://youtube.com/shorts/x_VlcvrvF_o",
+   "facebook": "https://www.facebook.com/reel/2391055941710493",
+   "instagram": "https://www.instagram.com/reel/DgkIFNBhxO4/"
+  }
  },
  {
   "tip": 7,
@@ -194,8 +200,13 @@
   "file": "media/reels/PortToPort_Reel_Tip07.mp4",
   "raw": "https://raw.githubusercontent.com/freeboarddraftsurvey/freeboarddraftsurvey.github.io/main/media/reels/PortToPort_Reel_Tip07.mp4",
   "caption": "🧭 Port to Port | Tip 7: Export your route to the ECDIS\n\nFree passage planning app on your phone, made by a ship master ⚓\nFull tutorial 7 on our YouTube · App: freeboarddraftsurvey.github.io/porttoport.html\n\n#seafarer #maritime #shipmaster #pinoyseaman #ECDIS #RTZ #freeboard",
-  "posted": false,
-  "app": "Port to Port"
+  "posted": true,
+  "app": "Port to Port",
+  "links": {
+   "youtube": "https://youtube.com/shorts/Wb0kM9oMVf8",
+   "facebook": "https://www.facebook.com/reel/2584422105384672",
+   "instagram": "https://www.instagram.com/reel/DgkH7xBqQF3/"
+  }
  },
  {
   "app": "Draft Survey",
