@@ -22,16 +22,32 @@
   .gd-art{flex:1 1 auto;min-height:0;width:100%;display:flex;justify-content:center;align-items:center;padding:6px 0}
   .gd-art svg{height:100%;max-height:340px;width:100%}
   .gd-btnwrap{position:relative;height:0;display:flex;justify-content:center;z-index:2}
-  .gd-btn{position:absolute;top:-96px;width:192px;height:192px;border-radius:999px;display:flex;align-items:center;justify-content:center;cursor:pointer;-webkit-tap-highlight-color:transparent}
-  .gd-btn .r1{position:absolute;inset:0;border-radius:999px;border:2px solid #E4E5E8;background:rgba(255,255,255,.55)}
-  .gd-btn .r2{position:absolute;inset:24px;border-radius:999px;border:3px solid #C9CBCF}
-  .gd-core{position:relative;width:96px;height:96px;border-radius:999px;background:radial-gradient(circle at 40% 35%,#2B2F3A 0%,#0B0C10 60%,#000 100%);box-shadow:0 10px 24px rgba(0,0,0,.3);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;color:#fff;font:700 13px Inter,sans-serif;letter-spacing:.14em;animation:gdPulse 2.2s infinite;transition:transform .15s}
-  .gd-core:active{transform:scale(.95)}
-  @keyframes gdPulse{0%{box-shadow:0 0 0 0 rgba(17,17,17,.35),0 10px 24px rgba(0,0,0,.3)}100%{box-shadow:0 0 0 22px rgba(17,17,17,0),0 10px 24px rgba(0,0,0,.3)}}
-  .gd-btn.opening .r2{border-color:transparent;border-top-color:#111;animation:gdSpin .8s linear infinite}
-  @keyframes gdSpin{to{transform:rotate(360deg)}}
-  .gd-btn.open .r2{border-color:#3DDC6B}.gd-btn.open .gd-core svg{stroke:#3DDC6B}
-  .gd-btn.fail .r2{border-color:#FF3B30}.gd-btn.fail .gd-core svg{stroke:#FF3B30}
+  /* same black button + pulse rings as the admin app */
+  .gd-btn{position:absolute;top:-85px;width:300px;height:170px;cursor:pointer;-webkit-tap-highlight-color:transparent}
+  .gd-core{position:absolute;left:50%;top:50%;width:88px;height:88px;transform:translate(-50%,-50%);border-radius:999px;background:radial-gradient(circle at 40% 35%,#2B2F3A 0%,#0B0C10 60%,#000 100%);box-shadow:0 10px 24px rgba(0,0,0,.3);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;z-index:3;transition:box-shadow .6s ease}
+  .gd-core svg{width:19px;height:19px;transition:stroke .3s}
+  .gd-core span{color:#FFFFFF;font-weight:800;font-size:10.5px;letter-spacing:.12em;font-family:Inter,sans-serif}
+  .gd-wave{position:absolute;left:50%;top:50%;width:88px;height:88px;border-radius:999px;border:2px solid #A3A6AB;transform:translate(-50%,-50%) scale(1);opacity:0;animation:gdWave 2.4s ease-out infinite;pointer-events:none;z-index:1}
+  .gd-wave.w2{animation-delay:.8s}.gd-wave.w3{animation-delay:1.6s}
+  @keyframes gdWave{0%{transform:translate(-50%,-50%) scale(1);opacity:.85}100%{transform:translate(-50%,-50%) scale(2.3);opacity:0}}
+  .gd-ripple{position:absolute;left:50%;top:50%;width:88px;height:88px;transform:translate(-50%,-50%);border-radius:999px;border:2px solid #9BFF3B;opacity:0;pointer-events:none;z-index:2}
+  .gd-btn.burst .gd-ripple{animation:gdBurst 1.1s ease-out}
+  @keyframes gdBurst{0%{transform:translate(-50%,-50%) scale(1);opacity:.9}100%{transform:translate(-50%,-50%) scale(3.4);opacity:0}}
+  .gd-btn.unlocked .gd-wave{border-color:#3DDC6B}
+  .gd-btn.unlocked .gd-core{box-shadow:0 0 0 4px rgba(61,220,107,.35),0 10px 24px rgba(0,0,0,.3)}
+  .gd-btn.unlocked .gd-core svg,.gd-btn[data-st="opening"] .gd-core svg{stroke:#3DDC6B}
+  .gd-btn[data-st="failed"] .gd-core svg{stroke:#FF3B30}
+  .gd-btn[data-st="failed"] .gd-core{box-shadow:0 0 0 4px rgba(255,59,48,.3),0 10px 24px rgba(0,0,0,.3)}
+  /* lock drawing glow: ring (lever) and bar (keypad) turn green like the admin */
+  #gd-art [id^="lockRing"],#gd-art [id^="lockBar"]{transition:stroke .3s ease}
+  #gd-art .st-opening [id^="lockRing"]{stroke:#3DDC6B;stroke-dasharray:169.6;stroke-dashoffset:169.6;animation:gdRing 1.2s linear forwards}
+  #gd-art .st-opening [id^="lockBar"]{stroke:#3DDC6B;stroke-dasharray:100;stroke-dashoffset:100;animation:gdRing 1.2s linear forwards}
+  @keyframes gdRing{to{stroke-dashoffset:0}}
+  #gd-art .st-open [id^="lockRing"]{stroke:#3DDC6B;stroke-width:9;filter:drop-shadow(0 0 6px #3DDC6B) drop-shadow(0 0 14px rgba(61,220,107,.8))}
+  #gd-art .st-open [id^="lockBar"]{stroke:#3DDC6B;filter:drop-shadow(0 0 6px #3DDC6B) drop-shadow(0 0 14px rgba(61,220,107,.8))}
+  #gd-art .st-open text{fill:#9BFFB4}
+  #gd-art .st-failed [id^="lockRing"]{stroke:#FF3B30;filter:drop-shadow(0 0 3px #FF3B30)}
+  #gd-art .st-failed [id^="lockBar"]{stroke:#FF3B30;filter:drop-shadow(0 0 6px #FF3B30)}
   .gd-chips{display:flex;gap:10px;padding:110px 20px 20px}
   .gd-chip{flex:1;background:#EFEFF1;border-radius:14px;padding:12px 14px;display:flex;align-items:center;gap:8px;min-width:0}
   .gd-chip b{color:#111;font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -289,11 +305,12 @@
     </div>
     <div class="gd-btnwrap">
       <div class="gd-btn" id="gd-btn" onclick="gdOpen()">
-        <div class="r1"></div><div class="r2"></div>
-        <div class="gd-core"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span id="gd-label">OPEN</span></div>
+        <div class="gd-wave"></div><div class="gd-wave w2"></div><div class="gd-wave w3"></div>
+        <div class="gd-ripple"></div>
+        <div class="gd-core"><svg id="gd-icon" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span id="gd-label">OPEN</span></div>
       </div>
     </div>
-    <div style="text-align:center;font-size:12.5px;color:#8A8D93;padding:104px 20px 0;min-height:18px" id="gd-note">Stand near the door, then tap OPEN.</div>
+    <div style="text-align:center;font-size:12.5px;color:#8A8D93;padding:96px 20px 0;min-height:18px" id="gd-note">Stand near the door, then tap OPEN.</div>
     <div class="gd-chips" style="padding-top:12px">
       <div class="gd-chip" onclick="gdShowPin()" style="cursor:pointer;flex:0 0 auto"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#8A8D93" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M8 8h.01M12 8h.01M16 8h.01M8 12h.01M12 12h.01M16 12h.01M12 16h.01"/></svg><b id="gd-pin">PIN ••••</b></div>
       <div class="gd-chip"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#8A8D93" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><b id="gd-valid">Until Dec 9, 11 AM</b></div>
@@ -748,24 +765,36 @@
     document.getElementById('gd-art').innerHTML = gArt(k.lockType, 'big');
     document.getElementById('gd-pin').textContent = 'PIN ••••';
     document.getElementById('gd-valid').textContent = (reservation.validUntilLabel || '').replace('Valid until ', 'Until ').replace(':00 ', ' ');
-    gdState('');
+    clearTimeout(gdTimer); gdState('');
     showScreen('gdoor');
   }
+  var GD_LOCK = '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>';
+  var GD_UNLOCK = '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.5-2"/>';
+  var gdTimer = null;
   function gdState(st){
     var b = document.getElementById('gd-btn'), note = document.getElementById('gd-note'), lab = document.getElementById('gd-label');
-    b.className = 'gd-btn' + (st ? ' ' + st : '');
-    lab.textContent = st === 'open' ? 'OPENED' : st === 'opening' ? '…' : 'OPEN';
-    note.style.color = st === 'open' ? '#2F9E55' : st === 'fail' ? '#D2382B' : '#8A8D93';
-    note.textContent = st === 'open' ? 'Door is open (preview — no real lock yet).' :
+    var svg = document.querySelector('#gd-art svg');
+    if (svg) svg.setAttribute('class', 'st-' + (st || 'idle'));
+    b.setAttribute('data-st', st || 'idle');
+    var open = st === 'open';
+    if (open && !b.classList.contains('unlocked')) { b.classList.remove('burst'); void b.offsetWidth; b.classList.add('burst'); }
+    b.classList.toggle('unlocked', open);
+    document.getElementById('gd-icon').innerHTML = open ? GD_UNLOCK : GD_LOCK;
+    lab.textContent = open ? 'OPENED' : st === 'opening' ? 'OPENING' : st === 'failed' ? 'FAILED' : 'OPEN';
+    note.style.color = open ? '#2F9E55' : st === 'failed' ? '#D2382B' : '#8A8D93';
+    note.textContent = open ? 'Door is open (preview — no real lock yet).' :
                        st === 'opening' ? 'Opening ' + stayKeys[gdIdx].name + '…' :
-                       st === 'fail' ? 'Bluetooth is OFF — turn it on, then tap again.' :
+                       st === 'failed' ? 'Bluetooth is OFF — turn it on, then tap again.' :
                        'Stand near the door, then tap OPEN.';
   }
   function gdOpen(){
-    if (gdBusy) return; gdBusy = true;
-    if (!bluetoothOn) { gdState('fail'); setTimeout(function(){ bluetoothOn = true; gdState(''); gdBusy = false; }, 2600); return; }
+    if (gdBusy) return;
+    var b = document.getElementById('gd-btn');
+    if (b.classList.contains('unlocked')) { clearTimeout(gdTimer); gdState(''); return; }
+    if (!bluetoothOn) { gdBusy = true; gdState('failed'); setTimeout(function(){ bluetoothOn = true; gdState(''); gdBusy = false; }, 2600); return; }
+    gdBusy = true;
     gdState('opening');
-    setTimeout(function(){ gdState('open'); setTimeout(function(){ gdState(''); gdBusy = false; }, 3000); }, 1400);
+    setTimeout(function(){ gdBusy = false; gdState('open'); gdTimer = setTimeout(function(){ gdState(''); }, 6000); }, 1200);
   }
   function gdShowPin(){
     gdPinShown = !gdPinShown;
