@@ -114,6 +114,17 @@
   .st-failed #lockBar{stroke:#FF3B30;filter:drop-shadow(0 0 6px #FF3B30)}
   .st-open text{fill:#9BFFB4}
 </style>
+<script>
+/* Fit to phone even if the browser is in "Desktop site" mode */
+(function(){
+  function fit(){
+    var sw = Math.min(screen.width, screen.height), iw = window.innerWidth;
+    var z = (sw && sw < 700 && iw > sw * 1.4) ? (iw / sw) : 1;
+    document.documentElement.style.zoom = z === 1 ? '' : String(z);
+  }
+  fit(); window.addEventListener('resize', fit);
+})();
+</script>
 </head>
 <body>
 <div class="phone">

@@ -134,6 +134,17 @@
   @keyframes ledBlink{0%,100%{opacity:1}50%{opacity:.15}}
   .led-blink{animation:ledBlink 1s ease-in-out infinite}
 </style>
+<script>
+/* Fit to phone even if the browser is in "Desktop site" mode */
+(function(){
+  function fit(){
+    var sw = Math.min(screen.width, screen.height), iw = window.innerWidth;
+    var z = (sw && sw < 700 && iw > sw * 1.4) ? (iw / sw) : 1;
+    document.documentElement.style.zoom = z === 1 ? '' : String(z);
+  }
+  fit(); window.addEventListener('resize', fit);
+})();
+</script>
 </head>
 <body>
 <div class="phone">
@@ -183,7 +194,7 @@
         </button>
         <div>
           <div class="brand" style="font-size:22px">Doors</div>
-          <div style="font-size:12px;color:#6B6E74;margin-top:1px">8 Hostel — Floor 8</div>
+          <div id="doors-sub" style="font-size:12px;color:#6B6E74;margin-top:1px">8 Hostel — Floor 8</div>
         </div>
       </div>
       <div style="display:flex;align-items:center;gap:6px">
@@ -1779,6 +1790,7 @@ async function liveLoad(user){
   var nm = LIVE.staff.full_name || user.email;
   document.getElementById('drawer-profile-name').textContent = nm;
   var pl = document.getElementById('drawer-property-line');
+  var ds = document.getElementById('doors-sub'); if (ds && LIVE.prop) ds.textContent = LIVE.prop.name + ' — all floors';
   if (pl && LIVE.prop) pl.textContent = LIVE.prop.name + (LIVE.prop.city ? ' · ' + LIVE.prop.city : '');
 
   var built = await liveDoors();
@@ -1799,13 +1811,19 @@ async function liveDoors(){
   var units = await sb.from('units').select('id,name,location_id').eq('active', true);
   var unitCount = {}; (units.data || []).forEach(function(u){ unitCount[u.location_id] = (unitCount[u.location_id] || 0) + 1; });
 
+  function floorShort(f){
+    f = (f || '').trim(); if (!f) return '';
+    if (/^ground/i.test(f) || /^g$/i.test(f)) return 'G';
+    var m = /(\d+)/.exec(f); if (m) return m[1];
+    return f.replace(/\s*floor\s*/i, '').trim() || f;
+  }
   var dr = await sb.from('doors').select('id,name,kind,location_id,lock_id,locks(battery,model)').order('name');
   if (!dr.error && dr.data && dr.data.length) {
     dr.data.forEach(function(d, i){
       var loc = locById[d.location_id] || {};
       var lk = d.locks || null;
       var bat = lk && lk.battery != null ? lk.battery : null;
-      var r = { name: d.name, floor: loc.floor_label || '', order: String(i + 1), common: d.kind === 'common', lockType: lk && lk.model === 'keypad' ? 'keypad' : undefined, paired: !!d.lock_id };
+      var r = { name: d.name, floor: floorShort(loc.floor_label), order: String(i + 1), common: d.kind === 'common', lockType: lk && lk.model === 'keypad' ? 'keypad' : undefined, paired: !!d.lock_id };
       if (bat === null) { r.sub = d.lock_id ? 'Battery unknown' : 'No lock yet'; r.badge = d.lock_id ? '—' : 'Not paired'; r.badgeBg = '#EFEFF1'; r.badgeColor = '#6B6E74'; }
       else if (bat < 20) { r.sub = 'Needs attention'; r.badge = 'Low battery'; r.badgeBg = '#FBEAE6'; r.badgeColor = '#C1472B'; }
       else if (bat < 40) { r.sub = 'Battery low soon'; r.badge = bat + '%'; r.badgeBg = '#FBEFE3'; r.badgeColor = '#B5651D'; }
@@ -1816,7 +1834,7 @@ async function liveDoors(){
   }
   (locs.data || []).forEach(function(l, i){
     var n = unitCount[l.id] || 0;
-    out.push({ name: l.name, floor: l.floor_label || '', order: String(i + 1), paired: false,
+    out.push({ name: l.name, floor: floorShort(l.floor_label), order: String(i + 1), paired: false,
       sub: n + (n === 1 ? ' bed / unit' : ' beds / units'), badge: 'Not paired', badgeBg: '#EFEFF1', badgeColor: '#6B6E74' });
   });
   return out;
