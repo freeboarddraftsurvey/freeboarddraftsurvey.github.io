@@ -1,0 +1,1847 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>StayLock — Admin</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20width%3D%2264%22%20height%3D%2264%22%20viewBox%3D%220%200%20100%20100%22%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%3E%3Crect%20x%3D%222%22%20y%3D%222%22%20width%3D%2296%22%20height%3D%2296%22%20rx%3D%2224%22%20fill%3D%22%23111111%22/%3E%3Cpath%20d%3D%22M18%2040%20L50%2016%20L82%2040%22%20fill%3D%22none%22%20stroke%3D%22%23FFFFFF%22%20stroke-width%3D%2210%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22/%3E%3Ccircle%20cx%3D%2234%22%20cy%3D%2264%22%20r%3D%2211%22%20fill%3D%22none%22%20stroke%3D%22%23FFFFFF%22%20stroke-width%3D%227%22/%3E%3Cpath%20d%3D%22M45%2064%20H82%20M72%2064%20V74%20M80%2064%20V71%22%20fill%3D%22none%22%20stroke%3D%22%23FFFFFF%22%20stroke-width%3D%227%22%20stroke-linecap%3D%22round%22/%3E%3C/svg%3E">
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&display=swap');
+  *{box-sizing:border-box}
+  body{margin:0;font-family:'Inter',system-ui,sans-serif;background:#04101F;display:flex;justify-content:center;min-height:100vh}
+  a{text-decoration:none;color:inherit}
+  .phone{width:100%;max-width:420px;min-height:100vh;background:#FFFFFF;position:relative;overflow:hidden;box-shadow:0 0 40px rgba(0,0,0,.15)}
+  .screen{position:absolute;inset:0;display:none;flex-direction:column}
+  .screen.active{display:flex}
+  .row:active{background:#F5F5F6}
+
+  /* Doors list */
+  #screen-rooms{background:#FFFFFF}
+  .brand{font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:26px;color:#111111}
+  .section-label{font-size:12px;font-weight:600;letter-spacing:.06em;color:#8A8D93;text-transform:uppercase}
+
+  /* Unlock */
+  #screen-lock{background:#FFFFFF}
+  @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(17,17,17,.35)}100%{box-shadow:0 0 0 22px rgba(17,17,17,0)}}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .unlock-btn{animation:pulse 2.2s infinite;transition:transform .15s}
+  .unlock-btn:active{transform:scale(.96)}
+  .unlocked .unlock-label{content:"UNLOCKED"}
+
+  /* Settings */
+  #screen-settings{background:#FFFFFF}
+  .toggle{width:42px;height:26px;border-radius:999px;position:relative;cursor:pointer;transition:background .15s}
+  .toggle .knob{width:20px;height:20px;border-radius:999px;background:#fff;position:absolute;top:3px;left:3px;transition:left .15s;box-shadow:0 1px 2px rgba(0,0,0,.15)}
+  .toggle.on{background:#111111}
+  .toggle.on .knob{left:19px}
+  .toggle.off{background:#D5D7DA}
+
+  .navbtn{display:flex;flex-direction:column;align-items:center;gap:4px;cursor:pointer;background:none;border:none;padding:0}
+
+  /* Side drawer */
+  #drawer-backdrop{position:absolute;inset:0;background:rgba(0,0,0,.35);opacity:0;pointer-events:none;transition:opacity .2s;z-index:30}
+  #drawer-backdrop.open{opacity:1;pointer-events:auto}
+  #drawer{position:absolute;top:0;left:0;bottom:0;width:82%;max-width:320px;background:#FFFFFF;transform:translateX(-105%);transition:transform .25s ease;z-index:31;display:flex;flex-direction:column;box-shadow:4px 0 24px rgba(0,0,0,.2)}
+  #drawer.open{transform:translateX(0)}
+  .drawer-item{display:flex;align-items:center;gap:14px;padding:14px 20px;cursor:pointer}
+  .drawer-item:active{background:rgba(0,0,0,.06)}
+  .drawer-icon{width:34px;height:34px;border-radius:10px;background:#EFEFF1;display:flex;align-items:center;justify-content:center;flex:0 0 auto}
+
+  /* FAB + New Room flow */
+  .fab{position:absolute;right:20px;bottom:96px;width:56px;height:56px;border-radius:999px;background:#111111;border:none;display:flex;align-items:center;justify-content:center;box-shadow:0 6px 16px rgba(17,17,17,.4);cursor:pointer;z-index:10}
+  .fab:active{transform:scale(.94)}
+  .field-label{font-size:14px;font-weight:600;color:#111111;margin-bottom:8px}
+  .field-input{width:100%;padding:14px;border:1.5px solid #D5D7DA;border-radius:12px;font-size:15px;font-family:'Inter',sans-serif;color:#111111;outline:none}
+  .field-input:focus{border-color:#111111}
+  .field-input::placeholder{color:#A3A6AB}
+  .primary-btn{width:100%;padding:16px;border-radius:14px;background:#111111;border:none;color:#F5F5F6;font-size:15px;font-weight:700;letter-spacing:.03em;cursor:pointer}
+
+  /* Info / confirm sheet */
+  .sheet-backdrop{position:absolute;inset:0;background:rgba(0,0,0,.35);opacity:0;pointer-events:none;transition:opacity .2s;z-index:40}
+  .sheet-backdrop.open{opacity:1;pointer-events:auto}
+  .sheet-card{position:absolute;left:20px;right:20px;bottom:-100%;background:#F5F5F6;border-radius:20px;padding:24px 22px;z-index:41;transition:bottom .25s ease;box-shadow:0 -8px 24px rgba(0,0,0,.25)}
+  .sheet-card.open{bottom:28px}
+  /* Neural core unlock */
+  .nlock{position:relative;height:100%;max-height:520px;width:auto;max-width:100%;aspect-ratio:320/440;cursor:pointer;-webkit-tap-highlight-color:transparent}
+  .nlock > svg{position:absolute;inset:0;width:100%;height:100%}
+  #nGreen{clip-path:circle(0% at 50% 50%);transition:clip-path 1.7s cubic-bezier(.4,.1,.4,1)}
+  .nlock.unlocked #nGreen{clip-path:circle(80% at 50% 50%)}
+  #nBlue{display:none}
+  .n-core{position:absolute;left:50%;top:50%;width:36%;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:999px;background:radial-gradient(circle at 40% 35%,#2B4DFF 0%,#1530C8 35%,#0A1A7A 70%,#060E45 100%);box-shadow:0 0 0 3px #050B22,0 0 0 5px rgba(130,170,255,.75),0 0 30px 10px rgba(60,100,255,.55),0 18px 40px -8px rgba(190,70,255,.6),inset 0 0 22px rgba(0,0,0,.55);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;transition:box-shadow 1s ease,background 1s ease;z-index:3}
+  .nlock.unlocked .n-core{background:radial-gradient(circle at 40% 35%,#5BE86A 0%,#1E9E3C 40%,#0B5322 75%,#06301A 100%);box-shadow:0 0 0 3px #050B22,0 0 0 5px rgba(170,255,140,.8),0 0 34px 10px rgba(110,255,90,.6),inset 0 0 22px rgba(0,0,0,.5)}
+  .n-core svg{width:28px;height:28px}
+  .n-ripple{position:absolute;left:50%;top:50%;width:36%;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:999px;border:2px solid #9BFF3B;opacity:0;pointer-events:none;z-index:2}
+  .nlock.burst .n-ripple{animation:nBurst 1.1s ease-out}
+  @keyframes nBurst{0%{transform:translate(-50%,-50%) scale(1);opacity:.9}100%{transform:translate(-50%,-50%) scale(3.4);opacity:0}}
+  .n-orb{position:absolute;width:16px;height:10px;color:#9AA0A8;filter:drop-shadow(0 0 3px rgba(79,139,255,.9));transition:color 1.2s ease .4s,filter 1.2s ease .4s}
+  .nlock.unlocked .n-orb{color:#9BFF3B;filter:drop-shadow(0 0 4px rgba(155,255,59,.9))}
+  .n-wave{position:absolute;left:50%;top:50%;width:36%;aspect-ratio:1;border-radius:999px;border:2px solid #9AA0A8;transform:translate(-50%,-50%) scale(1);opacity:0;animation:nWave 2.4s ease-out infinite;pointer-events:none;z-index:1}
+  .n-wave.w2{animation-delay:.8s}
+  .n-wave.w3{animation-delay:1.6s}
+  @keyframes nWave{0%{transform:translate(-50%,-50%) scale(1);opacity:.85}100%{transform:translate(-50%,-50%) scale(2.3);opacity:0}}
+  .nlock.unlocked .n-wave{display:none}
+
+  /* Lock photo + status ring */
+  .lock-stage{width:100%;flex:1 1 auto;min-height:0;background:#F1F2F4;border-radius:22px;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:14px 8px 10px 8px}
+  .lock-photo{position:relative;flex:1 1 auto;min-height:0;max-height:400px;width:100%;display:flex;justify-content:center}
+  
+  .lock-svg{position:relative;height:100%;max-width:100%}
+  #lockRing{transition:stroke .3s ease}
+  .st-opening #lockRing{stroke:#3DDC6B;stroke-dasharray:169.6;stroke-dashoffset:169.6;animation:ringFill 1.2s linear forwards}
+  @keyframes ringFill{to{stroke-dashoffset:0}}
+  .st-open #lockRing{stroke:#3DDC6B;stroke-width:9;filter:drop-shadow(0 0 6px #3DDC6B) drop-shadow(0 0 14px rgba(61,220,107,.8))}
+  .st-open text{fill:#9BFFB4}
+  .st-failed #lockRing{stroke:#FF3B30;filter:drop-shadow(0 0 3px #FF3B30)}
+  .lock-type{font-size:11px;color:#6B6E74;letter-spacing:.04em;margin-top:-2px}
+  .bt-toast{position:absolute;left:14px;right:14px;top:14px;background:#E3261B;color:#FFF;border-radius:12px;padding:14px 16px;font-size:14px;font-weight:600;display:flex;align-items:center;justify-content:space-between;transform:translateY(-160%);transition:transform .3s ease;z-index:30;box-shadow:0 8px 20px rgba(0,0,0,.35)}
+  .bt-toast.show{transform:none}
+  .bt-toast a{color:#FFF;font-size:12px;font-weight:800;letter-spacing:.06em;text-decoration:underline;cursor:pointer}
+  .nlock{max-height:160px}
+
+  /* big lock + overlapping button (like the reference) */
+  #lock-area{padding:0 0 12px 0 !important;gap:0 !important;justify-content:flex-start !important}
+  .lock-stage{width:100% !important;flex:1 1 auto !important;min-height:0 !important;background:#F1F2F4 !important;border-radius:0 !important;padding:0 0 70px 0 !important;display:flex !important}
+  .lock-photo{flex:1 1 auto !important;min-height:0 !important;max-height:none !important;width:100% !important}
+  .lock-svg{width:100% !important;height:100% !important;max-width:none !important}
+  .lock-type{position:relative;order:-1;margin-top:16px !important}
+  .btn-wrap{flex:0 0 auto;height:170px;width:100%;margin-top:-85px;display:flex;align-items:center;justify-content:center;position:relative;z-index:5;pointer-events:none}
+  .btn-wrap .nlock{pointer-events:auto;width:320px !important;max-width:100% !important;height:170px !important;max-height:none !important;aspect-ratio:auto !important}
+  .nlock > svg{preserveAspectRatio:xMidYMid slice}
+  .n-core,.n-ripple,.n-wave{width:88px !important}
+  .n-core{background:radial-gradient(circle at 40% 35%,#2B2F3A 0%,#0B0C10 60%,#000 100%) !important;box-shadow:0 10px 24px rgba(0,0,0,.3) !important;gap:2px !important}
+  .nlock.unlocked .n-core{background:radial-gradient(circle at 40% 35%,#3FD46A 0%,#1E9E3C 50%,#0B5322 100%) !important;box-shadow:0 0 0 4px rgba(155,255,59,.35),0 10px 24px rgba(0,0,0,.3) !important}
+  .n-core svg{width:19px !important;height:19px !important}
+  .n-core .core-label{color:#FFFFFF;font-weight:800;font-size:10.5px;letter-spacing:.12em}
+  .n-wave{border-color:#A3A6AB !important}
+  /* clean minimal: no circuit lines, just the pulse + lock icon */
+  #nGreen,#nPulses{display:none !important}
+  .nlock.unlocked .n-wave{display:block !important;border-color:#3DDC6B !important}
+  /* GOKi-style black button: only the icon + rings change colour */
+  .nlock.unlocked .n-core{background:radial-gradient(circle at 40% 35%,#2B2F3A 0%,#0B0C10 60%,#000 100%) !important;box-shadow:0 0 0 4px rgba(61,220,107,.35),0 10px 24px rgba(0,0,0,.3) !important}
+  .nlock.unlocked .n-core svg,.nlock[data-st="opening"] .n-core svg{stroke:#3DDC6B}
+  .nlock[data-st="failed"] .n-core svg{stroke:#FF3B30}
+  .nlock[data-st="failed"] .n-core{box-shadow:0 0 0 4px rgba(255,59,48,.3),0 10px 24px rgba(0,0,0,.3) !important}
+  /* glass-door keypad lock status bar */
+  #lockBar{transition:stroke .3s ease}
+  .st-opening #lockBar{stroke:#3DDC6B;stroke-dasharray:100;stroke-dashoffset:100;animation:barFill 1.2s linear forwards}
+  @keyframes barFill{to{stroke-dashoffset:0}}
+  .st-open #lockBar{stroke:#3DDC6B;filter:drop-shadow(0 0 6px #3DDC6B) drop-shadow(0 0 14px rgba(61,220,107,.8))}
+  .st-failed #lockBar{stroke:#FF3B30;filter:drop-shadow(0 0 6px #FF3B30)}
+  .st-open text{fill:#9BFFB4}
+  .opt-row:active{background:#F5F5F6}
+  #filter-chips{scrollbar-width:none}
+  #filter-chips::-webkit-scrollbar{display:none}
+  @keyframes ledBlink{0%,100%{opacity:1}50%{opacity:.15}}
+  .led-blink{animation:ledBlink 1s ease-in-out infinite}
+</style>
+</head>
+<body>
+<div class="phone">
+
+  <!-- SIDE DRAWER -->
+  <div id="drawer-backdrop" onclick="closeMenu()"></div>
+  <div id="drawer">
+    <div style="background:#111111;padding:26px 20px 22px 20px;position:relative">
+      <button onclick="closeMenu()" aria-label="Close menu" style="position:absolute;top:14px;right:12px;background:none;border:none;padding:6px;cursor:pointer">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#F5F5F6" stroke-width="2"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+      <div style="display:flex;align-items:center;gap:16px">
+        <div style="width:72px;height:72px;border-radius:999px;background:#E3121B;border:3px solid #FFFFFF;box-shadow:0 0 0 1px rgba(255,255,255,.25);display:flex;align-items:center;justify-content:center;flex:0 0 auto"><svg viewBox="0 0 100 60" width="62" height="38"><g fill="#FFFFFF"><path d="M22,8.9 A48,26 0 0 0 22,51.1 Z"/><path d="M78,8.9 A48,26 0 0 1 78,51.1 Z"/><path fill-rule="evenodd" d="M39,19 a11,11 0 1,0 22,0 a11,11 0 1,0 -22,0 Z M46,19 a4,4 0 1,0 8,0 a4,4 0 1,0 -8,0 Z"/><path fill-rule="evenodd" d="M36,40 a14,14 0 1,0 28,0 a14,14 0 1,0 -28,0 Z M44.5,40 a5.5,5.5 0 1,0 11,0 a5.5,5.5 0 1,0 -11,0 Z"/></g></svg></div>
+        <div style="min-width:0">
+          <div id="drawer-profile-name" style="color:#FFFFFF;font-size:19px;font-weight:600">Capt. Ramil Apio</div>
+          <a href="#" onclick="closeMenu();openEditProfile();return false" style="display:inline-block;margin-top:6px;color:#FFFFFF;opacity:.75;font-size:12.5px;font-weight:700;letter-spacing:.12em;text-decoration:none">EDIT PROFILE</a>
+        </div>
+      </div>
+      <div id="drawer-property-line" style="margin-top:18px;color:#A3A6AB;font-size:12px;letter-spacing:.04em">8 Hostel · Quiapo, Manila</div>
+      <a href="https://freeboarddraftsurvey.github.io/staylo/" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;gap:6px;margin-top:14px;color:#FFFFFF;font-size:12.5px;font-weight:700;letter-spacing:.12em;text-decoration:none">OPEN STAYLO <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.6"><path d="M7 17L17 7M9 7h8v8"/></svg></a>
+    </div>
+    <div style="flex:1;overflow-y:auto;padding:4px 0">
+      <div class="drawer-item" onclick="closeMenu();showScreen('properties')" style="padding:0 0 0 20px;gap:18px"><div style="width:26px;display:flex;justify-content:center;flex:0 0 auto"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21V4h9v17"/><path d="M13 9h7v12"/><path d="M2 21h20"/><path d="M7 7.5h1M10 7.5h1M7 11h1M10 11h1M7 14.5h1M10 14.5h1M16 12.5h1M16 16h1"/></svg></div><div style="flex:1;padding:18px 16px 18px 0;border-bottom:1px solid #EFEFF1"><div style="font-size:16px;color:#111111">Change Property</div><div id="drawer-property-name" style="font-size:13.5px;color:#8A8D93;margin-top:3px">8 Hostel</div></div></div>
+      <div class="drawer-item" onclick="closeMenu();openPairSelect()" style="padding:0 0 0 20px;gap:18px"><div style="width:26px;display:flex;justify-content:center;flex:0 0 auto"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/><circle cx="12" cy="15.5" r="1" fill="#111111"/></svg></div><div style="flex:1;padding:18px 16px 18px 0;border-bottom:1px solid #EFEFF1"><div style="font-size:16px;color:#111111">Add Device</div></div></div>
+      <div class="drawer-item" onclick="closeMenu();showInfoSheet('Tags &amp; Cards', 'Key fobs and cards are read by the lock itself, so this turns on once a lock is paired to a door.')" style="padding:0 0 0 20px;gap:18px"><div style="width:26px;display:flex;justify-content:center;flex:0 0 auto"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M7 15a3 3 0 0 1 3 3M7 12a6 6 0 0 1 6 6"/><circle cx="7.5" cy="17.5" r=".8" fill="#111111"/></svg></div><div style="flex:1;padding:18px 16px 18px 0;border-bottom:1px solid #EFEFF1"><div style="font-size:16px;color:#111111">Tags &amp; Cards</div></div></div>
+      <div class="drawer-item" onclick="closeMenu();openAirList()" style="padding:0 0 0 20px;gap:18px"><div style="width:26px;display:flex;justify-content:center;flex:0 0 auto"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="13" rx="1.5"/><path d="M8 21h8"/><path d="M9.5 9a3.5 3.5 0 0 1 5 0"/><circle cx="12" cy="11.5" r=".8" fill="#111111"/></svg></div><div style="flex:1;padding:18px 16px 18px 0;border-bottom:1px solid #EFEFF1"><div style="font-size:16px;color:#111111">StayLock Air</div></div></div>
+      <div class="drawer-item" onclick="closeMenu();showScreen('preferences')" style="padding:0 0 0 20px;gap:18px"><div style="width:26px;display:flex;justify-content:center;flex:0 0 auto"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.6 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.6-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></div><div style="flex:1;padding:18px 16px 18px 0;border-bottom:1px solid #EFEFF1"><div style="font-size:16px;color:#111111">Preferences</div></div></div>
+      <div class="drawer-item" onclick="closeMenu();confirmLogout()" style="padding:0 0 0 20px;gap:18px"><div style="width:26px;display:flex;justify-content:center;flex:0 0 auto"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10 4H4v16h6"/><rect x="4" y="4" width="8" height="16" rx="1"/><path d="M14 12h7M18 9l3 3-3 3"/><circle cx="9" cy="12" r=".8" fill="#111111"/></svg></div><div style="flex:1;padding:18px 16px 18px 0;"><div style="font-size:16px;color:#111111">Log Out</div></div></div>
+    </div>
+    <div style="padding:14px 20px 20px;display:flex;align-items:center;gap:12px;border-top:1px solid #EFEFF1"><div style="width:36px;height:36px;flex:0 0 auto"><svg width="36" height="36" viewBox="0 0 100 100"><rect x="2" y="2" width="96" height="96" rx="24" fill="#111111"/><path d="M18 40 L50 16 L82 40" fill="none" stroke="#FFFFFF" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><circle cx="34" cy="64" r="11" fill="none" stroke="#FFFFFF" stroke-width="7"/><path d="M45 64 H82 M72 64 V74 M80 64 V71" fill="none" stroke="#FFFFFF" stroke-width="7" stroke-linecap="round"/></svg></div><div><div style="font-weight:800;font-size:15px;color:#111111">StayLock</div><div style="font-size:12px;color:#8A8D93">App Version 1.0.0</div></div></div>
+  </div>
+
+  <!-- INFO / CONFIRM SHEET (shared) -->
+  <div id="info-sheet-backdrop" class="sheet-backdrop" onclick="hideInfoSheet()"></div>
+  <div id="info-sheet" class="sheet-card">
+    <div id="info-sheet-title" style="font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:17px;color:#111111;margin-bottom:8px"></div>
+    <div id="info-sheet-message" style="font-size:14px;color:#4A4D52;line-height:1.5;margin-bottom:20px"></div>
+    <div id="info-sheet-buttons" style="display:flex;gap:10px"></div>
+  </div>
+
+  <!-- ROOMS LIST -->
+  <div class="screen active" id="screen-rooms">
+    <div style="padding:20px 20px 12px 20px;display:flex;align-items:center;justify-content:space-between">
+      <div style="display:flex;align-items:center;gap:14px">
+        <button onclick="openMenu()" style="background:none;border:none;padding:4px;flex:0 0 auto">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+        </button>
+        <div>
+          <div class="brand" style="font-size:22px">Doors</div>
+          <div style="font-size:12px;color:#6B6E74;margin-top:1px">8 Hostel — Floor 8</div>
+        </div>
+      </div>
+      <div style="display:flex;align-items:center;gap:6px">
+        <button onclick="closeFilterPanel();openSearch()" aria-label="Search" style="width:40px;height:40px;border:none;background:none;display:flex;align-items:center;justify-content:center;cursor:pointer">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="1.8"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+        </button>
+        <button onclick="toggleFilterPanel()" aria-label="Filter and sort" style="position:relative;width:40px;height:40px;border:none;background:none;display:flex;align-items:center;justify-content:center;cursor:pointer">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16M7 12h10M10 17h4"/></svg>
+          <span id="filter-dot" style="position:absolute;left:6px;top:13px;width:8px;height:8px;border-radius:999px;background:#FF4D4F;display:none"></span>
+        </button>
+      </div>
+    </div>
+
+    <div id="filter-backdrop" onclick="closeFilterPanel()" style="display:none;position:absolute;left:0;right:0;bottom:0;top:84px;background:rgba(0,0,0,.32);z-index:20"></div>
+    <div id="filter-panel" style="display:none;position:absolute;left:0;right:0;top:84px;background:#FFFFFF;border-radius:0 0 22px 22px;z-index:21;box-shadow:0 12px 30px rgba(0,0,0,.12)">
+      <div id="filter-chips" style="display:flex;gap:10px;overflow-x:auto;padding:6px 16px 14px;border-bottom:1px solid #EFEFF1"></div>
+      <div style="display:flex;align-items:center;gap:12px;padding:16px 20px 6px">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#6B6E74" stroke-width="1.8" stroke-linecap="round"><path d="M3 6h9M3 11h7M3 16h5M17 5v14M14 16l3 3 3-3"/></svg>
+        <div class="section-label" style="padding:0">Sort by</div>
+      </div>
+      <div id="sort-list" style="padding:0 0 10px"></div>
+    </div>
+
+    <div id="unpaired-section">
+      <div style="padding:4px 20px 10px 20px;display:flex;align-items:center;justify-content:space-between"><div class="section-label" id="unpaired-label">Not paired yet (0)</div><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#8A8D93" stroke-width="2.5"><path d="M9 6l6 6-6 6"/></svg></div>
+      <div style="display:flex;gap:12px;padding:0 20px 18px 20px;overflow-x:auto" id="unpaired-list"></div>
+    </div>
+
+    <div style="padding:0 20px 8px 20px" class="section-label">Your doors</div>
+
+    <div style="flex:1;overflow-y:auto;padding:0 12px 12px 12px" id="room-list"></div>
+
+    <div style="margin-top:auto;display:flex;align-items:center;justify-content:space-around;padding:14px 10px 22px 10px;background:#F5F5F6;border-top:1px solid #E4E5E8">
+      <button class="navbtn" onclick="switchTab('rooms')"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="2"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M9 21V12h6v9"/></svg><span style="font-size:11px;font-weight:600;color:#111111">Doors</span></button>
+      <button class="navbtn" onclick="switchTab('quick')"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#A3A6AB" stroke-width="2"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg><span style="font-size:11px;color:#A3A6AB">Quick</span></button>
+      <button class="navbtn" onclick="switchTab('shared')"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#A3A6AB" stroke-width="2"><rect x="3" y="3" width="8" height="8" rx="1"/><rect x="13" y="3" width="8" height="8" rx="1"/><rect x="3" y="13" width="8" height="8" rx="1"/><rect x="13" y="13" width="8" height="8" rx="1"/></svg><span style="font-size:11px;color:#A3A6AB">Shared</span></button>
+      <button class="navbtn" onclick="switchTab('inbox')"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#A3A6AB" stroke-width="2"><path d="M21 11.5a8.4 8.4 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.4 8.4 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg><span style="font-size:11px;color:#A3A6AB">Inbox</span></button>
+    </div>
+
+    <button class="fab" onclick="openNewRoom()" aria-label="Add a new door">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#FFF" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+    </button>
+  </div>
+
+  <!-- NEW ROOM — FORM -->
+  <div class="screen" id="screen-newroom-form" style="background:#F5F5F6">
+    <div style="padding:20px;display:flex;align-items:center;justify-content:space-between">
+      <div style="width:36px"></div>
+      <div style="font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:18px;color:#111111">New Room</div>
+      <button onclick="showScreen('rooms')" style="width:36px;height:36px;border-radius:999px;background:#EFEFF1;border:none;display:flex;align-items:center;justify-content:center">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="2"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+    <div style="height:3px;background:#E4E5E8"><div style="width:35%;height:100%;background:#111111"></div></div>
+
+    <div style="flex:1;overflow-y:auto;padding:28px 20px;display:flex;flex-direction:column;gap:22px">
+      <div>
+        <div class="field-label">Name</div>
+        <input id="new-room-name" class="field-input" type="text" placeholder="e.g. Room 812" />
+      </div>
+      <div>
+        <div class="field-label" style="color:#8A8D93;font-weight:600">Floor <span style="font-weight:400">(Optional)</span></div>
+        <input id="new-room-floor" class="field-input" type="text" placeholder="Floor number" />
+      </div>
+      <div>
+        <div class="field-label" style="color:#8A8D93;font-weight:600">Ordering <span style="font-weight:400">(Optional)</span></div>
+        <input id="new-room-order" class="field-input" type="text" placeholder="Order number" />
+      </div>
+    </div>
+
+    <div style="padding:16px 20px 28px 20px">
+      <button class="primary-btn" onclick="submitNewRoom()">NEXT</button>
+    </div>
+  </div>
+
+  <!-- NEW ROOM — SUCCESS -->
+  <div class="screen" id="screen-newroom-success" style="background:#F5F5F6">
+    <div style="padding:20px;display:flex;align-items:center;gap:12px;border-bottom:1px solid #E4E5E8">
+      <button onclick="showScreen('newroom-form')" style="width:36px;height:36px;border-radius:10px;background:#EFEFF1;border:none;display:flex;align-items:center;justify-content:center">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg>
+      </button>
+      <div style="font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:18px;color:#111111">New Room</div>
+    </div>
+
+    <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:0 32px;text-align:center">
+      <div style="width:64px;height:64px;border-radius:999px;background:#111111;display:flex;align-items:center;justify-content:center">
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#F5F5F6" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>
+      </div>
+      <div style="font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:20px;color:#111111">Created successfully</div>
+      <div style="font-size:14px;color:#8A8D93;line-height:1.5" id="new-room-success-sub">Your new door is ready. Pair a lock to it any time from the door's options.</div>
+    </div>
+
+    <div style="padding:16px 20px 28px 20px">
+      <button class="primary-btn" onclick="finishNewRoom()">DONE</button>
+    </div>
+  </div>
+
+  <!-- UNLOCK -->
+  <div class="screen" id="screen-lock">
+    <div class="bt-toast" id="bt-toast"><span>Bluetooth is OFF</span><a onclick="btToastTurnOn()">TURN ON</a></div>
+    <div style="padding:8px 8px 4px 8px;display:flex;align-items:center">
+      <button onclick="showScreen('rooms')" aria-label="Back" style="width:40px;height:40px;border:none;background:none;display:flex;align-items:center;justify-content:center;cursor:pointer">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg>
+      </button>
+      <div style="flex:1;min-width:0;display:flex;flex-direction:column;align-items:center">
+        <div style="font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:18px;color:#111111;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%" id="lock-room-name">Room 802</div>
+        <button onclick="openConnSheet()" id="lock-status" style="margin-top:3px;display:flex;align-items:center;gap:5px;padding:2px 10px;border-radius:999px;border:1.5px solid #3DDC6B;background:#FFFFFF;font-size:12px;color:#6B6E74;cursor:pointer"><span style="width:7px;height:7px;border-radius:999px;background:#2FBF5A"></span>Good<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#6B6E74" stroke-width="2.5"><path d="M6 9l6 6 6-6"/></svg></button>
+      </div>
+      <button onclick="showScreen('settings')" aria-label="Options" style="width:40px;height:40px;border:none;background:none;display:flex;align-items:center;justify-content:center;cursor:pointer">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="#111111"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>
+      </button>
+    </div>
+
+    <div style="display:flex;margin-top:4px;border-bottom:3px solid #E4E5E8">
+      <div id="tab-keys" onclick="lockTab('keys')" style="flex:1;text-align:center;padding:10px 0 9px;font-size:15px;font-weight:600;color:#111111;border-bottom:2px solid #111111;margin-bottom:-3px;cursor:pointer">Keys</div>
+      <div id="tab-pins" onclick="lockTab('pins')" style="flex:1;text-align:center;padding:10px 0 9px;font-size:15px;font-weight:600;color:#8A8D93;border-bottom:2px solid transparent;margin-bottom:-3px;cursor:pointer">PINs</div>
+    </div>
+
+    <div id="pins-pane" style="display:none;flex:1;flex-direction:column;position:relative;min-height:0">
+      <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:30px;text-align:center">
+        <div style="font-size:16px;font-weight:700;color:#111111">No PINs yet</div>
+        <div style="font-size:13px;color:#6B6E74;line-height:1.5;max-width:270px">Guest PINs live on the lock itself, so this list fills in once the lock is connected at 8 Hostel.</div>
+      </div>
+      <button onclick="showInfoSheet('New PIN', 'Creating a PIN writes it to the lock, so it needs the lock connected. Ready once you are back at 8 Hostel.')" style="position:absolute;right:18px;bottom:22px;width:56px;height:56px;border-radius:999px;background:#111111;border:none;color:#FFFFFF;font-size:28px;line-height:1;box-shadow:0 8px 20px rgba(0,0,0,.25);cursor:pointer">+</button>
+    </div>
+
+    <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:10px 12px 14px 12px;min-height:0" id="lock-area">
+      <div class="lock-stage"><div class="lock-photo"><svg id="lockSvg" class="lock-svg st-idle" viewBox="48 240 1000 800" preserveAspectRatio="xMidYMid meet"><defs><linearGradient id="lkBody" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#2A2C30"/><stop offset=".12" stop-color="#3B3E44"/><stop offset=".7" stop-color="#34373C"/><stop offset="1" stop-color="#232528"/></linearGradient><linearGradient id="lkLever" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3A3D42"/><stop offset=".45" stop-color="#26282C"/><stop offset="1" stop-color="#121315"/></linearGradient><linearGradient id="lkBezel" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#D9DCE1"/><stop offset=".5" stop-color="#6E737B"/><stop offset="1" stop-color="#C4C8CE"/></linearGradient><radialGradient id="lkFace" cx=".38" cy=".3" r=".85"><stop offset="0" stop-color="#2B2D31"/><stop offset=".55" stop-color="#0C0D0F"/><stop offset="1" stop-color="#000"/></radialGradient><filter id="lkShadow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="28"/></filter></defs><ellipse cx="590" cy="1000" rx="230" ry="38" fill="rgba(20,30,50,.28)" filter="url(#lkShadow)"/><ellipse cx="730" cy="900" rx="210" ry="26" fill="rgba(20,30,50,.18)" filter="url(#lkShadow)"/><rect x="398" y="272" width="300" height="690" rx="150" fill="#16171A"/><rect x="406" y="280" width="284" height="674" rx="142" fill="url(#lkBody)"/><circle cx="548" cy="420" r="142" fill="#0F1012"/><circle cx="548" cy="420" r="128" fill="none" stroke="url(#lkBezel)" stroke-width="12"/><circle cx="548" cy="420" r="120" fill="url(#lkFace)"/><circle id="lockRing" cx="548" cy="420" r="104" fill="none" stroke="#F2F4F7" stroke-width="7" transform="rotate(-90 548 420)"/><g fill="#D7DBE1" font-size="17" font-family="Arial,sans-serif" text-anchor="middle"><text x="548.0" y="352.0">X</text><text x="588.0" y="363.7">0</text><text x="615.3" y="395.3">1</text><text x="621.2" y="436.5">2</text><text x="603.9" y="474.5">3</text><text x="568.8" y="497.0">4</text><text x="527.2" y="497.0">5</text><text x="492.1" y="474.5">6</text><text x="474.8" y="436.5">7</text><text x="480.7" y="395.3">8</text><text x="508.0" y="363.7">9</text></g><circle cx="548" cy="420" r="30" fill="#000" stroke="#1E2023" stroke-width="3"/><circle cx="548" cy="420" r="11" fill="none" stroke="#E6EAF0" stroke-width="3"/><path d="M543 420 l4 4 l7 -8" fill="none" stroke="#E6EAF0" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><rect x="560" y="765" width="380" height="110" rx="55" fill="url(#lkLever)" stroke="#0B0C0D" stroke-width="5"/><rect x="493" y="763" width="167" height="114" rx="57" fill="#232528" stroke="#0B0C0D" stroke-width="5"/><rect x="512" y="782" width="128" height="76" rx="38" fill="#1A1B1E" stroke="#3E4146" stroke-width="3"/></svg><svg id="lockSvgK" class="lock-svg st-idle" viewBox="48 230 1000 700" preserveAspectRatio="xMidYMid meet" style="display:none"><defs><linearGradient id="kpGlass" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1A1B1D"/><stop offset="1" stop-color="#050506"/></linearGradient><linearGradient id="kpBand" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#55575A"/><stop offset="1" stop-color="#3E4043"/></linearGradient><filter id="kpShadow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="30"/></filter><filter id="kpGrain"><feTurbulence type="fractalNoise" baseFrequency="1.6" numOctaves="1" result="n"/><feColorMatrix type="saturate" values="0"/><feComponentTransfer><feFuncA type="table" tableValues="0 0.12"/></feComponentTransfer><feComposite in2="SourceGraphic" operator="in"/></filter></defs><rect x="378" y="330" width="340" height="560" rx="14" fill="rgba(20,30,50,.30)" filter="url(#kpShadow)"/><rect x="368" y="292" width="360" height="572" rx="12" fill="#2A2B2E" stroke="#1A1B1D" stroke-width="3"/><rect x="376" y="300" width="344" height="440" rx="6" fill="url(#kpGlass)"/><path d="M376 300 H585 L468 740 H376 Z" fill="rgba(255,255,255,.07)"/><g fill="#6A6D73" font-size="40" font-family="Arial,sans-serif" text-anchor="middle"><text x="465" y="462">1</text><text x="541" y="462">2</text><text x="618" y="462">3</text><text x="465" y="530">4</text><text x="541" y="530">5</text><text x="618" y="530">6</text><text x="465" y="597">7</text><text x="541" y="597">8</text><text x="618" y="597">9</text><text x="465" y="662">X</text><text x="541" y="662">0</text><text x="618" y="662">✓</text></g><line id="lockBar" x1="490" y1="709" x2="590" y2="709" stroke="#4A4D55" stroke-width="11" stroke-linecap="round"/><rect x="376" y="740" width="344" height="118" rx="6" fill="url(#kpBand)"/><rect x="376" y="740" width="344" height="118" rx="6" fill="#FFFFFF" filter="url(#kpGrain)" opacity=".6"/></svg></div>
+      <div class="lock-type" id="lockTypeLabel">Smart lever lock · keypad + app</div></div>
+      <div class="btn-wrap">
+      <div class="nlock" id="unlock-btn" onclick="toggleUnlock()">
+        <svg viewBox="0 0 320 440" preserveAspectRatio="xMidYMid slice" id="nBlue"></svg>
+        <svg viewBox="0 0 320 440" preserveAspectRatio="xMidYMid slice" id="nGreen"></svg>
+        <svg viewBox="0 0 320 440" preserveAspectRatio="xMidYMid slice" id="nPulses"></svg>
+        <div class="n-wave"></div><div class="n-wave w2"></div><div class="n-wave w3"></div>
+        <div class="n-ripple"></div>
+        <div class="n-core">
+          <svg id="neuralIcon" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+          <div class="core-label" id="unlock-label">OPEN</div>
+        </div>
+      </div>
+      </div>
+    </div>
+
+    <div id="lock-chips" style="display:flex;gap:10px;padding:0 20px 20px 20px">
+      <div style="flex:1;background:#EFEFF1;border-radius:14px;padding:12px 14px;display:flex;align-items:center;gap:8px">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#8A8D93" stroke-width="2"><rect x="2" y="7" width="18" height="10" rx="2"/><path d="M22 10v4" stroke-linecap="round"/></svg>
+        <div style="color:#111111;font-size:13px;font-weight:600">70% battery</div>
+      </div>
+      <div style="flex:1;background:#EFEFF1;border-radius:14px;padding:12px 14px;display:flex;align-items:center;gap:8px">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#8A8D93" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+        <div style="color:#111111;font-size:13px;font-weight:600" id="sync-time">Synced —</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SETTINGS -->
+  <div class="screen" id="screen-settings">
+    <div style="padding:8px 8px;display:flex;align-items:center;border-bottom:1px solid #E4E5E8">
+      <button onclick="showScreen('lock')" aria-label="Back" style="width:40px;height:40px;border:none;background:none;display:flex;align-items:center;justify-content:center;cursor:pointer">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg>
+      </button>
+      <div style="flex:1;text-align:center;font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:18px;color:#111111">Options</div>
+      <div style="width:40px"></div>
+    </div>
+    <div style="flex:1;overflow-y:auto;padding:6px 0 24px 0">
+      <div class="opt-row" onclick="openCustomization()" style="display:flex;align-items:center;gap:18px;padding:0 0 0 20px;cursor:pointer"><div style="width:26px;display:flex;justify-content:center;flex:0 0 auto"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.6 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.6-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></div><div style="flex:1;display:flex;align-items:center;gap:10px;padding:16px 18px 16px 0;border-bottom:1px solid #EFEFF1;min-height:28px"><div style="flex:1"><div style="font-size:16px;color:#111111">Customization</div></div><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#A3A6AB" stroke-width="1.8"><path d="M9 6l6 6-6 6"/></svg></div></div>
+      <div class="opt-row" onclick="showScreen('logs')" style="display:flex;align-items:center;gap:18px;padding:0 0 0 20px;cursor:pointer"><div style="width:26px;display:flex;justify-content:center;flex:0 0 auto"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="14" height="16" rx="1.5"/><path d="M5 21h14"/><circle cx="12" cy="10" r="3.5"/><path d="M12 8.5V10l1 1"/></svg></div><div style="flex:1;display:flex;align-items:center;gap:10px;padding:16px 18px 16px 0;border-bottom:1px solid #EFEFF1;min-height:28px"><div style="flex:1"><div style="font-size:16px;color:#111111">Logs</div><div style="font-size:13.5px;color:#8A8D93;margin-top:3px">See who has access to the door</div></div><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#A3A6AB" stroke-width="1.8"><path d="M9 6l6 6-6 6"/></svg></div></div>
+      <div class="opt-row" onclick="openAdminPin()" style="display:flex;align-items:center;gap:18px;padding:0 0 0 20px;cursor:pointer"><div style="width:26px;display:flex;justify-content:center;flex:0 0 auto"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="7.5" r="3.5"/><path d="M10 10l9 9M15.5 15.5l2-2M18 18l1.5-1.5"/></svg></div><div style="flex:1;display:flex;align-items:center;gap:10px;padding:16px 18px 16px 0;border-bottom:1px solid #EFEFF1;min-height:28px"><div style="flex:1"><div style="font-size:16px;color:#111111">Admin PIN</div></div><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#A3A6AB" stroke-width="1.8"><path d="M9 6l6 6-6 6"/></svg></div></div>
+      <div class="opt-row" onclick="showInfoSheet('Passage Mode', 'Keeping the lock open for a set time is a setting written to the lock, so it needs the lock connected. Ready once you are back at 8 Hostel.')" style="display:flex;align-items:center;gap:18px;padding:0 0 0 20px;cursor:pointer"><div style="width:26px;display:flex;justify-content:center;flex:0 0 auto"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 12l3 3 5-6"/></svg></div><div style="flex:1;display:flex;align-items:center;gap:10px;padding:16px 18px 16px 0;border-bottom:1px solid #EFEFF1;min-height:28px"><div style="flex:1"><div style="font-size:16px;color:#111111">Passage Mode</div><div style="font-size:13.5px;color:#8A8D93;margin-top:3px">Set the lock to be open for the chosen duration</div></div><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#A3A6AB" stroke-width="1.8"><path d="M9 6l6 6-6 6"/></svg></div></div>
+      <div class="opt-row" onclick="openConnSheet()" style="display:flex;align-items:center;gap:18px;padding:0 0 0 20px;cursor:pointer"><div style="width:26px;display:flex;justify-content:center;flex:0 0 auto"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 8.8a15 15 0 0 1 20 0"/><path d="M5.5 12.4a10 10 0 0 1 13 0"/><path d="M9 15.9a5 5 0 0 1 6 0"/><circle cx="12" cy="19.4" r=".8" fill="#111111"/></svg></div><div style="flex:1;display:flex;align-items:center;gap:10px;padding:16px 18px 16px 0;border-bottom:1px solid #EFEFF1;min-height:28px"><div style="flex:1"><div style="font-size:16px;color:#111111">Connection Status</div><div style="font-size:13.5px;color:#8A8D93;margin-top:3px">Check remote connectivity</div></div><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#A3A6AB" stroke-width="1.8"><path d="M9 6l6 6-6 6"/></svg></div></div>
+      <div class="opt-row" onclick="showInfoSheet('Adjust Time', 'Setting the lock\'s clock needs the lock connected. Ready once you are back at 8 Hostel.')" style="display:flex;align-items:center;gap:18px;padding:0 0 0 20px;cursor:pointer"><div style="width:26px;display:flex;justify-content:center;flex:0 0 auto"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4M10 2h4M19 5l1 1"/></svg></div><div style="flex:1;display:flex;align-items:center;gap:10px;padding:16px 18px 16px 0;border-bottom:1px solid #EFEFF1;min-height:28px"><div style="flex:1"><div style="font-size:16px;color:#111111">Adjust Time</div><div style="font-size:13.5px;color:#8A8D93;margin-top:3px">Synchronize and correct the time</div></div><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#A3A6AB" stroke-width="1.8"><path d="M9 6l6 6-6 6"/></svg></div></div>
+      <div class="opt-row" onclick="showInfoSheet('Sync Battery', 'Reading the battery level from the lock needs the lock connected. The % shown now is sample data.')" style="display:flex;align-items:center;gap:18px;padding:0 0 0 20px;cursor:pointer"><div style="width:26px;display:flex;justify-content:center;flex:0 0 auto"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="7" width="17" height="10" rx="2"/><path d="M22 10.5v3"/><rect x="4.5" y="9" width="4" height="6" rx=".5" fill="#111111"/></svg></div><div style="flex:1;display:flex;align-items:center;gap:10px;padding:16px 18px 16px 0;border-bottom:1px solid #EFEFF1;min-height:28px"><div style="flex:1"><div style="font-size:16px;color:#111111">Sync Battery</div></div></div></div>
+      <div class="opt-row" style="display:flex;align-items:center;gap:18px;padding:0 0 0 20px;cursor:default"><div style="width:26px;display:flex;justify-content:center;flex:0 0 auto"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5h3l5-4v13l-5-4H4z"/><path d="M16 9.5a3.5 3.5 0 0 1 0 5"/></svg></div><div style="flex:1;display:flex;align-items:center;gap:10px;padding:16px 18px 16px 0;border-bottom:1px solid #EFEFF1;min-height:28px"><div style="flex:1"><div style="font-size:16px;color:#111111">Sound</div><div style="font-size:13.5px;color:#8A8D93;margin-top:3px">Beeping sound</div></div><div class="toggle on" onclick="event.stopPropagation();this.classList.toggle('on');this.classList.toggle('off')"><div class="knob"></div></div></div></div>
+      <div class="opt-row" style="display:flex;align-items:center;gap:18px;padding:0 0 0 20px;cursor:default"><div style="width:26px;display:flex;justify-content:center;flex:0 0 auto"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="13" rx="1.5"/><path d="M8 21h8"/><path d="M9.5 9a3.5 3.5 0 0 1 5 0"/><circle cx="12" cy="11.5" r=".8" fill="#111111"/></svg></div><div style="flex:1;display:flex;align-items:center;gap:10px;padding:16px 18px 16px 0;border-bottom:1px solid #EFEFF1;min-height:28px"><div style="flex:1"><div style="font-size:16px;color:#111111">Remote Unlock</div><div style="font-size:13.5px;color:#8A8D93;margin-top:3px">Allow remote unlock</div></div><div class="toggle on" onclick="event.stopPropagation();this.classList.toggle('on');this.classList.toggle('off')"><div class="knob"></div></div></div></div>
+      <div class="opt-row" onclick="showInfoSheet('Tags', 'Tags (key fobs and cards) are added on the lock itself, so this needs the lock connected.')" style="display:flex;align-items:center;gap:18px;padding:0 0 0 20px;cursor:pointer"><div style="width:26px;display:flex;justify-content:center;flex:0 0 auto"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M7 15a3 3 0 0 1 3 3M7 12a6 6 0 0 1 6 6"/><circle cx="7.5" cy="17.5" r=".8" fill="#111111"/></svg></div><div style="flex:1;display:flex;align-items:center;gap:10px;padding:16px 18px 16px 0;border-bottom:1px solid #EFEFF1;min-height:28px"><div style="flex:1"><div style="font-size:16px;color:#111111">Tags</div><div style="font-size:13.5px;color:#8A8D93;margin-top:3px">Not connected</div></div><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#A3A6AB" stroke-width="1.8"><path d="M9 6l6 6-6 6"/></svg></div></div>
+      <div class="section-label" style="padding:26px 20px 6px 20px">Other</div>
+      <div class="opt-row" onclick="showInfoSheet('Sync System Information', 'Pulls the latest settings from the lock. Needs the lock connected.')" style="display:flex;align-items:center;gap:18px;padding:0 0 0 20px;cursor:pointer"><div style="width:26px;display:flex;justify-content:center;flex:0 0 auto"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><path d="M8 10.5a4.5 4.5 0 0 1 8-1.5M16 13.5a4.5 4.5 0 0 1-8 1.5"/><path d="M16 6.5V9h-2.5M8 17.5V15h2.5"/></svg></div><div style="flex:1;display:flex;align-items:center;gap:10px;padding:16px 18px 16px 0;border-bottom:1px solid #EFEFF1;min-height:28px"><div style="flex:1"><div style="font-size:16px;color:#111111">Sync System Information</div></div></div></div>
+      <div class="opt-row" onclick="showInfoSheet('Lock Diagnosis', 'Runs a check on the lock (motor, battery, signal). Needs the lock connected.')" style="display:flex;align-items:center;gap:18px;padding:0 0 0 20px;cursor:pointer"><div style="width:26px;display:flex;justify-content:center;flex:0 0 auto"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 11l2-5h10l2 5"/><circle cx="7" cy="15" r="3"/><circle cx="17" cy="15" r="3"/><path d="M10 15h4M3 11h18"/></svg></div><div style="flex:1;display:flex;align-items:center;gap:10px;padding:16px 18px 16px 0;border-bottom:1px solid #EFEFF1;min-height:28px"><div style="flex:1"><div style="font-size:16px;color:#111111">Lock Diagnosis</div></div><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#A3A6AB" stroke-width="1.8"><path d="M9 6l6 6-6 6"/></svg></div></div>
+      <div class="opt-row" onclick="showInfoSheet('Update Firmware', 'Checks for and installs lock firmware updates. Needs the lock connected.')" style="display:flex;align-items:center;gap:18px;padding:0 0 0 20px;cursor:pointer"><div style="width:26px;display:flex;justify-content:center;flex:0 0 auto"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17a4.5 4.5 0 0 1-.5-9 5.5 5.5 0 0 1 10.6 1.5A3.8 3.8 0 0 1 17 17"/><path d="M12 11v10M9 18l3 3 3-3"/></svg></div><div style="flex:1;display:flex;align-items:center;gap:10px;padding:16px 18px 16px 0;border-bottom:1px solid #EFEFF1;min-height:28px"><div style="flex:1"><div style="font-size:16px;color:#111111">Update Firmware (Beta)</div></div><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#A3A6AB" stroke-width="1.8"><path d="M9 6l6 6-6 6"/></svg></div></div>
+      <div class="opt-row" onclick="showInfoSheet('Disconnect this lock?', 'This removes the lock from StayLock and cancels every key and PIN on it. It needs the lock connected, so it can only be done at 8 Hostel.')" style="display:flex;align-items:center;gap:18px;padding:0 0 0 20px;cursor:pointer"><div style="width:26px;display:flex;justify-content:center;flex:0 0 auto"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10 4H4v16h6"/><rect x="4" y="4" width="8" height="16" rx="1"/><path d="M14 12h7M18 9l3 3-3 3"/><circle cx="9" cy="12" r=".8" fill="#111111"/></svg></div><div style="flex:1;display:flex;align-items:center;gap:10px;padding:16px 18px 16px 0;border-bottom:1px solid #EFEFF1;min-height:28px"><div style="flex:1"><div style="font-size:16px;color:#111111">Disconnect</div><div style="font-size:13.5px;color:#8A8D93;margin-top:3px">Revoke all accesses</div></div><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#A3A6AB" stroke-width="1.8"><path d="M9 6l6 6-6 6"/></svg></div></div>
+      <div class="opt-row" style="display:flex;align-items:center;gap:18px;padding:0 0 0 20px;cursor:default"><div style="width:26px;display:flex;justify-content:center;flex:0 0 auto"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><path d="M12 11v6"/><circle cx="12" cy="7.5" r=".8" fill="#111111"/></svg></div><div style="flex:1;display:flex;align-items:center;gap:10px;padding:16px 18px 16px 0;border-bottom:1px solid #EFEFF1;min-height:28px"><div style="flex:1"><div style="font-size:16px;color:#111111">About</div><div style="font-size:13.5px;color:#8A8D93;margin-top:3px">Device ID shows here once the lock is paired</div></div></div></div>
+    </div>
+  </div>
+
+    <div id="conn-sheet" onclick="if(event.target===this)closeConnSheet()" style="display:none;position:absolute;inset:0;background:rgba(0,0,0,.35);z-index:60;align-items:flex-end">
+      <div style="width:100%;background:#FFFFFF;border-radius:22px 22px 0 0;padding:10px 0 18px 0">
+        <div style="width:44px;height:4px;border-radius:9px;background:#D5D7DA;margin:0 auto 10px"></div>
+        <div style="position:relative;text-align:center;padding:6px 50px 14px;border-bottom:1px solid #EFEFF1">
+          <div style="font-size:17px;font-weight:700;color:#111111">Connections Status</div>
+          <button onclick="closeConnSheet()" aria-label="Close" style="position:absolute;right:16px;top:4px;width:26px;height:26px;border-radius:999px;border:none;background:#A3A6AB;color:#FFFFFF;font-size:14px;cursor:pointer">&#10005;</button>
+        </div>
+        <div id="conn-list" style="padding:6px 0"></div>
+        <div style="padding:4px 20px 0;font-size:12.5px;color:#6B6E74;line-height:1.5">StayLock always uses the strongest signal available to reach the lock.<br><span style="color:#A3A6AB">Sample values — live once your StayLock Air is installed.</span></div>
+      </div>
+    </div>
+
+  <!-- STAYLOCK AIR (gateway) -->
+  <div class="screen" id="screen-air-list" style="background:#FFFFFF">
+    <div style="padding:8px 8px;display:flex;align-items:center;border-bottom:1px solid #E4E5E8">
+      <button onclick="showScreen('rooms')" aria-label="Back" style="width:40px;height:40px;border:none;background:none;display:flex;align-items:center;justify-content:center;cursor:pointer"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg></button>
+      <div style="flex:1;text-align:center;font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:18px;color:#111111">StayLock Air</div>
+      <div style="width:40px;display:flex;justify-content:center"></div>
+    </div>
+    <div style="flex:1;overflow-y:auto;position:relative">
+      <div id="air-list"></div>
+      <div style="padding:14px 20px;font-size:12px;color:#A3A6AB;line-height:1.5">Copied from your GOKi app on Dec 5. Live status shows here once StayLock is connected to your StayLock Air devices.</div>
+    </div>
+    <button onclick="openAirSelect()" aria-label="Add StayLock Air" style="position:absolute;right:18px;bottom:22px;width:56px;height:56px;border-radius:999px;background:#111111;border:none;color:#FFFFFF;font-size:28px;line-height:1;box-shadow:0 8px 20px rgba(0,0,0,.25);cursor:pointer">+</button>
+  </div>
+
+  <div class="screen" id="screen-air-detail" style="background:#FFFFFF">
+    <div style="padding:8px 8px;display:flex;align-items:center;border-bottom:1px solid #E4E5E8">
+      <button onclick="showScreen('air-list')" aria-label="Back" style="width:40px;height:40px;border:none;background:none;display:flex;align-items:center;justify-content:center;cursor:pointer"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg></button>
+      <div id="air-detail-name" style="flex:1;text-align:center;font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:18px;color:#111111">02</div>
+      <button onclick="showInfoSheet('StayLock Air options', 'Renaming, Wi-Fi settings and removing this StayLock Air are done on the device, so they need it connected at 8 Hostel.')" aria-label="More" style="width:40px;height:40px;border:none;background:none;display:flex;align-items:center;justify-content:center;cursor:pointer"><svg width="22" height="22" viewBox="0 0 24 24" fill="#111111"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button>
+    </div>
+    <div style="flex:1;overflow-y:auto">
+      <div id="air-detail-art" style="display:flex;justify-content:center;padding:26px 0 6px"></div>
+      <div style="text-align:center;padding:0 28px">
+        <div style="font-size:18px;font-weight:700;color:#111111">Can't see your lock?</div>
+        <div style="font-size:14.5px;color:#6B6E74;line-height:1.5;margin-top:8px">Make sure your lock is close enough to the StayLock Air. <a href="#" onclick="openAirHelpPage2();return false" style="color:#111111;font-weight:700;text-decoration:underline">Need help?</a></div>
+      </div>
+      <div id="air-detail-count" class="section-label" style="padding:26px 20px 6px 20px">Connected (0)</div>
+      <div id="air-detail-list"></div>
+    </div>
+  </div>
+
+  <div class="screen" id="screen-air-select" style="background:#FFFFFF">
+    <div style="padding:8px 8px;display:flex;align-items:center;border-bottom:1px solid #E4E5E8">
+      <div style="width:40px"></div>
+      <div style="flex:1;text-align:center;font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:18px;color:#111111">Select Device</div>
+      <button onclick="showScreen('air-list')" aria-label="Close" style="width:40px;height:40px;border-radius:999px;border:none;background:#EFEFF1;display:flex;align-items:center;justify-content:center;cursor:pointer"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="2.2"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+    <div style="flex:1;overflow-y:auto;padding:16px 20px 24px 20px" id="air-select-list"></div>
+  </div>
+
+  <div class="screen" id="screen-air-config" style="background:#FFFFFF">
+    <div style="padding:8px 8px;display:flex;align-items:center;border-bottom:1px solid #E4E5E8">
+      <button onclick="showScreen('air-select')" aria-label="Back" style="width:40px;height:40px;border:none;background:none;display:flex;align-items:center;justify-content:center;cursor:pointer"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg></button>
+      <div style="flex:1;text-align:center;font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:18px;color:#111111">Configurations</div>
+      <div style="width:40px;display:flex;justify-content:center"></div>
+    </div>
+    <div style="flex:1;padding:22px 20px">
+      <div style="font-size:16px;font-weight:600;color:#111111;margin-bottom:10px">StayLock Air Name (optional)</div>
+      <input id="air-name-input" class="field-input" placeholder="" autocomplete="off">
+      <div style="font-size:13.5px;color:#8A8D93;margin-top:10px">Leave it empty to use the device name</div>
+    </div>
+    <div style="padding:16px 20px 24px 20px"><button class="primary-btn" onclick="airConfigNext()">NEXT</button></div>
+  </div>
+
+  <div class="screen" id="screen-air-connect" style="background:#FFFFFF">
+    <div style="padding:8px 8px;display:flex;align-items:center;border-bottom:1px solid #E4E5E8">
+      <button onclick="showScreen('air-config')" aria-label="Back" style="width:40px;height:40px;border:none;background:none;display:flex;align-items:center;justify-content:center;cursor:pointer"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg></button>
+      <div style="flex:1;text-align:center;font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:18px;color:#111111">Connect StayLock Air</div>
+      <div style="width:40px;display:flex;justify-content:center"><button onclick="openAirHelp()" aria-label="Help" style="width:40px;height:40px;border:none;background:none;display:flex;align-items:center;justify-content:center;cursor:pointer"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="1.8"><circle cx="12" cy="12" r="9.5"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5v.7"/><circle cx="12" cy="17" r=".9" fill="#111111" stroke="none"/></svg></button></div>
+    </div>
+    <div id="air-connect-body" style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:20px 24px;text-align:center"></div>
+  </div>
+
+  <div class="screen" id="screen-air-help" style="background:#FFFFFF">
+    <div style="padding:8px 8px;display:flex;align-items:center;border-bottom:1px solid #E4E5E8">
+      <div style="width:40px"></div>
+      <div style="flex:1;text-align:center;font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:18px;color:#111111">Help</div>
+      <button onclick="closeAirHelp()" aria-label="Close" style="width:40px;height:40px;border-radius:999px;border:none;background:#EFEFF1;display:flex;align-items:center;justify-content:center;cursor:pointer"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="2.2"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+    <div style="flex:1;overflow-y:auto" id="air-help-body"></div>
+    <div style="display:flex;align-items:center;justify-content:space-between;padding:14px 20px 20px;border-top:1px solid #EFEFF1">
+      <button id="air-help-prev" onclick="airHelpPage(1)" aria-label="Previous" style="width:52px;height:52px;border-radius:999px;border:none;display:flex;align-items:center;justify-content:center;cursor:pointer"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></button>
+      <div id="air-help-count" style="font-size:15px;color:#8A8D93">1/2</div>
+      <button id="air-help-next" onclick="airHelpPage(2)" aria-label="Next" style="width:52px;height:52px;border-radius:999px;border:none;display:flex;align-items:center;justify-content:center;cursor:pointer"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+    </div>
+  </div>
+
+  <!-- CUSTOMIZATION -->
+  <div class="screen" id="screen-customization">
+    <div style="padding:20px;display:flex;align-items:center;gap:12px;border-bottom:1px solid #E4E5E8">
+      <button onclick="showScreen('settings')" style="width:36px;height:36px;border-radius:10px;background:#F5F5F6;border:none;display:flex;align-items:center;justify-content:center">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg>
+      </button>
+      <div style="font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:18px;color:#111111">Customize door</div>
+    </div>
+
+    <div style="flex:1;overflow-y:auto;padding:24px 20px;display:flex;flex-direction:column;gap:20px">
+      <div>
+        <div class="field-label">Name</div>
+        <input id="cust-name" class="field-input" type="text" />
+      </div>
+      <div>
+        <div class="field-label" style="color:#8A8D93;font-weight:600">Floor <span style="font-weight:400">(Optional)</span></div>
+        <input id="cust-floor" class="field-input" type="text" placeholder="Floor number" />
+      </div>
+      <div>
+        <div class="field-label" style="color:#8A8D93;font-weight:600">Ordering <span style="font-weight:400">(Optional)</span></div>
+        <input id="cust-order" class="field-input" type="text" placeholder="Order number" />
+      </div>
+      <div class="section-label" style="margin-top:4px">Options</div>
+      <div style="display:flex;align-items:center;gap:14px;background:#F5F5F6;border-radius:14px;padding:14px;border:1px solid #E4E5E8">
+        <div style="flex:1"><div style="font-size:14px;font-weight:600;color:#111111">Use as common area</div><div style="font-size:12px;color:#8A8D93;margin-top:1px">Show with shared spaces, not with guest rooms</div></div>
+        <div class="toggle off" id="cust-common-toggle" onclick="this.classList.toggle('on');this.classList.toggle('off')"><div class="knob"></div></div>
+      </div>
+      <div style="display:flex;align-items:center;gap:14px;background:#F5F5F6;border-radius:14px;padding:14px;border:1px solid #E4E5E8">
+        <div style="flex:1"><div style="font-size:14px;font-weight:600;color:#111111">Reservation PINs</div><div style="font-size:12px;color:#8A8D93;margin-top:1px">Generate PIN for reservations</div></div>
+        <div class="toggle off" id="cust-pins-toggle" onclick="this.classList.toggle('on');this.classList.toggle('off')"><div class="knob"></div></div>
+      </div>
+      <div onclick="openPmsMapping()" style="cursor:pointer;display:flex;align-items:center;gap:14px;background:#F5F5F6;border-radius:14px;padding:14px;border:1px solid #E4E5E8">
+        <div style="flex:1"><div style="font-size:14px;font-weight:600;color:#111111">PMS Mapping</div></div>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#C9CBCF" stroke-width="2.5"><path d="M9 6l6 6-6 6"/></svg>
+      </div>
+      <div onclick="openRelatedCommon()" style="cursor:pointer;display:flex;align-items:center;gap:14px;background:#F5F5F6;border-radius:14px;padding:14px;border:1px solid #E4E5E8">
+        <div style="flex:1"><div style="font-size:14px;font-weight:600;color:#111111">Common area</div><div style="font-size:12px;color:#8A8D93;margin-top:1px">Manage related common area</div></div>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#C9CBCF" stroke-width="2.5"><path d="M9 6l6 6-6 6"/></svg>
+      </div>
+      <div onclick="showInfoSheet('Beds', 'This links individual beds in this room to locker PIN codes. It needs the PMS/room-and-bed side of things, which is a separate build (your channel manager project), so it\'s not wired up yet.')" style="cursor:pointer;display:flex;align-items:center;gap:14px;background:#F5F5F6;border-radius:14px;padding:14px;border:1px solid #E4E5E8">
+        <div style="flex:1"><div style="font-size:14px;font-weight:600;color:#111111">Beds</div><div style="font-size:12px;color:#8A8D93;margin-top:1px">Map beds to the Lockers</div></div>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#C9CBCF" stroke-width="2.5"><path d="M9 6l6 6-6 6"/></svg>
+      </div>
+    </div>
+
+    <div style="padding:16px 20px 28px 20px">
+      <button class="primary-btn" onclick="saveCustomization()">SAVE</button>
+    </div>
+  </div>
+
+  <!-- PMS MAPPING -->
+  <div class="screen" id="screen-pms-mapping">
+    <div style="padding:20px;display:flex;align-items:center;gap:12px;border-bottom:1px solid #E4E5E8">
+      <button onclick="showScreen('customization')" style="width:36px;height:36px;border-radius:10px;background:#F5F5F6;border:none;display:flex;align-items:center;justify-content:center">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg>
+      </button>
+      <div style="font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:18px;color:#111111">PMS Mapping</div>
+    </div>
+    <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:40px 24px;text-align:center">
+      <div style="font-size:17px;font-weight:700;color:#111111">No PMS found</div>
+      <div style="font-size:14px;color:#4A4D52;line-height:1.5;max-width:280px">Your property isn't connected to a reservation system yet. That's Staylo/your channel-manager project's side of things, not this app's — once it's ready, rooms can map here.</div>
+    </div>
+    <div style="padding:16px 20px 28px 20px">
+      <button class="primary-btn" onclick="showScreen('customization')">DONE</button>
+    </div>
+  </div>
+
+  <!-- RELATED COMMON AREA -->
+  <div class="screen" id="screen-related-common">
+    <div style="padding:20px;display:flex;align-items:center;gap:12px;border-bottom:1px solid #E4E5E8">
+      <button onclick="showScreen('customization')" style="width:36px;height:36px;border-radius:10px;background:#F5F5F6;border:none;display:flex;align-items:center;justify-content:center">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg>
+      </button>
+      <div style="font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:18px;color:#111111">Related Common Area</div>
+    </div>
+    <div style="flex:1;overflow-y:auto" id="related-common-list"></div>
+  </div>
+
+  <!-- ADMIN PIN -->
+  <div class="screen" id="screen-adminpin">
+    <div style="padding:20px;display:flex;align-items:center;gap:12px;border-bottom:1px solid #E4E5E8">
+      <button onclick="showScreen('settings')" style="width:36px;height:36px;border-radius:10px;background:#F5F5F6;border:none;display:flex;align-items:center;justify-content:center">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg>
+      </button>
+      <div style="font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:18px;color:#111111">Admin code</div>
+    </div>
+
+    <div style="flex:1;overflow-y:auto;padding:28px 20px;display:flex;flex-direction:column;gap:20px">
+      <div style="font-size:13px;color:#8A8D93;line-height:1.5">Used on the lock's own keypad. Share it only with people who should be able to open this door without the app.</div>
+      <div>
+        <div class="field-label">New 4-digit code</div>
+        <input id="pin-new" class="field-input" type="password" inputmode="numeric" maxlength="4" placeholder="••••" />
+      </div>
+      <div>
+        <div class="field-label">Confirm code</div>
+        <input id="pin-confirm" class="field-input" type="password" inputmode="numeric" maxlength="4" placeholder="••••" />
+      </div>
+      <div id="pin-error" style="display:none;font-size:13px;color:#C1472B">Codes don't match, or aren't 4 digits — try again.</div>
+    </div>
+
+    <div style="padding:16px 20px 28px 20px">
+      <button class="primary-btn" onclick="saveAdminPin()">SAVE CODE</button>
+    </div>
+  </div>
+
+  <!-- ACCESS LOGS -->
+  <div class="screen" id="screen-logs">
+    <div style="padding:20px;display:flex;align-items:center;gap:12px;border-bottom:1px solid #E4E5E8">
+      <button onclick="showScreen('settings')" style="width:36px;height:36px;border-radius:10px;background:#F5F5F6;border:none;display:flex;align-items:center;justify-content:center">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg>
+      </button>
+      <div style="font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:18px;color:#111111">Access history</div>
+    </div>
+    <div style="flex:1;overflow-y:auto;padding:12px 16px 24px 16px" id="logs-list"></div>
+  </div>
+
+  <!-- PROPERTIES -->
+  <div class="screen" id="screen-properties" style="background:#F5F5F6">
+    <div style="padding:20px;display:flex;align-items:center;gap:12px;border-bottom:1px solid #E4E5E8">
+      <button onclick="showScreen('rooms')" style="width:36px;height:36px;border-radius:10px;background:#EFEFF1;border:none;display:flex;align-items:center;justify-content:center">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg>
+      </button>
+      <div style="font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:18px;color:#111111">Properties</div>
+    </div>
+    <div style="flex:1;overflow-y:auto;padding:20px 16px;display:flex;flex-direction:column;gap:10px">
+      <div style="display:flex;align-items:center;gap:14px;background:#EFEFF1;border:1.5px solid #111111;border-radius:14px;padding:16px">
+        <div style="width:40px;height:40px;border-radius:10px;background:#111111;display:flex;align-items:center;justify-content:center;flex:0 0 auto"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#F5F5F6" stroke-width="2"><path d="M3 21V8l9-5 9 5v13"/><path d="M9 21v-7h6v7"/></svg></div>
+        <div style="flex:1"><div style="font-size:15px;font-weight:600;color:#111111">8 Hostel</div><div style="font-size:12px;color:#8A8D93;margin-top:1px">Quiapo, Manila · 5 doors</div></div>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="2.5"><path d="M20 6L9 17l-5-5"/></svg>
+      </div>
+      <div style="display:flex;align-items:center;gap:14px;background:#F5F5F6;border:1.5px dashed #C9CBCF;border-radius:14px;padding:16px;cursor:pointer" onclick="showInfoSheet('Add a property', 'Multi-property switching turns on once you manage more than one building — add it here when you\'re ready.')">
+        <div style="width:40px;height:40px;border-radius:10px;background:#EFEFF1;display:flex;align-items:center;justify-content:center;flex:0 0 auto"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg></div>
+        <div style="font-size:15px;font-weight:600;color:#111111">Add another property</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- PREFERENCES -->
+  <div class="screen" id="screen-preferences" style="background:#FFFFFF">
+    <div style="padding:20px;display:flex;align-items:center;gap:12px;border-bottom:1px solid #E4E5E8">
+      <button onclick="showScreen('rooms')" style="width:36px;height:36px;border-radius:10px;background:#F5F5F6;border:none;display:flex;align-items:center;justify-content:center">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg>
+      </button>
+      <div style="font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:18px;color:#111111">Preferences</div>
+    </div>
+    <div style="flex:1;overflow-y:auto;padding:20px 16px;display:flex;flex-direction:column;gap:10px">
+      <div class="section-label" style="padding:0 8px 2px 8px">Notifications</div>
+      <div style="display:flex;align-items:center;gap:14px;background:#F5F5F6;border-radius:14px;padding:14px">
+        <div style="flex:1"><div style="font-size:14px;font-weight:600;color:#111111">Guest requests</div><div style="font-size:12px;color:#8A8D93;margin-top:1px">Extension requests, messages</div></div>
+        <div class="toggle on" onclick="this.classList.toggle('on');this.classList.toggle('off')"><div class="knob"></div></div>
+      </div>
+      <div style="display:flex;align-items:center;gap:14px;background:#F5F5F6;border-radius:14px;padding:14px">
+        <div style="flex:1"><div style="font-size:14px;font-weight:600;color:#111111">Low battery alerts</div><div style="font-size:12px;color:#8A8D93;margin-top:1px">When a lock drops below 20%</div></div>
+        <div class="toggle on" onclick="this.classList.toggle('on');this.classList.toggle('off')"><div class="knob"></div></div>
+      </div>
+      <div style="display:flex;align-items:center;gap:14px;background:#F5F5F6;border-radius:14px;padding:14px">
+        <div style="flex:1"><div style="font-size:14px;font-weight:600;color:#111111">Daily summary email</div><div style="font-size:12px;color:#8A8D93;margin-top:1px">Check-ins, check-outs, activity</div></div>
+        <div class="toggle off" onclick="this.classList.toggle('on');this.classList.toggle('off')"><div class="knob"></div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- EDIT PROFILE -->
+  <div class="screen" id="screen-edit-profile" style="background:#F5F5F6">
+    <div style="padding:20px;display:flex;align-items:center;gap:12px;border-bottom:1px solid #E4E5E8">
+      <button onclick="showScreen('rooms')" style="width:36px;height:36px;border-radius:10px;background:#EFEFF1;border:none;display:flex;align-items:center;justify-content:center">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg>
+      </button>
+      <div style="font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:18px;color:#111111">Edit profile</div>
+    </div>
+    <div style="flex:1;overflow-y:auto;padding:28px 20px;display:flex;flex-direction:column;gap:22px">
+      <div>
+        <div class="field-label">Name</div>
+        <input id="profile-name-input" class="field-input" type="text" />
+      </div>
+      <button class="primary-btn" onclick="saveProfile()">Save</button>
+    </div>
+  </div>
+
+  <!-- SEARCH -->
+  <div class="screen" id="screen-search" style="background:#F5F5F6">
+    <div style="padding:20px;display:flex;align-items:center;gap:12px;border-bottom:1px solid #E4E5E8">
+      <button onclick="showScreen('rooms')" style="width:36px;height:36px;border-radius:10px;background:#EFEFF1;border:none;display:flex;align-items:center;justify-content:center;flex:0 0 auto">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg>
+      </button>
+      <input id="search-input" class="field-input" type="text" placeholder="Search doors..." style="flex:1;border:1.5px solid #E4E5E8;background:#FFFFFF" oninput="renderSearchResults()" />
+    </div>
+    <div style="flex:1;overflow-y:auto;padding:12px" id="search-results"></div>
+  </div>
+
+  <!-- QUICK ACCESS (Bluetooth-gated proximity unlock) -->
+  <div class="screen" id="screen-quick" style="background:#FFFFFF">
+    <div style="padding:20px 20px 12px 20px">
+      <div class="brand" style="font-size:22px">Quick Access</div>
+    </div>
+
+    <!-- Bluetooth OFF state -->
+    <div id="quick-off-state" style="margin:8px 16px;background:#EFEFF1;border-radius:20px;padding:36px 24px;display:flex;flex-direction:column;align-items:center;gap:16px;text-align:center">
+      <div style="width:72px;height:72px;border-radius:999px;background:#E4E5E8;display:flex;align-items:center;justify-content:center">
+        <div style="width:52px;height:52px;border-radius:999px;background:#111111;display:flex;align-items:center;justify-content:center;box-shadow:0 0 24px rgba(17,17,17,.5)">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#FFF" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7l10 10-5 5V2l5 5L7 17"/></svg>
+        </div>
+      </div>
+      <div style="font-size:19px;font-weight:700;color:#111111">Bluetooth is OFF</div>
+      <div style="font-size:14px;color:#4A4D52;line-height:1.5">Your Bluetooth is OFF, please make sure it's turned ON</div>
+      <button onclick="turnOnBluetooth()" style="width:100%;padding:16px;border-radius:14px;background:#111111;border:none;color:#FFF;font-size:15px;font-weight:700;letter-spacing:.03em;cursor:pointer">TURN ON</button>
+    </div>
+
+    <!-- Bluetooth ON state -->
+    <div id="quick-on-state" style="display:none;flex-direction:column;flex:1;min-height:0">
+      <div style="margin:4px 16px 12px 16px;background:#EFEFF1;border-radius:14px;padding:12px 14px;display:flex;align-items:center;gap:10px">
+        <div style="width:28px;height:28px;border-radius:999px;background:#111111;display:flex;align-items:center;justify-content:center;flex:0 0 auto"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#FFF" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7l10 10-5 5V2l5 5L7 17"/></svg></div>
+        <div style="flex:1"><div style="font-size:13px;font-weight:700;color:#111111">Bluetooth is ON</div><div style="font-size:12px;color:#6B6E74" id="bt-on-sub">Scanning for doors in range</div></div>
+        <a href="#" onclick="turnOffBluetooth();return false" style="font-size:12px;font-weight:600;color:#111111">Turn off</a>
+      </div>
+      <div style="padding:0 20px 6px 20px" class="section-label">Doors nearby</div>
+      <div style="flex:1;overflow-y:auto;padding:0 12px 12px 12px" id="quick-nearby-list"></div>
+    </div>
+
+    <div style="margin-top:auto;display:flex;align-items:center;justify-content:space-around;padding:14px 10px 22px 10px;background:#F5F5F6;border-top:1px solid #E4E5E8">
+      <button class="navbtn" onclick="switchTab('rooms')"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#A3A6AB" stroke-width="2"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M9 21V12h6v9"/></svg><span style="font-size:11px;color:#A3A6AB">Doors</span></button>
+      <button class="navbtn" onclick="switchTab('quick')"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="2"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg><span style="font-size:11px;font-weight:600;color:#111111">Quick</span></button>
+      <button class="navbtn" onclick="switchTab('shared')"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#A3A6AB" stroke-width="2"><rect x="3" y="3" width="8" height="8" rx="1"/><rect x="13" y="3" width="8" height="8" rx="1"/><rect x="3" y="13" width="8" height="8" rx="1"/><rect x="13" y="13" width="8" height="8" rx="1"/></svg><span style="font-size:11px;color:#A3A6AB">Shared</span></button>
+      <button class="navbtn" onclick="switchTab('inbox')"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#A3A6AB" stroke-width="2"><path d="M21 11.5a8.4 8.4 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.4 8.4 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg><span style="font-size:11px;color:#A3A6AB">Inbox</span></button>
+    </div>
+  </div>
+
+  <!-- SHARED / COMMON AREAS (S12) -->
+  <div class="screen" id="screen-shared" style="background:#FFFFFF">
+    <div style="padding:20px 20px 12px 20px">
+      <div class="brand" style="font-size:22px">Shared</div>
+      <div style="font-size:12px;color:#6B6E74;margin-top:1px">Doors marked as common areas</div>
+    </div>
+    <div style="padding:4px 20px 10px 20px;display:flex;align-items:center;justify-content:space-between"><div class="section-label">Not connected (1)</div><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#8A8D93" stroke-width="2.5"><path d="M9 6l6 6-6 6"/></svg></div>
+    <div style="display:flex;gap:12px;padding:0 20px 18px 20px;overflow-x:auto">
+      <div onclick="openPairSelect()" style="cursor:pointer;flex:0 0 150px;height:92px;border-radius:16px;background:#F5F5F6;border:1px dashed #C9CBCF;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px">
+        <div style="width:28px;height:28px;border-radius:999px;background:#111111;display:flex;align-items:center;justify-content:center;color:#fff;font-size:18px;line-height:1">+</div>
+        <div style="font-size:12px;color:#6B6E74;text-align:center">Add common<br>door</div>
+      </div>
+    </div>
+    <div style="padding:0 20px 8px 20px" class="section-label">Common doors</div>
+    <div style="flex:1;overflow-y:auto;padding:0 12px 12px 12px" id="shared-list"></div>
+    <div style="margin-top:auto;display:flex;align-items:center;justify-content:space-around;padding:14px 10px 22px 10px;background:#F5F5F6;border-top:1px solid #E4E5E8">
+      <button class="navbtn" onclick="switchTab('rooms')"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#A3A6AB" stroke-width="2"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M9 21V12h6v9"/></svg><span style="font-size:11px;color:#A3A6AB">Doors</span></button>
+      <button class="navbtn" onclick="switchTab('quick')"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#A3A6AB" stroke-width="2"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg><span style="font-size:11px;color:#A3A6AB">Quick</span></button>
+      <button class="navbtn" onclick="switchTab('shared')"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="2"><rect x="3" y="3" width="8" height="8" rx="1"/><rect x="13" y="3" width="8" height="8" rx="1"/><rect x="3" y="13" width="8" height="8" rx="1"/><rect x="13" y="13" width="8" height="8" rx="1"/></svg><span style="font-size:11px;font-weight:600;color:#111111">Shared</span></button>
+      <button class="navbtn" onclick="switchTab('inbox')"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#A3A6AB" stroke-width="2"><path d="M21 11.5a8.4 8.4 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.4 8.4 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg><span style="font-size:11px;color:#A3A6AB">Inbox</span></button>
+    </div>
+  </div>
+
+  <!-- INBOX / guest messaging (S13 — deliberately out of scope) -->
+  <div class="screen" id="screen-inbox" style="background:#FFFFFF">
+    <div style="padding:20px 20px 12px 20px">
+      <div class="brand" style="font-size:22px">Inbox</div>
+    </div>
+    <div style="flex:1;overflow-y:auto;padding:20px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center">
+      <div style="width:56px;height:56px;border-radius:999px;background:#EFEFF1;display:flex;align-items:center;justify-content:center"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="2"><path d="M21 11.5a8.4 8.4 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.4 8.4 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg></div>
+      <div style="font-size:15px;font-weight:700;color:#111111">Guest messaging isn't in this build</div>
+      <div style="font-size:13px;color:#8A8D93;max-width:260px">Left out on purpose — it's tied to GOKi's own guest-communication backend, not to controlling your own lock. Guests still message the front desk from their own app.</div>
+    </div>
+    <div style="margin-top:auto;display:flex;align-items:center;justify-content:space-around;padding:14px 10px 22px 10px;background:#F5F5F6;border-top:1px solid #E4E5E8">
+      <button class="navbtn" onclick="switchTab('rooms')"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#A3A6AB" stroke-width="2"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M9 21V12h6v9"/></svg><span style="font-size:11px;color:#A3A6AB">Doors</span></button>
+      <button class="navbtn" onclick="switchTab('quick')"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#A3A6AB" stroke-width="2"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg><span style="font-size:11px;color:#A3A6AB">Quick</span></button>
+      <button class="navbtn" onclick="switchTab('shared')"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#A3A6AB" stroke-width="2"><rect x="3" y="3" width="8" height="8" rx="1"/><rect x="13" y="3" width="8" height="8" rx="1"/><rect x="3" y="13" width="8" height="8" rx="1"/><rect x="13" y="13" width="8" height="8" rx="1"/></svg><span style="font-size:11px;color:#A3A6AB">Shared</span></button>
+      <button class="navbtn" onclick="switchTab('inbox')"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="2"><path d="M21 11.5a8.4 8.4 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.4 8.4 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg><span style="font-size:11px;font-weight:600;color:#111111">Inbox</span></button>
+    </div>
+  </div>
+
+  <!-- PAIR A NEW LOCK: select device type -->
+  <div class="screen" id="screen-pair-select" style="background:#FFFFFF">
+    <div style="padding:20px 20px 4px 20px;display:flex;align-items:center;justify-content:space-between">
+      <div class="brand" style="font-size:22px">Select device</div>
+      <button onclick="showScreen('rooms')" style="width:34px;height:34px;border-radius:999px;background:#EFEFF1;border:none;display:flex;align-items:center;justify-content:center;cursor:pointer"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="2.5"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
+    </div>
+    <div style="padding:0 20px 8px 20px;font-size:13px;color:#6B6E74">Pick the kind of lock you're setting up.</div>
+    <div style="flex:1;overflow-y:auto;padding:12px 20px 20px 20px" id="pair-select-list"></div>
+  </div>
+
+  <!-- PAIR A NEW LOCK: connect device -->
+  <div class="screen" id="screen-pair-connect" style="background:#FFFFFF">
+    <div style="padding:20px 20px 4px 20px;display:flex;align-items:center;justify-content:space-between">
+      <button onclick="showScreen('pair-select')" style="width:34px;height:34px;border-radius:999px;background:#EFEFF1;border:none;display:flex;align-items:center;justify-content:center;cursor:pointer"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="2.5"><path d="M15 18l-6-6 6-6"/></svg></button>
+      <div id="pair-device-title" style="font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:16px;color:#111111">Connect</div>
+      <button onclick="showPairHelp()" style="width:34px;height:34px;border-radius:999px;background:#EFEFF1;border:none;display:flex;align-items:center;justify-content:center;cursor:pointer;font-weight:700;color:#111111;font-size:14px">?</button>
+    </div>
+    <div id="pair-connect-body" style="flex:1;display:flex;flex-direction:column;min-height:0"></div>
+  </div>
+
+</div>
+
+<script>
+  var rooms = [
+    { name: "Room 802", sub: "Battery good", badge: "70%", badgeBg: "#E7F0EA", badgeColor: "#2F7A52", floor: "8", order: "1", paired: true },
+    { name: "Room 803", sub: "Battery good", badge: "55%", badgeBg: "#E7F0EA", badgeColor: "#2F7A52", floor: "8", order: "2", paired: true },
+    { name: "Room 805", sub: "Battery low soon", badge: "39%", badgeBg: "#FBEFE3", badgeColor: "#B5651D", floor: "8", order: "3", paired: true },
+    { name: "Room 806", clockOff: true, sub: "Needs attention", badge: "Low battery", badgeBg: "#FBEAE6", badgeColor: "#C1472B", floor: "9", order: "1", paired: true },
+    { name: "Room 807", sub: "Battery good", badge: "56%", badgeBg: "#E7F0EA", badgeColor: "#2F7A52", floor: "9", order: "2", paired: true },
+    { name: "Main Entrance Ground Floor", sub: "Glass door · battery good", badge: "100%", badgeBg: "#E7F0EA", badgeColor: "#2F7A52", floor: "G", order: "1", paired: true, common: true, lockType: "keypad" }
+  ];
+  var list = document.getElementById('room-list');
+  var currentRoom = null;
+
+
+  var LOCK_ICONS = {
+    lever: '<svg width="44" height="52" viewBox="0 0 48 56" fill="none" stroke="#111111" stroke-width="1.6" stroke-linejoin="round"><rect x="9" y="3" width="20" height="49" rx="10" fill="#E4E5E8"/><circle cx="19" cy="13" r="7.5" fill="#FFFFFF"/><circle cx="19" cy="13" r="2" fill="#111111" stroke="none"/><g fill="#111111" stroke="none"><circle cx="19" cy="7.6" r=".6"/><circle cx="23.6" cy="10.3" r=".6"/><circle cx="23.6" cy="15.7" r=".6"/><circle cx="19" cy="18.4" r=".6"/><circle cx="14.4" cy="15.7" r=".6"/><circle cx="14.4" cy="10.3" r=".6"/></g><rect x="14" y="35" width="31" height="7" rx="3.5" fill="#E4E5E8"/><rect x="13" y="34" width="12" height="9" rx="4.5" fill="#FFFFFF"/></svg>',
+    keypad: '<svg width="44" height="52" viewBox="0 0 48 56" fill="none" stroke="#111111" stroke-width="1.6" stroke-linejoin="round"><rect x="9" y="3" width="30" height="50" rx="4" fill="#E4E5E8"/><rect x="12" y="6" width="24" height="35" rx="2" fill="#FFFFFF"/><g fill="#111111" stroke="none"><circle cx="18" cy="12" r="1.2"/><circle cx="24" cy="12" r="1.2"/><circle cx="30" cy="12" r="1.2"/><circle cx="18" cy="19" r="1.2"/><circle cx="24" cy="19" r="1.2"/><circle cx="30" cy="19" r="1.2"/><circle cx="18" cy="26" r="1.2"/><circle cx="24" cy="26" r="1.2"/><circle cx="30" cy="26" r="1.2"/><circle cx="18" cy="33" r="1.2"/><circle cx="24" cy="33" r="1.2"/><circle cx="30" cy="33" r="1.2"/></g><line x1="20" y1="47" x2="28" y2="47" stroke-width="1.4"/></svg>'
+  };
+  function roomRowEl(r){
+    var el = document.createElement('div');
+    el.className = 'row';
+    el.style.cssText = 'display:flex;align-items:center;gap:14px;padding:14px 8px;border-radius:14px;margin:2px 0;cursor:pointer';
+    el.innerHTML = '<div style="width:52px;height:56px;display:flex;align-items:center;justify-content:center;flex:0 0 auto">' + LOCK_ICONS[lockModelFor(r)] + '</div>' +
+      '<div style="flex:1;min-width:0"><div style="font-size:16px;font-weight:600;color:#111111">'+r.name+'</div><div style="font-size:13px;color:#8A8D93;margin-top:2px">'+r.sub+'</div></div>' +
+      '<div style="padding:6px 10px;border-radius:999px;background:'+r.badgeBg+';font-size:12px;font-weight:600;color:'+r.badgeColor+';white-space:nowrap">'+r.badge+'</div>';
+    el.onclick = function(){ if (swipeJustMoved) return; currentRoom = r; document.getElementById('lock-room-name').textContent = r.name; applyLockModel(r); lockTab('keys'); if (document.getElementById('unlock-btn').classList.contains('unlocked')) toggleUnlock(); showScreen('lock'); };
+    return swipeWrap(el, r);
+  }
+
+  /* swipe a door row: left = OPEN (right side), right = Pin (left side) */
+  var swipeOpenRow = null, swipeJustMoved = false;
+  function closeSwipe(){ if (swipeOpenRow) { swipeOpenRow.style.transform = 'translateX(0)'; swipeOpenRow = null; } }
+  function swipeWrap(front, r){
+    var wrap = document.createElement('div');
+    wrap.style.cssText = 'position:relative;overflow:hidden;margin:2px 0';
+    var W = 118;
+    var pinBtn = document.createElement('button');
+    pinBtn.style.cssText = 'position:absolute;left:0;top:0;bottom:0;width:' + W + 'px;border:none;background:#E4E8EF;color:#111111;font-size:15px;display:flex;align-items:center;justify-content:center;gap:8px;cursor:pointer';
+    pinBtn.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="1.8" stroke-linejoin="round"><path d="M14.5 3.5l6 6-3 1-4 4 .5 4-2 1.5-3.5-3.5L4 21l-.5-.5 4.5-4.5-3.5-3.5L6 10.5l4 .5 4-4z"/></svg><span>' + (r.pinned ? 'Unpin' : 'Pin') + '</span>';
+    pinBtn.onclick = function(e){ e.stopPropagation(); r.pinned = !r.pinned; swipeOpenRow = null; renderRooms(); if (document.getElementById('screen-shared').classList.contains('active')) renderShared(); };
+    var openBtn = document.createElement('button');
+    openBtn.style.cssText = 'position:absolute;right:0;top:0;bottom:0;width:' + W + 'px;border:none;background:#111111;color:#FFFFFF;font-size:14px;font-weight:700;letter-spacing:.12em;display:flex;align-items:center;justify-content:center;gap:8px;cursor:pointer';
+    var lockSvgIc = function(open, col){ return '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="' + col + '" stroke-width="2"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="' + (open ? 'M8 11V7a4 4 0 0 1 7.5-3.5' : 'M8 11V7a4 4 0 0 1 8 0v4') + '"/></svg>'; };
+    openBtn.innerHTML = lockSvgIc(false, '#FFFFFF') + '<span>OPEN</span>';
+    openBtn.onclick = function(e){
+      e.stopPropagation();
+      if (!bluetoothOn) {
+        showInfoSheet('Bluetooth is OFF', 'Turn on Bluetooth to open ' + r.name + '.', { confirmLabel: 'Turn on', onConfirm: function(){ bluetoothOn = true; } });
+        return;
+      }
+      openBtn.innerHTML = lockSvgIc(false, '#9BFF3B') + '<span>OPENING</span>';
+      setTimeout(function(){
+        openBtn.style.background = '#1E9E3C';
+        openBtn.innerHTML = lockSvgIc(true, '#FFFFFF') + '<span>OPENED</span>';
+        setTimeout(function(){ openBtn.style.background = '#111111'; openBtn.innerHTML = lockSvgIc(false, '#FFFFFF') + '<span>OPEN</span>'; front.style.transform = 'translateX(0)'; if (swipeOpenRow === front) swipeOpenRow = null; }, 1800);
+      }, 1200);
+    };
+    front.style.margin = '0'; front.style.borderRadius = '0'; front.style.background = '#FFFFFF'; front.style.position = 'relative';
+    front.style.transition = 'transform .22s ease'; front.style.touchAction = 'pan-y';
+    pinBtn.style.visibility = 'hidden'; openBtn.style.visibility = 'hidden';
+    function showActs(on){ pinBtn.style.visibility = openBtn.style.visibility = on ? 'visible' : 'hidden'; }
+    front.addEventListener('transitionend', function(){ if (!/translateX\((?!0px)/.test(front.style.transform) || front.style.transform === 'translateX(0)') showActs(false); });
+    wrap.appendChild(pinBtn); wrap.appendChild(openBtn); wrap.appendChild(front);
+    var x0 = null, y0 = 0, base = 0, dx = 0, dragging = false;
+    front.addEventListener('pointerdown', function(e){
+      x0 = e.clientX; y0 = e.clientY; dx = 0; dragging = false;
+      base = (swipeOpenRow === front) ? (parseFloat((front.style.transform.match(/-?\d+(\.\d+)?/) || [0])[0]) || 0) : 0;
+      if (swipeOpenRow && swipeOpenRow !== front) closeSwipe();
+    });
+    front.addEventListener('pointermove', function(e){
+      if (x0 === null) return;
+      dx = e.clientX - x0;
+      if (!dragging && Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(e.clientY - y0)) { dragging = true; showActs(true); front.style.transition = 'none'; try { front.setPointerCapture(e.pointerId); } catch (err) {} }
+      if (dragging) { var v = Math.max(-W, Math.min(W, base + dx)); front.style.transform = 'translateX(' + v + 'px)'; }
+    });
+    function end(){
+      if (x0 === null) return;
+      front.style.transition = 'transform .22s ease';
+      if (dragging) {
+        var v = base + dx, to = 0;
+        if (v < -W / 2) to = -W; else if (v > W / 2) to = W;
+        front.style.transform = 'translateX(' + to + 'px)';
+        swipeOpenRow = to ? front : null;
+        swipeJustMoved = true; setTimeout(function(){ swipeJustMoved = false; }, 60);
+      } else if (swipeOpenRow === front) {
+        closeSwipe(); swipeJustMoved = true; setTimeout(function(){ swipeJustMoved = false; }, 60);
+      }
+      x0 = null; dragging = false;
+    }
+    front.addEventListener('pointerup', end);
+    front.addEventListener('pointercancel', end);
+    return wrap;
+  }
+
+  function renderUnpaired(){
+    var section = document.getElementById('unpaired-section');
+    var unpaired = rooms.filter(function(r){ return r.paired === false; });
+    document.getElementById('unpaired-label').textContent = 'Not paired yet (' + unpaired.length + ')';
+    var holder = document.getElementById('unpaired-list');
+    holder.innerHTML = '';
+    if (!unpaired.length) { section.style.display = 'none'; return; }
+    section.style.display = 'block';
+    unpaired.forEach(function(r){
+      var card = document.createElement('div');
+      card.onclick = function(){ openPairSelect(); };
+      card.style.cssText = 'cursor:pointer;flex:0 0 150px;height:92px;border-radius:16px;background:#F5F5F6;border:1px dashed #C9CBCF;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px';
+      card.innerHTML = '<div style="width:28px;height:28px;border-radius:999px;background:#111111;display:flex;align-items:center;justify-content:center;color:#fff;font-size:18px;line-height:1">+</div>' +
+        '<div style="font-size:12px;color:#6B6E74;text-align:center">' + r.name + (r.floor ? '<br>Floor ' + r.floor : '') + '</div>';
+      holder.appendChild(card);
+    });
+  }
+
+
+  /* ---------- Doors: filter chips + sort ---------- */
+  var roomFilter = 'all', roomSort = 'floor';
+  function batteryPct(r){ var m = /(\d+)%/.exec(r.badge || ''); return m ? parseInt(m[1], 10) : null; }
+  function isLowBattery(r){ var p = batteryPct(r); return /low/i.test(r.badge || '') || (p !== null && p < 40); }
+  function airRoomNames(){
+    var names = {};
+    if (typeof airDevices !== 'undefined') airDevices.forEach(function(d){ d.locks.forEach(function(l){ names[l[0].toLowerCase()] = true; }); });
+    return names;
+  }
+  function filterRoomList(list){
+    if (roomFilter === 'low') return list.filter(isLowBattery);
+    if (roomFilter === 'time') return list.filter(function(r){ return r.clockOff; });
+    if (roomFilter === 'air') { var n = airRoomNames(); return list.filter(function(r){ return n[r.name.toLowerCase()]; }); }
+    return list;
+  }
+  function updateFilterDot(){
+    var dot = document.getElementById('filter-dot');
+    if (dot) dot.style.display = rooms.some(function(r){ return r.paired !== false && isLowBattery(r); }) ? 'block' : 'none';
+  }
+  function renderFilterPanel(){
+    var anyLow = rooms.some(function(r){ return r.paired !== false && isLowBattery(r); });
+    var chips = [ ['all', 'All Doors'], ['low', 'Low Batteries'], ['time', 'Adjust Time'], ['air', 'Has StayLock Air'] ];
+    document.getElementById('filter-chips').innerHTML = chips.map(function(c){
+      var on = roomFilter === c[0];
+      return '<button onclick="setRoomFilter(\'' + c[0] + '\')" style="position:relative;flex:0 0 auto;padding:11px 18px;border-radius:999px;border:none;font-size:14.5px;cursor:pointer;background:' + (on ? '#111111' : '#EFEFF1') + ';color:' + (on ? '#FFFFFF' : '#111111') + '">' + c[1] +
+        (c[0] === 'low' && anyLow ? '<span style="position:absolute;right:4px;top:2px;width:9px;height:9px;border-radius:999px;background:#FF4D4F;border:2px solid #FFFFFF"></span>' : '') + '</button>';
+    }).join('');
+    var sorts = [ ['alpha', 'Alphabetical'], ['created', 'Created at'], ['order', 'Ordering'], ['floor', 'Floor'] ];
+    document.getElementById('sort-list').innerHTML = sorts.map(function(o){
+      var on = roomSort === o[0];
+      return '<div onclick="setRoomSort(\'' + o[0] + '\')" style="display:flex;align-items:center;padding:14px 20px;cursor:pointer"><div style="flex:1;font-size:16px;color:#111111;font-weight:' + (on ? '700' : '400') + '">' + o[1] + '</div>' +
+        (on ? '<div style="width:24px;height:24px;border-radius:999px;background:#111111;display:flex;align-items:center;justify-content:center"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="3"><path d="M5 12l5 5 9-10"/></svg></div>' : '') + '</div>';
+    }).join('');
+  }
+  function toggleFilterPanel(){
+    var open = document.getElementById('filter-panel').style.display === 'block';
+    if (open) { closeFilterPanel(); return; }
+    renderFilterPanel();
+    document.getElementById('filter-panel').style.display = 'block';
+    document.getElementById('filter-backdrop').style.display = 'block';
+  }
+  function closeFilterPanel(){
+    var p = document.getElementById('filter-panel'); if (!p) return;
+    p.style.display = 'none'; document.getElementById('filter-backdrop').style.display = 'none';
+  }
+  function setRoomFilter(f){ roomFilter = f; renderFilterPanel(); renderRooms(); }
+  function setRoomSort(o){ roomSort = o; renderFilterPanel(); renderRooms(); closeFilterPanel(); }
+  function renderRooms(){
+    renderUnpaired();
+    updateFilterDot();
+    list.innerHTML = '';
+    var pairedRooms = filterRoomList(rooms.filter(function(r){ return r.paired !== false; }));
+    if (roomFilter !== 'all') {
+      var fh = document.createElement('div');
+      fh.style.cssText = 'display:flex;align-items:center;justify-content:space-between;padding:10px 8px 2px 8px';
+      var labels = { low: 'Low batteries', time: 'Clock needs adjusting', air: 'Reached by StayLock Air' };
+      fh.innerHTML = '<div class="section-label" style="padding:0">' + labels[roomFilter] + ' (' + pairedRooms.length + ')</div><a href="#" onclick="setRoomFilter(\'all\');return false" style="font-size:13px;font-weight:600;color:#111111">Show all</a>';
+      list.appendChild(fh);
+      if (!pairedRooms.length) {
+        var em = document.createElement('div');
+        em.style.cssText = 'text-align:center;color:#8A8D93;font-size:13px;padding:40px 20px';
+        em.textContent = roomFilter === 'time' ? 'All lock clocks are in sync.' : 'No doors match this filter.';
+        list.appendChild(em);
+        return;
+      }
+    }
+    var pinnedRooms = pairedRooms.filter(function(r){ return r.pinned; });
+    if (pinnedRooms.length) {
+      var ph = document.createElement('div');
+      ph.className = 'section-label';
+      ph.style.cssText = 'padding:14px 8px 6px 8px';
+      ph.textContent = 'Pinned';
+      list.appendChild(ph);
+      pinnedRooms.forEach(function(r){ list.appendChild(roomRowEl(r)); });
+      pairedRooms = pairedRooms.filter(function(r){ return !r.pinned; });
+      if (!pairedRooms.length) return;
+    }
+    if (roomSort !== 'floor' && pairedRooms.length) {
+      var flat = pairedRooms.slice();
+      if (roomSort === 'alpha') flat.sort(function(a, b){ return a.name.localeCompare(b.name, undefined, { numeric: true }); });
+      else if (roomSort === 'created') flat.reverse();
+      else if (roomSort === 'order') flat.sort(function(a, b){ var oa = parseFloat(a.order), ob = parseFloat(b.order); return (isNaN(oa) ? 1e9 : oa) - (isNaN(ob) ? 1e9 : ob) || a.name.localeCompare(b.name, undefined, { numeric: true }); });
+      var lastLetter = null;
+      flat.forEach(function(r){
+        if (roomSort === 'alpha') {
+          var letter = r.name.charAt(0).toUpperCase();
+          if (letter !== lastLetter) {
+            var lh = document.createElement('div'); lh.className = 'section-label'; lh.style.cssText = 'padding:14px 8px 6px 8px'; lh.textContent = letter;
+            list.appendChild(lh); lastLetter = letter;
+          }
+        }
+        list.appendChild(roomRowEl(r));
+      });
+      return;
+    }
+    var anyFloor = pairedRooms.some(function(r){ return (r.floor || '').trim() !== ''; });
+
+    if (!anyFloor) {
+      // Nobody has set a floor yet — keep the plain flat list, no headers.
+      if (!pairedRooms.length) {
+        list.innerHTML = '<div style="text-align:center;color:#8A8D93;font-size:13px;padding:40px 20px">No paired doors yet. Pair your first lock from the card above.</div>';
+        return;
+      }
+      pairedRooms.forEach(function(r){ list.appendChild(roomRowEl(r)); });
+      return;
+    }
+
+    if (!pairedRooms.length) {
+      list.innerHTML = '<div style="text-align:center;color:#8A8D93;font-size:13px;padding:40px 20px">No paired doors yet. Pair your first lock from the card above.</div>';
+      return;
+    }
+
+    // Group by floor; rooms with no floor go in a trailing "Other rooms" group.
+    var groups = {};
+    var floorKeys = [];
+    pairedRooms.forEach(function(r){
+      var key = (r.floor || '').trim() || '￿'; // sorts last
+      if (!groups[key]) { groups[key] = []; floorKeys.push(key); }
+      groups[key].push(r);
+    });
+    floorKeys.sort(function(a, b){
+      if (a === '￿') return 1;
+      if (b === '￿') return -1;
+      if (a.toUpperCase() === 'G') return -1;
+      if (b.toUpperCase() === 'G') return 1;
+      var na = parseFloat(a), nb = parseFloat(b);
+      if (!isNaN(na) && !isNaN(nb)) return na - nb;
+      return a.localeCompare(b);
+    });
+
+    floorKeys.forEach(function(key){
+      var header = document.createElement('div');
+      header.className = 'section-label';
+      header.style.cssText = 'padding:14px 8px 6px 8px';
+      header.textContent = key === '￿' ? 'Other rooms' : (key.toUpperCase() === 'G' ? 'Ground floor' : 'Floor ' + key);
+      list.appendChild(header);
+
+      groups[key].sort(function(a, b){
+        var oa = parseFloat(a.order), ob = parseFloat(b.order);
+        var aHas = !isNaN(oa), bHas = !isNaN(ob);
+        if (aHas && bHas) return oa - ob;
+        if (aHas) return -1;
+        if (bHas) return 1;
+        return a.name.localeCompare(b.name);
+      }).forEach(function(r){ list.appendChild(roomRowEl(r)); });
+    });
+  }
+  renderRooms();
+
+  function openNewRoom(){
+    document.getElementById('new-room-name').value = '';
+    document.getElementById('new-room-floor').value = '';
+    document.getElementById('new-room-order').value = '';
+    showScreen('newroom-form');
+  }
+
+  var pendingRoom = null;
+  function submitNewRoom(){
+    var name = document.getElementById('new-room-name').value.trim();
+    if (!name) { document.getElementById('new-room-name').focus(); return; }
+    pendingRoom = {
+      name: name,
+      floor: document.getElementById('new-room-floor').value.trim(),
+      order: document.getElementById('new-room-order').value.trim()
+    };
+    document.getElementById('new-room-success-sub').textContent = '"' + name + '" is ready. Pair a lock to it any time from the door\'s options.';
+    showScreen('newroom-success');
+  }
+
+  function finishNewRoom(){
+    if (pendingRoom) {
+      rooms.push({ name: pendingRoom.name, sub: "Not paired yet", badge: "No lock", badgeBg: "#E4E5E8", badgeColor: "#6B6E74", floor: pendingRoom.floor, order: pendingRoom.order, paired: false });
+      renderRooms();
+      pendingRoom = null;
+    }
+    showScreen('rooms');
+  }
+
+  function openCustomization(){
+    var name = currentRoom ? currentRoom.name : document.getElementById('lock-room-name').textContent;
+    document.getElementById('cust-name').value = name;
+    document.getElementById('cust-floor').value = currentRoom ? (currentRoom.floor || '') : '';
+    document.getElementById('cust-order').value = currentRoom ? (currentRoom.order || '') : '';
+    document.getElementById('cust-common-toggle').className = 'toggle ' + ((currentRoom && currentRoom.common) ? 'on' : 'off');
+    document.getElementById('cust-pins-toggle').className = 'toggle ' + ((currentRoom && currentRoom.reservationPins) ? 'on' : 'off');
+    showScreen('customization');
+  }
+  function saveCustomization(){
+    var name = document.getElementById('cust-name').value.trim();
+    if (!name) { document.getElementById('cust-name').focus(); return; }
+    if (currentRoom) {
+      currentRoom.name = name;
+      currentRoom.floor = document.getElementById('cust-floor').value.trim();
+      currentRoom.order = document.getElementById('cust-order').value.trim();
+      currentRoom.common = document.getElementById('cust-common-toggle').classList.contains('on');
+      currentRoom.reservationPins = document.getElementById('cust-pins-toggle').classList.contains('on');
+    }
+    document.getElementById('lock-room-name').textContent = name;
+    renderRooms();
+    showScreen('settings');
+  }
+
+  function openPmsMapping(){
+    showScreen('pms-mapping');
+  }
+
+  function openRelatedCommon(){
+    renderRelatedCommon();
+    showScreen('related-common');
+  }
+  function renderRelatedCommon(){
+    var el = document.getElementById('related-common-list');
+    el.innerHTML = '';
+    if (!currentRoom) { currentRoom = {}; }
+    if (!currentRoom.relatedCommon) currentRoom.relatedCommon = {};
+    var others = rooms.filter(function(r){ return r.common && r !== currentRoom; });
+    if (!others.length) {
+      el.innerHTML = '<div style="text-align:center;color:#8A8D93;font-size:13px;padding:40px 20px">No common-area doors yet. Mark a door as a common area first, then it\'ll show up here to relate.</div>';
+      return;
+    }
+    others.forEach(function(r){
+      var row = document.createElement('div');
+      row.style.cssText = 'display:flex;align-items:center;gap:14px;padding:18px 20px;border-bottom:1px solid #E4E5E8';
+      var on = !!currentRoom.relatedCommon[r.name];
+      row.innerHTML = '<div style="flex:1;font-size:15px;color:#111111">' + r.name + '</div>' +
+        '<div class="toggle ' + (on ? 'on' : 'off') + '"><div class="knob"></div></div>';
+      row.querySelector('.toggle').onclick = function(){
+        currentRoom.relatedCommon[r.name] = !currentRoom.relatedCommon[r.name];
+        this.classList.toggle('on');
+        this.classList.toggle('off');
+      };
+      el.appendChild(row);
+    });
+  }
+
+  function openAdminPin(){
+    document.getElementById('pin-new').value = '';
+    document.getElementById('pin-confirm').value = '';
+    document.getElementById('pin-error').style.display = 'none';
+    showScreen('adminpin');
+  }
+  function saveAdminPin(){
+    var a = document.getElementById('pin-new').value;
+    var b = document.getElementById('pin-confirm').value;
+    var ok = /^\d{4}$/.test(a) && a === b;
+    document.getElementById('pin-error').style.display = ok ? 'none' : 'block';
+    if (!ok) return;
+    showScreen('settings');
+  }
+
+  var LOG_ICONS = {
+    app:      { bg: '#E7F0EA', color: '#2F7A52', path: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>' },
+    pin:      { bg: '#EAF1F7', color: '#2F6B9E', path: '<circle cx="12" cy="8" r="4"/><path d="M12 12v8M9 17h6"/>' },
+    remote:   { bg: '#F3EEF8', color: '#6B4FA0', path: '<path d="M4 9a9 9 0 0 1 16 0"/><path d="M7 12.5a5 5 0 0 1 10 0"/><circle cx="12" cy="17" r="1.5"/>' },
+    auto:     { bg: '#E4E5E8', color: '#6B6E74', path: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/><path d="M12 15v2"/>' },
+    denied:   { bg: '#FBEAE6', color: '#C1472B', path: '<circle cx="12" cy="12" r="8"/><path d="M9 9l6 6M15 9l-6 6"/>' }
+  };
+  var logDays = [
+    { label: 'Today', entries: [
+      { time: '7:42 AM', who: 'Opened with app', sub: 'Capt. Ramil Apio', type: 'app' },
+      { time: '10:50 AM', who: 'Opened with guest key', sub: 'Room 803 · booking #4821', type: 'pin' },
+      { time: '2:15 PM', who: 'Auto-locked', sub: 'After 5 seconds', type: 'auto' },
+      { time: '6:30 PM', who: 'Wrong code, 3 tries', sub: 'Room 805 door keypad', type: 'denied' },
+      { time: '11:05 PM', who: 'Opened with app', sub: 'Capt. Ramil Apio', type: 'app' }
+    ]},
+    { label: 'Yesterday', entries: [
+      { time: '8:05 AM', who: 'Opened remotely', sub: 'Via app, away from hostel', type: 'remote' },
+      { time: '9:14 AM', who: 'Opened with app', sub: 'Capt. Ramil Apio', type: 'app' },
+      { time: '4:48 PM', who: 'Opened with guest key', sub: 'Room 802 · booking #4796', type: 'pin' },
+      { time: '11:50 PM', who: 'Auto-locked', sub: 'After 5 seconds', type: 'auto' }
+    ]},
+    { label: 'Dec 3', entries: [
+      { time: '9:30 AM', who: 'Opened with guest key', sub: 'Room 807 · booking #4760', type: 'pin' },
+      { time: '7:20 PM', who: 'Opened with app', sub: 'Capt. Ramil Apio', type: 'app' }
+    ]},
+    { label: 'Dec 2', entries: [
+      { time: '11:02 AM', who: 'Opened with guest key', sub: 'Room 806 · booking #4743', type: 'pin' },
+      { time: '11:08 AM', who: 'Auto-locked', sub: 'After 5 seconds', type: 'auto' },
+      { time: '9:40 PM', who: 'Opened remotely', sub: 'Via app, away from hostel', type: 'remote' }
+    ]}
+  ];
+  function renderLogs(){
+    var el = document.getElementById('logs-list');
+    el.innerHTML = '';
+    if (!logDays.length) {
+      el.innerHTML = '<div style="text-align:center;color:#8A8D93;font-size:13px;padding:40px 20px">No activity recorded yet for this door.</div>';
+      return;
+    }
+    logDays.forEach(function(day){
+      var head = document.createElement('div');
+      head.className = 'section-label';
+      head.style.cssText = 'padding:10px 8px 6px 8px';
+      head.textContent = day.label;
+      el.appendChild(head);
+      day.entries.forEach(function(e){
+        var icon = LOG_ICONS[e.type] || LOG_ICONS.app;
+        var row = document.createElement('div');
+        row.style.cssText = 'display:flex;align-items:center;gap:14px;background:#F5F5F6;border-radius:14px;padding:14px;margin-bottom:6px';
+        row.innerHTML = '<div style="width:36px;height:36px;border-radius:10px;background:'+icon.bg+';display:flex;align-items:center;justify-content:center;flex:0 0 auto"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="'+icon.color+'" stroke-width="2">'+icon.path+'</svg></div>' +
+          '<div style="flex:1"><div style="font-size:14px;font-weight:600;color:#111111">'+e.who+'</div><div style="font-size:12px;color:#8A8D93;margin-top:1px">'+e.sub+'</div></div>' +
+          '<div style="font-size:12px;color:#8A8D93;white-space:nowrap">'+e.time+'</div>';
+        el.appendChild(row);
+      });
+    });
+  }
+  renderLogs();
+
+  function openMenu(){
+    document.getElementById('drawer').classList.add('open');
+    document.getElementById('drawer-backdrop').classList.add('open');
+  }
+  function closeMenu(){
+    document.getElementById('drawer').classList.remove('open');
+    document.getElementById('drawer-backdrop').classList.remove('open');
+  }
+
+  function showScreen(name){
+    document.querySelectorAll('.screen').forEach(function(s){ s.classList.remove('active'); });
+    document.getElementById('screen-'+name).classList.add('active');
+  }
+
+  function switchTab(name){
+    showScreen(name);
+    if (name === 'shared') renderShared();
+    if (name === 'quick') renderQuick();
+  }
+
+  // Bluetooth state: remembered on this phone, and read from the phone when the browser allows it
+  (function(){
+    var KEY = 'staylock-bt', v = false;
+    try { v = localStorage.getItem(KEY) === 'on'; } catch (e) {}
+    Object.defineProperty(window, 'bluetoothOn', { configurable: true,
+      get: function(){ return v; },
+      set: function(x){ v = !!x; try { localStorage.setItem(KEY, v ? 'on' : 'off'); } catch (e) {} } });
+    try {
+      if (navigator.bluetooth && navigator.bluetooth.getAvailability) {
+        navigator.bluetooth.getAvailability().then(function(on){
+          if (on) { window.bluetoothOn = true; try { if (typeof renderQuick === 'function') renderQuick(); } catch (e) {} }
+        }).catch(function(){});
+      }
+    } catch (e) {}
+  })();
+  function renderQuick(){
+    var sub = document.getElementById('bt-on-sub'); if (sub) sub.textContent = 'Preview — scanning for doors in range';
+    document.getElementById('quick-off-state').style.display = bluetoothOn ? 'none' : 'flex';
+    document.getElementById('quick-on-state').style.display = bluetoothOn ? 'flex' : 'none';
+    if (bluetoothOn) renderQuickNearby();
+  }
+  function turnOnBluetooth(){
+    // A web page can't switch the phone's Bluetooth on. Where Web Bluetooth exists (Chrome),
+    // asking for a device makes Android offer to turn Bluetooth on itself.
+    try {
+      if (navigator.bluetooth && navigator.bluetooth.requestDevice) {
+        navigator.bluetooth.requestDevice({ acceptAllDevices: true }).catch(function(){});
+      }
+    } catch (e) {}
+    bluetoothOn = true;
+    renderQuick();
+    showInfoSheet('Preview only', 'This preview can\'t switch on your phone\'s Bluetooth — no web page is allowed to. Turn it on from your phone\'s quick settings. The real StayLock app will show Android\'s own "Allow / Decline" prompt and turn it on for you.');
+  }
+  function turnOffBluetooth(){
+    bluetoothOn = false;
+    renderQuick();
+  }
+  function renderQuickNearby(){
+    var el = document.getElementById('quick-nearby-list');
+    el.innerHTML = '';
+    var pairedRooms = rooms.filter(function(r){ return r.paired !== false; });
+    if (!pairedRooms.length) {
+      el.innerHTML = '<div style="text-align:center;color:#8A8D93;font-size:13px;padding:40px 20px">No doors detected nearby.</div>';
+      return;
+    }
+    pairedRooms.forEach(function(r){ el.appendChild(roomRowEl(r)); });
+  }
+
+  function renderShared(){
+    var el = document.getElementById('shared-list');
+    el.innerHTML = '';
+    var matches = rooms.filter(function(r){ return r.common; });
+    if (!matches.length) {
+      el.innerHTML = '<div style="text-align:center;color:#8A8D93;font-size:13px;padding:40px 20px">No common-area doors yet. Mark a room as a common area from Options &rarr; Customization to list it here.</div>';
+      return;
+    }
+    matches.forEach(function(r){ el.appendChild(roomRowEl(r)); });
+  }
+
+  function openSearch(){
+    document.getElementById('search-input').value = '';
+    showScreen('search');
+    renderSearchResults();
+    setTimeout(function(){ document.getElementById('search-input').focus(); }, 50);
+  }
+  function renderSearchResults(){
+    var q = document.getElementById('search-input').value.trim().toLowerCase();
+    var el = document.getElementById('search-results');
+    el.innerHTML = '';
+    var matches = q ? rooms.filter(function(r){ return r.name.toLowerCase().indexOf(q) !== -1; }) : rooms;
+    if (!matches.length) {
+      el.innerHTML = '<div style="text-align:center;color:#8A8D93;font-size:13px;padding:40px 20px">No doors match that search.</div>';
+      return;
+    }
+    matches.forEach(function(r){ el.appendChild(roomRowEl(r)); });
+  }
+
+  var pairIconLock = '<svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="2"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>';
+  var pairIconKeypad = '<svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="2"><rect x="4" y="2" width="16" height="20" rx="2"/><circle cx="9" cy="8" r="1" fill="#111111" stroke="none"/><circle cx="12" cy="8" r="1" fill="#111111" stroke="none"/><circle cx="15" cy="8" r="1" fill="#111111" stroke="none"/><circle cx="9" cy="12" r="1" fill="#111111" stroke="none"/><circle cx="12" cy="12" r="1" fill="#111111" stroke="none"/><circle cx="15" cy="12" r="1" fill="#111111" stroke="none"/><path d="M8 18h8"/></svg>';
+  var pairIconDisc = '<svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/></svg>';
+  var pairDeviceTypes = [
+    { id:'lock', name:'Smart Lock', lockType:'lever', icon: pairIconLock },
+    { id:'access', name:'Smart Access', lockType:'keypad', icon: pairIconKeypad }
+  ];
+  // a copy of the big lock drawing for the device cards (ids renamed so they don't clash)
+  function lockArt(type, suffix){
+    var src = document.getElementById(type === 'keypad' ? 'lockSvgK' : 'lockSvg');
+    var html = src.outerHTML
+      .replace(/ id="([^"]+)"/g, ' id="$1_' + suffix + '"')
+      .replace(/url\(#([^)]+)\)/g, 'url(#$1_' + suffix + ')')
+      .replace(/ style="display:none"/, '')
+      .replace(/class="lock-svg[^"]*"/, '');
+    return html.replace('<svg ', '<svg style="width:100%;height:100%;display:block" ');
+  }
+  var pairingDevice = null;
+  var pairScanTimeout = null;
+
+  function openPairSelect(){
+    renderPairSelect();
+    showScreen('pair-select');
+  }
+  function renderPairSelect(){
+    var el = document.getElementById('pair-select-list');
+    el.innerHTML = '';
+    pairDeviceTypes.forEach(function(d){
+      var card = document.createElement('div');
+      card.style.cssText = 'margin-bottom:18px;cursor:pointer';
+      card.innerHTML =
+        '<div style="background:#EFEFF1;border-radius:18px;height:230px;padding:10px;display:flex;align-items:center;justify-content:center">' + lockArt(d.lockType, d.id) + '</div>' +
+        '<div style="margin-top:10px;font-size:14px;font-weight:600;color:#111111">Connect ' + d.name + ' &rarr;</div>';
+      card.onclick = function(){ openPairConnect(d); };
+      el.appendChild(card);
+    });
+  }
+  function openPairConnect(device){
+    pairingDevice = device;
+    clearTimeout(pairScanTimeout);
+    document.getElementById('pair-device-title').textContent = 'Connect ' + device.name;
+    renderPairConnectBody();
+    showScreen('pair-connect');
+  }
+  function renderPairConnectBody(){
+    var el = document.getElementById('pair-connect-body');
+    if (!bluetoothOn) {
+      el.innerHTML =
+        '<div style="margin:8px 16px;background:#EFEFF1;border-radius:20px;padding:36px 24px;display:flex;flex-direction:column;align-items:center;gap:16px;text-align:center">' +
+          '<div style="width:72px;height:72px;border-radius:999px;background:#E4E5E8;display:flex;align-items:center;justify-content:center">' +
+            '<div style="width:52px;height:52px;border-radius:999px;background:#111111;display:flex;align-items:center;justify-content:center;box-shadow:0 0 24px rgba(17,17,17,.5)">' +
+              '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2"><path d="M6.5 6.5l11 11L12 23V1l5.5 5.5-11 11"/></svg>' +
+            '</div>' +
+          '</div>' +
+          '<div style="font-size:19px;font-weight:700;color:#111111">Bluetooth is OFF</div>' +
+          '<div style="font-size:14px;color:#4A4D52;line-height:1.5">Your Bluetooth is OFF, please make sure it\'s turned ON</div>' +
+          '<button onclick="pairTurnOnBluetooth()" style="width:100%;padding:16px;border-radius:14px;background:#111111;border:none;color:#FFF;font-size:15px;font-weight:700;letter-spacing:.03em;cursor:pointer">TURN ON</button>' +
+        '</div>';
+    } else {
+      renderPairScanning();
+    }
+  }
+  function pairTurnOnBluetooth(){
+    showInfoSheet('Bluetooth permission', 'Nearby Devices permission is required to connect to your lock.', {
+      confirmLabel: 'Confirm',
+      onConfirm: function(){
+        bluetoothOn = true;
+        renderPairConnectBody();
+      }
+    });
+  }
+  function renderPairScanning(){
+    var el = document.getElementById('pair-connect-body');
+    el.innerHTML =
+      '<div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;padding:40px 24px;text-align:center">' +
+        '<div style="width:120px;height:120px;border-radius:999px;background:#EFEFF1;display:flex;align-items:center;justify-content:center;position:relative">' +
+          pairingDevice.icon +
+          '<div style="position:absolute;top:-4px;right:-4px;width:26px;height:26px;border-radius:999px;border:3px solid #E4E5E8;border-top-color:#111111;animation:spin 1s linear infinite"></div>' +
+        '</div>' +
+        '<div style="font-size:15px;font-weight:700;color:#111111;max-width:260px">Slide your finger through any three digits on the keypad to wake it up</div>' +
+        '<div style="font-size:13px;color:#6B6E74">Searching for the nearby ' + pairingDevice.name + '</div>' +
+      '</div>';
+    clearTimeout(pairScanTimeout);
+    pairScanTimeout = setTimeout(renderPairNotFound, 4000);
+  }
+  function renderPairNotFound(){
+    var el = document.getElementById('pair-connect-body');
+    el.innerHTML =
+      '<div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:40px 24px;text-align:center">' +
+        '<div style="width:72px;height:72px;border-radius:999px;background:#FBEAE6;display:flex;align-items:center;justify-content:center"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#C1472B" stroke-width="2.5"><path d="M18 6L6 18M6 6l12 12"/></svg></div>' +
+        '<div style="font-size:16px;font-weight:700;color:#111111">Couldn\'t find ' + pairingDevice.name + '</div>' +
+        '<div style="font-size:13px;color:#6B6E74;max-width:260px;line-height:1.5">No real lock to find yet — this part finishes once you\'re back at 8 Hostel with the physical GOKi lock nearby. Slide 3 digits on its keypad to wake it, then try again.</div>' +
+        '<button onclick="renderPairScanning()" style="width:100%;padding:14px;border-radius:14px;background:#111111;border:none;color:#FFF;font-size:14px;font-weight:700;cursor:pointer">TRY AGAIN</button>' +
+      '</div>';
+  }
+  function showPairHelp(){
+    showInfoSheet('How to connect', 'Make sure Bluetooth is on, then slide your finger through any three digits on the lock\'s keypad to wake it up. It should show up in the search within a few seconds. Can\'t find it? Move closer to the lock and make sure no one else\'s phone is already connected to it.');
+  }
+
+  function showInfoSheet(title, message, opts){
+    document.getElementById('info-sheet-title').textContent = title;
+    document.getElementById('info-sheet-message').textContent = message;
+    var btns = document.getElementById('info-sheet-buttons');
+    btns.innerHTML = '';
+    if (opts && opts.confirmLabel) {
+      var cancel = document.createElement('button');
+      cancel.textContent = 'Cancel';
+      cancel.style.cssText = 'flex:1;padding:14px;border-radius:12px;background:#E4E5E8;border:none;color:#111111;font-size:14px;font-weight:700;cursor:pointer';
+      cancel.onclick = hideInfoSheet;
+      btns.appendChild(cancel);
+
+      var confirmBtn = document.createElement('button');
+      confirmBtn.textContent = opts.confirmLabel;
+      confirmBtn.style.cssText = 'flex:1;padding:14px;border-radius:12px;background:'+(opts.danger ? '#C1472B' : '#111111')+';border:none;color:#F5F5F6;font-size:14px;font-weight:700;cursor:pointer';
+      confirmBtn.onclick = function(){ hideInfoSheet(); if (opts.onConfirm) opts.onConfirm(); };
+      btns.appendChild(confirmBtn);
+    } else {
+      var ok = document.createElement('button');
+      ok.textContent = 'Got it';
+      ok.style.cssText = 'flex:1;padding:14px;border-radius:12px;background:#111111;border:none;color:#F5F5F6;font-size:14px;font-weight:700;cursor:pointer';
+      ok.onclick = hideInfoSheet;
+      btns.appendChild(ok);
+    }
+    document.getElementById('info-sheet-backdrop').classList.add('open');
+    document.getElementById('info-sheet').classList.add('open');
+  }
+  function hideInfoSheet(){
+    document.getElementById('info-sheet-backdrop').classList.remove('open');
+    document.getElementById('info-sheet').classList.remove('open');
+  }
+
+  function confirmLogout(){
+    showInfoSheet('Log out of StayLock?', 'You\'ll need to sign back in to manage your doors.', {
+      confirmLabel: 'Log out',
+      danger: true,
+      onConfirm: function(){
+        showInfoSheet('Logged out', 'This is a prototype, so there\'s no sign-in screen built yet — you\'re still signed in as ' + document.getElementById('drawer-profile-name').textContent + '.');
+      }
+    });
+  }
+
+  function openEditProfile(){
+    document.getElementById('profile-name-input').value = document.getElementById('drawer-profile-name').textContent;
+    showScreen('edit-profile');
+  }
+  function saveProfile(){
+    var name = document.getElementById('profile-name-input').value.trim();
+    if (!name) { document.getElementById('profile-name-input').focus(); return; }
+    document.getElementById('drawer-profile-name').textContent = name;
+    showScreen('rooms');
+  }
+
+  var nTraces = [];
+  (function buildNeural(){
+    var W = 320, H = 440, cx = 160, cy = 220, R = 52;
+    var seed = 7;
+    function rnd(){ seed = (seed * 9301 + 49297) % 233280; return seed / 233280; }
+    var N = 96;
+    for (var i = 0; i < N; i++){
+      var a = (i / N) * Math.PI * 2 + (rnd() - 0.5) * 0.03;
+      var c = Math.cos(a), s = Math.sin(a);
+      var p0 = [cx + c * R, cy + s * R];
+      var r1 = R + 8 + rnd() * 22;
+      var p1 = [cx + c * r1, cy + s * r1];
+      var deg = ((a * 180 / Math.PI) % 360 + 360) % 360;
+      var off45 = Math.abs((deg % 90) - 45);
+      var vertical = Math.abs(s) > 0.6;
+      var dir = vertical ? [0, s > 0 ? 1 : -1] : [c > 0 ? 1 : -1, 0];
+      var sx = c > 0 ? 1 : -1, sy = s > 0 ? 1 : -1;
+      var dl = off45 < 16 ? 26 + rnd() * 50 : 4 + rnd() * 14;
+      var p2 = [p1[0] + sx * 0.7071 * dl, p1[1] + sy * 0.7071 * dl];
+      var L = (vertical ? 40 : 30) + rnd() * (vertical ? 110 : 90);
+      var Lmax = vertical ? (dir[1] > 0 ? H - 14 - p2[1] : p2[1] - 14) : (dir[0] > 0 ? W - 8 - p2[0] : p2[0] - 8);
+      L = Math.max(8, Math.min(L, Lmax));
+      var p3 = [p2[0] + dir[0] * L, p2[1] + dir[1] * L];
+      var pts = [p0, p1, p2, p3];
+      if (rnd() > 0.65 && L < Lmax - 40) {
+        var j = 7 + rnd() * 9, side = rnd() > 0.5 ? 1 : -1;
+        var p4 = vertical ? [p3[0] + side * j, p3[1] + dir[1] * j] : [p3[0] + dir[0] * j, p3[1] + side * j];
+        var p5 = [p4[0] + dir[0] * (12 + rnd() * 22), p4[1] + dir[1] * (12 + rnd() * 22)];
+        pts.push(p4, p5);
+      }
+      var last = pts[pts.length - 1];
+      var d = 'M' + pts.map(function(p){ return p[0].toFixed(1) + ',' + p[1].toFixed(1); }).join(' L');
+      nTraces.push({ d: d, end: last, dot: rnd() > 0.2, w: 0.9 + rnd() * 0.8 });
+    }
+    function render(id, gradId, stops, glow){
+      var svg = document.getElementById(id);
+      var defs = '<defs><radialGradient id="' + gradId + '" gradientUnits="userSpaceOnUse" cx="160" cy="262" r="190">' + stops + '</radialGradient>' +
+                 '<filter id="' + gradId + 'f" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="' + glow + '" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>';
+      var g = '<g filter="url(#' + gradId + 'f)" stroke="url(#' + gradId + ')" fill="none" stroke-linecap="round" stroke-linejoin="round">';
+      nTraces.forEach(function(t){ g += '<path d="' + t.d + '" stroke-width="' + t.w.toFixed(2) + '"/>'; });
+      g += '</g><g fill="url(#' + gradId + ')" filter="url(#' + gradId + 'f)">';
+      nTraces.forEach(function(t){ if (t.dot) g += '<circle cx="' + t.end[0].toFixed(1) + '" cy="' + t.end[1].toFixed(1) + '" r="2.3"/>'; });
+      svg.innerHTML = defs + g + '</g>';
+    }
+    render('nBlue', 'gB', '<stop offset="0%" stop-color="#E04BFF"/><stop offset="28%" stop-color="#B052FF"/><stop offset="45%" stop-color="#4F6BFF"/><stop offset="100%" stop-color="#2F8CFF"/>', 1.6);
+    render('nGreen', 'gG', '<stop offset="0%" stop-color="#E8FF8A"/><stop offset="35%" stop-color="#9BFF3B"/><stop offset="100%" stop-color="#3DFF9A"/>', 2.2);
+  })();
+
+  function runPulses(){
+    var html = '';
+    nTraces.forEach(function(t, i){
+      if (i % 2) return;
+      var dur = (0.9 + (i % 7) * 0.06).toFixed(2);
+      html += '<circle r="2.2" fill="#F4FFD0"><animateMotion dur="' + dur + 's" repeatCount="1" fill="freeze" path="' + t.d + '"/>' +
+              '<animate attributeName="opacity" values="1;1;0" keyTimes="0;0.8;1" dur="' + dur + 's" fill="freeze"/></circle>';
+    });
+    document.getElementById('nPulses').innerHTML = html;
+  }
+
+  function applyUnlockToggle(){
+    var btn = document.getElementById('unlock-btn');
+    var label = document.getElementById('unlock-label');
+    var icon = document.getElementById('neuralIcon');
+    var now = new Date();
+    document.getElementById('sync-time').textContent = 'Synced ' + now.toTimeString().slice(0,5);
+    btn.classList.remove('burst'); void btn.offsetWidth; btn.classList.add('burst');
+    btn.classList.toggle('unlocked');
+    var unlocked = btn.classList.contains('unlocked');
+    if (unlocked) runPulses(); else document.getElementById('nPulses').innerHTML = '';
+    label.textContent = unlocked ? 'OPENED' : 'OPEN';
+    
+    icon.innerHTML = unlocked
+      ? '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.5-3.5"/>'
+      : '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>';
+  }
+
+  var unlockBusy = false, btToastTimer = null;
+  function lockModelFor(r){ return (r && (r.lockType || (r.common ? 'keypad' : 'lever'))) || 'lever'; }
+  function applyLockModel(r){
+    var keypad = lockModelFor(r) === 'keypad';
+    document.getElementById('lockSvg').style.display = keypad ? 'none' : '';
+    document.getElementById('lockSvgK').style.display = keypad ? '' : 'none';
+    document.getElementById('lockTypeLabel').textContent = keypad ? 'Smart keypad lock · glass door' : 'Smart lever lock · keypad + app';
+  }
+  function setLockStatus(st){ document.getElementById('lockSvg').setAttribute('class', 'lock-svg st-' + st); document.getElementById('lockSvgK').setAttribute('class', 'lock-svg st-' + st); var b = document.querySelector('.nlock'); if (b) b.setAttribute('data-st', st); }
+  function showBtToast(){
+    var t = document.getElementById('bt-toast'); t.classList.add('show');
+    clearTimeout(btToastTimer); btToastTimer = setTimeout(function(){ t.classList.remove('show'); }, 3500);
+  }
+  function btToastTurnOn(){
+    bluetoothOn = true;
+    document.getElementById('bt-toast').classList.remove('show');
+    if (typeof renderQuick === 'function') renderQuick();
+  }
+  function toggleUnlock(){
+    if (unlockBusy) return;
+    var btn = document.getElementById('unlock-btn'), label = document.getElementById('unlock-label');
+    if (btn.classList.contains('unlocked')) { applyUnlockToggle(); setLockStatus('idle'); return; }
+    if (!bluetoothOn) {
+      setLockStatus('failed');
+      label.textContent = 'FAILED'; 
+      
+      showBtToast();
+      setTimeout(function(){ if (!btn.classList.contains('unlocked') && !unlockBusy) { setLockStatus('idle'); label.textContent = 'OPEN';  } }, 2600);
+      return;
+    }
+    unlockBusy = true;
+    setLockStatus('opening');
+    label.textContent = 'OPENING'; 
+    setTimeout(function(){ unlockBusy = false; applyUnlockToggle(); setLockStatus('open'); }, 1200);
+  }
+
+  function lockTab(t){
+    var keys = t === 'keys';
+    document.getElementById('lock-area').style.display = keys ? 'flex' : 'none';
+    document.getElementById('pins-pane').style.display = keys ? 'none' : 'flex';
+    var chips = document.getElementById('lock-chips'); if (chips) chips.style.display = keys ? 'flex' : 'none';
+    var a = document.getElementById('tab-keys'), b = document.getElementById('tab-pins');
+    a.style.color = keys ? '#111111' : '#8A8D93'; a.style.borderBottomColor = keys ? '#111111' : 'transparent';
+    b.style.color = keys ? '#8A8D93' : '#111111'; b.style.borderBottomColor = keys ? 'transparent' : '#111111';
+  }
+  function openConnSheet(){
+    var hubs = [ ['01', 76], ['02', 24], ['03', 12] ];
+    document.getElementById('conn-list').innerHTML = hubs.map(function(h){
+      var good = h[1] >= 50, col = good ? '#2FBF5A' : '#F2C230';
+      return '<div style="display:flex;align-items:center;gap:16px;padding:12px 20px">' +
+        '<div style="width:40px;height:40px;border-radius:999px;border:2px solid ' + col + ';display:flex;align-items:center;justify-content:center;flex:0 0 auto">' +
+        '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="' + (good ? '#111111' : '#A3A6AB') + '" stroke-width="2.2" stroke-linecap="round"><path d="M2 8.8a15 15 0 0 1 20 0"/><path d="M5.5 12.4a10 10 0 0 1 13 0"/><path d="M9 15.9a5 5 0 0 1 6 0"/><circle cx="12" cy="19.4" r="1" fill="#111111" stroke="none"/></svg></div>' +
+        '<div style="flex:1;border-bottom:1px solid #EFEFF1;padding-bottom:10px"><div style="font-size:16px;font-weight:600;color:#111111">' + h[0] + '</div><div style="font-size:13px;color:#8A8D93;margin-top:2px">' + (good ? 'Good' : 'Weak connection') + ' (' + h[1] + '%)</div></div></div>';
+    }).join('');
+    document.getElementById('conn-sheet').style.display = 'flex';
+  }
+  function closeConnSheet(){ document.getElementById('conn-sheet').style.display = 'none'; }
+
+  /* ---------- StayLock Air (gateway for remote / online unlock) ---------- */
+  function airArt(led, w, blink){
+    return '<svg width="' + w + '" height="' + w + '" viewBox="0 0 200 200">' +
+      '<defs><linearGradient id="airFace' + w + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FAFAFA"/><stop offset="1" stop-color="#ECECEE"/></linearGradient>' +
+      '<filter id="airSh' + w + '" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="9"/></filter></defs>' +
+      '<rect x="46" y="56" width="112" height="112" rx="26" fill="rgba(20,30,50,.22)" filter="url(#airSh' + w + ')"/>' +
+      '<rect x="40" y="40" width="120" height="120" rx="26" fill="#E2E3E6"/>' +
+      '<rect x="40" y="37" width="120" height="118" rx="26" fill="url(#airFace' + w + ')"/>' +
+      '<circle cx="100" cy="54" r="3.2" fill="' + led + '"' + (blink ? ' class="led-blink"' : '') + '/>' +
+      '</svg>';
+  }
+  // Copied from Ramil's GOKi app (Dec 5) — which locks each gateway reaches. Read-only until StayLock is connected.
+  var airDevices = [
+    { name: '01', locks: [] },
+    { name: '02', locks: [
+      ['Room 805', 'smartlock_2a0801'], ['Room 818', 'smartlock_54b3ef'], ['Room 806', 'smartlock_a6a3bb'],
+      ['Main Entrance Ground Floor', 'K2_f2433c'], ['Room 802', 'smartlock_594861'], ['Room 816', 'smartlock_358190'],
+      ['Capsule Pod Ground', 'K2_60d7ed'], ['Room 803', 'smartlock_b7e823'], ['Room 819', 'smartlock_666662'],
+      ['Room 817 Female Mixed Dorm', 'smartlock_33ace7'] ] },
+    { name: '03', locks: [] },
+    { name: 'G2_f655a4', locks: [
+      ['Main Entrance 6th Floor', 'smartlock_85b845'], ['Room 810', 'smartlock_208b47'], ['Room 809', 'smartlock_13aa23'],
+      ['Room 811', 'smartlock_c6264b'], ['Room 808', 'smartlock_31e1fd'] ] }
+  ];
+  var airPending = null, airSearchTimer = null;
+  function renderAirList(){
+    document.getElementById('air-list').innerHTML = airDevices.map(function(d, i){
+      return '<div class="opt-row" onclick="openAirDevice(' + i + ')" style="display:flex;align-items:center;padding:0 0 0 20px;cursor:pointer">' +
+        '<div style="flex:1;display:flex;align-items:center;padding:22px 18px 22px 0;border-bottom:1px solid #EFEFF1"><div style="flex:1;font-size:17px;color:#111111">' + d.name + '</div>' +
+        '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#A3A6AB" stroke-width="1.8"><path d="M9 6l6 6-6 6"/></svg></div></div>';
+    }).join('');
+  }
+  function openAirList(){ renderAirList(); showScreen('air-list'); }
+  function openAirDevice(i){
+    var d = airDevices[i];
+    document.getElementById('air-detail-name').textContent = d.name;
+    document.getElementById('air-detail-art').innerHTML = airArt('#C9CBCF', 210);
+    document.getElementById('air-detail-count').textContent = 'Connected (' + d.locks.length + ')';
+    var lockIc = '<svg width="20" height="20" viewBox="0 0 24 24" fill="#FFFFFF"><path d="M7 10V7a5 5 0 0 1 10 0v3h1a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1zm2 0h6V7a3 3 0 0 0-6 0z"/><circle cx="12" cy="15.5" r="1.6" fill="#111111"/></svg>';
+    document.getElementById('air-detail-list').innerHTML = d.locks.length ? d.locks.map(function(l, j){
+      return '<div class="opt-row" onclick="openAirLock(' + i + ',' + j + ')" style="display:flex;align-items:center;gap:16px;padding:0 0 0 20px;cursor:pointer">' +
+        '<div style="width:44px;height:44px;border-radius:999px;background:#111111;display:flex;align-items:center;justify-content:center;flex:0 0 auto">' + lockIc + '</div>' +
+        '<div style="flex:1;display:flex;align-items:center;padding:16px 18px 16px 0;border-bottom:1px solid #EFEFF1"><div style="flex:1;min-width:0"><div style="font-size:16px;color:#111111">' + l[0] + '</div>' +
+        '<div style="font-size:13px;color:#8A8D93;margin-top:3px">' + l[1] + '</div></div>' +
+        '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#A3A6AB" stroke-width="1.8"><path d="M9 6l6 6-6 6"/></svg></div></div>';
+    }).join('') : '<div style="padding:10px 20px 24px;font-size:13.5px;color:#8A8D93">No locks reported for this StayLock Air yet.</div>';
+    showScreen('air-detail');
+  }
+  function openAirLock(i, j){
+    var l = airDevices[i].locks[j];
+    var r = rooms.filter(function(x){ return x.name.toLowerCase() === l[0].toLowerCase(); })[0];
+    if (r) {
+      currentRoom = r; document.getElementById('lock-room-name').textContent = r.name; applyLockModel(r); lockTab('keys');
+      if (document.getElementById('unlock-btn').classList.contains('unlocked')) toggleUnlock();
+      showScreen('lock');
+    } else {
+      showInfoSheet(l[0], 'Reached by StayLock Air ' + airDevices[i].name + ' (' + l[1] + '). This door isn\'t added in StayLock yet — it will appear once your locks are imported.');
+    }
+  }
+  function openAirHelpPage2(){ openAirHelp(); airHelpPage(2); }
+  function openAirSelect(){
+    var kinds = [ ['wifi', 'Connect StayLock Air (Wi-Fi)'], ['ethernet', 'Connect StayLock Air (Ethernet)'] ];
+    document.getElementById('air-select-list').innerHTML = kinds.map(function(k){
+      return '<div onclick="chooseAirKind(\'' + k[0] + '\')" style="cursor:pointer;margin-bottom:22px">' +
+        '<div style="background:#E8ECF2;border-radius:18px;height:230px;display:flex;align-items:center;justify-content:center">' + airArt('#C9CBCF', 190) + '</div>' +
+        '<div style="margin-top:12px;font-size:16px;color:#111111">' + k[1] + ' &rarr;</div></div>';
+    }).join('');
+    showScreen('air-select');
+  }
+  function chooseAirKind(kind){
+    airPending = { kind: kind };
+    document.getElementById('air-name-input').value = '';
+    showScreen('air-config');
+  }
+  function airConfigNext(){
+    airPending.name = document.getElementById('air-name-input').value.trim();
+    if (!bluetoothOn) {
+      showInfoSheet('Bluetooth permission', 'Nearby Devices permission is required to find your StayLock Air.', {
+        confirmLabel: 'Confirm', onConfirm: function(){ bluetoothOn = true; startAirSearch(); }
+      });
+      return;
+    }
+    startAirSearch();
+  }
+  function startAirSearch(){
+    showScreen('air-connect');
+    document.getElementById('air-connect-body').innerHTML =
+      '<div style="position:relative;width:250px;height:250px;border-radius:999px;background:#E8ECF2;display:flex;align-items:center;justify-content:center">' + airArt('#FF5A36', 200, true) +
+      '<div style="position:absolute;right:6px;top:34px;width:46px;height:46px;border-radius:999px;background:#FFFFFF;display:flex;align-items:center;justify-content:center"><div style="width:34px;height:34px;border-radius:999px;border:3px solid #D5D7DA;border-top-color:#111111;animation:spin 1s linear infinite"></div></div></div>' +
+      '<div style="font-size:18px;font-weight:700;color:#111111;line-height:1.35;margin-top:14px">Unplug and replug the power to make it discoverable…</div>' +
+      '<div style="font-size:14px;color:#6B6E74">Searching for the nearby StayLock Air' + (airPending && airPending.kind === 'ethernet' ? ' (Ethernet)' : ' (Wi-Fi)') + '</div>';
+    clearTimeout(airSearchTimer);
+    airSearchTimer = setTimeout(airNotFound, 5000);
+  }
+  function airNotFound(){
+    if (!document.getElementById('screen-air-connect').classList.contains('active')) return;
+    document.getElementById('air-connect-body').innerHTML =
+      '<div style="width:72px;height:72px;border-radius:999px;background:#FBEAE6;display:flex;align-items:center;justify-content:center"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#C1472B" stroke-width="2.5"><path d="M18 6L6 18M6 6l12 12"/></svg></div>' +
+      '<div style="font-size:17px;font-weight:700;color:#111111">Couldn\'t find StayLock Air</div>' +
+      '<div style="font-size:13.5px;color:#6B6E74;line-height:1.5;max-width:290px">Nothing to find yet — this works at 8 Hostel with the device plugged in nearby. Check its light is blinking blue, keep your phone within 10 meters, then try again.</div>' +
+      '<button class="primary-btn" style="max-width:320px" onclick="startAirSearch()">TRY AGAIN</button>' +
+      '<a href="#" onclick="openAirHelp();return false" style="font-size:14px;font-weight:600;color:#111111">What do the lights mean?</a>';
+  }
+  var airHelpFrom = 'air-connect';
+  function openAirHelp(){
+    var cur = document.querySelector('.screen.active');
+    airHelpFrom = cur ? cur.id.replace('screen-', '') : 'air-list';
+    airHelpPage(1); showScreen('air-help');
+  }
+  function closeAirHelp(){ showScreen(airHelpFrom); }
+  function airHelpPage(n){
+    var hero = '<div style="background:#232427;display:flex;align-items:center;justify-content:center;height:250px">' + airArt('#C9CBCF', 210) + '</div>';
+    var intro = '<div style="padding:22px 20px 0;font-size:16px;color:#4A4D52;line-height:1.5">StayLock Air connects your locks to the internet, so you and your guests can open them remotely (online keys), not just over Bluetooth.</div>';
+    var body;
+    if (n === 1) {
+      var led = function(label, color, blink){
+        var dot = color ? '<div style="width:34px;height:34px;border-radius:999px;background:' + color + '1F;display:flex;align-items:center;justify-content:center;flex:0 0 auto"><div' + (blink ? ' class="led-blink"' : '') + ' style="width:12px;height:12px;border-radius:999px;background:' + color + '"></div></div>'
+                        : '<div style="width:34px;height:34px;display:flex;align-items:center;justify-content:center;flex:0 0 auto"><div style="width:12px;height:12px;border-radius:999px;border:1.5px solid #C9CBCF"></div></div>';
+        return '<div style="display:flex;align-items:center;gap:12px;padding:14px 0;border-bottom:1px solid #EFEFF1"><div style="flex:1;font-size:15px;color:#4A4D52">' + label + '</div>' + dot + '</div>';
+      };
+      body = hero + intro +
+        '<div style="padding:22px 20px 0"><div style="font-size:17px;font-weight:700;color:#111111">Initiate the StayLock Air</div>' +
+        '<div style="font-size:15px;color:#4A4D52;line-height:1.5;margin-top:8px">Make sure your StayLock Air is plugged in, powered up and within range of the locks it should reach.</div></div>' +
+        '<div style="padding:22px 20px 10px"><div style="font-size:17px;font-weight:700;color:#111111;margin-bottom:4px">LED colors explained</div>' +
+        led('Not set up, or can\'t reach the server', '#FF5A36', false) +
+        led('Ready to set up', '#16A9F0', true) +
+        led('Connected to the app', '#16A9F0', false) +
+        led('StayLock Air is live (light off)', null, false) +
+        led('StayLock Air is busy', '#16A9F0', true) + '</div>';
+    } else {
+      body = hero + intro +
+        '<div style="padding:22px 20px 16px"><div style="font-size:17px;font-weight:700;color:#111111">Can\'t see the lock?</div>' +
+        '<ul style="margin:10px 0 0;padding-left:20px;font-size:15px;color:#4A4D52;line-height:1.55">' +
+        '<li style="margin-bottom:8px">A StayLock Air reaches about 10 meters — less through thick floors and walls.</li>' +
+        '<li style="margin-bottom:8px">Plan on one StayLock Air per corridor (roughly one per smoke alarm).</li>' +
+        '<li>There\'s no limit on how many locks one StayLock Air can serve.</li></ul></div>';
+    }
+    document.getElementById('air-help-body').innerHTML = body;
+    document.getElementById('air-help-body').scrollTop = 0;
+    document.getElementById('air-help-count').textContent = n + '/2';
+    var prev = document.getElementById('air-help-prev'), next = document.getElementById('air-help-next');
+    prev.style.background = n === 1 ? '#EEF1F6' : '#111111'; prev.style.color = n === 1 ? '#8A8D93' : '#FFFFFF'; prev.disabled = n === 1;
+    next.style.background = n === 2 ? '#EEF1F6' : '#111111'; next.style.color = n === 2 ? '#8A8D93' : '#FFFFFF'; next.disabled = n === 2;
+  }
+</script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+/* ===== StayLock admin — live link to Staylo (Supabase) ===== */
+var SUPABASE_URL = 'https://lerjwmbhxqnmzfqndqwq.supabase.co';
+var SUPABASE_KEY = 'sb_publishable_66Ftw7Bsu58mQR0I0npN1g_lPArAoKF';
+var LIVE = { sb: null, user: null, staff: null, prop: null, mode: 'preview' };
+
+(function(){
+  var css = document.createElement('style');
+  css.textContent =
+    '#sl-login{position:fixed;inset:0;z-index:9999;background:#FFFFFF;display:flex;align-items:center;justify-content:center;font-family:Inter,system-ui,sans-serif}' +
+    '#sl-login .box{width:100%;max-width:380px;padding:28px 24px}' +
+    '#sl-login h1{font-family:"Space Grotesk",Inter,sans-serif;font-size:28px;margin:18px 0 4px;color:#111}' +
+    '#sl-login p{color:#6B6E74;font-size:14px;margin:0 0 22px;line-height:1.45}' +
+    '#sl-login label{display:block;font-size:12px;font-weight:600;color:#6B6E74;margin:12px 0 6px;letter-spacing:.04em}' +
+    '#sl-login input{width:100%;height:48px;border:1px solid #E4E5E8;border-radius:12px;padding:0 14px;font-size:16px;background:#F5F5F6;color:#111}' +
+    '#sl-login button{width:100%;height:50px;border:0;border-radius:999px;font-size:15px;font-weight:700;margin-top:20px;cursor:pointer}' +
+    '#sl-login .pri{background:#111;color:#fff}#sl-login .sec{background:#fff;color:#111;border:1px solid #E4E5E8;margin-top:10px}' +
+    '#sl-login .err{color:#C1472B;font-size:13px;margin-top:12px;min-height:18px}' +
+    '#sl-login .foot{font-size:12px;color:#8A8D93;margin-top:18px;text-align:center;line-height:1.5}' +
+    '#sl-badge{position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:9998;background:#111;color:#fff;font:600 11px Inter,sans-serif;letter-spacing:.06em;padding:5px 10px;border-radius:999px;opacity:.85;pointer-events:none}';
+  document.head.appendChild(css);
+  var d = document.createElement('div');
+  d.id = 'sl-login';
+  d.innerHTML =
+    '<div class="box">' +
+      '<div style="width:52px;height:52px;border-radius:14px;background:#111;display:flex;align-items:center;justify-content:center">' +
+        '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></div>' +
+      '<h1>StayLock</h1>' +
+      '<p>Sign in with your Staylo account. Your rooms and doors come from Staylo.</p>' +
+      '<label>EMAIL</label><input id="sl-email" type="email" autocomplete="username" placeholder="you@example.com">' +
+      '<label>PASSWORD</label><input id="sl-pass" type="password" autocomplete="current-password" placeholder="••••••••">' +
+      '<button class="pri" id="sl-go" onclick="liveLogin()">Sign in</button>' +
+      '<button class="sec" onclick="usePreview()">Look around with sample data</button>' +
+      '<div class="err" id="sl-err"></div>' +
+      '<div class="foot">Same account as Staylo PMS.<br>Lock pairing and PINs are still preview only.</div>' +
+    '</div>';
+  document.body.appendChild(d);
+  document.getElementById('sl-pass').addEventListener('keydown', function(e){ if (e.key === 'Enter') liveLogin(); });
+})();
+
+function slErr(t){ document.getElementById('sl-err').textContent = t || ''; }
+function slBadge(t){
+  var b = document.getElementById('sl-badge');
+  if (!b) { b = document.createElement('div'); b.id = 'sl-badge'; document.body.appendChild(b); }
+  b.textContent = t;
+}
+function usePreview(){
+  LIVE.mode = 'preview';
+  document.getElementById('sl-login').style.display = 'none';
+  slBadge('SAMPLE DATA');
+}
+
+function liveInit(){
+  if (!window.supabase) { slErr('Could not load the sign-in library. Check your internet.'); return false; }
+  if (!LIVE.sb) LIVE.sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+  return true;
+}
+
+async function liveLogin(){
+  slErr('');
+  if (!liveInit()) return;
+  var email = document.getElementById('sl-email').value.trim();
+  var pass = document.getElementById('sl-pass').value;
+  if (!email || !pass) { slErr('Enter your email and password.'); return; }
+  var btn = document.getElementById('sl-go'); btn.textContent = 'Signing in…'; btn.disabled = true;
+  var res = await LIVE.sb.auth.signInWithPassword({ email: email, password: pass });
+  btn.textContent = 'Sign in'; btn.disabled = false;
+  if (res.error) { slErr(res.error.message === 'Invalid login credentials' ? 'Wrong email or password.' : res.error.message); return; }
+  await liveLoad(res.data.user);
+}
+
+async function liveLoad(user){
+  LIVE.user = user;
+  var sb = LIVE.sb;
+  var st = await sb.from('staff').select('*').eq('id', user.id).maybeSingle();
+  if (!st.data) { slErr('This account is not staff of any Staylo property yet. Add it in Staylo → Team.'); await sb.auth.signOut(); return; }
+  LIVE.staff = st.data;
+  var pr = await sb.from('properties').select('*').limit(1);
+  LIVE.prop = (pr.data && pr.data[0]) || null;
+
+  var nm = LIVE.staff.full_name || user.email;
+  document.getElementById('drawer-profile-name').textContent = nm;
+  var pl = document.getElementById('drawer-property-line');
+  if (pl && LIVE.prop) pl.textContent = LIVE.prop.name + (LIVE.prop.city ? ' · ' + LIVE.prop.city : '');
+
+  var built = await liveDoors();
+  rooms.length = 0;
+  built.forEach(function(r){ rooms.push(r); });
+  renderRooms();
+
+  LIVE.mode = 'live';
+  document.getElementById('sl-login').style.display = 'none';
+  slBadge('LIVE · STAYLO');
+}
+
+/* Doors: from the StayLock "doors" table if it exists; otherwise one unpaired door per Staylo location. */
+async function liveDoors(){
+  var sb = LIVE.sb, out = [];
+  var locs = await sb.from('locations').select('id,name,floor_label');
+  var locById = {}; (locs.data || []).forEach(function(l){ locById[l.id] = l; });
+  var units = await sb.from('units').select('id,name,location_id').eq('active', true);
+  var unitCount = {}; (units.data || []).forEach(function(u){ unitCount[u.location_id] = (unitCount[u.location_id] || 0) + 1; });
+
+  var dr = await sb.from('doors').select('id,name,kind,location_id,lock_id,locks(battery,model)').order('name');
+  if (!dr.error && dr.data && dr.data.length) {
+    dr.data.forEach(function(d, i){
+      var loc = locById[d.location_id] || {};
+      var lk = d.locks || null;
+      var bat = lk && lk.battery != null ? lk.battery : null;
+      var r = { name: d.name, floor: loc.floor_label || '', order: String(i + 1), common: d.kind === 'common', lockType: lk && lk.model === 'keypad' ? 'keypad' : undefined, paired: !!d.lock_id };
+      if (bat === null) { r.sub = d.lock_id ? 'Battery unknown' : 'No lock yet'; r.badge = d.lock_id ? '—' : 'Not paired'; r.badgeBg = '#EFEFF1'; r.badgeColor = '#6B6E74'; }
+      else if (bat < 20) { r.sub = 'Needs attention'; r.badge = 'Low battery'; r.badgeBg = '#FBEAE6'; r.badgeColor = '#C1472B'; }
+      else if (bat < 40) { r.sub = 'Battery low soon'; r.badge = bat + '%'; r.badgeBg = '#FBEFE3'; r.badgeColor = '#B5651D'; }
+      else { r.sub = 'Battery good'; r.badge = bat + '%'; r.badgeBg = '#E7F0EA'; r.badgeColor = '#2F7A52'; }
+      out.push(r);
+    });
+    return out;
+  }
+  (locs.data || []).forEach(function(l, i){
+    var n = unitCount[l.id] || 0;
+    out.push({ name: l.name, floor: l.floor_label || '', order: String(i + 1), paired: false,
+      sub: n + (n === 1 ? ' bed / unit' : ' beds / units'), badge: 'Not paired', badgeBg: '#EFEFF1', badgeColor: '#6B6E74' });
+  });
+  return out;
+}
+
+/* Real log out when signed in */
+function confirmLogout(){
+  showInfoSheet('Log out of StayLock?', 'You\'ll need to sign back in to manage your doors.', {
+    confirmLabel: 'Log out',
+    danger: true,
+    onConfirm: async function(){
+      if (LIVE.sb && LIVE.mode === 'live') { await LIVE.sb.auth.signOut(); }
+      location.reload();
+    }
+  });
+}
+
+/* Already signed in (e.g. from Staylo on this phone)? Skip the login screen. */
+(async function(){
+  if (!window.supabase) return;
+  liveInit();
+  var s = await LIVE.sb.auth.getSession();
+  if (s.data && s.data.session) await liveLoad(s.data.session.user);
+})();
+</script>
+
+</body>
+</html>
