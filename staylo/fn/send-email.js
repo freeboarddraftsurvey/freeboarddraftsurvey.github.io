@@ -97,6 +97,7 @@ async function brevo(to, toName, subject, html, fromName, replyTo, cc) {
 async function context(sb, bookingId) {
   const { data: b } = await sb.from("bookings").select("*").eq("id", bookingId).single();
   if (!b) throw new Error("Booking not found");
+  if (!b.property_id) throw new Error("Booking has no property");
   const [{ data: p }, { data: g }, { data: brs }, { data: ps }] = await Promise.all([
     sb.from("properties").select("*").eq("id", b.property_id).single(),
     b.guest_id ? sb.from("guests").select("*").eq("id", b.guest_id).single() : Promise.resolve({ data: null }),
@@ -131,15 +132,33 @@ async function sendFor(sb, bookingId, type, force) {
   return { sent: to };
 }
 
+// find a working server key (legacy service_role key, new sb_secret key, or STAYLO_SERVICE_KEY secret)
+let ADMIN = null;
+async function admin() {
+  if (ADMIN) return ADMIN;
+  const keys = [Deno.env.get("STAYLO_SERVICE_KEY"), Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")];
+  try { const j = JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") || "{}"); for (const k of Object.values(j)) keys.push(k); } catch (_) {}
+  try { keys.push(Deno.env.get("SUPABASE_SECRET_KEY")); } catch (_) {}
+  for (const k of keys) {
+    if (!k) continue;
+    const c = createClient(Deno.env.get("SUPABASE_URL"), k, { auth: { persistSession: false } });
+    const { data, error } = await c.from("properties").select("id").limit(1);
+    if (!error && data && data.length) { ADMIN = c; return c; }
+  }
+  return null;
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   try {
-    const sb = createClient(Deno.env.get("SUPABASE_URL"), Deno.env.get("SUPABASE_SERVICE_ROLE_KEY"));
+    const sbA = await admin();
+    let sb = sbA;
     const body = await req.json().catch(() => ({}));
     const type = ["confirm", "welcome", "feedback"].includes(body.type) ? body.type : "confirm";
 
     // daily job
     if (body.cron) {
+      if (!sb) return bad("Server key not available. Add secret STAYLO_SERVICE_KEY (Settings > API Keys > secret key).");
       if (!Deno.env.get("CRON_SECRET") || req.headers.get("x-cron-secret") !== Deno.env.get("CRON_SECRET")) return bad("forbidden", 403);
       const out = [];
       const { data: props } = await sb.from("property_settings").select("property_id,settings");
@@ -167,13 +186,13 @@ Deno.serve(async (req) => {
     const jwt = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
     let staff = false;
     if (jwt && jwt.split(".").length === 3) {
-      const u = createClient(Deno.env.get("SUPABASE_URL"), Deno.env.get("SUPABASE_ANON_KEY"), { global: { headers: { Authorization: "Bearer " + jwt } } });
+      const anon = Deno.env.get("SUPABASE_ANON_KEY") || (() => { try { return Object.values(JSON.parse(Deno.env.get("SUPABASE_PUBLISHABLE_KEYS") || "{}"))[0]; } catch (_) { return null; } })() || req.headers.get("apikey");
+      const u = createClient(Deno.env.get("SUPABASE_URL"), anon, { global: { headers: { Authorization: "Bearer " + jwt } }, auth: { persistSession: false } });
       const { data: who } = await u.auth.getUser(jwt);
       if (who?.user) {
         if (body.test_to) {
-          const { data: anyProp } = await u.from("properties").select("id").limit(1).maybeSingle(); if (!anyProp) return bad("forbidden", 403);
-          const { data: ps } = await sb.from("property_settings").select("settings").eq("property_id", anyProp.id).maybeSingle();
-          const { data: p } = await sb.from("properties").select("*").eq("id", anyProp.id).single();
+          const { data: p } = await u.from("properties").select("*").limit(1).maybeSingle(); if (!p) return bad("No property found for this login", 403);
+          const { data: ps } = await u.from("property_settings").select("settings").eq("property_id", p.id).maybeSingle();
           const now = Date.now(), ci = new Date(now + 3 * 864e5).toISOString(), co = new Date(now + 4 * 864e5).toISOString();
           const ctx = { b: { id: "x", booking_no: 1001, total: 999, paid: 0, notes: "Payment: Pay at the hostel" }, p, g: { first_name: "Juan", last_name: "Dela Cruz" }, br: { check_in: ci, check_out: co, adults: 2 }, rt: { name: "Budget Double Room" }, rp: { name: "Standard rate" }, cp: null, st: ps?.settings || {}, site: "https://freeboarddraftsurvey.github.io/staylo/site.html" };
           const { subject, html } = render(type, ctx);
@@ -181,7 +200,7 @@ Deno.serve(async (req) => {
           return ok({ sent: body.test_to });
         }
         const { data: vis } = await u.from("bookings").select("id").eq("id", body.booking_id).maybeSingle();
-        staff = !!vis;
+        staff = !!vis; if (staff && !sb) sb = u;
       }
     }
     if (!body.booking_id) return bad("booking_id missing");
@@ -189,6 +208,7 @@ Deno.serve(async (req) => {
 
     // public call from the booking page: only the confirmation, only for a fresh website booking, only once
     if (type !== "confirm") return bad("forbidden", 403);
+    if (!sb) return bad("Server key not available");
     const { data: b } = await sb.from("bookings").select("id,source,booked_at,emails_sent").eq("id", body.booking_id).maybeSingle();
     if (!b || b.source !== "official_site" || Date.now() - new Date(b.booked_at).getTime() > 15 * 60 * 1000) return bad("forbidden", 403);
     return ok(await sendFor(sb, b.id, "confirm", false));
