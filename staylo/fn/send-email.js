@@ -1,0 +1,198 @@
+// Supabase Edge Function: send-email   (turn OFF "Verify JWT" — this function checks access itself)
+// Sends Staylo guest emails with Brevo (free 300 emails/day).
+// Secrets needed: BREVO_API_KEY, MAIL_FROM (your verified sender email in Brevo), CRON_SECRET (any long random text)
+//
+// Calls:
+//  { booking_id, type:"confirm" }                       from the booking page, right after a booking (only once, only new bookings)
+//  { booking_id, type:"confirm"|"welcome"|"feedback" }  from Staylo PMS (staff login required)
+//  { test_to, type }                                    test email from Staylo PMS (staff login required)
+//  { cron:true }  + header x-cron-secret                daily job: welcome emails before arrival, feedback emails after check-out
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+
+const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-cron-secret", "Content-Type": "application/json" };
+const ok = (o) => new Response(JSON.stringify(o), { headers: cors });
+const bad = (m, s = 400) => new Response(JSON.stringify({ error: m }), { status: s, headers: cors });
+
+const TZ = "Asia/Manila";
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const nl = (s) => esc(s).replace(/\n/g, "<br>");
+const peso = (n) => "₱" + Number(n || 0).toLocaleString("en-PH", { minimumFractionDigits: Number(n) % 1 ? 2 : 0, maximumFractionDigits: 2 });
+const fmtD = (d) => new Date(d).toLocaleString("en-GB", { timeZone: TZ, weekday: "short", day: "numeric", month: "short", year: "numeric" });
+const fmtT = (d) => new Date(d).toLocaleString("en-GB", { timeZone: TZ, hour: "2-digit", minute: "2-digit" });
+const dayKey = (d) => new Date(d).toLocaleDateString("en-CA", { timeZone: TZ });
+
+const DEF = {
+  confirm: { subj: "Booking confirmation No. #BookingNumber# — #PropertyName#", color: "#EFEFF1", secs: [
+    { k: "msg", on: true, f: [["open", "", "Dear #FirstName# #LastName#,"], ["text", "", "Thank you for booking with #PropertyName#! Your booking is confirmed. Please find the details below."]] },
+    { k: "bk", on: true }, { k: "pay", on: true }, { k: "canc", on: true },
+    { k: "close", on: true, f: [["text", "", "See you soon,\n#PropertyName#"]] }] },
+  welcome: { subj: "#PropertyName# team is delighted with your upcoming arrival", color: "#fdd2cc", secs: [
+    { k: "msg", on: true, f: [["open", "", "Dear #FirstName# #LastName#,"], ["text", "", "We are looking forward to seeing you at #PropertyName#!\n#DaysBeforeArrival# until you arrive.\nWe will do our best to make your stay enjoyable."]] },
+    { k: "bk", on: true }, { k: "pay", on: true }, { k: "canc", on: true },
+    { k: "close", on: true, f: [["text", "", "Best regards,\n#PropertyName#"]] }] },
+  feedback: { subj: "#PropertyName# is looking forward to receiving your feedback", color: "#fdd2cc", secs: [
+    { k: "msg", on: true, f: [["open", "", "Dear #FirstName# #LastName#,"], ["text", "", "We hope that your stay at #PropertyName# was enjoyable and comfortable.\nPlease help us make our service better!"]] },
+    { k: "survey", on: true }, { k: "cmt", on: true, f: [["text", "", "We highly appreciate your feedback.\nHope to see you soon."]] },
+    { k: "close", on: true, f: [["text", "", "Best regards,\n#PropertyName#"]] }] },
+};
+const DARK = ["#111111", "#a07a2c", "#3aa335", "#4a4a4a", "#b0201c", "#d68a00"];
+
+function render(type, ctx) {
+  const all = (ctx.st.ae_tpl || {})[type] || {};
+  const T = all["English UK"] || Object.values(all)[0] || DEF[type];
+  const c = T.color || "#EFEFF1", acc = DARK.includes(c) ? c : "#b0201c";
+  const b = ctx.b, g = ctx.g || {}, br = ctx.br || {};
+  const days = br.check_in ? Math.max(0, Math.round((new Date(dayKey(br.check_in)).getTime() - new Date(dayKey(Date.now())).getTime()) / 864e5)) : 0;
+  const fill = (s) => String(s || "").replace(/#FirstName#/g, g.first_name || "Guest").replace(/#LastName#/g, g.last_name || "").replace(/#MiddleName#/g, "")
+    .replace(/#PropertyName#/g, ctx.p.name || "").replace(/#BookingNumber#/g, String(b.booking_no || "")).replace(/#DaysBeforeArrival#/g, days === 1 ? "1 day" : days + " days");
+  const ws = ctx.st.ws_pub || ctx.st.ws || {}, ct = (ws.sec || {}).contacts || {};
+  const phone = ((ct.phones || [])[0] || {}).ph || (((ctx.st.pmain || {}).phones || [])[0] || {}).n || "";
+  const mail = ((ct.emails || [])[0] || {}).em || (ctx.st.pmain || {}).email_guest || "";
+  const addr = ct.addr || (ctx.st.pmain || {}).street || "";
+  const nights = br.check_in ? Math.max(1, Math.round((new Date(dayKey(br.check_out)).getTime() - new Date(dayKey(br.check_in)).getTime()) / 864e5)) : 1;
+  const h2 = (t) => `<div style="color:${acc};font-size:18px;font-weight:700;margin:0 0 8px">${t}</div>`;
+  let body = "";
+  for (const s of T.secs || []) {
+    if (!s.on) continue;
+    let x = "";
+    if (s.k === "msg") x = `<div style="color:${acc};font-size:20px;margin-bottom:8px">${nl(fill(s.f?.[0]?.[2]))}</div>` + (s.f?.[1] ? `<div style="font-size:14px;line-height:1.6">${nl(fill(s.f[1][2]))}</div>` : "");
+    else if (s.k === "bk" && b.id) {
+      const bal = Number(b.total) - Number(b.paid || 0);
+      x = h2("Booking details") + `<div style="font-size:13px;margin-bottom:8px">Booking No. <b>${esc(b.booking_no)}</b></div>`
+        + `<table style="width:100%;border-collapse:collapse;font-size:13px"><tr><td style="border:1px solid #eee;padding:8px">Check-in<br><b>${fmtD(br.check_in)}</b> from ${fmtT(br.check_in)}</td><td style="border:1px solid #eee;padding:8px">Check-out<br><b>${fmtD(br.check_out)}</b> until ${fmtT(br.check_out)}</td><td style="border:1px solid #eee;padding:8px;text-align:center">Nights<br><b>${nights}</b></td></tr></table>`
+        + `<table style="width:100%;border-collapse:collapse;font-size:13px;margin-top:10px"><tr style="background:${c}"><td style="padding:8px">Room</td><td style="padding:8px">Guests</td><td style="padding:8px;text-align:right">Total</td></tr>`
+        + `<tr><td style="padding:8px;border-bottom:1px solid #eee">${esc(ctx.rt?.name || "Room")}${ctx.rp?.name ? `<br><span style="color:#777">${esc(ctx.rp.name)}</span>` : ""}</td><td style="padding:8px;border-bottom:1px solid #eee">${br.adults || 1}</td><td style="padding:8px;border-bottom:1px solid #eee;text-align:right">${peso(b.total)}</td></tr>`
+        + `<tr><td colspan="2" style="padding:8px;text-align:right">Paid</td><td style="padding:8px;text-align:right">${peso(b.paid)}</td></tr>`
+        + `<tr><td colspan="2" style="padding:8px;text-align:right"><b>Balance due</b></td><td style="padding:8px;text-align:right"><b>${peso(bal)}</b></td></tr></table>`;
+    } else if (s.k === "pay" && b.id) {
+      const pm = /Payment: ([^|]+)/.exec(b.notes || "");
+      x = `<div style="font-size:14px">Payment method: <b>${esc(pm ? pm[1].trim() : "Pay at the hostel")}</b>${Number(b.total) - Number(b.paid || 0) > 0 ? ". The balance is paid at check-in (cash, GCash or card)." : "."}</div>`;
+    } else if (s.k === "canc" && b.id) {
+      const cp = ctx.cp;
+      x = h2("Cancellation terms") + `<div style="font-size:13px;line-height:1.6">${cp ? esc(cp.name) + ". " + (cp.free_until_hours_before != null ? `Free cancellation until ${cp.free_until_hours_before} hours before check-in. ` : "") + nl(cp.description || "") : ""}<br>To change or cancel, contact us${phone ? " by phone " + esc(phone) : ""}${mail ? " or email " + esc(mail) : ""}.</div>`;
+    } else if (s.k === "survey") {
+      const link = ctx.site ? ctx.site + "#/reviews" : "";
+      x = link ? `<a href="${esc(link)}" style="display:inline-block;background:${acc};color:#fff;text-decoration:none;padding:10px 18px;border-radius:8px;font-size:14px">Leave your feedback</a>` : "";
+    } else if (s.f) x = `<div style="font-size:14px;line-height:1.6${s.k === "close" ? ";font-weight:600" : ""}">${nl(fill(s.f[0][2]))}</div>`;
+    if (x) body += `<div style="border-top:1px solid #eee;padding:14px 0">${x}</div>`;
+  }
+  const logo = ws.logo && /^https?:/.test(ws.logo) ? `<img src="${esc(ws.logo)}" alt="" style="max-height:56px">` : `<b style="font-size:24px;color:${acc}">${esc(ctx.p.name)}</b>`;
+  const html = `<!doctype html><html><body style="margin:0;background:${c};font-family:Arial,Helvetica,sans-serif;color:#222"><div style="max-width:600px;margin:0 auto;padding:16px">`
+    + `<table style="width:100%"><tr><td>${logo}</td><td style="text-align:right;font-size:11px;color:#555">${esc(ctx.p.name)}<br>${esc(addr)}</td></tr></table>`
+    + `<div style="background:#fff;padding:6px 20px;margin-top:12px;border-radius:6px">${body}</div>`
+    + `<div style="font-size:11px;color:#777;text-align:center;padding:12px">${esc(ctx.p.name)}${phone ? " · " + esc(phone) : ""}${mail ? " · " + esc(mail) : ""}</div></div></body></html>`;
+  return { subject: fill(T.subj || DEF[type].subj), html };
+}
+
+async function brevo(to, toName, subject, html, fromName, replyTo, cc) {
+  const key = Deno.env.get("BREVO_API_KEY"), from = Deno.env.get("MAIL_FROM");
+  if (!key || !from) throw new Error("Email is not set up yet (BREVO_API_KEY / MAIL_FROM)");
+  const body = { sender: { name: fromName || "Staylo", email: from }, to: [{ email: to, name: toName || to }], subject, htmlContent: html };
+  if (replyTo) body.replyTo = { email: replyTo };
+  if (cc && cc.length) body.bcc = cc.map((e) => ({ email: e }));
+  const r = await fetch("https://api.brevo.com/v3/smtp/email", { method: "POST", headers: { "api-key": key, "Content-Type": "application/json", accept: "application/json" }, body: JSON.stringify(body) });
+  if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error("Brevo: " + (j.message || r.status)); }
+}
+
+async function context(sb, bookingId) {
+  const { data: b } = await sb.from("bookings").select("*").eq("id", bookingId).single();
+  if (!b) throw new Error("Booking not found");
+  const [{ data: p }, { data: g }, { data: brs }, { data: ps }] = await Promise.all([
+    sb.from("properties").select("*").eq("id", b.property_id).single(),
+    b.guest_id ? sb.from("guests").select("*").eq("id", b.guest_id).single() : Promise.resolve({ data: null }),
+    sb.from("booking_rooms").select("*").eq("booking_id", b.id).order("check_in"),
+    sb.from("property_settings").select("settings").eq("property_id", b.property_id).maybeSingle(),
+  ]);
+  const br = (brs || [])[0] || {};
+  const [{ data: rt }, { data: rp }] = await Promise.all([
+    br.room_type_id ? sb.from("room_types").select("name").eq("id", br.room_type_id).single() : Promise.resolve({ data: null }),
+    br.rate_plan_id ? sb.from("rate_plans").select("name,cancellation_policy_id").eq("id", br.rate_plan_id).single() : Promise.resolve({ data: null }),
+  ]);
+  const { data: cp } = rp?.cancellation_policy_id ? await sb.from("cancellation_policies").select("*").eq("id", rp.cancellation_policy_id).single() : { data: null };
+  const st = ps?.settings || {};
+  return { b, p, g, br, rt, rp, cp, st, site: "https://freeboarddraftsurvey.github.io/staylo/site.html" };
+}
+
+function rowFor(st, type) { const R = st.ae_rows || []; return R.find((r) => r.t === type) || (type === "confirm" ? { t: "confirm", pos: { be: true } } : null); }
+function posKey(source) { return source === "official_site" ? "be" : source === "front_desk" ? "fd" : "cm"; }
+function copies(st, type) { const r = rowFor(st, type); return String(r?.copy || "").split(/[,;\s]+/).filter((e) => /@/.test(e)); }
+
+async function sendFor(sb, bookingId, type, force) {
+  const ctx = await context(sb, bookingId);
+  const to = ctx.g?.email; if (!to) throw new Error("This guest has no email");
+  const sent = ctx.b.emails_sent || {};
+  if (!force && sent[type]) return { skipped: "already sent" };
+  const r = rowFor(ctx.st, type);
+  if (!force && (!r || !(r.pos || {})[posKey(ctx.b.source)])) return { skipped: "email is off for this booking source" };
+  const { subject, html } = render(type, ctx);
+  await brevo(to, [ctx.g.first_name, ctx.g.last_name].filter(Boolean).join(" "), subject, html, ctx.p.name, ctx.st.pmain?.email_guest, copies(ctx.st, type));
+  sent[type] = new Date().toISOString();
+  await sb.from("bookings").update({ emails_sent: sent }).eq("id", bookingId);
+  return { sent: to };
+}
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  try {
+    const sb = createClient(Deno.env.get("SUPABASE_URL"), Deno.env.get("SUPABASE_SERVICE_ROLE_KEY"));
+    const body = await req.json().catch(() => ({}));
+    const type = ["confirm", "welcome", "feedback"].includes(body.type) ? body.type : "confirm";
+
+    // daily job
+    if (body.cron) {
+      if (!Deno.env.get("CRON_SECRET") || req.headers.get("x-cron-secret") !== Deno.env.get("CRON_SECRET")) return bad("forbidden", 403);
+      const out = [];
+      const { data: props } = await sb.from("property_settings").select("property_id,settings");
+      for (const pr of props || []) {
+        const st = pr.settings || {};
+        for (const t of ["welcome", "feedback"]) {
+          const r = rowFor(st, t); if (!r) continue;
+          const n = Math.max(0, Number(r.n ?? (t === "welcome" ? 3 : 1)));
+          const day = new Date(Date.now() + (t === "welcome" ? n : -n) * 864e5);
+          const from = new Date(dayKey(day) + "T00:00:00+08:00").toISOString(), to = new Date(new Date(from).getTime() + 864e5).toISOString();
+          const col = t === "welcome" ? "check_in" : "check_out";
+          const { data: rows } = await sb.from("booking_rooms").select("booking_id,bookings!inner(id,status,property_id,emails_sent)").gte(col, from).lt(col, to).eq("bookings.property_id", pr.property_id);
+          for (const x of rows || []) {
+            const bk = x.bookings; if (!bk || (bk.emails_sent || {})[t]) continue;
+            if (t === "welcome" && !["new", "confirmed"].includes(bk.status)) continue;
+            if (t === "feedback" && bk.status !== "checked_out") continue;
+            try { out.push(await sendFor(sb, bk.id, t, false)); } catch (e) { out.push({ error: String(e.message || e) }); }
+          }
+        }
+      }
+      return ok({ done: out.length, out });
+    }
+
+    // staff call? (logged in to Staylo PMS)
+    const jwt = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
+    let staff = false;
+    if (jwt && jwt.split(".").length === 3) {
+      const u = createClient(Deno.env.get("SUPABASE_URL"), Deno.env.get("SUPABASE_ANON_KEY"), { global: { headers: { Authorization: "Bearer " + jwt } } });
+      const { data: who } = await u.auth.getUser(jwt);
+      if (who?.user) {
+        if (body.test_to) {
+          const { data: anyProp } = await u.from("properties").select("id").limit(1).maybeSingle(); if (!anyProp) return bad("forbidden", 403);
+          const { data: ps } = await sb.from("property_settings").select("settings").eq("property_id", anyProp.id).maybeSingle();
+          const { data: p } = await sb.from("properties").select("*").eq("id", anyProp.id).single();
+          const now = Date.now(), ci = new Date(now + 3 * 864e5).toISOString(), co = new Date(now + 4 * 864e5).toISOString();
+          const ctx = { b: { id: "x", booking_no: 1001, total: 999, paid: 0, notes: "Payment: Pay at the hostel" }, p, g: { first_name: "Juan", last_name: "Dela Cruz" }, br: { check_in: ci, check_out: co, adults: 2 }, rt: { name: "Budget Double Room" }, rp: { name: "Standard rate" }, cp: null, st: ps?.settings || {}, site: "https://freeboarddraftsurvey.github.io/staylo/site.html" };
+          const { subject, html } = render(type, ctx);
+          await brevo(body.test_to, "", "[TEST] " + subject, html, p.name, null, []);
+          return ok({ sent: body.test_to });
+        }
+        const { data: vis } = await u.from("bookings").select("id").eq("id", body.booking_id).maybeSingle();
+        staff = !!vis;
+      }
+    }
+    if (!body.booking_id) return bad("booking_id missing");
+    if (staff) return ok(await sendFor(sb, body.booking_id, type, true));
+
+    // public call from the booking page: only the confirmation, only for a fresh website booking, only once
+    if (type !== "confirm") return bad("forbidden", 403);
+    const { data: b } = await sb.from("bookings").select("id,source,booked_at,emails_sent").eq("id", body.booking_id).maybeSingle();
+    if (!b || b.source !== "official_site" || Date.now() - new Date(b.booked_at).getTime() > 15 * 60 * 1000) return bad("forbidden", 403);
+    return ok(await sendFor(sb, b.id, "confirm", false));
+  } catch (e) {
+    return bad(String(e.message || e));
+  }
+});
