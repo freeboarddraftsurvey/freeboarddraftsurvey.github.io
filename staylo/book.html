@@ -174,6 +174,7 @@ async function submit(){
   else { r=await sb.rpc('public_book',{p_property:P.property_id,p_room_type:ST.room.room_type_id,p_in:Q.d,p_nights:Q.n,p_adults:Q.a,p_first:g('f'),p_last:g('l'),p_email:g('e'),p_phone:g('p'),p_notes:'Rate plan: '+ST.plan.name+' | Payment: '+pm.name+(ST.promo?' | Promo code: '+ST.promo:'')+' | '+notes}); if(r.data){ r.data.online=!!pm.online&&pm.prepay>0; r.data.prepay=pm.prepay?r.data.total:0; r.data.pay_name=pm.name; } }
   if(r.error){ var m=r.error.message||''; b.disabled=false; b.textContent='Book'; if(m.indexOf('taken')>=0||m.indexOf('available')>=0){ ST.step=0; ST.room=null; ST.plan=null; await run(); alert(m); return; } er.innerHTML='<div class="err">'+esc(m)+'</div>'; return; }
   var bk=r.data; FT.style.display='none'; window.scrollTo(0,0);
+  if(!OLD) fetch(URL_+'/functions/v1/send-email',{method:'POST',headers:{'Content-Type':'application/json',apikey:KEY},body:JSON.stringify({booking_id:bk.booking_id,type:'confirm'}),keepalive:true}).catch(function(){});
   if(!(+bk.prepay>0)){ M.innerHTML=head()+'<div class="okb"><b>Booking confirmed! #'+esc(bk.booking_no)+'</b><br>Total '+peso(bk.total)+'. Pay at the hostel. A confirmation will be sent to your email.</div>'; return; }
   if(!bk.online){ M.innerHTML=head()+'<div class="okb"><b>Booking received! #'+esc(bk.booking_no)+'</b><br>Total '+peso(bk.total)+'. To be paid now: '+peso(bk.prepay)+' by '+esc(bk.pay_name||pm.name)+'. The hostel will send you the payment details by email.</div>'; return; }
   M.innerHTML=head()+'<div class="pw">Opening payment…</div>';
