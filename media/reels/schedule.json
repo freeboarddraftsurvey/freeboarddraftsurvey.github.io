@@ -232,8 +232,13 @@
   "file": "media/reels/PortToPort_Reel_Tip08.mp4",
   "raw": "https://raw.githubusercontent.com/freeboarddraftsurvey/freeboarddraftsurvey.github.io/main/media/reels/PortToPort_Reel_Tip08.mp4",
   "caption": "🧭 Port to Port | Tip 8: Save weather for offline use\n\nFree passage planning app on your phone, made by a ship master ⚓\nFull tutorial 8 on our YouTube · App: freeboarddraftsurvey.github.io/porttoport.html\n\n#seafarer #maritime #shipmaster #pinoyseaman #offline #weather #freeboard",
-  "posted": false,
-  "app": "Port to Port"
+  "posted": true,
+  "app": "Port to Port",
+  "links": {
+   "youtube": "https://youtube.com/shorts/b9LEVtgfP8o",
+   "facebook": "https://www.facebook.com/reel/2032531737421339",
+   "instagram": "https://www.instagram.com/reel/DgpRfWdyuZB/"
+  }
  },
  {
   "app": "Draft Survey",
