@@ -80,6 +80,18 @@ async function context(u) {
   };
 }
 
+const BRIEF = `
+
+TASK: Write the owner's DAILY BRIEF and up to 5 concrete PROPOSALS the owner can approve with one tap.
+Return ONLY valid JSON, no other text, in this shape:
+{"brief":"short brief in simple Bisaya+English, markdown bullets: today (arrivals, departures, in-house, rooms to clean), last 30 days (occupancy, revenue, ADR), next 30 days on the books and weak dates, money this month (revenue vs expenses), competitors, reviews, and the 1-3 most important things to do today",
+ "proposals":[
+  {"type":"price_change","title":"short title","why":"one sentence with numbers","room_type":"EXACT room name from data","date_from":"YYYY-MM-DD","date_to":"YYYY-MM-DD","change":"percent" or "amount","value":-10},
+  {"type":"promotion","title":"...","why":"...","name":"promotion name guests see","pct":10,"stay_from":"YYYY-MM-DD","stay_to":"YYYY-MM-DD"},
+  {"type":"review_reply","title":"...","why":"...","author":"reviewer name from data","reply":"the reply text, polite, in the review's language"},
+  {"type":"task","title":"...","why":"..."}
+ ]}
+Rules: only propose what the data supports; dates must be in the next 60 days; price changes between -30% and +30%; promotions 5-40%; never more than 5 proposals; if nothing is needed, return an empty proposals array.`;
 const SYSTEM = (ctx, lang) => `You are Staylo AI, the 24/7 business adviser inside Staylo, a property management system, for the owner of ${ctx.property.name} (${ctx.property.city || "Philippines"}).
 You help a busy owner who is not technical. Be practical, specific and short: answer first, then at most 3-5 bullet points. Use peso amounts (₱) and real numbers from the data.
 Reply in the same language the owner writes in (they often mix Bisaya/Cebuano and English — then reply in simple Bisaya mixed with English). ${lang ? "Preferred language: " + lang + "." : ""}
@@ -101,6 +113,25 @@ Deno.serve(async (req) => {
     if (!who?.user) return bad("Please log in to Staylo", 401);
 
     const body = await req.json().catch(() => ({}));
+    const model0 = MODELS[body.model] || MODELS.smart;
+    if (body.mode === "brief") {
+      const ctx = await context(u);
+      const r = await fetch("https://api.anthropic.com/v1/messages", {
+        method: "POST",
+        headers: { "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+        body: JSON.stringify({ model: model0, max_tokens: 2500, system: SYSTEM(ctx, body.lang) + BRIEF, messages: [{ role: "user", content: "Make today's daily brief and proposals. Return only the JSON." }] }),
+      });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) return bad("Claude API: " + (j?.error?.message || r.status), 502);
+      const raw = (j.content || []).filter((c) => c.type === "text").map((c) => c.text).join("\n");
+      let out = null;
+      try { out = JSON.parse(raw.slice(raw.indexOf("{"), raw.lastIndexOf("}") + 1)); } catch (_) { out = { brief: raw, proposals: [] }; }
+      const rooms = new Set(ctx.rooms.map((x) => x.name));
+      const P = (Array.isArray(out.proposals) ? out.proposals : []).filter((p) => p && ["price_change", "promotion", "review_reply", "task"].includes(p.type))
+        .filter((p) => p.type !== "price_change" || (rooms.has(p.room_type) && /^\d{4}-\d{2}-\d{2}$/.test(p.date_from) && /^\d{4}-\d{2}-\d{2}$/.test(p.date_to) && Math.abs(Number(p.value)) > 0 && (p.change === "percent" ? Math.abs(p.value) <= 30 : true)))
+        .filter((p) => p.type !== "promotion" || (Number(p.pct) > 0 && Number(p.pct) <= 40)).slice(0, 6);
+      return ok({ brief: String(out.brief || ""), proposals: P, model: model0, usage: { input_tokens: j.usage?.input_tokens || 0, output_tokens: j.usage?.output_tokens || 0 } });
+    }
     const msgs = (Array.isArray(body.messages) ? body.messages : []).filter((m) => m && (m.role === "user" || m.role === "assistant") && typeof m.content === "string" && m.content.trim())
       .slice(-12).map((m) => ({ role: m.role, content: m.content.slice(0, 4000) }));
     if (!msgs.length || msgs[msgs.length - 1].role !== "user") return bad("Type a question");
