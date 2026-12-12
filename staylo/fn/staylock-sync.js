@@ -66,11 +66,14 @@ Deno.serve(async (req) => {
     const jwt = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
     const { data: who } = await sb.auth.getUser(jwt);
     if (!who?.user) return reply({ error: "Please sign in to Staylo again." }, 401);
-    const { data: me } = await sb.from("staff").select("id,organization_id").eq("id", who.user.id).maybeSingle();
-    if (!me?.organization_id) return reply({ error: "Not Staylo staff." }, 403);
-    const { data: props } = await sb.from("properties").select("id").eq("organization_id", me.organization_id);
+    // the properties this person can see in Staylo (Staylo's own security decides)
+    const asUser = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, {
+      global: { headers: { Authorization: "Bearer " + jwt } },
+    });
+    const { data: props, error: pErr } = await asUser.from("properties").select("id");
+    if (pErr) return reply({ error: "Could not read your property: " + pErr.message }, 403);
     const propIds = (props ?? []).map((p: { id: string }) => p.id);
-    if (!propIds.length) return reply({ error: "No property." }, 403);
+    if (!propIds.length) return reply({ error: "This account has no Staylo property." }, 403);
 
     const { action = "sync", property_id } = await req.json().catch(() => ({}));
     const propId = property_id && propIds.includes(property_id) ? property_id : propIds[0];
