@@ -111,6 +111,12 @@ Deno.serve(async (req) => {
     const u = createClient(Deno.env.get("SUPABASE_URL"), anon, { global: { headers: { Authorization: "Bearer " + jwt } }, auth: { persistSession: false } });
     const { data: who } = await u.auth.getUser(jwt);
     if (!who?.user) return bad("Please log in to Staylo", 401);
+    const { data: me } = await u.from("staff").select("role,access_role,active").eq("id", who.user.id).maybeSingle();
+    if (!me || me.active === false) return bad("Your login has no access", 403);
+    if (!["owner", "manager"].includes(me.role)) {
+      const { data: rl } = me.access_role ? await u.from("access_roles").select("perms").eq("id", me.access_role).maybeSingle() : { data: null };
+      if (!rl || !(rl.perms || []).includes("ai")) return bad("Staylo AI is only for the owner. Ask the owner to give your role access.", 403);
+    }
 
     const body = await req.json().catch(() => ({}));
     const model0 = MODELS[body.model] || MODELS.smart;
