@@ -4921,7 +4921,7 @@ function lkStatus(k){ var m = { pending:['Waiting for lock','#8A5A00','#FFF4DB']
 function lkMissing(e){ return e && /guest_access|doors|schema cache|does not exist|booking_id/i.test(e.message||''); }
 var LK_SQL_HINT = 'Run staylock_merge.sql in Supabase SQL Editor first.';
 AN_TABS.doors = function(){ var m = document.getElementById('main');
-  m.innerHTML = '<iframe src="../staylock/doors.html?embed=1&v=6&p='+encodeURIComponent(S.prop.id)+'" style="border:0;width:100%;height:calc(100vh - 70px);display:block;background:#F5F5F6" title="Doors"></iframe>'; };
+  m.innerHTML = '<iframe src="../staylock/doors.html?embed=1&t='+Date.now()+'&p='+encodeURIComponent(S.prop.id)+'" style="border:0;width:100%;height:calc(100vh - 70px);display:block;background:#F5F5F6" title="Doors"></iframe>'; };
 S.lk = { f:'now' };
 AN_TABS.keys = async function(){ var m = document.getElementById('main'), $ = function(i){ return document.getElementById(i); };
   m.innerHTML = '<div class="dim" style="padding:20px">'+t('loading')+'</div>';
