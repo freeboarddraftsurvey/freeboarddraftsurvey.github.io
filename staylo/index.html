@@ -5346,7 +5346,13 @@ async function hkLoad(){
   });
   return { rows:rows, staff:staff, tasks:tasks, d0:d0 };
 }
-async function renderHousekeeping(){
+async function renderHousekeeping(){ await renderHousekeeping0(); if(!S.hk.plan) hkNotes(); }
+async function hkNotes(){ var m = document.getElementById('main'); if(!m) return; var r = await S.sb.from('notes').select('*,bookings(booking_no,guests(first_name,last_name))').eq('property_id', S.prop.id).eq('housekeeping', true).neq('status', 'done').order('created_at', { ascending:false }).limit(30); if(r.error || !(r.data||[]).length) return;
+  var box = document.createElement('div'); box.style.cssText = 'margin:12px 14px;background:#fffbeb;border:1px solid #fde68a;border-radius:14px;padding:12px 16px';
+  box.innerHTML = '<b>📝 Notes for housekeeping ('+r.data.length+')</b>'+r.data.map(function(x){ var u = x.unit_id ? unitById(x.unit_id) : null, b = x.bookings; return '<div class="row" style="align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid #fde68a"><div style="flex:1"><b>'+esc(u?u.name:(b?'#'+b.booking_no:''))+'</b> '+esc(x.body||'')+'<div class="dim" style="font-size:12px">'+(b?esc(guestName(b))+' · ':'')+(x.scheduled_at?fmtFull(x.scheduled_at):'')+'</div></div><button class="btn sm sec" data-hnd="'+x.id+'">✓ Done</button></div>'; }).join('');
+  m.insertBefore(box, m.firstChild);
+  Array.prototype.forEach.call(box.querySelectorAll('[data-hnd]'), function(b){ b.onclick = async function(){ var u = await S.sb.from('notes').update({ status:'done' }).eq('id', b.dataset.hnd); if(u.error){ toast(errText(u.error)); return; } b.closest('.row').remove(); toast('Done'); }; }); }
+async function renderHousekeeping0(){
   var m = document.getElementById('main'); m.innerHTML = '<div class="dim" style="padding:20px">'+t('loading')+'</div>';
   if(S.hk.plan) return renderHkPlan();
   var D; try{ D = await hkLoad(); }catch(e){ m.innerHTML = '<div class="err" style="margin:16px">'+esc(errText(e))+'</div>'; return; }
@@ -6069,7 +6075,7 @@ function planOffered(p, rtId){
   return (p.rate_plan_room_types||[]).some(function(x){ return x.room_type_id===rtId; });
 }
 function openNewBooking(pre){
-  NB = { unit: pre.unit || null, units: [], price: null, auto: true };
+  NB = { unit: pre.unit || null, units: [], price: null, auto: true, guestId: (pre.guest && pre.guest.id) || null };
   var rtId = pre.unit ? pre.unit.room_type_id : (S.rts[0] && S.rts[0].id);
   var now = new Date(); var mins = Math.ceil(now.getMinutes()/15)*15; var nowT = pad(mins===60?(now.getHours()+1)%24:now.getHours())+':'+pad(mins%60);
   var date = pre.date || ymd(now);
@@ -6156,13 +6162,15 @@ async function saveBooking(){
   $('f_save').disabled = true; $('f_save').textContent = '...';
   var paid = parseFloat($('f_paid').value) || 0, guestId = null, bookingId = null;
   try{
-    var g = await S.sb.from('guests').insert({ property_id: S.prop.id, first_name: fn, last_name: ln, phone: $('f_ph').value.trim()||null, email: $('f_em').value.trim()||null }).select('id').single();
-    if(g.error) return err(errText(g.error)); guestId = g.data.id;
+    var gem = $('f_em').value.trim(), gph = $('f_ph').value.trim(), madeGuest = false; guestId = NB.guestId || null;
+    if(!guestId && (gem || gph)){ var fq = S.sb.from('guests').select('id').eq('property_id', S.prop.id); fq = gem ? fq.ilike('email', gem) : fq.eq('phone', gph); var fg = await fq.limit(1); if(fg.data && fg.data[0]) guestId = fg.data[0].id; }
+    if(guestId){ var gu = { first_name: fn, last_name: ln||null }; if(gph) gu.phone = gph; if(gem) gu.email = gem; await S.sb.from('guests').update(gu).eq('id', guestId); }
+    else { var g = await S.sb.from('guests').insert({ property_id: S.prop.id, first_name: fn, last_name: ln, phone: gph||null, email: gem||null }).select('id').single(); if(g.error) return err(errText(g.error)); guestId = g.data.id; madeGuest = true; }
     var b = await S.sb.from('bookings').insert({ property_id: S.prop.id, guest_id: guestId, status: $('f_ci').checked?'checked_in':'confirmed', source: $('f_src').value, total: price, paid: paid, notes: $('f_notes').value.trim()||null, created_by: S.staff.id }).select('id,booking_no').single();
-    if(b.error){ await S.sb.from('guests').delete().eq('id', guestId); return err(errText(b.error)); }
+    if(b.error){ if(madeGuest) await S.sb.from('guests').delete().eq('id', guestId); return err(errText(b.error)); }
     bookingId = b.data.id;
     var br = await S.sb.from('booking_rooms').insert({ booking_id: bookingId, property_id: S.prop.id, room_type_id: $('f_rt').value, unit_id: unitId, rate_plan_id: st.p.id, check_in: st.ci.toISOString(), check_out: st.co.toISOString(), adults: parseInt($('f_ad').value,10)||1, price: price });
-    if(br.error){ await S.sb.from('bookings').delete().eq('id', bookingId); await S.sb.from('guests').delete().eq('id', guestId); return err(errText(br.error)); }
+    if(br.error){ await S.sb.from('bookings').delete().eq('id', bookingId); if(madeGuest) await S.sb.from('guests').delete().eq('id', guestId); return err(errText(br.error)); }
     if(paid>0){ var pm = await S.sb.from('payments').insert({ booking_id: bookingId, property_id: S.prop.id, amount: paid, method: $('f_pm').value, created_by: S.staff.id }); if(pm.error) toast(t('pay_not_saved')+pm.error.message); }
     closeSheet(); toast(t('booking_saved',{n:b.data.booking_no})); renderTab();
   }catch(e){ err(errText(e)); }
