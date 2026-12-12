@@ -124,7 +124,10 @@ async function start(user){
   var st = await sb.from('staff').select('*').eq('id', user.id).maybeSingle();
   if (!st.data) { document.getElementById('login').style.display = 'flex'; document.getElementById('lg-err').textContent = 'This account is not staff of a Staylo property.'; return; }
   ME = st.data;
-  var pr = await sb.from('properties').select('*').limit(1);
+  var pid = (/[?&]p=([0-9a-f-]{36})/i.exec(location.search) || [])[1];
+  var pq = sb.from('properties').select('*');
+  pq = pid ? pq.eq('id', pid) : (ME.organization_id ? pq.eq('organization_id', ME.organization_id) : pq);
+  var pr = await pq.limit(1);
   PROP = (pr.data && pr.data[0]) || null;
   if (!PROP) { document.getElementById('list').innerHTML = '<div class="warn">No property found for this account.</div>'; document.getElementById('login').style.display = 'none'; return; } if (PROP) document.getElementById('propname').textContent = 'Staylo · ' + PROP.name;
   document.getElementById('login').style.display = 'none';
