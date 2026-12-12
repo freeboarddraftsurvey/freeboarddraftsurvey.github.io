@@ -89,9 +89,29 @@ var SUPABASE_KEY = 'sb_publishable_66Ftw7Bsu58mQR0I0npN1g_lPArAoKF';
 var sb = null, ME = null, PROP = null;
 var LOCS = [], UNITS = [], DOORS = [], LINKS = [], filter = 'all';
 var IC = {
-  room: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#111" stroke-width="2"><path d="M3 20V8l9-5 9 5v12"/><path d="M9 20v-6h6v6"/></svg>',
-  common: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#111" stroke-width="2"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M12 3v18M9 12h.01M15 12h.01"/></svg>'
+  /* common: glass double door with keypad */
+  common: '<svg width="28" height="28" viewBox="0 0 28 28" fill="none" stroke="#111" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="22" height="22" rx="2"/><path d="M14 3v22"/><path d="M6.5 8l3-3M6.5 12l5-5M17 8l3-3M17 12l5-5" stroke-width="1.2" opacity=".55"/><path d="M11.5 15v3M16.5 15v3"/></svg>',
+  /* private room: door + one bed */
+  room: '<svg width="28" height="28" viewBox="0 0 28 28" fill="none" stroke="#111" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 25V4h11v21"/><circle cx="12.3" cy="15" r=".9" fill="#111"/><path d="M16.5 25v-7h8.5v7M16.5 21.5h8.5"/><rect x="17.6" y="18.6" width="3" height="2" rx=".8"/></svg>',
+  /* bedspace: door + bunk bed */
+  bedspace: '<svg width="28" height="28" viewBox="0 0 28 28" fill="none" stroke="#111" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 25V4h9v21"/><circle cx="9.6" cy="15" r=".9" fill="#111"/><path d="M15 25V8M26 25V8M15 13.5h11M15 21h11"/><rect x="16.3" y="10.6" width="3" height="1.8" rx=".7"/><rect x="16.3" y="18.1" width="3" height="1.8" rx=".7"/></svg>'
 };
+function doorType(d){ if (d.kind === 'common') return 'common'; return linksOf(d.id).length > 1 ? 'bedspace' : 'room'; }
+function typeTag(d){
+  var t = doorType(d), n = linksOf(d.id).length;
+  if (t === 'common') return '<span class="kind" style="background:#111;color:#fff">COMMON</span>';
+  if (t === 'bedspace') return '<span class="kind">BEDSPACE · ' + n + ' BEDS</span>';
+  return '<span class="kind">PRIVATE ROOM</span>';
+}
+function doorIcon(d){
+  var t = doorType(d), n = linksOf(d.id).length;
+  return '<span class="ic" style="position:relative;width:48px;height:48px;' + (t === 'common' ? 'background:#E4E5E8' : '') + '">' + IC[t] +
+    (t === 'bedspace' ? '<span style="position:absolute;right:-5px;top:-5px;background:#111;color:#fff;border-radius:999px;min-width:20px;height:20px;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;padding:0 5px;border:2px solid #fff">' + n + '</span>' : '') + '</span>';
+}
+function legendHTML(){
+  var it = function(ic, t, sub){ return '<div style="flex:1;display:flex;align-items:center;gap:7px;min-width:0"><span style="flex:0 0 auto;display:flex">' + ic.replace(/width="28" height="28"/, 'width="20" height="20"') + '</span><span style="font-size:11.5px;line-height:1.25"><b style="display:block">' + t + '</b><span style="color:var(--mute)">' + sub + '</span></span></div>'; };
+  return '<div style="display:flex;gap:8px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:9px 10px;margin:0 0 10px">' + it(IC.common, 'Common', 'main / glass') + it(IC.room, 'Private room', '1 guest key') + it(IC.bedspace, 'Bedspace', 'key per bed') + '</div>';
+}
 function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
 function toast(t){ var e = document.getElementById('toast'); e.textContent = t; e.style.display = 'block'; clearTimeout(e._t); e._t = setTimeout(function(){ e.style.display = 'none'; }, 3200); }
 function openSheet(h){ var s = document.getElementById('sheet'); s.innerHTML = h; s.style.display = 'block'; document.getElementById('bg').style.display = 'block'; s.scrollTop = 0; }
@@ -168,11 +188,11 @@ function unitsText(d){
 }
 function render(){
   var paired = DOORS.filter(function(d){ return d.lock_id; }).length;
-  var roomLinked = {}; DOORS.forEach(function(d){ if (d.kind === 'room') linksOf(d.id).forEach(function(u){ roomLinked[u] = 1; }); });
+  var roomLinked = {}; DOORS.forEach(function(d){ if (d.kind === 'room' || d.scope === 'loc') linksOf(d.id).forEach(function(u){ roomLinked[u] = 1; }); });
   var orphan = UNITS.filter(function(u){ return !roomLinked[u.id]; });
   document.getElementById('sum').innerHTML = [[DOORS.length, 'Doors'], [paired, 'Paired'], [DOORS.length - paired, 'Not paired'], [orphan.length, 'Beds no door']].map(function(x){ return '<div><b>' + x[0] + '</b><span>' + x[1] + '</span></div>'; }).join('');
   document.getElementById('addrow').style.display = DOORS.length ? 'flex' : 'none';
-  document.getElementById('warn').innerHTML = DOORS.length && orphan.length ? '<div class="warn">' + orphan.length + ' bed(s) have no room door yet: ' + esc(orphan.slice(0, 4).map(function(u){ return u.name; }).join(', ')) + (orphan.length > 4 ? '…' : '') + '</div>' : '';
+  document.getElementById('warn').innerHTML = DOORS.length && orphan.length ? '<div class="warn">' + orphan.length + ' bed(s) have no door of their own yet (room door or room main door): ' + esc(orphan.slice(0, 4).map(function(u){ return u.name; }).join(', ')) + (orphan.length > 4 ? '…' : '') + '</div>' : '';
   if (!DOORS.length) {
     document.getElementById('chips').innerHTML = '';
     document.getElementById('list').innerHTML = '<div class="empty"><b style="font-size:17px">Set up your doors</b><p>Step 1 — make one room door for each of your ' + LOCS.length + ' Staylo rooms. Its beds are linked automatically.<br>Step 2 — add the common doors (main entrance, floor doors).</p>' +
@@ -187,11 +207,11 @@ function render(){
     var on = list.filter(function(d){ return doorFloor(d) === f; }); if (!on.length) return;
     html += '<div class="grp">' + esc(f) + '</div>';
     html += on.map(function(d){ var h = health(d);
-      return '<div class="door" onclick="openDoor(\'' + d.id + '\')"><span class="ic">' + IC[d.kind] + '</span><div class="dn"><b>' + esc(d.name) + (d.kind === 'common' ? '<span class="kind">COMMON</span>' : '') + '</b><div class="units">' + esc(unitsText(d)) + '</div></div>' +
+      return '<div class="door" onclick="openDoor(\'' + d.id + '\')">' + doorIcon(d) + '<div class="dn"><b>' + esc(d.name) + '</b><div style="margin:3px 0 0 -6px">' + typeTag(d) + '</div><div class="units">' + esc(unitsText(d)) + '</div></div>' +
         '<div class="st"><span class="pill ' + h.cls + '">' + h.txt + '</span>' + (d.lock_id && d.locks ? '<div style="color:var(--mute);margin-top:4px">' + (d.locks.model === 'keypad' ? 'Keypad' : 'Lever') + '</div>' : '') + '</div></div>';
     }).join('');
   });
-  document.getElementById('list').innerHTML = html || '<div class="note">Nothing here.</div>';
+  document.getElementById('list').innerHTML = html ? legendHTML() + html : '<div class="note">Nothing here.</div>';
 }
 
 /* ---------- create ---------- */
@@ -266,7 +286,7 @@ function splitDoor(id){
   var have = DOORS.filter(function(x){ return x.kind === 'room' && x.id !== d.id; }).map(function(x){ return x.name; });
   openSheet('<h3>Doors inside ' + esc(d.name) + '</h3><div style="color:var(--mute)">Tick the rooms that have their own smart lock.</div>' +
     '<div class="ul" style="margin-top:10px">' + groups.map(function(gp, i){ var nm = 'Room ' + gp.key, ex = have.indexOf(nm) >= 0;
-      return '<label><input type="checkbox" data-g="' + i + '"' + (ex ? ' disabled' : ' checked') + '>' + esc(nm) + '<span style="margin-left:auto;color:var(--mute);font-size:12.5px">' + (ex ? 'already made' : gp.units.length + (gp.units.length === 1 ? ' unit' : ' beds')) + '</span></label>'; }).join('') + '</div>' +
+      return '<label><input type="checkbox" data-g="' + i + '"' + (ex ? ' disabled' : ' checked') + '><span style="display:flex">' + IC[gp.units.length > 1 ? 'bedspace' : 'room'].replace(/width="28" height="28"/, 'width="22" height="22"') + '</span>' + esc(nm) + (gp.units.length > 1 ? ' <span class="kind">BEDSPACE</span>' : '') + '<span style="margin-left:auto;color:var(--mute);font-size:12.5px">' + (ex ? 'already made' : gp.units.length + (gp.units.length === 1 ? ' unit' : ' beds')) + '</span></label>'; }).join('') + '</div>' +
     '<label style="display:flex;gap:10px;align-items:center;margin-top:14px;font-size:14.5px"><input type="checkbox" id="sp-main" checked style="width:20px;height:20px;accent-color:#111">Make ' + esc(d.name) + ' the main (common) door for everyone inside</label>' +
     '<div class="row"><button class="btn sec2" onclick="closeSheet()">Cancel</button><button class="btn" onclick="doSplit(\'' + d.id + '\', this)">Create doors</button></div>');
 }
