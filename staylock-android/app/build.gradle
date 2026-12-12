@@ -1,0 +1,30 @@
+plugins { id 'com.android.application' }
+
+android {
+    namespace 'com.staylock.admin'
+    compileSdk 34
+    defaultConfig {
+        applicationId "com.staylock.admin"
+        minSdk 26
+        targetSdk 34
+        versionCode Integer.parseInt(System.getenv("BUILD_NUMBER") ?: "1")
+        versionName "0.1." + (System.getenv("BUILD_NUMBER") ?: "1")
+    }
+    buildTypes {
+        debug { minifyEnabled false }
+        release { minifyEnabled false }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    buildFeatures { buildConfig true }
+    lint { abortOnError false; checkReleaseBuilds false }
+}
+
+dependencies {
+    implementation 'androidx.appcompat:appcompat:1.6.1'
+    implementation 'com.ttlock:ttlock:3.5.7'
+    implementation 'no.nordicsemi.android:dfu:2.5.0'
+    implementation 'com.google.code.gson:gson:2.10.1'
+}

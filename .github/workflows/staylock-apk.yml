@@ -1,0 +1,49 @@
+name: StayLock APK
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'staylock-android/**'
+      - '.github/workflows/staylock-apk.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: android-actions/setup-android@v3
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.10.2'
+
+      - name: Build APK
+        working-directory: staylock-android
+        env:
+          BUILD_NUMBER: ${{ github.run_number }}
+        run: gradle assembleDebug --no-daemon --stacktrace
+
+      - name: Rename APK
+        run: cp staylock-android/app/build/outputs/apk/debug/app-debug.apk StayLock-admin-${{ github.run_number }}.apk
+
+      - name: Publish for download
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: staylock-admin-${{ github.run_number }}
+          name: StayLock admin app (build ${{ github.run_number }})
+          body: |
+            StayLock admin app for Android. Download the .apk below on your phone and install it.
+            Test build - for pairing locks at 8 Hostel.
+          files: StayLock-admin-${{ github.run_number }}.apk
+          make_latest: true
