@@ -60,6 +60,7 @@ button,input,select{font:inherit;color:inherit}
 </script>
 </head>
 <body>
+<script>if (/[?&]embed=1/.test(location.search)) document.write('<style>.top{display:none}</style>');</script>
 <div class="top"><a href="../staylo/" style="display:flex"><svg width="26" height="26" viewBox="0 0 100 100"><rect x="2" y="2" width="96" height="96" rx="24" fill="#fff"/><path d="M18 40 L50 16 L82 40" fill="none" stroke="#111" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><circle cx="34" cy="64" r="11" fill="none" stroke="#111" stroke-width="7"/><path d="M45 64 H82 M72 64 V74 M80 64 V71" fill="none" stroke="#111" stroke-width="7" stroke-linecap="round"/></svg></a><b>Doors</b><small id="propname">Staylo</small></div>
 <div class="wrap">
   <div class="sum" id="sum"></div>
@@ -123,16 +124,17 @@ async function start(user){
   var st = await sb.from('staff').select('*').eq('id', user.id).maybeSingle();
   if (!st.data) { document.getElementById('login').style.display = 'flex'; document.getElementById('lg-err').textContent = 'This account is not staff of a Staylo property.'; return; }
   ME = st.data;
-  var pr = await sb.from('properties').select('*').eq('id', ME.property_id).maybeSingle();
-  PROP = pr.data; if (PROP) document.getElementById('propname').textContent = 'Staylo · ' + PROP.name;
+  var pr = await sb.from('properties').select('*').limit(1);
+  PROP = (pr.data && pr.data[0]) || null;
+  if (!PROP) { document.getElementById('list').innerHTML = '<div class="warn">No property found for this account.</div>'; document.getElementById('login').style.display = 'none'; return; } if (PROP) document.getElementById('propname').textContent = 'Staylo · ' + PROP.name;
   document.getElementById('login').style.display = 'none';
   await load();
 }
 async function load(){
   var r = await Promise.all([
     sb.from('locations').select('id,name,floor_label').order('name'),
-    sb.from('units').select('id,name,location_id').eq('active', true).order('name'),
-    sb.from('doors').select('id,name,kind,location_id,lock_id,sort_order,locks(model,battery,signal)').order('sort_order').order('name'),
+    sb.from('units').select('id,name,location_id').eq('property_id', PROP.id).eq('active', true).order('name'),
+    sb.from('doors').select('id,name,kind,location_id,lock_id,sort_order,locks(model,battery,signal)').eq('property_id', PROP.id).order('sort_order').order('name'),
     sb.from('door_units').select('door_id,unit_id,hours')
   ]);
   if (r[2].error) { document.getElementById('list').innerHTML = '<div class="warn">Could not read doors: ' + esc(r[2].error.message) + '</div>'; return; }
@@ -187,7 +189,7 @@ function render(){
 /* ---------- create ---------- */
 async function autoRooms(btn){
   btn.disabled = true; btn.textContent = 'Creating…';
-  var rows = LOCS.map(function(l, i){ return { property_id: ME.property_id, name: l.name, kind: 'room', location_id: l.id, sort_order: i }; });
+  var rows = LOCS.map(function(l, i){ return { property_id: PROP.id, name: l.name, kind: 'room', location_id: l.id, sort_order: i }; });
   var r = await sb.from('doors').insert(rows).select('id,location_id');
   if (r.error) { toast('Could not create: ' + r.error.message); btn.disabled = false; btn.textContent = 'Try again'; return; }
   var links = [];
@@ -215,7 +217,7 @@ async function saveNewRoom(btn){
   var loc = locOf(document.getElementById('nr-loc').value); if (!loc) return;
   var name = document.getElementById('nr-name').value.trim() || loc.name;
   btn.disabled = true;
-  var r = await sb.from('doors').insert({ property_id: ME.property_id, name: name, kind: 'room', location_id: loc.id, sort_order: DOORS.length }).select('id').single();
+  var r = await sb.from('doors').insert({ property_id: PROP.id, name: name, kind: 'room', location_id: loc.id, sort_order: DOORS.length }).select('id').single();
   if (r.error) { btn.disabled = false; toast(r.error.message); return; }
   var links = UNITS.filter(function(u){ return u.location_id === loc.id; }).map(function(u){ return { door_id: r.data.id, unit_id: u.id }; });
   if (links.length) await sb.from('door_units').insert(links);
@@ -229,7 +231,7 @@ async function saveCommon(id, btn){
   btn.disabled = true;
   var row = { name: name, kind: 'common', location_id: scopeLocation(scope) }, doorId = id;
   if (id) { var u = await sb.from('doors').update(row).eq('id', id); if (u.error) { btn.disabled = false; toast(u.error.message); return; } await sb.from('door_units').delete().eq('door_id', id); }
-  else { row.property_id = ME.property_id; row.sort_order = -1; var r = await sb.from('doors').insert(row).select('id').single(); if (r.error) { btn.disabled = false; toast(r.error.message); return; } doorId = r.data.id; }
+  else { row.property_id = PROP.id; row.sort_order = -1; var r = await sb.from('doors').insert(row).select('id').single(); if (r.error) { btn.disabled = false; toast(r.error.message); return; } doorId = r.data.id; }
   var links = scopeUnits(scope).map(function(u){ return { door_id: doorId, unit_id: u.id }; });
   if (links.length) { var k = await sb.from('door_units').insert(links); if (k.error) toast('Saved, but linking failed: ' + k.error.message); }
   closeSheet(); toast(name + ' saved — opens for ' + links.length + ' beds.'); await load();
