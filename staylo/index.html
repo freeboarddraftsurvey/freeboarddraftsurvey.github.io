@@ -709,6 +709,7 @@ async function openBooking(brId){
   var st = bk.status, acts = '';
   if(st==='new' || st==='confirmed') acts += '<button class="btn ok" data-a="in">Check-in</button>';
   if(st==='checked_in') acts += '<button class="btn" data-a="out">Check-out</button>';
+  if(st==='checked_in' || st==='checked_out') acts += '<button class="btn sec" data-a="reg">🖨 Registration card</button>';
   if(st==='new' || st==='confirmed' || st==='checked_in') acts += '<button class="btn sec" data-a="pay">'+t('add_payment')+'</button>';
   if(st==='new' || st==='confirmed') acts += '<button class="btn bad" data-a="noshow">No-show</button><button class="btn bad" data-a="cancel">Cancel</button>';
   sh.innerHTML = '<div class="bk"><div><h3>'+esc(guestName(bk))+'</h3><div class="dim">Booking #'+esc(bk.booking_no)+'</div></div>'+badge(st)+'</div>'
@@ -735,9 +736,12 @@ async function bookingAction(a, b, bk, bal){
   if(a==='pay'){ payForm(bk, bal); return; }
   var res;
   try{
-    if(a==='in'){ res = await S.sb.from('bookings').update({status:'checked_in'}).eq('id', bk.id); }
+    if(a==='in'){ openCheckin(b.id); return; }
+    if(a==='reg'){ printRegCard(b.id); return; }
     else if(a==='out'){
+      if(bal>0 && !confirm('This guest still has a balance of '+peso(bal)+'. Check out anyway?')) return;
       res = await S.sb.from('bookings').update({status:'checked_out'}).eq('id', bk.id);
+      if(!res.error) S.sb.from('bookings').update({ checked_out_at:new Date().toISOString() }).eq('id', bk.id).then(function(){});
       if(!res.error){
         await S.sb.from('units').update({status:'dirty'}).eq('id', b.unit_id);
         await S.sb.from('cleaning_tasks').insert({ property_id: S.prop.id, unit_id: b.unit_id });
@@ -4955,6 +4959,70 @@ async function renderStaff(){ var m = document.getElementById('main'), $ = funct
   Array.prototype.forEach.call(m.querySelectorAll('[data-rl]'), function(b){ b.onclick = function(){ editRole(RL.find(function(x){ return x.id===b.dataset.rl; })); }; });
 }
 AN_TABS.staff = renderStaff;
+// ---------- Check-in form + registration card ----------
+var CI_IDS = ['Passport','PhilSys National ID','Driver\'s license','UMID','SSS ID','Postal ID','PRC ID','Voter\'s ID','Senior citizen ID','Student ID','Company ID','Other'];
+var CI_NAT = ['Filipino','American','Australian','British','Canadian','Chinese','Taiwanese','Hong Konger','Japanese','Korean','Indian','Indonesian','Malaysian','Singaporean','Thai','Vietnamese','German','French','Dutch','Spanish','Italian','Swiss','Swedish','Norwegian','Danish','Russian','Israeli','Saudi','Emirati','New Zealander','Brazilian','Mexican','Other'];
+var CI_TERMS = 'I confirm the details above are correct. I agree to follow the house rules: no smoking inside, quiet hours 10 PM to 7 AM, no visitors in the rooms, and I am responsible for any damage or lost keys during my stay. The property is not responsible for valuables not kept in the lockers.';
+var PRIV_BUCKET = 'staylo-private';
+async function privUpload(blob, path, type){ var r = await S.sb.storage.from(PRIV_BUCKET).upload(path, blob, { contentType:type||'image/jpeg', upsert:true }); if(r.error) throw new Error(/bucket|not found|policy|row-level/i.test(r.error.message||'') ? 'Private photo storage is not set up yet. Run staylo_checkin.sql.' : r.error.message); return path; }
+async function privUrl(path){ if(!path) return ''; var r = await S.sb.storage.from(PRIV_BUCKET).createSignedUrl(path, 600); return r.data ? r.data.signedUrl : ''; }
+function sigPad(cv){ var ctx = cv.getContext('2d'), dr = false, used = false, last = null; var fit = function(){ var w = cv.clientWidth; cv.width = w*2; cv.height = 160*2; ctx.scale(2,2); ctx.lineWidth = 2.2; ctx.lineCap = 'round'; ctx.strokeStyle = '#111'; }; fit();
+  var pos = function(e){ var r = cv.getBoundingClientRect(), t0 = e.touches ? e.touches[0] : e; return [t0.clientX - r.left, t0.clientY - r.top]; };
+  var down = function(e){ e.preventDefault(); dr = true; last = pos(e); }, move = function(e){ if(!dr) return; e.preventDefault(); var p = pos(e); ctx.beginPath(); ctx.moveTo(last[0], last[1]); ctx.lineTo(p[0], p[1]); ctx.stroke(); last = p; used = true; }, up = function(){ dr = false; };
+  cv.addEventListener('mousedown', down); cv.addEventListener('mousemove', move); window.addEventListener('mouseup', up); cv.addEventListener('touchstart', down, { passive:false }); cv.addEventListener('touchmove', move, { passive:false }); cv.addEventListener('touchend', up);
+  return { used:function(){ return used; }, clear:function(){ ctx.clearRect(0, 0, cv.width, cv.height); used = false; }, blob:function(){ return new Promise(function(res){ cv.toBlob(res, 'image/png'); }); } }; }
+async function openCheckin(brId){ var sh = openSheet('<div class="dim">'+t('loading')+'</div>'), $ = function(i){ return document.getElementById(i); };
+  var r = await S.sb.from('booking_rooms').select('id,unit_id,room_type_id,check_in,check_out,adults,booking_id,bookings(*)').eq('id', brId).single();
+  if(r.error){ sh.innerHTML = '<div class="err">'+esc(errText(r.error))+'</div>'; return; }
+  var b = r.data, bk = b.bookings, g = {}; if(bk.guest_id){ var gq = await S.sb.from('guests').select('*').eq('id', bk.guest_id).maybeSingle(); g = gq.data||{}; }
+  var bal = Number(bk.total||0) - Number(bk.paid||0), u = unitById(b.unit_id), rt = rtById(b.room_type_id), idUrl = await privUrl(g.id_photo_path).catch(function(){ return ''; }), newId = null;
+  var f = function(id, l, v, type, extra){ return '<div style="flex:1;min-width:150px"><label>'+l+'</label><input id="'+id+'" type="'+(type||'text')+'" value="'+esc(v||'')+'"'+(extra||'')+'></div>'; };
+  sh.innerHTML = '<h3 style="margin:0">Check-in · '+esc(guestName(bk))+'</h3><div class="dim" style="margin-bottom:8px">#'+esc(bk.booking_no)+' · '+esc(u?u.name:'No room yet')+' · '+esc(rt?rt.name:'')+' · '+esc(fmtDT(b.check_in))+' → '+esc(fmtDT(b.check_out))+'</div>'
+    + (bal>0 ? '<div class="infobox" style="border-color:#fecaca;background:#fef2f2;display:flex;align-items:center;gap:10px"><span style="flex:1">Balance to collect: <b>'+peso(bal)+'</b></span><button class="btn sm" id="ci_pay">Add payment</button></div>' : '<div class="infobox" style="border-color:#bbf7d0;background:#f0fdf4">✓ Fully paid</div>')
+    + '<div class="row" style="gap:10px;flex-wrap:wrap">'+f('ci_fn','First name',g.first_name)+f('ci_ln','Last name',g.last_name)+'</div>'
+    + '<div class="row" style="gap:10px;flex-wrap:wrap"><div style="flex:1;min-width:150px"><label>Nationality</label><input id="ci_nat" list="ci_natl" value="'+esc(g.nationality||'')+'"><datalist id="ci_natl">'+CI_NAT.map(function(n){ return '<option value="'+n+'">'; }).join('')+'</datalist></div>'+f('ci_dob','Birth date',g.date_of_birth,'date')+'</div>'
+    + '<div class="row" style="gap:10px;flex-wrap:wrap"><div style="flex:1;min-width:150px"><label>ID type</label><select id="ci_idt"><option value="">— Choose —</option>'+CI_IDS.map(function(x){ return '<option'+(g.id_type===x?' selected':'')+'>'+esc(x)+'</option>'; }).join('')+'</select></div>'+f('ci_idn','ID number',g.id_number)+'</div>'
+    + '<label>Photo of ID</label><div class="row" style="gap:10px;align-items:center"><button class="btn sm sec" id="ci_ph" type="button">📷 '+(g.id_photo_path?'Retake photo':'Take photo')+'</button><span id="ci_phv">'+(idUrl?'<a class="lnk" href="'+esc(idUrl)+'" target="_blank">View saved ID</a>':'<span class="dim" style="font-size:12px">Kept private (staff only)</span>')+'</span></div>'
+    + '<div class="row" style="gap:10px;flex-wrap:wrap">'+f('ci_ph2','Phone',g.phone,'tel')+f('ci_em','Email',g.email,'email')+'</div>'
+    + f('ci_ad','Address',g.address)
+    + '<div class="row" style="gap:10px;flex-wrap:wrap">'+f('ci_gn','Number of guests',b.adults||1,'number',' min="1"')+'<div style="flex:1;min-width:150px"><label>Purpose of stay</label><select id="ci_pu">'+['Leisure','Business','Visiting family','Medical','Transit','Other'].map(function(x){ return '<option'+(bk.purpose===x?' selected':'')+'>'+x+'</option>'; }).join('')+'</select></div></div>'
+    + '<label>Guest signature</label><div style="font-size:12px;color:#666;margin-bottom:4px"><span id="ci_terms">'+esc((S.psettings||{}).reg_terms || CI_TERMS)+'</span>'+(!S.perms?' <a class="lnk" id="ci_te">Edit text</a>':'')+'</div><canvas id="ci_sig" style="width:100%;height:160px;border:1px dashed #bbb;border-radius:10px;background:#fff;touch-action:none"></canvas><a class="lnk" id="ci_clr" style="font-size:12px">Clear signature</a>'
+    + '<div id="ci_er"></div><div class="row" style="gap:8px;margin-top:14px;flex-wrap:wrap"><button class="btn ok grow" id="ci_go">✓ Check in</button><button class="btn sec" id="ci_cn">Cancel</button></div><div class="row" style="gap:8px;margin-top:8px"><label style="display:flex;gap:8px;align-items:center;font-size:13px"><input type="checkbox" id="ci_pr" style="width:auto"> Print registration card after check-in</label></div>';
+  var pad = sigPad($('ci_sig'));
+  $('ci_clr').onclick = function(){ pad.clear(); }; $('ci_cn').onclick = closeSheet;
+  if($('ci_te')) $('ci_te').onclick = async function(){ var v = prompt('House rules / terms the guest signs:', (S.psettings||{}).reg_terms || CI_TERMS); if(v===null) return; await savePS({ reg_terms:v.trim() }); $('ci_terms').textContent = v.trim() || CI_TERMS; toast('Saved'); };
+  if($('ci_pay')) $('ci_pay').onclick = function(){ payForm(bk, bal); };
+  $('ci_ph').onclick = function(){ var i = document.createElement('input'); i.type = 'file'; i.accept = 'image/*'; i.capture = 'environment'; i.onchange = async function(){ if(!i.files[0]) return; $('ci_phv').innerHTML = '<span class="dim">Uploading…</span>'; try{ var bl = await phBlob(i.files[0], 1600); newId = await privUpload(bl, S.prop.id+'/ids/'+(bk.guest_id||bk.id)+'-'+Date.now()+'.jpg'); $('ci_phv').innerHTML = '<span style="color:#16a34a">✓ ID photo saved</span>'; }catch(e){ $('ci_phv').innerHTML = '<span class="err" style="display:inline-block">'+esc(errText(e))+'</span>'; } }; i.click(); };
+  $('ci_go').onclick = async function(){ var btn = this, v = function(i){ return $(i).value.trim(); }, er = function(m){ $('ci_er').innerHTML = '<div class="err">'+esc(m)+'</div>'; };
+    if(!v('ci_fn')) return er('Enter the first name.'); if(!v('ci_idt') || !v('ci_idn')) { if(!confirm('No ID type / number. Check in anyway?')) return; }
+    btn.disabled = true; btn.textContent = 'Saving…';
+    try{ var go = { first_name:v('ci_fn'), last_name:v('ci_ln')||null, nationality:v('ci_nat')||null, date_of_birth:v('ci_dob')||null, id_type:v('ci_idt')||null, id_number:v('ci_idn')||null, phone:v('ci_ph2')||null, email:v('ci_em')||null, address:v('ci_ad')||null };
+      if(newId) go.id_photo_path = newId;
+      var gr; if(bk.guest_id) gr = await S.sb.from('guests').update(go).eq('id', bk.guest_id); else { go.property_id = S.prop.id; gr = await S.sb.from('guests').insert(go).select('id').single(); if(!gr.error) await S.sb.from('bookings').update({ guest_id:gr.data.id }).eq('id', bk.id); }
+      if(gr.error){ if(/column/i.test(gr.error.message||'')){ var basic = { first_name:go.first_name, last_name:go.last_name, phone:go.phone, email:go.email, date_of_birth:go.date_of_birth }; gr = bk.guest_id ? await S.sb.from('guests').update(basic).eq('id', bk.guest_id) : gr; toast('Run staylo_checkin.sql to save ID details'); } if(gr.error) throw gr.error; }
+      var sigPath = null; if(pad.used()){ try{ sigPath = await privUpload(await pad.blob(), S.prop.id+'/sign/'+bk.id+'.png', 'image/png'); }catch(e){ toast(errText(e)); } }
+      var bu = { status:'checked_in', checked_in_at:new Date().toISOString(), checked_in_by:S.staff.id, purpose:v('ci_pu') }; if(sigPath) bu.reg_signature_path = sigPath;
+      var ur = await S.sb.from('bookings').update(bu).eq('id', bk.id); if(ur.error && /column/i.test(ur.error.message||'')) ur = await S.sb.from('bookings').update({ status:'checked_in' }).eq('id', bk.id); if(ur.error) throw ur.error;
+      var ng = parseInt(v('ci_gn'), 10); if(ng>0 && ng!==b.adults) await S.sb.from('booking_rooms').update({ adults:ng }).eq('id', b.id);
+      var pr = $('ci_pr').checked; closeSheet(); toast('Checked in ✓'); renderTab(); if(pr) printRegCard(b.id);
+    }catch(e){ btn.disabled = false; btn.textContent = '✓ Check in'; er(errText(e)); } };
+}
+async function printRegCard(brId){ var w = window.open('', '_blank'); if(w) w.document.write('<p style="font-family:sans-serif">Loading…</p>');
+  var r = await S.sb.from('booking_rooms').select('id,unit_id,room_type_id,check_in,check_out,adults,price,rate_plan_id,bookings(*)').eq('id', brId).single(); if(r.error){ toast(errText(r.error)); if(w) w.close(); return; }
+  var b = r.data, bk = b.bookings, g = {}; if(bk.guest_id){ var gq = await S.sb.from('guests').select('*').eq('id', bk.guest_id).maybeSingle(); g = gq.data||{}; }
+  var pm = Object.assign({}, typeof PMN_DEF!=='undefined'?PMN_DEF:{}, (S.psettings||{}).pmain||{}), sig = await privUrl(bk.reg_signature_path).catch(function(){ return ''; }), u = unitById(b.unit_id), rt = rtById(b.room_type_id), plan = (S.plans||[]).find(function(p){ return p.id===b.rate_plan_id; });
+  var nights = Math.max(1, Math.round((new Date(b.check_out) - new Date(b.check_in))/864e5)), bal = Number(bk.total||0)-Number(bk.paid||0), row = function(l, v){ return '<tr><td style="color:#666;width:38%">'+l+'</td><td><b>'+esc(v==null||v===''?'—':v)+'</b></td></tr>'; };
+  var dt = function(x){ return new Date(x).toLocaleString('en-PH', { dateStyle:'medium', timeStyle:'short' }); };
+  var html = '<!doctype html><html><head><meta charset="utf-8"><title>Registration card #'+esc(bk.booking_no)+'</title><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{font-family:Arial,sans-serif;color:#111;max-width:720px;margin:20px auto;padding:0 16px}h1{font-size:20px;margin:0}table{width:100%;border-collapse:collapse;margin:8px 0}td{padding:6px 4px;border-bottom:1px solid #eee;font-size:13px}.h{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid #111;padding-bottom:8px;margin-bottom:10px}.s{font-size:11px;color:#444;line-height:1.5}.sig{height:90px;border-bottom:1px solid #111;margin-top:10px}@media print{button{display:none}}</style></head><body>'
+    + '<div class="h"><div><h1>'+esc(S.prop.name)+'</h1><div class="s">'+esc(pm.street||'')+' '+esc(pm.city||S.prop.city||'')+'<br>'+esc(((pm.phones||[])[0]||{}).n||'')+' '+esc(pm.email_guest||'')+'</div></div><div style="text-align:right"><b>REGISTRATION CARD</b><div class="s">Booking No. '+esc(bk.booking_no)+'<br>'+new Date().toLocaleDateString('en-PH')+'</div></div></div>'
+    + '<b>Guest</b><table>'+row('Name', [g.first_name, g.last_name].filter(Boolean).join(' ') || guestName(bk))+row('Nationality', g.nationality)+row('Birth date', g.date_of_birth)+row('ID', [g.id_type, g.id_number].filter(Boolean).join(' · '))+row('Phone', g.phone)+row('Email', g.email)+row('Address', g.address)+'</table>'
+    + '<b>Stay</b><table>'+row('Room', (u?u.name+' · ':'')+(rt?rt.name:''))+row('Check-in', dt(b.check_in))+row('Check-out', dt(b.check_out))+row('Nights', nights)+row('Guests', b.adults)+row('Rate plan', plan?plan.name:'')+row('Purpose', bk.purpose)+'</table>'
+    + '<b>Payment</b><table>'+row('Total', peso(bk.total))+row('Paid', peso(bk.paid))+row('Balance', peso(bal))+'</table>'
+    + '<div class="s" style="margin-top:10px">'+esc((S.psettings||{}).reg_terms || CI_TERMS)+'</div>'
+    + '<div style="display:flex;gap:30px;margin-top:10px"><div style="flex:1">'+(sig?'<img src="'+esc(sig)+'" style="height:90px;display:block">':'<div class="sig"></div>')+'<div class="s">Guest signature</div></div><div style="flex:1"><div class="sig"></div><div class="s">Front desk · '+esc((S.staff&&S.staff.full_name)||'')+'</div></div></div>'
+    + '<p><button onclick="window.print()" style="padding:10px 18px;font-size:15px">Print</button></p><script>setTimeout(function(){window.print()},600)<\/script></body></html>';
+  if(w){ w.document.open(); w.document.write(html); w.document.close(); } else { var bl = new Blob([html], { type:'text/html' }); location.href = URL.createObjectURL(bl); }
+}
 // ---------- room types (like Exely) ----------
 S.rtv = { id:undefined };
 var AMEN = [['Video and audio',['TV','cable TV','satellite TV','radio','speakers','DVD player']],['Electronic devices',['air conditioning','electronic lock','split air conditioning system','water dispenser in the hall','fan','heating','hairdryer','kettle','refrigerator','safe','iron','USB sockets']],['Bathroom',['private bathroom','shared bathroom','shared bathroom and toilet on floor','shower','bathtub','toiletries','towels','slippers']],['Outdoor area and window view',['no window','window','balcony','terrace','city view','garden view','sea view']],['Internet and telephony',['internet','Wi-Fi','telephone']],['Beds',['bunk bed','single bed','double bed','queen bed','king bed','capsule bed','sofa bed']],['Furniture',['clothes rack','mirror','wardrobe','desk','chair','table','locker']],['Other',['drinking water','safe','curtains','power outlet near bed','reading light','luggage storage']]];
@@ -5544,7 +5612,7 @@ async function renderReception(){
     Array.prototype.forEach.call(document.querySelectorAll('#rc_tbl [data-open]'), function(c){ c.onclick = function(){ openBooking(c.dataset.open); }; });
     Array.prototype.forEach.call(document.querySelectorAll('#rc_tbl [data-a]'), function(c){ c.onclick = async function(){
       var x = list.find(function(z){ return z.id===c.dataset.i; }), bk = x.bookings, r;
-      if(c.dataset.a==='in') r = await S.sb.from('bookings').update({ status:'checked_in' }).eq('id', bk.id);
+      if(c.dataset.a==='in'){ openCheckin(x.id); return; }
       else { r = await S.sb.from('bookings').update({ status:'checked_out' }).eq('id', bk.id); if(!r.error){ await S.sb.from('units').update({ status:'dirty' }).eq('id', x.unit_id); await S.sb.from('cleaning_tasks').insert({ property_id:S.prop.id, unit_id:x.unit_id }); var uu = unitById(x.unit_id); if(uu) uu.status = 'dirty'; } }
       if(r.error){ toast(errText(r.error)); return; } toast(t('updated')); renderReception(); }; });
   };
