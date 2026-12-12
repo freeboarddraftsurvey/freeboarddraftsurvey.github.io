@@ -67,9 +67,10 @@ button,input,select{font:inherit;color:inherit}
   <div id="warn"></div>
   <div class="chips" id="chips"></div>
   <div id="list"><div class="note">Loading…</div></div>
+  <div id="lockbox"></div>
   <button class="btn" id="imp-btn" style="width:100%;margin-top:12px;display:none" onclick="importLocks(this)">Import locks from TTLock</button>
   <div class="row" id="addrow" style="display:none"><button class="btn sec2" onclick="addCommon()">+ Common door</button><button class="btn sec2" onclick="addRoom()">+ Room door</button></div>
-  <div class="note" style="font-weight:700;color:#111">Doors page · version 11</div>
+  <div class="note" style="font-weight:700;color:#111">Doors page · version 12</div>
   <div class="note">Rooms and beds come from Staylo. Locks are paired at the door with the StayLock admin app (Bluetooth) — coming when we test on site.</div>
 </div>
 <div class="sheet-bg" id="bg" onclick="closeSheet()"></div>
@@ -196,6 +197,7 @@ function render(){
   document.getElementById('sum').innerHTML = [[DOORS.length, 'Doors'], [paired, 'Paired'], [DOORS.length - paired, 'Not paired'], [orphan.length, 'Beds no door']].map(function(x){ return '<div><b>' + x[0] + '</b><span>' + x[1] + '</span></div>'; }).join('');
   document.getElementById('addrow').style.display = DOORS.length ? 'flex' : 'none';
   document.getElementById('imp-btn').style.display = DOORS.length ? 'block' : 'none';
+  document.getElementById('lockbox').innerHTML = LOCKS.length ? locksHTML() : '';
   document.getElementById('imp-btn').textContent = LOCKS.length ? 'Import locks from TTLock (' + LOCKS.length + ' found)' : 'Import locks from TTLock';
   document.getElementById('warn').innerHTML = DOORS.length && orphan.length ? '<div class="warn">' + orphan.length + ' bed(s) have no door of their own yet (room door or room main door): ' + esc(orphan.slice(0, 4).map(function(u){ return u.name; }).join(', ')) + (orphan.length > 4 ? '…' : '') + '</div>' : '';
   if (!DOORS.length) {
@@ -322,6 +324,29 @@ function makeCommon(id){
 }
 
 /* ---------- TTLock locks ---------- */
+function locksHTML(){
+  var byLock = {}; DOORS.forEach(function(d){ if (d.lock_id) byLock[d.lock_id] = d; });
+  return '<div class="grp" style="margin-top:22px">Your TTLock locks (' + LOCKS.length + ')</div>' +
+    '<div style="font-size:12.5px;color:var(--mute);margin:-2px 4px 8px">Same names as in your TTLock app. Pick the door each lock is on.</div>' +
+    LOCKS.map(function(l){ var d = byLock[l.id];
+      var opts = '<option value="">— choose door —</option>' + DOORS.filter(function(x){ return !x.lock_id || x.lock_id === l.id; }).map(function(x){ return '<option value="' + x.id + '"' + (d && d.id === x.id ? ' selected' : '') + '>' + esc(x.name) + '</option>'; }).join('');
+      return '<div class="door" style="cursor:default;display:block">' +
+        '<div style="display:flex;gap:12px;align-items:center"><span class="ic" style="width:48px;height:48px">' + IC[l.model === 'keypad' ? 'common' : 'room'] + '</span>' +
+        '<div class="dn"><b>' + esc(l.name || ('Lock ' + l.ttlock_lock_id)) + '</b>' +
+        '<div class="units">TTLock ID ' + esc(l.ttlock_lock_id) + (l.mac ? ' · ' + esc(l.mac) : '') + '</div>' +
+        '<div class="units">' + (l.battery != null ? 'Battery ' + l.battery + '%' : 'Battery —') + ' · ' + (l.has_gateway ? 'Gateway: yes' : 'Gateway: no') + '</div></div>' +
+        '<div class="st"><span class="pill ' + (d ? 'p-ok' : 'p-off') + '">' + (d ? 'On ' + esc(d.name) : 'Not linked') + '</span></div></div>' +
+        '<div style="display:flex;gap:8px;margin-top:10px"><select class="field" style="margin:0;flex:1" id="ll-' + l.id + '">' + opts + '</select>' +
+        '<button class="btn" style="padding:10px 14px" onclick="linkFromLock(\'' + l.id + '\')">Save</button></div></div>';
+    }).join('');
+}
+async function linkFromLock(lockId){
+  var doorId = document.getElementById('ll-' + lockId).value;
+  var cur = DOORS.filter(function(x){ return x.lock_id === lockId; })[0];
+  if (cur && cur.id !== doorId) { var u = await sb.from('doors').update({ lock_id: null }).eq('id', cur.id); if (u.error) { toast(u.error.message); return; } }
+  if (!doorId) { toast('Lock unlinked.'); await load(); return; }
+  await linkLock(doorId, lockId);
+}
 async function callSync(action){
   var ss = await sb.auth.getSession(), tok = ss.data && ss.data.session && ss.data.session.access_token;
   var r = await fetch(SUPABASE_URL + '/functions/v1/staylock-sync', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: SUPABASE_KEY, Authorization: 'Bearer ' + (tok || SUPABASE_KEY) }, body: JSON.stringify({ action: action, property_id: PROP.id }) });
