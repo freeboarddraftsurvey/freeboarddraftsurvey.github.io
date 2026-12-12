@@ -13,6 +13,9 @@
 // What it does (called by Staylo):
 //   { action: "import_locks" } -> reads every lock in your TTLock account
 //                                 and saves it in StayLock "locks"
+//   { action: "init_lock" }    -> a lock just paired in the StayLock app:
+//                                 registers it in TTLock cloud, saves it,
+//                                 links it to the door, then sends keys
 //   { action: "sync" }         -> sends waiting guest keys to the real locks:
 //      * lock WITH gateway    : puts the guest's Staylo PIN on the lock,
 //                               changes dates on extend, deletes at check-out
@@ -75,7 +78,8 @@ Deno.serve(async (req) => {
     const propIds = (props ?? []).map((p: { id: string }) => p.id);
     if (!propIds.length) return reply({ error: "This account has no Staylo property." }, 403);
 
-    const { action = "sync", property_id } = await req.json().catch(() => ({}));
+    const body = await req.json().catch(() => ({}));
+    const { action = "sync", property_id } = body;
     const propId = property_id && propIds.includes(property_id) ? property_id : propIds[0];
     const at = await token();
 
@@ -108,6 +112,27 @@ Deno.serve(async (req) => {
         page++;
       }
       return reply({ ok: true, locks: saved });
+    }
+
+    // ---------- a lock just paired in the StayLock app ----------
+    let newLockId: number | null = null;
+    if (action === "init_lock") {
+      if (!body.lockData) return reply({ error: "No lock data from the app." }, 400);
+      const alias = String(body.alias || "StayLock lock").slice(0, 40);
+      const j = await tt("/v3/lock/initialize", { clientId: CID, accessToken: at, lockData: body.lockData, lockAlias: alias, date: Date.now() });
+      if (!j.lockId) throw new Error("TTLock did not accept the lock: " + JSON.stringify(j));
+      newLockId = j.lockId;
+      const row = { property_id: propId, ttlock_lock_id: j.lockId, name: alias, mac: body.mac ?? null,
+        model: body.model === "keypad" ? "keypad" : "lever", has_gateway: false, synced_at: new Date().toISOString() };
+      const { data: ex } = await sb.from("locks").select("id").eq("ttlock_lock_id", j.lockId).maybeSingle();
+      const w = ex ? await sb.from("locks").update(row).eq("id", ex.id).select("id").single()
+                   : await sb.from("locks").insert(row).select("id").single();
+      if (w.error) throw new Error("Saving lock failed: " + w.error.message);
+      if (body.door_id) {
+        await sb.from("doors").update({ lock_id: null }).eq("lock_id", w.data.id).neq("id", body.door_id);
+        const d = await sb.from("doors").update({ lock_id: w.data.id }).eq("id", body.door_id).in("property_id", propIds);
+        if (d.error) throw new Error("Linking door failed: " + d.error.message);
+      }
     }
 
     // ---------- send waiting keys to the locks ----------
@@ -156,7 +181,7 @@ Deno.serve(async (req) => {
         await sb.from("guest_access").update({ status: live ? "failed" : r.status, last_error: String((e as Error).message ?? e).slice(0, 300) }).eq("id", r.id);
       }
     }
-    return reply({ ok: true, done, waiting, failed });
+    return reply({ ok: true, done, waiting, failed, sent: done, lockId: newLockId });
   } catch (err) {
     console.error("staylock-sync error:", err);
     return reply({ error: err instanceof Error ? err.message : String(err) }, 500);

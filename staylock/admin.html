@@ -1823,7 +1823,7 @@ async function liveDoors(){
       var loc = locById[d.location_id] || {};
       var lk = d.locks || null;
       var bat = lk && lk.battery != null ? lk.battery : null;
-      var r = { name: d.name, floor: floorShort(loc.floor_label), order: String(i + 1), common: d.kind === 'common', lockType: lk && lk.model === 'keypad' ? 'keypad' : undefined, paired: !!d.lock_id };
+      var r = { doorId: d.id, name: d.name, floor: floorShort(loc.floor_label), order: String(i + 1), common: d.kind === 'common', lockType: lk && lk.model === 'keypad' ? 'keypad' : undefined, paired: !!d.lock_id };
       if (bat === null) { r.sub = d.lock_id ? 'Battery unknown' : 'No lock yet'; r.badge = d.lock_id ? '—' : 'Not paired'; r.badgeBg = '#EFEFF1'; r.badgeColor = '#6B6E74'; }
       else if (bat < 20) { r.sub = 'Needs attention'; r.badge = 'Low battery'; r.badgeBg = '#FBEAE6'; r.badgeColor = '#C1472B'; }
       else if (bat < 40) { r.sub = 'Battery low soon'; r.badge = bat + '%'; r.badgeBg = '#FBEFE3'; r.badgeColor = '#B5651D'; }
@@ -1859,6 +1859,89 @@ function confirmLogout(){
   var s = await LIVE.sb.auth.getSession();
   if (s.data && s.data.session) await liveLoad(s.data.session.user);
 })();
+</script>
+
+<script>
+/* ===== StayLock app: real Bluetooth pairing (only inside the StayLock Android app) ===== */
+var NATIVE = !!(window.StayLockNative && StayLockNative.isNative && StayLockNative.isNative() === '1');
+var PAIR = { door: null, found: {}, busy: false };
+if (NATIVE) bluetoothOn = true;
+
+if (NATIVE) {
+  var _origRenderUnpaired = renderUnpaired;
+  renderUnpaired = function(){
+    _origRenderUnpaired();
+    var unpaired = rooms.filter(function(r){ return r.paired === false; });
+    var cards = document.getElementById('unpaired-list').children;
+    Array.prototype.forEach.call(cards, function(c, i){ var r = unpaired[i]; c.onclick = function(){ PAIR.door = r; openPairSelect(); }; });
+  };
+  renderPairScanning = function(){
+    var el = document.getElementById('pair-connect-body');
+    PAIR.found = {}; PAIR.busy = false;
+    el.innerHTML =
+      '<div style="padding:18px 20px 0;text-align:center">' +
+        '<div style="width:96px;height:96px;margin:6px auto 0;border-radius:999px;background:#EFEFF1;display:flex;align-items:center;justify-content:center;position:relative">' + (pairingDevice ? pairingDevice.icon : '') +
+          '<div style="position:absolute;top:-4px;right:-4px;width:24px;height:24px;border-radius:999px;border:3px solid #E4E5E8;border-top-color:#111111;animation:spin 1s linear infinite"></div></div>' +
+        '<div style="font-size:15px;font-weight:700;color:#111111;margin-top:14px">Touch the keypad to wake the lock</div>' +
+        '<div style="font-size:13px;color:#6B6E74;margin-top:4px">' + (PAIR.door ? 'Pairing for <b>' + esc2(PAIR.door.name) + '</b>' : 'Searching for locks nearby') + '</div>' +
+      '</div>' +
+      '<div id="pair-found" style="padding:16px 16px 24px;overflow:auto;flex:1"></div>';
+    try { StayLockNative.startScan(); } catch (e) { pairMsg('Could not start Bluetooth: ' + e.message, true); }
+  };
+}
+function esc2(s){ return String(s == null ? '' : s).replace(/[&<>"]/g, function(c){ return { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c]; }); }
+function pairMsg(t, bad){ var f = document.getElementById('pair-found'); if (f) f.innerHTML = '<div style="padding:14px;border-radius:14px;background:' + (bad ? '#FBEAE6;color:#C1472B' : '#E7F0EA;color:#2F7A52') + ';font-size:14px;line-height:1.5">' + esc2(t) + '</div>' + (bad ? '<button onclick="renderPairScanning()" style="width:100%;margin-top:12px;padding:14px;border-radius:14px;background:#111;border:none;color:#fff;font-size:14px;font-weight:700">TRY AGAIN</button>' : ''); }
+function renderFound(){
+  var f = document.getElementById('pair-found'); if (!f || PAIR.busy) return;
+  var list = Object.keys(PAIR.found).map(function(k){ return PAIR.found[k]; }).sort(function(a, b){ return (b.settingMode ? 1 : 0) - (a.settingMode ? 1 : 0); });
+  f.innerHTML = list.map(function(d){
+    return '<div onclick="pairPick(\'' + d.mac + '\')" style="display:flex;align-items:center;gap:12px;padding:14px;border-radius:14px;border:1px solid #E4E5E8;margin-bottom:8px;background:#fff;cursor:pointer">' +
+      '<div style="width:10px;height:10px;border-radius:999px;background:' + (d.settingMode ? '#3DDC6B' : '#C9CBCF') + '"></div>' +
+      '<div style="flex:1"><div style="font-weight:700;color:#111">' + esc2(d.name || 'Lock') + '</div><div style="font-size:12px;color:#6B6E74">' + esc2(d.mac) + ' · ' + (d.settingMode ? 'Ready to pair' : 'Already paired — reset first') + '</div></div>' +
+      '<div style="font-weight:700;color:#111">' + (d.settingMode ? 'Pair ›' : '') + '</div></div>';
+  }).join('');
+}
+function pairPick(mac){
+  var d = PAIR.found[mac]; if (!d || !d.settingMode) { showInfoSheet('Reset the lock first', 'This lock is already paired to another account. Reset it (hold the reset button until it beeps), then search again.'); return; }
+  if (!PAIR.door) { showInfoSheet('Choose a door', 'Go back and tap the door this lock is on, then pair.'); return; }
+  showInfoSheet('Pair this lock?', 'Pair ' + (d.name || 'this lock') + ' to ' + PAIR.door.name + '. Keep the phone next to the lock.', { confirmLabel: 'Pair', onConfirm: function(){
+    PAIR.busy = true; pairMsg('Pairing… keep the phone close to the lock.', false);
+    try { StayLockNative.initLock(mac); } catch (e) { PAIR.busy = false; pairMsg(e.message, true); }
+  }});
+}
+async function pairUpload(ev){
+  pairMsg('Saving lock to StayLock…', false);
+  try {
+    var ss = await LIVE.sb.auth.getSession(), tok = ss.data && ss.data.session && ss.data.session.access_token;
+    var r = await fetch(SUPABASE_URL + '/functions/v1/staylock-sync', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: SUPABASE_KEY, Authorization: 'Bearer ' + (tok || SUPABASE_KEY) },
+      body: JSON.stringify({ action: 'init_lock', lockData: ev.lockData, mac: ev.mac, alias: PAIR.door.name, door_id: PAIR.door.doorId, model: pairingDevice && pairingDevice.lockType === 'keypad' ? 'keypad' : 'lever' }) });
+    var j = {}; try { j = await r.json(); } catch (e) {}
+    if (!r.ok || j.error) throw new Error(j.error || ('Error ' + r.status));
+    PAIR.busy = false;
+    var f = document.getElementById('pair-found');
+    if (f) f.innerHTML = '<div style="text-align:center;padding:20px 10px"><div style="width:72px;height:72px;margin:0 auto;border-radius:999px;background:#E7F0EA;display:flex;align-items:center;justify-content:center"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#2F7A52" stroke-width="2.4"><path d="M5 12l5 5 9-10"/></svg></div>' +
+      '<div style="font-size:18px;font-weight:700;margin-top:14px">' + esc2(PAIR.door.name) + ' is paired</div><div style="font-size:13px;color:#6B6E74;margin-top:6px">Guest keys for this door are sent automatically.' + (j.sent ? ' (' + j.sent + ' sent now)' : '') + '</div>' +
+      '<button onclick="liveReloadDoors()" style="width:100%;margin-top:18px;padding:14px;border-radius:14px;background:#111;border:none;color:#fff;font-size:14px;font-weight:700">DONE</button></div>';
+  } catch (e) {
+    PAIR.busy = false;
+    pairMsg('The lock paired, but saving failed: ' + e.message + '. Tap TRY AGAIN — if it says already paired, reset the lock first.', true);
+  }
+}
+async function liveReloadDoors(){
+  if (LIVE.mode === 'live') { var built = await liveDoors(); rooms.length = 0; built.forEach(function(r){ rooms.push(r); }); }
+  renderRooms(); showScreen('rooms');
+}
+window.StayLockEvent = function(json){
+  var ev = {}; try { ev = JSON.parse(json); } catch (e) { return; }
+  if (ev.type === 'scan') {
+    if (ev.ok === false) { pairMsg(ev.error, true); return; }
+    PAIR.found[ev.mac] = ev; renderFound();
+  } else if (ev.type === 'init') {
+    if (!ev.ok) { PAIR.busy = false; pairMsg('Pairing failed: ' + ev.error, true); return; }
+    if (LIVE.mode !== 'live') { PAIR.busy = false; pairMsg('Paired, but you are in sample mode — sign in with Staylo to save it.', true); return; }
+    pairUpload(ev);
+  }
+};
 </script>
 
 </body>
