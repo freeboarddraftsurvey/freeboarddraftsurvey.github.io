@@ -70,7 +70,7 @@ button,input,select{font:inherit;color:inherit}
   <div id="lockbox"></div>
   <button class="btn" id="imp-btn" style="width:100%;margin-top:12px;display:none" onclick="importLocks(this)">Import locks from TTLock</button>
   <div class="row" id="addrow" style="display:none"><button class="btn sec2" onclick="addCommon()">+ Common door</button><button class="btn sec2" onclick="addRoom()">+ Room door</button></div>
-  <div class="note" style="font-weight:700;color:#111">Doors page · version 12</div>
+  <div class="note" style="font-weight:700;color:#111">Doors page · version 13</div>
   <div class="note">Rooms and beds come from Staylo. Locks are paired at the door with the StayLock admin app (Bluetooth) — coming when we test on site.</div>
 </div>
 <div class="sheet-bg" id="bg" onclick="closeSheet()"></div>
@@ -165,7 +165,7 @@ async function load(){
     sb.from('locks').select('*').eq('property_id', PROP.id)
   ]);
   if (r[2].error) { document.getElementById('list').innerHTML = '<div class="warn">Could not read doors: ' + esc(r[2].error.message) + '</div>'; return; }
-  LOCS = r[0].data || []; UNITS = r[1].data || []; DOORS = r[2].data || []; LINKS = r[3].data || []; LOCKS = (r[4] && !r[4].error && r[4].data) || [];
+  LOCS = r[0].data || []; UNITS = r[1].data || []; DOORS = r[2].data || []; LINKS = r[3].data || []; LOCKS = (r[4] && !r[4].error && r[4].data) || []; if (r[4] && r[4].error) setTimeout(function(){ toast('Could not read locks: ' + r[4].error.message); }, 300);
   DOORS.forEach(function(d){
     if (d.kind !== 'common') { d.scope = 'room'; return; }
     if (!d.location_id) { d.scope = 'building'; return; }

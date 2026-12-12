@@ -98,8 +98,10 @@ Deno.serve(async (req) => {
             synced_at: new Date().toISOString(),
           };
           const { data: ex } = await sb.from("locks").select("id,model").eq("ttlock_lock_id", l.lockId).maybeSingle();
-          if (ex) { delete (row as Record<string, unknown>).model; await sb.from("locks").update(row).eq("id", ex.id); }
-          else await sb.from("locks").insert(row);
+          let w;
+          if (ex) { delete (row as Record<string, unknown>).model; w = await sb.from("locks").update(row).eq("id", ex.id); }
+          else w = await sb.from("locks").insert(row);
+          if (w.error) throw new Error("Saving lock " + name + " failed: " + w.error.message);
           saved++;
         }
         if (list.length < 100) break;
