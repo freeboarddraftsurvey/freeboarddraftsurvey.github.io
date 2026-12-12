@@ -190,11 +190,16 @@ function render(){
 }
 
 /* ---------- create ---------- */
+async function showWho(err){
+  var w = await sb.rpc('staylock_whoami');
+  var info = w.error ? '(check helper not installed)' : JSON.stringify(w.data);
+  document.getElementById('warn').innerHTML = '<div class="warn"><b>Problem saving.</b> ' + esc(err.message) + '<br><span style="font-size:12px;word-break:break-all">Sent property: ' + esc(PROP && PROP.id) + '<br>Account: ' + esc(info) + '</span><br>Screenshot this and send to Claude.</div>';
+}
 async function autoRooms(btn){
   btn.disabled = true; btn.textContent = 'Creating…';
   var rows = LOCS.map(function(l, i){ return { property_id: PROP.id, name: l.name, kind: 'room', location_id: l.id, sort_order: i }; });
   var r = await sb.from('doors').insert(rows).select('id,location_id');
-  if (r.error) { toast('Could not create: ' + r.error.message); btn.disabled = false; btn.textContent = 'Try again'; return; }
+  if (r.error) { toast('Could not create: ' + r.error.message); btn.disabled = false; btn.textContent = 'Try again'; showWho(r.error); return; }
   var links = [];
   r.data.forEach(function(d){ UNITS.filter(function(u){ return u.location_id === d.location_id; }).forEach(function(u){ links.push({ door_id: d.id, unit_id: u.id }); }); });
   if (links.length) { var k = await sb.from('door_units').insert(links); if (k.error) toast('Doors made, but linking beds failed: ' + k.error.message); }
