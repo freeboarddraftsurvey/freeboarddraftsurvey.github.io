@@ -6173,6 +6173,7 @@ async function saveBooking(){
     if(br.error){ await S.sb.from('bookings').delete().eq('id', bookingId); if(madeGuest) await S.sb.from('guests').delete().eq('id', guestId); return err(errText(br.error)); }
     if(paid>0){ var pm = await S.sb.from('payments').insert({ booking_id: bookingId, property_id: S.prop.id, amount: paid, method: $('f_pm').value, created_by: S.staff.id }); if(pm.error) toast(t('pay_not_saved')+pm.error.message); }
     closeSheet(); toast(t('booking_saved',{n:b.data.booking_no})); renderTab();
+    try{ var crow = aeRows().find(function(r){ return r.t==='confirm'; }); if(gem && crow && (crow.pos||{}).fd){ stEmail({ booking_id:bookingId, type:'confirm' }).then(function(j){ if(j && j.sent) toast('Confirmation emailed to '+j.sent); }).catch(function(e){ toast('Email not sent: '+errText(e)); }); } }catch(e){}
   }catch(e){ err(errText(e)); }
 }
 
