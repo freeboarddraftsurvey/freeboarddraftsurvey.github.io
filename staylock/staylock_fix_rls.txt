@@ -1,0 +1,50 @@
+-- =====================================================================
+-- StayLock fix: Doors "violates row-level security"  (safe to run again)
+-- Rule now: a staff member can manage locks/doors of every property
+-- they can already see in Staylo (same as Staylo itself).
+-- =====================================================================
+do $$
+declare t text;
+begin
+  foreach t in array array['gateways','locks','doors','guest_access','door_logs','lock_settings'] loop
+    execute format('alter table %I enable row level security', t);
+    execute format('drop policy if exists %I on %I', t || '_staff', t);
+    execute format('drop policy if exists %I on %I', t || '_org', t);
+    execute format($p$create policy %I on %I for all to authenticated
+      using (exists (select 1 from staff s where s.id = auth.uid()) and property_id in (select p.id from properties p))
+      with check (exists (select 1 from staff s where s.id = auth.uid()) and property_id in (select p.id from properties p))$p$,
+      t || '_org', t);
+  end loop;
+end $$;
+
+drop policy if exists door_units_staff on door_units;
+drop policy if exists door_units_org on door_units;
+create policy door_units_org on door_units for all to authenticated
+  using (door_id in (select d.id from doors d))
+  with check (door_id in (select d.id from doors d));
+
+-- "Make keys again" button: same rule
+create or replace function staylock_resync(p_booking uuid)
+returns int language plpgsql security definer set search_path = public as $$
+declare v_prop uuid;
+begin
+  select property_id into v_prop from bookings where id = p_booking;
+  if v_prop is null
+     or not exists (select 1 from staff s join properties p on p.organization_id = s.organization_id
+                     where s.id = auth.uid() and p.id = v_prop) then
+    raise exception 'Booking not found';
+  end if;
+  return staylock_sync_booking(p_booking);
+end $$;
+grant execute on function staylock_resync(uuid) to authenticated;
+
+-- helper to see who the app is signed in as (for checking problems)
+create or replace function staylock_whoami()
+returns json language sql security definer set search_path = public stable as $$
+  select json_build_object(
+    'user', auth.uid(),
+    'staff_org', (select organization_id from staff where id = auth.uid()),
+    'properties', (select json_agg(json_build_object('id', id, 'org', organization_id)) from properties)
+  );
+$$;
+grant execute on function staylock_whoami() to authenticated;

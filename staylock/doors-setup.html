@@ -67,8 +67,9 @@ button,input,select{font:inherit;color:inherit}
   <div id="warn"></div>
   <div class="chips" id="chips"></div>
   <div id="list"><div class="note">Loading…</div></div>
+  <button class="btn" id="imp-btn" style="width:100%;margin-top:12px;display:none" onclick="importLocks(this)">Import locks from TTLock</button>
   <div class="row" id="addrow" style="display:none"><button class="btn sec2" onclick="addCommon()">+ Common door</button><button class="btn sec2" onclick="addRoom()">+ Room door</button></div>
-  <div class="note" style="font-weight:700;color:#111">Doors page · version 10</div>
+  <div class="note" style="font-weight:700;color:#111">Doors page · version 11</div>
   <div class="note">Rooms and beds come from Staylo. Locks are paired at the door with the StayLock admin app (Bluetooth) — coming when we test on site.</div>
 </div>
 <div class="sheet-bg" id="bg" onclick="closeSheet()"></div>
@@ -88,7 +89,7 @@ button,input,select{font:inherit;color:inherit}
 var SUPABASE_URL = 'https://lerjwmbhxqnmzfqndqwq.supabase.co';
 var SUPABASE_KEY = 'sb_publishable_66Ftw7Bsu58mQR0I0npN1g_lPArAoKF';
 var sb = null, ME = null, PROP = null;
-var LOCS = [], UNITS = [], DOORS = [], LINKS = [], filter = 'all';
+var LOCS = [], UNITS = [], DOORS = [], LINKS = [], LOCKS = [], filter = 'all';
 var IC = {
   /* common: glass double door with keypad */
   common: '<svg width="28" height="28" viewBox="0 0 28 28" fill="none" stroke="#111" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="22" height="22" rx="2"/><path d="M14 3v22"/><path d="M6.5 8l3-3M6.5 12l5-5M17 8l3-3M17 12l5-5" stroke-width="1.2" opacity=".55"/><path d="M11.5 15v3M16.5 15v3"/></svg>',
@@ -158,11 +159,12 @@ async function load(){
   var r = await Promise.all([
     sb.from('locations').select('id,name,floor_label').order('name'),
     sb.from('units').select('id,name,location_id').eq('property_id', PROP.id).eq('active', true).order('name'),
-    sb.from('doors').select('id,name,kind,location_id,lock_id,sort_order,locks(model,battery,signal)').eq('property_id', PROP.id).order('sort_order').order('name'),
-    sb.from('door_units').select('door_id,unit_id,hours')
+    sb.from('doors').select('id,name,kind,location_id,lock_id,sort_order,locks(name,model,battery,signal,has_gateway)').eq('property_id', PROP.id).order('sort_order').order('name'),
+    sb.from('door_units').select('door_id,unit_id,hours'),
+    sb.from('locks').select('*').eq('property_id', PROP.id)
   ]);
   if (r[2].error) { document.getElementById('list').innerHTML = '<div class="warn">Could not read doors: ' + esc(r[2].error.message) + '</div>'; return; }
-  LOCS = r[0].data || []; UNITS = r[1].data || []; DOORS = r[2].data || []; LINKS = r[3].data || [];
+  LOCS = r[0].data || []; UNITS = r[1].data || []; DOORS = r[2].data || []; LINKS = r[3].data || []; LOCKS = (r[4] && !r[4].error && r[4].data) || [];
   DOORS.forEach(function(d){
     if (d.kind !== 'common') { d.scope = 'room'; return; }
     if (!d.location_id) { d.scope = 'building'; return; }
@@ -193,6 +195,8 @@ function render(){
   var orphan = UNITS.filter(function(u){ return !roomLinked[u.id]; });
   document.getElementById('sum').innerHTML = [[DOORS.length, 'Doors'], [paired, 'Paired'], [DOORS.length - paired, 'Not paired'], [orphan.length, 'Beds no door']].map(function(x){ return '<div><b>' + x[0] + '</b><span>' + x[1] + '</span></div>'; }).join('');
   document.getElementById('addrow').style.display = DOORS.length ? 'flex' : 'none';
+  document.getElementById('imp-btn').style.display = DOORS.length ? 'block' : 'none';
+  document.getElementById('imp-btn').textContent = LOCKS.length ? 'Import locks from TTLock (' + LOCKS.length + ' found)' : 'Import locks from TTLock';
   document.getElementById('warn').innerHTML = DOORS.length && orphan.length ? '<div class="warn">' + orphan.length + ' bed(s) have no door of their own yet (room door or room main door): ' + esc(orphan.slice(0, 4).map(function(u){ return u.name; }).join(', ')) + (orphan.length > 4 ? '…' : '') + '</div>' : '';
   if (!DOORS.length) {
     document.getElementById('chips').innerHTML = '';
@@ -317,12 +321,45 @@ function makeCommon(id){
   sb.from('doors').update({ kind: 'common' }).eq('id', id).then(function(r){ if (r.error) toast(r.error.message); else { closeSheet(); toast('Now a common door.'); load(); } });
 }
 
+/* ---------- TTLock locks ---------- */
+async function callSync(action){
+  var ss = await sb.auth.getSession(), tok = ss.data && ss.data.session && ss.data.session.access_token;
+  var r = await fetch(SUPABASE_URL + '/functions/v1/staylock-sync', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: SUPABASE_KEY, Authorization: 'Bearer ' + (tok || SUPABASE_KEY) }, body: JSON.stringify({ action: action, property_id: PROP.id }) });
+  var j = {}; try { j = await r.json(); } catch (e) {}
+  if (r.status === 404) throw new Error('The staylock-sync function is not deployed yet.');
+  if (!r.ok || j.error) throw new Error(j.error || ('Error ' + r.status));
+  return j;
+}
+async function importLocks(btn){
+  btn.disabled = true; btn.textContent = 'Reading TTLock…';
+  try { var j = await callSync('import_locks'); toast(j.locks + ' lock(s) found in TTLock.'); await load(); }
+  catch (e) { toast(e.message); }
+  btn.disabled = false; btn.textContent = 'Import locks from TTLock';
+}
+async function linkLock(doorId, lockId){
+  var r = await sb.from('doors').update({ lock_id: lockId || null }).eq('id', doorId);
+  if (r.error) { toast(r.error.message); return; }
+  closeSheet(); toast(lockId ? 'Lock linked.' : 'Lock unlinked.'); await load();
+  if (lockId) { try { var j = await callSync('sync'); if (j.done) toast(j.done + ' guest key(s) sent to the lock.'); } catch (e) {} }
+}
+
 /* ---------- door detail ---------- */
 function openDoor(id){
   var d = DOORS.filter(function(x){ return x.id === id; })[0]; if (!d) return;
-  var lockHtml = d.lock_id && d.locks
-    ? '<div class="kv"><span>Model</span><span>' + (d.locks.model === 'keypad' ? 'Keypad lock' : 'Lever lock') + '</span></div><div class="kv"><span>Battery</span><span>' + (d.locks.battery != null ? d.locks.battery + '%' : '—') + '</span></div>'
-    : '<div style="font-size:14.5px;line-height:1.55">No lock yet. At the door: open the StayLock admin app → <b>Add lock</b> → wake the keypad → choose <b>' + esc(d.name) + '</b>.<div style="color:var(--mute);font-size:13px;margin-top:6px">Bluetooth pairing comes when we test on site at 8 Hostel.</div></div>';
+  var lockHtml;
+  if (d.lock_id && d.locks) {
+    lockHtml = '<div class="kv"><span>Lock</span><span>' + esc(d.locks.name || (d.locks.model === 'keypad' ? 'Keypad lock' : 'Lever lock')) + '</span></div>' +
+      '<div class="kv"><span>Battery</span><span>' + (d.locks.battery != null ? d.locks.battery + '%' : '—') + '</span></div>' +
+      '<div class="kv"><span>Gateway</span><span>' + (d.locks.has_gateway ? 'Yes — guest PIN sent online' : 'No — timed code from TTLock') + '</span></div>' +
+      '<button class="btn sec2" style="width:100%;margin-top:10px" onclick="linkLock(\'' + d.id + '\', null)">Unlink this lock</button>';
+  } else {
+    var used = DOORS.filter(function(x){ return x.lock_id; }).map(function(x){ return x.lock_id; });
+    var free = LOCKS.filter(function(l){ return used.indexOf(l.id) < 0; });
+    lockHtml = free.length
+      ? '<div style="font-size:14px;margin-bottom:6px">Choose the TTLock lock on this door:</div><select class="field" id="lk-pick">' + free.map(function(l){ return '<option value="' + l.id + '">' + esc(l.name || ('Lock ' + l.ttlock_lock_id)) + (l.has_gateway ? ' · gateway' : '') + (l.battery != null ? ' · ' + l.battery + '%' : '') + '</option>'; }).join('') + '</select>' +
+        '<button class="btn" style="width:100%;margin-top:10px" onclick="linkLock(\'' + d.id + '\', document.getElementById(\'lk-pick\').value)">Link lock</button>'
+      : '<div style="font-size:14px;line-height:1.5">No free lock. Tap <b>Import locks from TTLock</b> on the Doors page first (locks already paired in your TTLock account).<div style="color:var(--mute);font-size:13px;margin-top:6px">New locks are paired at the door with the TTLock app, then imported here.</div></div>';
+  }
   var body;
   if (d.kind === 'common') {
     var sel = d.scope === 'building' ? '__building' : d.scope === 'loc' ? 'loc:' + d.location_id : doorFloor(d);

@@ -1,0 +1,27 @@
+-- =====================================================================
+-- StayLock fix 2: the database fills in the right property by itself
+-- (so an old page saved in the phone browser can not send a wrong one)
+-- Safe to run again.
+-- =====================================================================
+create or replace function staylock_fill_property() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare v_org uuid; v_ok uuid;
+begin
+  select organization_id into v_org from staff where id = auth.uid();
+  if v_org is null then return new; end if;   -- not staff: leave it, security will block
+  select id into v_ok from properties where id = new.property_id and organization_id = v_org;
+  if v_ok is null then
+    select id into new.property_id from properties where organization_id = v_org limit 1;
+  end if;
+  return new;
+end $$;
+
+do $$
+declare t text;
+begin
+  foreach t in array array['doors','locks','gateways','lock_settings','guest_access','door_logs'] loop
+    execute format('drop trigger if exists staylock_fill_prop on %I', t);
+    execute format('create trigger staylock_fill_prop before insert or update of property_id on %I for each row execute function staylock_fill_property()', t);
+  end loop;
+end $$;
+

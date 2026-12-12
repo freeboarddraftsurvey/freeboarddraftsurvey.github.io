@@ -759,7 +759,7 @@ async function bookingAction(a, b, bk, bal){
     }
   }catch(e){ res = { error: e }; }
   if(res && res.error){ document.getElementById('derr').innerHTML = '<div class="err">'+esc(errText(res.error))+'</div>'; return; }
-  closeSheet(); toast(t('updated')); renderTab();
+  closeSheet(); toast(t('updated')); renderTab(); lkSync(true);
 }
 function payForm(bk, bal){
   var sh = document.getElementById('sheet');
@@ -4920,12 +4920,19 @@ function lkStatus(k){ var m = { pending:['Waiting for lock','#8A5A00','#FFF4DB']
   return '<span style="background:'+m[2]+';color:'+m[1]+';border-radius:999px;padding:2px 9px;font-size:12px;font-weight:600;white-space:nowrap">'+esc(m[0])+'</span>'; }
 function lkMissing(e){ return e && /guest_access|doors|schema cache|does not exist|booking_id/i.test(e.message||''); }
 var LK_SQL_HINT = 'Run staylock_merge.sql in Supabase SQL Editor first.';
+async function lkSync(quiet){ try{ var ss = await S.sb.auth.getSession(), tok = ss.data && ss.data.session && ss.data.session.access_token;
+  var r = await fetch(SUPABASE_URL+'/functions/v1/staylock-sync', { method:'POST', headers:{ 'Content-Type':'application/json', apikey:SUPABASE_KEY, Authorization:'Bearer '+(tok||SUPABASE_KEY) }, body:JSON.stringify({ action:'sync', property_id:S.prop.id }) });
+  var j = {}; try{ j = await r.json(); }catch(e){}
+  if(r.status===404) throw new Error('Lock sync is not installed yet (staylock-sync function).');
+  if(!r.ok || j.error) throw new Error(j.error || ('Error '+r.status));
+  if(!quiet) toast((j.done||0)+' sent to locks'+(j.waiting?' · '+j.waiting+' waiting (door has no lock)':'')+(j.failed?' · '+j.failed+' failed':''));
+  return j; }catch(e){ if(!quiet) toast(errText(e)); return null; } }
 AN_TABS.doors = function(){ var m = document.getElementById('main');
   m.innerHTML = '<iframe src="../staylock/doors-setup.html?embed=1&t='+Date.now()+'&p='+encodeURIComponent(S.prop.id)+'" style="border:0;width:100%;height:calc(100vh - 70px);display:block;background:#F5F5F6" title="Doors"></iframe>'; };
 S.lk = { f:'now' };
 AN_TABS.keys = async function(){ var m = document.getElementById('main'), $ = function(i){ return document.getElementById(i); };
   m.innerHTML = '<div class="dim" style="padding:20px">'+t('loading')+'</div>';
-  var q = S.sb.from('guest_access').select('id,label,pin,status,valid_from,valid_to,needs_sync,booking_id,doors(name,kind),bookings(booking_no)').eq('property_id', S.prop.id).order('valid_to', { ascending:false }).limit(500);
+  var q = S.sb.from('guest_access').select('id,label,pin,status,valid_from,valid_to,needs_sync,last_error,booking_id,doors(name,kind),bookings(booking_no)').eq('property_id', S.prop.id).order('valid_to', { ascending:false }).limit(500);
   if(S.lk.f==='now') q = q.in('status', ['pending','active','failed']);
   var r = await q;
   if(r.error){ m.innerHTML = '<div class="pad"><div class="err">'+esc(lkMissing(r.error) ? LK_SQL_HINT : errText(r.error))+'</div></div>'; return; }
@@ -4936,23 +4943,24 @@ AN_TABS.keys = async function(){ var m = document.getElementById('main'), $ = fu
     return '<div style="background:#fff;border:1px solid #e4e5e8;border-radius:12px;padding:12px 14px;margin-bottom:8px">'
       + '<div class="row" style="align-items:center;gap:8px"><b style="flex:1">'+esc(k0.label||'Guest')+'</b>'+(k0.bookings?'<span class="dim">#'+esc(k0.bookings.booking_no)+'</span>':'')+'</div>'
       + '<div class="dim" style="font-size:12.5px;margin:2px 0 6px">'+esc(fmtDT(k0.valid_from))+' → '+esc(fmtDT(k0.valid_to))+' · PIN <b style="color:#111;letter-spacing:.08em">'+esc(k0.pin||'—')+'</b></div>'
-      + ks.map(function(k){ return '<div class="row" style="align-items:center;gap:8px;padding:6px 0;border-top:1px solid #f0f0f0"><span style="flex:1">'+esc(k.doors?k.doors.name:'?')+(k.doors&&k.doors.kind==='common'?' <span class="dim" style="font-size:11px">COMMON</span>':'')+'</span>'+lkStatus(k)+'</div>'; }).join('')
+      + ks.map(function(k){ return '<div class="row" style="align-items:center;gap:8px;padding:6px 0;border-top:1px solid #f0f0f0"><span style="flex:1">'+esc(k.doors?k.doors.name:'?')+(k.pin && k.pin!==k0.pin?' <b style="letter-spacing:.06em">'+esc(k.pin)+'</b>':'')+(k.doors&&k.doors.kind==='common'?' <span class="dim" style="font-size:11px">COMMON</span>':'')+'</span>'+lkStatus(k)+'</div>'+(k.last_error && k.status!=='deleted'?'<div style="font-size:11.5px;color:#B3261E;margin:-2px 0 4px">'+esc(k.last_error)+'</div>':''); }).join('')
       + '</div>'; }).join('');
   m.innerHTML = '<div class="pad" style="max-width:760px">'
-    + '<div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:10px">'+chips+'<span class="grow"></span><button class="btn sec" style="padding:7px 13px" onclick="S.tab=\'doors\';renderTab()">Doors setup</button></div>'
+    + '<div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:10px">'+chips+'<span class="grow"></span><button class="btn" style="padding:7px 13px" id="lk_send">Send to locks now</button><button class="btn sec" style="padding:7px 13px" onclick="S.tab=\'doors\';renderTab()">Doors setup</button></div>'
     + '<div class="dim" style="font-size:12.5px;margin-bottom:10px">Keys are made automatically at check-in and removed at check-out, no-show or cancel. Room move moves the key. "Waiting for lock" = the lock is not paired yet (we pair on site).</div>'
     + (rows || '<div class="dim" style="padding:20px;text-align:center">No keys yet. Set up your doors, then check a guest in.</div>') + '</div>';
   Array.prototype.forEach.call(m.querySelectorAll('[data-lkf]'), function(b){ b.onclick = function(){ S.lk.f = b.dataset.lkf; AN_TABS.keys(); }; });
+  if($('lk_send')) $('lk_send').onclick = async function(){ this.disabled = true; this.textContent = 'Sending…'; await lkSync(false); AN_TABS.keys(); };
 };
 async function loadBkKeys(bkId, st){ var box = document.getElementById('bkkeys'); if(!box || (S.perms && !canTab('keys'))) return;
   var r = await S.sb.from('guest_access').select('id,pin,status,valid_to,doors(name,kind)').eq('booking_id', bkId).in('status', ['pending','active','failed']);
   if(r.error){ box.innerHTML = lkMissing(r.error) ? '' : '<div class="dim" style="font-size:12.5px">'+esc(errText(r.error))+'</div>'; return; }
   var L = r.data||[];
   var head = '<div class="row" style="align-items:center;margin-top:12px"><b style="flex:1">🔑 Door keys</b>'+(st==='checked_in'||st==='new'||st==='confirmed'?'<button class="btn sec" style="padding:5px 10px;font-size:12.5px" id="bk_rk">Make keys again</button>':'')+'</div>';
-  var body = L.length ? '<div class="kv"><span>PIN</span><span><b style="letter-spacing:.1em">'+esc(L[0].pin||'—')+'</b></span></div>' + L.map(function(k){ return '<div class="kv"><span>'+esc(k.doors?k.doors.name:'?')+'</span><span>'+lkStatus(k)+'</span></div>'; }).join('')
+  var body = L.length ? '<div class="kv"><span>PIN</span><span><b style="letter-spacing:.1em">'+esc(L[0].pin||'—')+'</b></span></div>' + L.map(function(k){ return '<div class="kv"><span>'+esc(k.doors?k.doors.name:'?')+(k.pin && k.pin!==L[0].pin?' · <b>'+esc(k.pin)+'</b>':'')+'</span><span>'+lkStatus(k)+'</span></div>'; }).join('')
     : '<div class="dim" style="font-size:12.5px;padding:6px 0">'+(st==='checked_in' ? 'No key — this unit has no door yet (Smart locks › Doors).' : 'Keys are made at check-in.')+'</div>';
   box.innerHTML = head + body;
-  var b = document.getElementById('bk_rk'); if(b) b.onclick = async function(){ b.disabled = true; var x = await S.sb.rpc('staylock_resync', { p_booking:bkId }); if(x.error) toast(errText(x.error)); else toast('Keys updated'); loadBkKeys(bkId, st); };
+  var b = document.getElementById('bk_rk'); if(b) b.onclick = async function(){ b.disabled = true; var x = await S.sb.rpc('staylock_resync', { p_booking:bkId }); if(x.error) toast(errText(x.error)); else { await lkSync(false); } loadBkKeys(bkId, st); };
 }
 
 // ---------- Staff accounts + roles ----------
@@ -5049,7 +5057,7 @@ async function openCheckin(brId){ var sh = openSheet('<div class="dim">'+t('load
       if(gr.error){ if(/column/i.test(gr.error.message||'')){ var basic = { first_name:go.first_name, last_name:go.last_name, phone:go.phone, email:go.email, date_of_birth:go.date_of_birth }; gr = bk.guest_id ? await S.sb.from('guests').update(basic).eq('id', bk.guest_id) : gr; toast('Run staylo_checkin.sql to save ID details'); } if(gr.error) throw gr.error; }
       var sigPath = null; if(pad.used()){ try{ sigPath = await privUpload(await pad.blob(), S.prop.id+'/sign/'+bk.id+'.png', 'image/png'); }catch(e){ toast(errText(e)); } }
       var bu = { status:'checked_in', checked_in_at:new Date().toISOString(), checked_in_by:S.staff.id, purpose:v('ci_pu') }; if(sigPath) bu.reg_signature_path = sigPath;
-      var ur = await S.sb.from('bookings').update(bu).eq('id', bk.id); if(ur.error && /column/i.test(ur.error.message||'')) ur = await S.sb.from('bookings').update({ status:'checked_in' }).eq('id', bk.id); if(ur.error) throw ur.error;
+      var ur = await S.sb.from('bookings').update(bu).eq('id', bk.id); setTimeout(function(){ lkSync(true); }, 1500); if(ur.error && /column/i.test(ur.error.message||'')) ur = await S.sb.from('bookings').update({ status:'checked_in' }).eq('id', bk.id); if(ur.error) throw ur.error;
       var ng = parseInt(v('ci_gn'), 10); if(ng>0 && ng!==b.adults) await S.sb.from('booking_rooms').update({ adults:ng }).eq('id', b.id);
       var pr = $('ci_pr').checked; closeSheet(); toast('Checked in ✓'); renderTab(); if(pr) printRegCard(b.id);
     }catch(e){ btn.disabled = false; btn.textContent = '✓ Check in'; er(errText(e)); } };
