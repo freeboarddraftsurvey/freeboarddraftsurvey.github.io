@@ -289,6 +289,22 @@ Deno.serve(async (req) => {
       return reply({ ok: true, locks: saved });
     }
 
+    // ---------- staff: test SMS ----------
+    if (action === "test_sms") {
+      const u = Deno.env.get("SMSGATE_USER"), pw = Deno.env.get("SMSGATE_PASS");
+      if (!u || !pw) return reply({ error: "SMS is not set up: add SMSGATE_USER and SMSGATE_PASS in Edge Function secrets." }, 400);
+      const to = phPhone(body.to || "");
+      if (!to || !/^\+639\d{9}$/.test(to)) return reply({ error: "Enter a Philippine mobile number, like 09171234567." }, 400);
+      const { data: pr } = await sb.from("properties").select("name").eq("id", propId).maybeSingle();
+      const r = await fetch("https://api.sms-gate.app/3rdparty/v1/message", {
+        method: "POST", headers: { "Content-Type": "application/json", Authorization: "Basic " + btoa(u + ":" + pw) },
+        body: JSON.stringify({ textMessage: { text: `${pr?.name || "StayLock"}: test message. SMS is working.` }, phoneNumbers: [to] }),
+      });
+      const t = await r.text();
+      if (!r.ok) return reply({ error: "SMS Gate said " + r.status + ": " + t.slice(0, 200) }, 400);
+      return reply({ ok: true, to });
+    }
+
     // ---------- staff button: send the key email now ----------
     if (action === "send_key") {
       const { data: b } = await sb.from("bookings").select("id,property_id").eq("id", body.booking_id).maybeSingle();
