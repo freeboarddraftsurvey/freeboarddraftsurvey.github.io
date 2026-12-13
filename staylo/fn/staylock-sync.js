@@ -22,6 +22,10 @@
 //   { action: "send_key", booking_id } -> emails the guest their door codes now
 //   { action: "short_confirm", booking_id, pay } -> short stay QR page: confirmation email
 //   { action: "short_code", email } -> short stay page: 6-digit member login code by email
+//   { action: "monitor" }      -> reads door log + battery from every lock
+//                                 (also runs by itself every 15 min)
+//   { action: "remote_open", door_id } -> opens a door from Staylo
+//                                 (only locks with a StayLock Air gateway)
 //   { action: "sync" }         -> sends waiting guest keys to the real locks
 //                                 (and emails new codes to the guest):
 //      * lock WITH gateway    : puts the guest's Staylo PIN on the lock,
@@ -163,6 +167,7 @@ Deno.serve(async (req) => {
     const body = await req.json().catch(() => ({}));
     const { action = "sync", property_id } = body;
     let propIds: string[] = [];
+    let userEmail = "";
 
     // ---------- short stay website: send a 6-digit login code by email ----------
     if (action === "short_code") {
@@ -244,6 +249,7 @@ Deno.serve(async (req) => {
       const jwt = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
       const { data: who } = await sb.auth.getUser(jwt);
       if (!who?.user) return reply({ error: "Please sign in to Staylo again." }, 401);
+      userEmail = who.user.email ?? "";
       // the properties this person can see in Staylo (Staylo's own security decides)
       const asUser = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, {
         global: { headers: { Authorization: "Bearer " + jwt } },
@@ -253,7 +259,7 @@ Deno.serve(async (req) => {
       propIds = (props ?? []).map((p: { id: string }) => p.id);
     }
     if (!propIds.length) return reply({ error: "This account has no Staylo property." }, 403);
-    if (cronSecret && action !== "sync") return reply({ error: "Not allowed." }, 403);
+    if (cronSecret && action !== "sync" && action !== "monitor") return reply({ error: "Not allowed." }, 403);
 
     const propId = property_id && propIds.includes(property_id) ? property_id : propIds[0];
     const at = await token();
@@ -311,6 +317,67 @@ Deno.serve(async (req) => {
       if (!b || !propIds.includes(b.property_id)) return reply({ error: "Booking not found." }, 404);
       const to = await sendKeyEmail(sb, b.id, true);
       return reply({ ok: true, to });
+    }
+
+    // ---------- door log + battery from the locks ----------
+    if (action === "monitor") {
+      const TYPES: Record<number, [string, string]> = {
+        1: ["app", "Opened with app"], 4: ["pin", "Opened with PIN"], 7: ["card", "Opened with card"],
+        8: ["fingerprint", "Opened with fingerprint"], 10: ["key", "Opened with metal key"],
+        11: ["app", "Locked with app"], 12: ["remote", "Opened from Staylo (remote)"],
+        29: ["alarm", "Forced open (alarm)"], 32: ["inside", "Opened from inside"],
+        44: ["alarm", "Tamper alarm"], 45: ["auto", "Locked by itself"], 48: ["alarm", "Too many wrong PINs - lock blocked"],
+      };
+      const { data: locks } = await sb.from("locks").select("id,name,property_id,ttlock_lock_id")
+        .in("property_id", propIds).not("ttlock_lock_id", "is", null);
+      let checked = 0, logs = 0;
+      const low: string[] = [], errs: string[] = [];
+      for (const l of locks ?? []) {
+        try {
+          const d = await tt("/v3/lock/detail", { clientId: CID, accessToken: at, lockId: l.ttlock_lock_id, date: Date.now() });
+          const up: Record<string, unknown> = { battery: d.electricQuantity ?? null, battery_at: new Date().toISOString(), synced_at: new Date().toISOString() };
+          if (d.hasGateway !== undefined) up.has_gateway = d.hasGateway === 1;
+          await sb.from("locks").update(up).eq("id", l.id);
+          if (typeof d.electricQuantity === "number" && d.electricQuantity <= 20) low.push(`${l.name} ${d.electricQuantity}%`);
+          checked++;
+          const { data: door } = await sb.from("doors").select("id").eq("lock_id", l.id).maybeSingle();
+          const { data: last } = await sb.from("door_logs").select("at").eq("property_id", l.property_id)
+            .not("ttlock_record_id", "is", null).eq("door_id", door?.id ?? "00000000-0000-0000-0000-000000000000")
+            .order("at", { ascending: false }).limit(1).maybeSingle();
+          const since = last ? new Date(last.at).getTime() - 60_000 : Date.now() - 7 * 864e5;
+          const j = await tt("/v3/lockRecord/list", { clientId: CID, accessToken: at, lockId: l.ttlock_lock_id, startDate: since, endDate: Date.now(), pageNo: 1, pageSize: 100, date: Date.now() });
+          const list = j.list ?? [];
+          if (!list.length) continue;
+          const { data: acc } = door ? await sb.from("guest_access").select("id,pin,label").eq("door_id", door.id).not("pin", "is", null) : { data: [] };
+          const rows = list.map((x: Record<string, any>) => {
+            const t = TYPES[x.recordType] ?? ["other", "Lock event #" + x.recordType];
+            const a = x.keyboardPwd ? (acc ?? []).find((g: { pin: string }) => g.pin === String(x.keyboardPwd)) : null;
+            return {
+              property_id: l.property_id, door_id: door?.id ?? null, access_id: a?.id ?? null,
+              who: a?.label ?? (x.username || (x.keyboardPwd ? "PIN " + String(x.keyboardPwd).slice(0, 2) + "•••" : null)),
+              method: t[0], detail: t[1], success: x.success !== 0,
+              at: new Date(x.lockDate ?? x.serverDate ?? Date.now()).toISOString(), ttlock_record_id: x.recordId,
+            };
+          });
+          const w = await sb.from("door_logs").upsert(rows, { onConflict: "ttlock_record_id", ignoreDuplicates: true });
+          if (w.error) throw new Error(w.error.message);
+          logs += rows.length;
+        } catch (e) { errs.push(`${l.name}: ${(e as Error).message}`.slice(0, 160)); }
+      }
+      return reply({ ok: true, checked, logs, low, errors: errs });
+    }
+
+    // ---------- open a door from Staylo (needs a gateway at the lock) ----------
+    if (action === "remote_open") {
+      const { data: d } = await sb.from("doors").select("id,name,property_id,locks(ttlock_lock_id,has_gateway)").eq("id", body.door_id).maybeSingle();
+      if (!d || !propIds.includes(d.property_id)) return reply({ error: "Door not found." }, 404);
+      // deno-lint-ignore no-explicit-any
+      const lk = (d as any).locks;
+      if (!lk?.ttlock_lock_id) return reply({ error: "This door has no lock linked yet." }, 400);
+      if (!lk.has_gateway) return reply({ error: "Remote open needs a StayLock Air gateway near this lock." }, 400);
+      await tt("/v3/lock/unlock", { clientId: CID, accessToken: at, lockId: lk.ttlock_lock_id, date: Date.now() });
+      await sb.from("door_logs").insert({ property_id: d.property_id, door_id: d.id, who: userEmail || "Staff", method: "remote", detail: "Opened from Staylo (remote)", success: true });
+      return reply({ ok: true, door: d.name });
     }
 
     // ---------- a lock just paired in the StayLock app ----------

@@ -344,7 +344,7 @@ function buildMenu(){
     { id:'rm', ic:'bed', l:'Room management', items:[['Room types',tab('rtypes'),'rtypes'],['Availability',tab('availab'),'availab'],['Advanced availability settings',tab('avail'),'avail',1],['Rate plans',tab('rplans'),'rplans'],['Promotions',tab('promos'),'promos'],['Seasons',tab('seasons'),'seasons']] },
     { id:'ps', ic:'gear', l:'Property settings', items:[['Main settings',tab('pmain'),'pmain'],['Staff & roles',tab('staff'),'staff'],['Import from Exely',tab('imp'),'imp'],['Payment methods',tab('paym'),'paym'],['Comments',tab('comments'),'comments'],['Early check-in / Late check-out',function(){ S.cir.edit=undefined; S.cir.draft=null; S.cir.band=null; S.tab='cinrules'; renderTab(); },'cinrules'],['Cancellation policy',function(){ S.cxr.edit=undefined; S.cxr.draft=null; S.cxr.term=null; S.cxr.prio=false; S.tab='cxrules'; renderTab(); },'cxrules'],['Extra services',function(){ S.exs.edit=undefined; S.exs.draft=null; S.exs.tab='svc'; S.tab='exsvc'; renderTab(); },'exsvc'],['Transfers',function(){ S.trf.edit=undefined; S.trf.draft=null; S.trf.tab='all'; S.tab='transf'; renderTab(); },'transf'],['Description, photos and amenities',function(){ S.amn.d=null; S.tab='amen'; renderTab(); },'amen'],['Translation settings',function(){ S.trn.src=null; S.trn.sec=0; S.trn.q=''; S.trn.only=false; S.tab='trans'; renderTab(); },'trans'],['Promo codes',function(){ S.pcd.tab='list'; S.tab='pcodes'; renderTab(); },'pcodes'],['Rounding policy',function(){ S.rdp.L=null; S.rdp.edit=undefined; S.tab='rounding'; renderTab(); },'rounding'],['API connections',function(){ S.apc.edit=undefined; S.apc.d=null; S.tab='apiconn'; renderTab(); },'apiconn'],['Account & language',tab('more'),'more']] },
     { id:'pm', ic:'hotel', l:'Property management', items:[['Front desk',tab('cal'),'cal'],['Cash shift',tab('shift'),'shift'],['Reception',tab('recep'),'recep'],['Bookings',tab('list'),'list'],['Reports',tab('rep'),'rep'],['Tasks and notes',tab('tasks'),'tasks'],['Room inventory',tab('inv'),'inv'],['Housekeeping',tab('hk'),'hk'],['Guest profiles',function(){ S.gp.view='home'; S.tab='guests'; renderTab(); },'guests'],['Companies',function(){ S.tab='companies'; renderTab(); },'companies'],['Settings',function(){ S.stt.tab='main'; S.stt.ref=null; S.tab='settings'; renderTab(); },'settings']] },
-    { id:'lk', ic:'lock', l:'Smart locks', items:[['Doors',tab('doors'),'doors'],['Door keys',tab('keys'),'keys']] },
+    { id:'lk', ic:'lock', l:'Smart locks', items:[['Doors',tab('doors'),'doors'],['Door keys',tab('keys'),'keys'],['Door log & battery',tab('dlog'),'dlog']] },
     { id:'cm', ic:'repeat', l:'Channel manager', items:[['Manage channels',tab('channels'),'channels'],['Channel updates',tab('cmupd'),'cmupd'],['Settings',tab('cmset'),'cmset']] },
     { id:'an', ic:'target', l:'Analytics', items:[['Revenue',null,'','h','rev'],['Occupancy',tab('an_occl'),'an_occl',1,'rev'],['Booking window and cancellations',tab('an_wc'),'an_wc',1,'rev'],['Points of sale',null,'','h','pos'],['Channel performance',tab('an_chan'),'an_chan',1,'pos'],['Online distribution',tab('an_dist'),'an_dist',1,'pos'],['Website performance',null,'','h','web'],['Audience',tab('an_aud'),'an_aud',1,'web'],['Acquisition',tab('an_acq'),'an_acq',1,'web'],['Demand calendar',tab('an_dem'),'an_dem',1,'web'],['Guest management',null,'','h','gm'],['Loyalty program',tab('an_loy'),'an_loy',1,'gm'],['Reports from Staylo PMS',tab('an_rep'),'an_rep']] },
     { id:'rep', ic:'chat', l:'Reputation manager', items:[['Sources',function(){ S.rm.src=null; S.tab='rm_src'; renderTab(); },'rm_src'],['Reviews',tab('rm_rev'),'rm_rev'],['Settings',tab('rm_set'),'rm_set']] },
@@ -399,7 +399,7 @@ function renderShell(){
   document.getElementById('tb_set').onclick = function(){ S.tab='more'; renderTab(); }; document.getElementById('tb_usr').onclick = function(){ if(S.perms){ popMenu(this, [['lo','Logout '+((S.staff&&S.staff.full_name)||'')]], null, false, function(){ logout(); }); return; } S.tab='more'; renderTab(); };
   renderTab();
 }
-var TITLES = { doors:'Doors', keys:'Door keys', channels:'Channels', channel1:'Channel', cmupd:'Channel updates', cmset:'Channel manager settings', an_sales:'Sales and occupancy', an_dem:'Demand calendar', an_win:'Booking window', an_canc:'Booking cancellations', an_chan:'Channel performance', an_dist:'Online distribution', an_aud:'Audience', an_acq:'Acquisition', an_loy:'Loyalty program', an_rep:'Reports from Staylo PMS', an_occ:'Occupancy rate', rm_src:'Review sources', rm_rev:'Reviews', rm_set:'Reputation settings', ws_tpl:'Template', ws_cm:'Content management', ws_lang:'Multilingual', ws_wm:'Webmaster tools', ws_dom:'Domain settings', ws_svc:'Website services', pa_cal:'Price management', pa_gen:'Price assist settings', pa_rec:'Recommendation settings', pa_rep:'Hotel performance report', pa_log:'Price assist activity log', pa_ev:'Events', ae_list:'Email templates', ae_surv:'Surveys', ac_rec:'Booking reconciliation', pl:'Profit & loss', imp:'Import from Exely', staff:'Staff & roles', shift:'Cash shift', ai:'Staylo AI', expenses:'Expenses', rb_list:'Bookings report', pm_dash:'Price Monitor dashboard', pm_cp:'Competitors prices', pm_par:'Price parity', pm_avg:'Competitors average rate', pm_hist:'Price change history', pm_set:'Price monitor settings', rx_hist:'Rate match price history', gm_g:'Guests', gm_seg:'Segments', gm_em:'Guest emails', gm_set:'Guest management settings', lp_home:'Loyalty program', lp_disc:'Loyalty program: Discounts', lp_cards:'Cards list', lp_vou:'Vouchers', lp_ref:'Referral program', ga_page:'Guest account', be_set:'Booking engine settings', bw_page:'Widgets', bp_page:'Best price guarantee', today:'Today', setup:'Setup', wizard:'Setup wizard', an_occl:'Occupancy', an_wc:'Booking window and cancellations', an_soon:'Advisor', rplan1:'Rate plan', cal:'Front desk', recep:'Reception', inv:'Room inventory', rep:'Reports', tasks:'Tasks and notes', hk:'Housekeeping', guests:'Guest profiles', companies:'Companies', settings:'Settings', avail:'Advanced availability settings', rtypes:'Room types', availab:'Availability', rplans:'Rate plans', promos:'Promotions', seasons:'Seasons', pmain:'Main settings', paym:'Payment methods', comments:'Comments', cinrules:'Early check-in / Late check-out', cxrules:'Cancellation policy', exsvc:'Extra services', transf:'Transfers', amen:'Description, photos and amenities', trans:'Translation settings', pcodes:'Promo codes', rounding:'Rounding policy', apiconn:'API connections', list:'Bookings', rates:'Rates', more:'Account' };
+var TITLES = { doors:'Doors', keys:'Door keys', dlog:'Door log & battery', channels:'Channels', channel1:'Channel', cmupd:'Channel updates', cmset:'Channel manager settings', an_sales:'Sales and occupancy', an_dem:'Demand calendar', an_win:'Booking window', an_canc:'Booking cancellations', an_chan:'Channel performance', an_dist:'Online distribution', an_aud:'Audience', an_acq:'Acquisition', an_loy:'Loyalty program', an_rep:'Reports from Staylo PMS', an_occ:'Occupancy rate', rm_src:'Review sources', rm_rev:'Reviews', rm_set:'Reputation settings', ws_tpl:'Template', ws_cm:'Content management', ws_lang:'Multilingual', ws_wm:'Webmaster tools', ws_dom:'Domain settings', ws_svc:'Website services', pa_cal:'Price management', pa_gen:'Price assist settings', pa_rec:'Recommendation settings', pa_rep:'Hotel performance report', pa_log:'Price assist activity log', pa_ev:'Events', ae_list:'Email templates', ae_surv:'Surveys', ac_rec:'Booking reconciliation', pl:'Profit & loss', imp:'Import from Exely', staff:'Staff & roles', shift:'Cash shift', ai:'Staylo AI', expenses:'Expenses', rb_list:'Bookings report', pm_dash:'Price Monitor dashboard', pm_cp:'Competitors prices', pm_par:'Price parity', pm_avg:'Competitors average rate', pm_hist:'Price change history', pm_set:'Price monitor settings', rx_hist:'Rate match price history', gm_g:'Guests', gm_seg:'Segments', gm_em:'Guest emails', gm_set:'Guest management settings', lp_home:'Loyalty program', lp_disc:'Loyalty program: Discounts', lp_cards:'Cards list', lp_vou:'Vouchers', lp_ref:'Referral program', ga_page:'Guest account', be_set:'Booking engine settings', bw_page:'Widgets', bp_page:'Best price guarantee', today:'Today', setup:'Setup', wizard:'Setup wizard', an_occl:'Occupancy', an_wc:'Booking window and cancellations', an_soon:'Advisor', rplan1:'Rate plan', cal:'Front desk', recep:'Reception', inv:'Room inventory', rep:'Reports', tasks:'Tasks and notes', hk:'Housekeeping', guests:'Guest profiles', companies:'Companies', settings:'Settings', avail:'Advanced availability settings', rtypes:'Room types', availab:'Availability', rplans:'Rate plans', promos:'Promotions', seasons:'Seasons', pmain:'Main settings', paym:'Payment methods', comments:'Comments', cinrules:'Early check-in / Late check-out', cxrules:'Cancellation policy', exsvc:'Extra services', transf:'Transfers', amen:'Description, photos and amenities', trans:'Translation settings', pcodes:'Promo codes', rounding:'Rounding policy', apiconn:'API connections', list:'Bookings', rates:'Rates', more:'Account' };
 function renderTab(){
   if(S.perms && S.tab!=='noacc' && !canTab(S.tab)){ S.tab = firstTab(); }
   var side = document.getElementById('side'); if(side){ side.innerHTML = sideHTML(true); side.style.width = S.sbc ? '64px' : ''; wireSide(side, null); }
@@ -715,6 +715,7 @@ async function openBooking(brId){
   if(st==='checked_in' || st==='checked_out') acts += '<button class="btn sec" data-a="reg">🖨 Registration card</button>';
   if(st==='new' || st==='confirmed' || st==='checked_in') acts += '<button class="btn sec" data-a="pay">'+t('add_payment')+'</button>';
   if(st==='new' || st==='confirmed' || st==='checked_in') acts += '<button class="btn sec" data-a="move">⇄ Move room</button>';
+  if(st==='new' || st==='confirmed' || st==='checked_in') acts += '<button class="btn sec" data-a="ext">⏱ Extend</button>';
   if(st==='new' || st==='confirmed') acts += '<button class="btn bad" data-a="noshow">No-show</button><button class="btn bad" data-a="cancel">Cancel</button>';
   sh.innerHTML = '<div class="bk"><div><h3>'+esc(guestName(bk))+'</h3><div class="dim">Booking #'+esc(bk.booking_no)+'</div></div>'+badge(st)+'</div>'
     + '<div style="margin-top:8px">'
@@ -741,6 +742,7 @@ async function bookingAction(a, b, bk, bal){
   if(a==='pay'){ payForm2(bk, bal, function(){ openFolio(bk.id); }); return; }
   if(a==='folio'){ openFolio(bk.id); return; }
   if(a==='move'){ moveRoomForm(b, bk); return; }
+  if(a==='ext'){ extendForm(b, bk); return; }
   var res;
   try{
     if(a==='in'){ openCheckin(b.id); return; }
@@ -4537,7 +4539,7 @@ function simpleMenu(tab){ return [
   { id:'s_web', ic:'globe', l:'Website', items:[['Design',tab('ws_tpl'),'ws_tpl'],['Content',tab('ws_cm'),'ws_cm'],['Booking page',tab('be_set'),'be_set'],['Popups (widgets)',function(){ S.bw.ed=null; S.tab='bw_page'; renderTab(); },'bw_page'],['Open my website',function(){ window.open('site.html','_blank'); },'']] },
   { id:'s_gu', ic:'users', l:'Guests', items:[['Guests',function(){ S.gm.g=null; S.tab='gm_g'; renderTab(); },'gm_g'],['Reviews',tab('rm_rev'),'rm_rev'],['Loyalty cards',tab('lp_cards'),'lp_cards'],['Emails to guests',function(){ S.ae.t=null; S.tab='ae_list'; renderTab(); },'ae_list']] },
   { id:'s_mo', ic:'wallet', l:'Money', items:[['Profit & loss',tab('pl'),'pl'],['Expenses',tab('expenses'),'expenses'],['Sales and occupancy',tab('an_sales'),'an_sales'],['Channel performance',tab('an_chan'),'an_chan'],['Reports',tab('rep'),'rep'],['Monthly reconciliation',function(){ S.ac.mo=null; S.tab='ac_rec'; renderTab(); },'ac_rec']] },
-  { id:'s_lk', ic:'lock', l:'Smart locks', items:[['Doors',tab('doors'),'doors'],['Door keys',tab('keys'),'keys']] },
+  { id:'s_lk', ic:'lock', l:'Smart locks', items:[['Doors',tab('doors'),'doors'],['Door keys',tab('keys'),'keys'],['Door log & battery',tab('dlog'),'dlog']] },
   { id:'s_set', ic:'gear', l:'Settings', items:[['Property details',tab('pmain'),'pmain'],['Staff & roles',tab('staff'),'staff'],['Import from Exely',tab('imp'),'imp'],['Payment methods',tab('paym'),'paym'],['Cancellation policy',tab('cxrules'),'cxrules'],['Extra services',tab('exsvc'),'exsvc'],['Staff and more',function(){ S.stt.tab='main'; S.stt.ref=null; S.tab='settings'; renderTab(); },'settings']] }
 ]; }
 function modeSwitchHTML(){ if(S.perms) return '<div style="padding:8px 14px;font-size:12px;opacity:.7">'+esc((S.staff&&S.staff.full_name)||'')+' · '+esc(S.roleName||'')+'</div>'; var md = stMode(); return '<div style="padding:10px 14px"><div style="display:flex;background:rgba(0,0,0,.06);border-radius:999px;padding:3px">'+[['simple','Simple'],['advanced','Advanced']].map(function(o){ return '<button data-mode="'+o[0]+'" style="flex:1;border:0;border-radius:999px;padding:7px 0;font:600 12px system-ui;cursor:pointer;background:'+(md===o[0]?'#111;color:#fff':'transparent;color:#333')+'">'+o[1]+'</button>'; }).join('')+'</div></div>'; }
@@ -4976,6 +4978,70 @@ async function loadBkKeys(bkId, st){ var box = document.getElementById('bkkeys')
   var b = document.getElementById('bk_rk'); if(b) b.onclick = async function(){ b.disabled = true; var x = await S.sb.rpc('staylock_resync', { p_booking:bkId }); if(x.error) toast(errText(x.error)); else { await lkSync(false); } loadBkKeys(bkId, st); };
 }
 
+// ---------- Extend stay (+hours) ----------
+function extendForm(b, bk){
+  var sh = document.getElementById('sheet'), u = unitById(b.unit_id);
+  var hp = (S.plans||[]).filter(function(p){ return p.stay_type==='hourly' && p.active!==false; });
+  var opts = [1,2,3,6,12].map(function(h){ var p = hp.find(function(q){ return +q.duration_hours===h; });
+    return '<button class="btn sec" style="padding:12px 0;min-width:64px;flex:1" data-eh="'+h+'"><b style="font-size:17px">+'+h+'h</b>'+(p?'<div class="dim" style="font-size:11px">'+esc(p.name)+'</div>':'')+'</button>'; }).join('');
+  sh.innerHTML = '<h3>Extend stay</h3><div class="dim">'+esc(guestName(bk))+' · <b>'+esc(u?u.name:'?')+'</b><br>Now ends '+esc(fmtDT(b.check_out))+' · '+esc(lkLeft(b.check_out))+'</div>'
+    + '<div style="background:#FFF4DB;color:#8A5A00;border-radius:10px;padding:9px 12px;font-size:13px;margin:10px 0">The extra hours are added to the bill — take the payment at the desk. The door key gets the new end time by itself.</div>'
+    + '<div class="row" style="gap:8px;flex-wrap:wrap">'+opts+'</div>'
+    + '<div id="exerr"></div><div class="row" style="margin-top:14px"><button class="btn sec grow" id="exback">'+t('back')+'</button></div>';
+  document.getElementById('exback').onclick = function(){ openBooking(b.id); };
+  Array.prototype.forEach.call(sh.querySelectorAll('[data-eh]'), function(btn){ btn.onclick = async function(){
+    var h = +btn.dataset.eh; Array.prototype.forEach.call(sh.querySelectorAll('[data-eh]'), function(x){ x.disabled = true; });
+    var r = await S.sb.rpc('staylock_extend', { p_booking_room: b.id, p_hours: h });
+    if(r.error){ Array.prototype.forEach.call(sh.querySelectorAll('[data-eh]'), function(x){ x.disabled = false; });
+      document.getElementById('exerr').innerHTML = '<div class="err" style="margin-top:10px">'+esc(/staylock_extend|schema cache|does not exist/i.test(r.error.message||'') ? 'Run staylock_auto.txt in Supabase SQL Editor first.' : errText(r.error))+'</div>'; return; }
+    var d = r.data||{}; toast('Extended +'+h+'h · until '+fmtDT(d.check_out)+(Number(d.added)>0?' · add '+peso(d.added)+' to pay':''));
+    lkSync(true); openBooking(b.id); renderTab(); }; });
+}
+
+// ---------- Door log & battery ----------
+S.dl = { door:'' };
+async function lkCall(body){ var ss = await S.sb.auth.getSession(), tok = ss.data && ss.data.session && ss.data.session.access_token;
+  var r = await fetch(SUPABASE_URL+'/functions/v1/staylock-sync', { method:'POST', headers:{ 'Content-Type':'application/json', apikey:SUPABASE_KEY, Authorization:'Bearer '+(tok||SUPABASE_KEY) }, body:JSON.stringify(Object.assign({ property_id:S.prop.id }, body)) });
+  var j = {}; try{ j = await r.json(); }catch(e){} if(!r.ok || j.error) throw new Error(j.error || ('Error '+r.status)); return j; }
+function lkBat(v){ if(v==null) return '<span class="dim">—</span>'; var c = v<=20 ? '#B3261E' : v<=40 ? '#8A5A00' : '#1E7A35';
+  return '<span style="display:inline-flex;align-items:center;gap:5px;color:'+c+';font-weight:700"><span style="width:26px;height:12px;border:2px solid '+c+';border-radius:3px;position:relative;display:inline-block"><span style="position:absolute;left:1px;top:1px;bottom:1px;width:'+Math.max(2,Math.round(v/100*20))+'px;background:'+c+';border-radius:1px"></span></span>'+v+'%</span>'; }
+var DL_IC = { pin:'🔢', app:'📱', card:'💳', fingerprint:'👆', key:'🗝', remote:'📡', inside:'🚪', auto:'🔒', alarm:'🚨', bluetooth_admin:'📱', other:'•' };
+AN_TABS.dlog = async function(){ var m = document.getElementById('main'), $ = function(i){ return document.getElementById(i); };
+  m.innerHTML = '<div class="dim" style="padding:20px">'+t('loading')+'</div>';
+  var rs = await Promise.all([
+    S.sb.from('doors').select('id,name,kind,lock_id,locks(id,name,battery,battery_at,has_gateway)').eq('property_id', S.prop.id).order('sort_order'),
+    (function(){ var q = S.sb.from('door_logs').select('id,door_id,who,method,detail,success,at').eq('property_id', S.prop.id).order('at', { ascending:false }).limit(300); if(S.dl.door) q = q.eq('door_id', S.dl.door); return q; })() ]);
+  if(rs[0].error || rs[1].error){ var e = rs[0].error || rs[1].error; m.innerHTML = '<div class="pad"><div class="err">'+esc(/detail|battery_at|does not exist|schema cache/i.test(e.message||'') ? 'Run staylock_auto.txt in Supabase SQL Editor first.' : errText(e))+'</div></div>'; return; }
+  var D = rs[0].data||[], byId = {}; D.forEach(function(d){ byId[d.id] = d; });
+  var withLock = D.filter(function(d){ return d.locks; }), low = withLock.filter(function(d){ return d.locks.battery!=null && d.locks.battery<=20; });
+  var cards = withLock.map(function(d){ var l = d.locks;
+    return '<div style="display:flex;align-items:center;gap:10px;padding:10px 12px;border-top:1px solid #f0f0f0"><div style="flex:1;min-width:0"><b>'+esc(d.name)+'</b>'+(d.kind==='common'?' <span class="dim" style="font-size:11px">COMMON</span>':'')+'<div class="dim" style="font-size:12px">'+(l.has_gateway?'📡 Gateway online':'No gateway · Bluetooth/PIN only')+(l.battery_at?' · checked '+esc(fmtDT(l.battery_at)):'')+'</div></div>'+lkBat(l.battery)
+      + (l.has_gateway?'<button class="btn" style="padding:6px 10px;font-size:12.5px" data-open="'+d.id+'">Open</button>':'')+'</div>'; }).join('');
+  var nolock = D.length - withLock.length;
+  var L = rs[1].data||[], day = '';
+  var logs = L.map(function(x){ var dd = new Date(x.at).toLocaleDateString('en-PH',{ weekday:'short', day:'numeric', month:'short' }), hd = '';
+    if(dd!==day){ day = dd; hd = '<div class="dim" style="font-weight:700;font-size:12px;padding:12px 2px 4px">'+esc(dd)+'</div>'; }
+    var d = byId[x.door_id];
+    return hd + '<div style="display:flex;gap:10px;align-items:center;background:#fff;border:1px solid #e4e5e8;border-radius:10px;padding:9px 12px;margin-bottom:5px'+(x.success===false?';border-color:#F3B8B3':'')+'"><span style="font-size:18px;width:24px;text-align:center">'+(DL_IC[x.method]||'•')+'</span><div style="flex:1;min-width:0"><b>'+esc(d?d.name:'Door')+'</b> · '+esc(x.who||'—')+'<div class="dim" style="font-size:12px">'+esc(x.detail||x.method||'')+(x.success===false?' · <b style="color:#B3261E">failed</b>':'')+'</div></div><span class="dim" style="font-size:12.5px;white-space:nowrap">'+esc(new Date(x.at).toLocaleTimeString('en-PH',{ hour:'numeric', minute:'2-digit' }))+'</span></div>'; }).join('');
+  var sel = '<select id="dl_door" style="padding:7px 10px;border-radius:10px;border:1px solid #d6d7da"><option value="">All doors</option>'+D.map(function(d){ return '<option value="'+d.id+'"'+(S.dl.door===d.id?' selected':'')+'>'+esc(d.name)+'</option>'; }).join('')+'</select>';
+  m.innerHTML = '<div class="pad" style="max-width:760px">'
+    + (low.length ? '<div style="background:#FDE7E6;color:#B3261E;border-radius:12px;padding:10px 14px;margin-bottom:10px;font-weight:600">🔋 Change batteries soon: '+low.map(function(d){ return esc(d.name)+' '+d.locks.battery+'%'; }).join(', ')+'</div>' : '')
+    + '<div style="background:#fff;border:1px solid #e4e5e8;border-radius:14px;overflow:hidden;margin-bottom:14px"><div style="display:flex;align-items:center;padding:10px 12px"><b style="flex:1">Locks · battery</b><button class="btn" style="padding:6px 12px;font-size:12.5px" id="dl_read">Read locks now</button></div>'
+    + (cards || '<div class="dim" style="padding:12px">No lock linked to a door yet. Pair the locks first.</div>')
+    + (nolock ? '<div class="dim" style="font-size:12px;padding:8px 12px;border-top:1px solid #f0f0f0">'+nolock+' door'+(nolock>1?'s':'')+' without a lock yet.</div>' : '') + '</div>'
+    + '<div class="row" style="align-items:center;gap:8px;margin-bottom:4px"><b class="grow">Door log</b>'+sel+'</div>'
+    + '<div class="dim" style="font-size:12px;margin-bottom:6px">Read from the locks every 15 minutes. Locks without a gateway send their log only when a phone with the StayLock app is near them.</div>'
+    + (logs || '<div class="dim" style="padding:20px;text-align:center">No door events yet.</div>') + '</div>';
+  $('dl_door').onchange = function(){ S.dl.door = this.value; AN_TABS.dlog(); };
+  $('dl_read').onclick = async function(){ var b = this; b.disabled = true; b.textContent = 'Reading…';
+    try{ var j = await lkCall({ action:'monitor' }); toast(j.checked+' lock'+(j.checked===1?'':'s')+' read · '+j.logs+' events'+(j.errors&&j.errors.length?' · '+j.errors[0]:'')); AN_TABS.dlog(); }
+    catch(e){ toast(errText(e)); b.disabled = false; b.textContent = 'Read locks now'; } };
+  Array.prototype.forEach.call(m.querySelectorAll('[data-open]'), function(b){ b.onclick = async function(){ var d = byId[b.dataset.open];
+    if(!confirm('Open "'+d.name+'" now?')) return; b.disabled = true; b.textContent = 'Opening…';
+    try{ await lkCall({ action:'remote_open', door_id:d.id }); toast(d.name+' opened'); AN_TABS.dlog(); }
+    catch(e){ toast(errText(e)); b.disabled = false; b.textContent = 'Open'; } }; });
+};
+
 // ---------- Move room (StayLock moves the door key automatically) ----------
 async function moveRoomForm(b, bk){
   var sh = document.getElementById('sheet');
@@ -5043,7 +5109,7 @@ async function loadShortBox(){
 }
 
 // ---------- Staff accounts + roles ----------
-var PERM_DEF = { front_desk:['today','cal','shift','hk','tasks','list','newbk','rb_list','gm_g','keys'], housekeeping:['hk','tasks'] };
+var PERM_DEF = { front_desk:['today','cal','shift','hk','tasks','list','newbk','rb_list','gm_g','keys','dlog'], housekeeping:['hk','tasks'] };
 function permCatalog(){ var tab = function(){ return function(){}; }; var G = simpleMenu(tab), out = [];
   G.forEach(function(g){ var it = []; g.items.forEach(function(x){ if(x[2] && x[2]!=='_blank') it.push([x[2], x[0]]); else if(x[0]==='New booking') it.push(['newbk','New booking (create)']); }); if(it.length) out.push([g.l, it]); });
   return out; }
