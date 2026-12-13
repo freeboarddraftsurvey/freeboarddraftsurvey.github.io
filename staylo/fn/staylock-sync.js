@@ -96,8 +96,9 @@ async function sendKeyEmail(sb: any, bookingId: string, force: boolean) {
 <div style="background:#111;color:#fff;padding:20px 22px"><div style="font-size:12px;letter-spacing:2px;opacity:.7">YOUR DOOR KEY</div><div style="font-size:22px;font-weight:700;margin-top:4px">${escH(pname)}</div></div>
 <div style="padding:20px 22px">
 <p style="margin:0 0 12px;font-size:15px">Hi ${escH(g.first_name || "Guest")},</p>
-<p style="margin:0 0 16px;font-size:15px;line-height:1.5">Here are the codes for your doors. Type the code on the keypad, then press <b>#</b>.</p>
+<p style="margin:0 0 16px;font-size:15px;line-height:1.5">Your booking is confirmed. Here are the codes for your doors. Type the code on the keypad, then press <b>#</b>.</p>
 <table style="width:100%;border-collapse:collapse;border:1px solid #E4E5E8;border-radius:12px">${rows}</table>
+${new Date(from0).getTime() > Date.now() + 5 * 60 * 1000 ? `<div style="margin:16px 0 0;padding:12px 14px;background:#FFF4DB;border-radius:12px;font-size:14px;color:#6B4A00"><b>Note:</b> your code is ready, but it only opens the door from your <b>check-in time: ${escH(fmtW(from0))}</b>. Before that time the door stays locked.</div>` : ""}
 <p style="margin:16px 0 4px;font-size:14px;color:#4A4D52">Works from <b>${escH(fmtW(from0))}</b><br>until <b>${escH(fmtW(to0))}</b></p>
 <p style="margin:4px 0 18px;font-size:13px;color:#6B6E74">Booking #${escH(bk.booking_no)}</p>
 <a href="${link}" style="display:block;text-align:center;background:#111;color:#fff;text-decoration:none;padding:14px;border-radius:999px;font-weight:700">Open my key</a>

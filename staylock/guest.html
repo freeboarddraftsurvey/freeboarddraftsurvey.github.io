@@ -937,6 +937,11 @@ function liveApplyStay(s){
     reservation.checkoutDay = co.getDate();
     reservation.checkoutMonthLabel = co.toLocaleDateString('en-US', { month: 'short' });
   }
+  var vf = (s.keys || []).map(function(k){ return k.valid_from; }).filter(Boolean).sort()[0];
+  if (vf && new Date(vf).getTime() > Date.now() + 5 * 60e3) {
+    var vd = new Date(vf);
+    reservation.validUntilLabel = 'Starts ' + gFmtDay(vd.toISOString().slice(0, 10)) + ', ' + vd.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) + ' (check-in)';
+  }
   var keys = (s.keys || []).map(function(k){
     return { name: k.door, lockType: k.model === 'keypad' ? 'keypad' : 'lever', pin: k.status === 'active' && k.pin ? k.pin : '····', common: k.kind === 'common' };
   });
