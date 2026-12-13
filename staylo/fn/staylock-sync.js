@@ -84,6 +84,8 @@ async function sendSms(phone: string, text: string): Promise<boolean> {
   const u = Deno.env.get("SMSGATE_USER"), pw = Deno.env.get("SMSGATE_PASS");
   const to = phPhone(phone);
   if (!u || !pw || !to) return false;
+  // only Philippine mobile numbers (+639…): texts abroad cost extra on a normal SIM - foreign guests get the email
+  if (Deno.env.get("SMS_ABROAD") !== "yes" && !/^\+639\d{9}$/.test(to)) return false;
   const r = await fetch("https://api.sms-gate.app/3rdparty/v1/message", {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: "Basic " + btoa(u + ":" + pw) },
