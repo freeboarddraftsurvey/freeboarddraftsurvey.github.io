@@ -18,6 +18,7 @@
 //                                 registers it in TTLock cloud, saves it,
 //                                 links it to the door, then sends keys
 //   { action: "send_key", booking_id } -> emails the guest their door codes now
+//   { action: "short_confirm", booking_id, pay } -> short stay QR page: confirmation email
 //   { action: "sync" }         -> sends waiting guest keys to the real locks
 //                                 (and emails new codes to the guest):
 //      * lock WITH gateway    : puts the guest's Staylo PIN on the lock,
@@ -120,6 +121,47 @@ Deno.serve(async (req) => {
     const body = await req.json().catch(() => ({}));
     const { action = "sync", property_id } = body;
     let propIds: string[] = [];
+
+    // ---------- short stay QR page: booking confirmation email (no login, only right after booking) ----------
+    if (action === "short_confirm") {
+      const { data: bk } = await sb.from("bookings")
+        .select("id,booking_no,source,booked_at,total,paid,emails_sent,property_id,guests(first_name,last_name,email),booking_rooms(check_in,check_out,room_type_id,rate_plan_id)")
+        .eq("id", body.booking_id).maybeSingle();
+      if (!bk || bk.source !== "walk_in" || Date.now() - new Date(bk.booked_at).getTime() > 20 * 60 * 1000) return reply({ error: "forbidden" }, 403);
+      const sent = bk.emails_sent || {};
+      if (sent.confirm) return reply({ ok: true, already: true });
+      const g = bk.guests || {}; if (!g.email) return reply({ ok: true, skipped: "no email" });
+      const apiKey = Deno.env.get("BREVO_API_KEY"), from = Deno.env.get("MAIL_FROM");
+      if (!apiKey || !from) return reply({ error: "Email is not set up." }, 500);
+      const { data: prop } = await sb.from("properties").select("name").eq("id", bk.property_id).maybeSingle();
+      const br = (bk.booking_rooms || [])[0] || {};
+      const { data: rt } = br.room_type_id ? await sb.from("room_types").select("name").eq("id", br.room_type_id).maybeSingle() : { data: null };
+      const hrs = br.check_in ? Math.round((new Date(br.check_out).getTime() - new Date(br.check_in).getTime()) / 36e5) : 0;
+      const pname = prop?.name || "our hostel", online = body.pay === "online";
+      const peso = (n: number) => "₱" + Number(n || 0).toLocaleString("en-PH", { maximumFractionDigits: 2 });
+      const html = `<div style="background:#F5F5F6;padding:24px 12px;font-family:Arial,Helvetica,sans-serif;color:#111">
+<div style="max-width:520px;margin:0 auto;background:#fff;border-radius:16px;overflow:hidden;border:1px solid #E4E5E8">
+<div style="background:#111;color:#fff;padding:20px 22px"><div style="font-size:12px;letter-spacing:2px;opacity:.7">SHORT STAY CONFIRMED</div><div style="font-size:22px;font-weight:700;margin-top:4px">${escH(pname)}</div></div>
+<div style="padding:20px 22px;font-size:15px;line-height:1.6">
+<p style="margin:0 0 12px">Hi ${escH(g.first_name || "Guest")}, thank you! Booking <b>#${escH(bk.booking_no)}</b>.</p>
+<table style="width:100%;border-collapse:collapse">
+<tr><td style="padding:6px 0;color:#6B6E74">Room</td><td style="text-align:right"><b>${escH(rt?.name || "Room")}</b></td></tr>
+<tr><td style="padding:6px 0;color:#6B6E74">Time</td><td style="text-align:right"><b>${hrs} hours</b></td></tr>
+<tr><td style="padding:6px 0;color:#6B6E74">From</td><td style="text-align:right">${br.check_in ? escH(fmtW(br.check_in)) : ""}</td></tr>
+<tr><td style="padding:6px 0;color:#6B6E74">Until</td><td style="text-align:right">${br.check_out ? escH(fmtW(br.check_out)) : ""}</td></tr>
+<tr><td style="padding:10px 0 6px;border-top:1px solid #E4E5E8;color:#6B6E74">Total</td><td style="padding-top:10px;border-top:1px solid #E4E5E8;text-align:right;font-size:18px"><b>${peso(bk.total)}</b></td></tr>
+</table>
+<p style="margin:14px 0 0;padding:12px 14px;background:#F5F5F6;border-radius:12px">${online ? "You chose to <b>pay online</b>. As soon as the payment is confirmed, your <b>door code</b> is sent to this email." : "Please <b>pay at the front desk</b>. Your <b>door code</b> is sent to this email right after payment."}</p>
+</div></div></div>`;
+      const r = await fetch("https://api.brevo.com/v3/smtp/email", {
+        method: "POST", headers: { "api-key": apiKey, "Content-Type": "application/json", accept: "application/json" },
+        body: JSON.stringify({ sender: { email: from, name: pname }, to: [{ email: g.email, name: `${g.first_name || ""} ${g.last_name || ""}`.trim() || g.email }],
+          subject: `Short stay confirmed #${bk.booking_no} — ${pname}`, htmlContent: html }),
+      });
+      if (!r.ok) return reply({ error: "Email failed: " + (await r.text()).slice(0, 200) }, 500);
+      await sb.from("bookings").update({ emails_sent: { ...sent, confirm: new Date().toISOString() } }).eq("id", bk.id);
+      return reply({ ok: true });
+    }
 
     // automatic call from the database (new key waiting) - checked with a secret kept in the database
     const cronSecret = req.headers.get("x-sync-secret");

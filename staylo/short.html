@@ -115,10 +115,17 @@ function details(){
     '<label>LAST NAME</label><input id="f_last" autocomplete="family-name">' +
     '<label>EMAIL — your door code is sent here</label><input id="f_email" type="email" autocomplete="email">' +
     '<label>MOBILE</label><input id="f_phone" type="tel" autocomplete="tel">' +
+    '<h2>Payment</h2><div class="chips"><button class="chip on" data-pay="online">Pay online now</button><button class="chip" data-pay="desk">Pay at front desk</button></div>' +
+    '<div class="mute" id="pay_note" style="margin:8px 2px 0">GCash, card or bank. Your door code is emailed right after payment.</div>' +
     '<div id="f_err"></div>' +
     '<button class="btn" id="f_go">Book and pay ' + peso(x.price) + '</button>' +
     '<button class="btn" style="background:#fff;color:#111;border:1px solid #E4E5E8" id="f_back">Back</button>';
   document.getElementById('f_back').onclick = function(){ search(); };
+  Q.pay = 'online';
+  M.querySelectorAll('[data-pay]').forEach(function(b){ b.onclick = function(){ Q.pay = b.dataset.pay;
+    M.querySelectorAll('[data-pay]').forEach(function(o){ o.classList.toggle('on', o === b); });
+    document.getElementById('pay_note').textContent = Q.pay === 'online' ? 'GCash, card or bank. Your door code is emailed right after payment.' : 'Pay at the front desk. Your door code is emailed right after you pay.';
+    document.getElementById('f_go').textContent = (Q.pay === 'online' ? 'Book and pay ' : 'Book — pay at desk ') + peso(x.price); }; });
   document.getElementById('f_go').onclick = book;
 }
 
@@ -131,6 +138,13 @@ async function book(){
     p_start: startDate().toISOString(), p_adults: Q.adults, p_first: v('f_first'), p_last: v('f_last'), p_email: v('f_email'), p_phone: v('f_phone') });
   if (r.error) { b.disabled = false; b.textContent = 'Book and pay ' + peso(x.price); er.innerHTML = '<div class="err">' + msg(r.error) + '</div>'; return; }
   var bk = r.data;
+  fetch(URL_ + '/functions/v1/staylock-sync', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: KEY }, keepalive: true,
+    body: JSON.stringify({ action: 'short_confirm', booking_id: bk.booking_id, pay: Q.pay }) }).catch(function(){});
+  if (Q.pay === 'desk') {
+    M.innerHTML = '<div class="okb"><div class="ic"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#1E7A35" stroke-width="2.4"><path d="M5 12l5 5 9-10"/></svg></div>' +
+      '<b style="font-size:18px">Booked! #' + esc(bk.booking_no) + '</b><div class="mute" style="margin-top:8px">Total <b style="color:#111">' + peso(bk.total) + '</b>. Please pay at the front desk — show this number. Your door code is emailed right after you pay.</div></div>';
+    return;
+  }
   M.innerHTML = '<div class="okb"><b>Opening payment…</b></div>';
   try {
     var f = await fetch(URL_ + '/functions/v1/xendit-invoice', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: KEY },
