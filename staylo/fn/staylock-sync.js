@@ -19,6 +19,7 @@
 //                                 links it to the door, then sends keys
 //   { action: "send_key", booking_id } -> emails the guest their door codes now
 //   { action: "short_confirm", booking_id, pay } -> short stay QR page: confirmation email
+//   { action: "short_code", email } -> short stay page: 6-digit member login code by email
 //   { action: "sync" }         -> sends waiting guest keys to the real locks
 //                                 (and emails new codes to the guest):
 //      * lock WITH gateway    : puts the guest's Staylo PIN on the lock,
@@ -121,6 +122,33 @@ Deno.serve(async (req) => {
     const body = await req.json().catch(() => ({}));
     const { action = "sync", property_id } = body;
     let propIds: string[] = [];
+
+    // ---------- short stay website: send a 6-digit login code by email ----------
+    if (action === "short_code") {
+      const em = String(body.email || "").trim().toLowerCase();
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)) return reply({ error: "Please enter a valid email." }, 400);
+      const { data: last } = await sb.from("short_login").select("sent_at").eq("email", em).maybeSingle();
+      if (last && Date.now() - new Date(last.sent_at).getTime() < 60 * 1000) return reply({ error: "Please wait 1 minute before asking for a new code." }, 429);
+      const { data: salt } = await sb.from("staylock_private").select("v").eq("k", "otp_salt").maybeSingle();
+      if (!salt?.v) return reply({ error: "Login is not set up yet." }, 500);
+      const code = String(Math.floor(100000 + Math.random() * 900000));
+      const up = await sb.from("short_login").upsert({ email: em, code_hash: md5(em + ":" + code + ":" + salt.v), expires: new Date(Date.now() + 10 * 60 * 1000).toISOString(), tries: 0, sent_at: new Date().toISOString() });
+      if (up.error) return reply({ error: up.error.message }, 500);
+      const apiKey = Deno.env.get("BREVO_API_KEY"), from = Deno.env.get("MAIL_FROM");
+      if (!apiKey || !from) return reply({ error: "Email is not set up." }, 500);
+      const { data: info } = await sb.from("properties").select("name").order("created_at").limit(1);
+      const pname = (info && info[0]?.name) || "Short stay";
+      const html = `<div style="background:#F5F5F6;padding:24px 12px;font-family:Arial,Helvetica,sans-serif;color:#111"><div style="max-width:420px;margin:0 auto;background:#fff;border-radius:16px;border:1px solid #E4E5E8;padding:24px;text-align:center">
+<div style="font-size:12px;letter-spacing:2px;color:#6B6E74">${escH(pname).toUpperCase()} · MEMBER LOGIN</div>
+<div style="font:700 36px/1 monospace;letter-spacing:8px;margin:18px 0">${code}</div>
+<div style="font-size:14px;color:#4A4D52">Type this code on the short stay page. It works for 10 minutes.</div></div></div>`;
+      const r = await fetch("https://api.brevo.com/v3/smtp/email", {
+        method: "POST", headers: { "api-key": apiKey, "Content-Type": "application/json", accept: "application/json" },
+        body: JSON.stringify({ sender: { email: from, name: pname }, to: [{ email: em }], subject: `${code} is your login code — ${pname}`, htmlContent: html }),
+      });
+      if (!r.ok) return reply({ error: "Email failed: " + (await r.text()).slice(0, 200) }, 500);
+      return reply({ ok: true });
+    }
 
     // ---------- short stay QR page: booking confirmation email (no login, only right after booking) ----------
     if (action === "short_confirm") {

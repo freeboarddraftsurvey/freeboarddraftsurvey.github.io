@@ -3,129 +3,206 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Short stay</title>
+<title>Short Stay</title>
 <style>
-:root{--bg:#F5F5F6;--card:#fff;--line:#E4E5E8;--text:#111;--mute:#6B6E74;--ok:#1E7A35}
+:root{--bg:#F5F5F6;--line:#E4E5E8;--text:#111;--mute:#6B6E74;--ok:#1E7A35;--bad:#B3261E}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;padding-bottom:60px}
-.top{background:#111;color:#fff;padding:18px 18px 22px}
-.top small{opacity:.65;letter-spacing:.14em;font-size:11px;font-weight:700}
-.top h1{margin:4px 0 0;font-size:24px}
-.wrap{max-width:560px;margin:0 auto;padding:0 16px}
-h2{font-size:13px;letter-spacing:.1em;color:var(--mute);margin:22px 2px 10px;text-transform:uppercase}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;padding-bottom:40px}
+a{color:inherit}
+.nav{position:sticky;top:0;z-index:30;background:#111;color:#fff}
+.nav .in{max-width:760px;margin:0 auto;display:flex;align-items:center;gap:10px;padding:12px 16px}
+.nav b{flex:1;font-size:17px;letter-spacing:.01em}.nav b small{display:block;font-size:10.5px;letter-spacing:.18em;opacity:.6;font-weight:700}
+.nav button{background:#fff;color:#111;border:0;border-radius:999px;padding:9px 14px;font-weight:800;font-size:13px;cursor:pointer}
+.hero{position:relative;color:#fff;background:#111 center/cover no-repeat;min-height:250px;display:flex;align-items:flex-end}
+.hero:before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,#0000 0%,#000a 70%,#000d 100%)}
+.hero .in{position:relative;max-width:760px;margin:0 auto;width:100%;padding:28px 18px 22px}
+.hero h1{font-size:34px;line-height:1.05;margin:0 0 6px;letter-spacing:-.5px}.hero p{margin:0;opacity:.85}
+.wrap{max-width:760px;margin:0 auto;padding:0 16px}
+.panel{background:#fff;border:1px solid var(--line);border-radius:18px;padding:16px;margin-top:-18px;position:relative;z-index:2;box-shadow:0 8px 24px #0000000f}
+h2{font-size:12px;letter-spacing:.12em;color:var(--mute);margin:16px 2px 8px;text-transform:uppercase}
+h2:first-child{margin-top:0}
 .chips{display:flex;gap:8px;flex-wrap:wrap}
-.chip{border:1.5px solid var(--line);background:#fff;border-radius:999px;padding:11px 18px;font-weight:700;font-size:15px;cursor:pointer;color:#111}
+.chip{border:1.5px solid var(--line);background:#fff;border-radius:999px;padding:10px 16px;font-weight:700;font-size:14.5px;cursor:pointer;color:#111}
 .chip.on{background:#111;color:#fff;border-color:#111}
-.chip[disabled]{opacity:.35}
 select,input{width:100%;border:1px solid var(--line);border-radius:12px;padding:13px 14px;font:16px Inter,system-ui,sans-serif;background:#fff;color:#111;margin-top:6px}
 label{font-size:12px;font-weight:700;color:var(--mute);letter-spacing:.06em;display:block;margin-top:12px}
-.room{background:#fff;border:1.5px solid var(--line);border-radius:16px;padding:14px 16px;margin-bottom:10px;display:flex;align-items:center;gap:12px;cursor:pointer}
-.room.on{border-color:#111;box-shadow:0 0 0 2px #111 inset}
-.room.off{opacity:.45;cursor:default}
-.room b{font-size:16px}
-.room .p{margin-left:auto;text-align:right;font-weight:800;font-size:18px;white-space:nowrap}
-.room .p small{display:block;font-weight:500;font-size:12px;color:var(--mute)}
-.mute{color:var(--mute);font-size:13px}
-.btn{width:100%;border:0;background:#111;color:#fff;border-radius:999px;padding:16px;font-weight:800;font-size:16px;cursor:pointer;margin-top:18px}
+.row2{display:flex;gap:10px}.row2>*{flex:1}
+.member{background:#111;color:#fff;border-radius:18px;padding:16px 18px;margin-top:16px;position:relative;overflow:hidden;cursor:pointer}
+.member:after{content:"";position:absolute;right:-40px;top:-40px;width:160px;height:160px;border-radius:999px;border:24px solid #ffffff12}
+.member .lv{font-size:20px;font-weight:800}.member small{opacity:.65;letter-spacing:.14em;font-size:10.5px;font-weight:700}
+.bar{height:6px;border-radius:9px;background:#ffffff2a;margin:10px 0 6px;overflow:hidden}.bar i{display:block;height:6px;background:#fff;border-radius:9px}
+.join{background:#fff;border:1.5px dashed #111;border-radius:16px;padding:14px 16px;margin-top:16px;display:flex;gap:12px;align-items:center;cursor:pointer}
+.card{background:#fff;border:1px solid var(--line);border-radius:18px;overflow:hidden;margin-top:16px}
+.ph{position:relative;aspect-ratio:16/10;background:#222;display:flex;align-items:center;justify-content:center;color:#fff;font-size:44px;font-weight:800}
+.ph img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:opacity .35s}
+.ph .nv{position:absolute;top:50%;transform:translateY(-50%);background:#0007;color:#fff;border:0;width:34px;height:34px;border-radius:999px;font-size:18px;cursor:pointer;z-index:2}
+.ph .l{left:8px}.ph .r{right:8px}
+.ph .tag{position:absolute;left:10px;top:10px;background:#fff;color:#111;font-weight:800;font-size:12px;padding:5px 10px;border-radius:999px;z-index:2}
+.bd{padding:14px 16px 16px}
+.bd h3{margin:0;font-size:19px}
+.desc{color:var(--mute);font-size:13.5px;margin:4px 0 10px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.price{display:flex;align-items:flex-end;gap:10px}
+.price b{font-size:26px;line-height:1}.price s{color:var(--mute);font-size:15px}
+.disc{display:inline-block;background:#111;color:#fff;border-radius:999px;font-size:11.5px;font-weight:800;padding:3px 9px;margin:8px 6px 0 0}
+.disc.m{background:#E7F0EA;color:var(--ok)}
+.free{font-size:13px;font-weight:700;margin-top:8px}
+.btn{width:100%;border:0;background:#111;color:#fff;border-radius:999px;padding:15px;font-weight:800;font-size:15.5px;cursor:pointer;margin-top:14px}
+.btn.sec{background:#fff;color:#111;border:1.5px solid var(--line)}
 .btn[disabled]{opacity:.4}
-.sum{background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin-top:14px}
-.kv{display:flex;justify-content:space-between;padding:4px 0}
-.err{background:#FDE7E6;color:#B3261E;border-radius:12px;padding:11px 13px;margin-top:12px;font-size:14px}
+.mute{color:var(--mute);font-size:13px}
+.err{background:#FDE7E6;color:var(--bad);border-radius:12px;padding:11px 13px;margin-top:12px;font-size:14px}
 .okb{background:#fff;border:1px solid var(--line);border-radius:18px;padding:22px 18px;margin-top:20px;text-align:center}
 .okb .ic{width:64px;height:64px;border-radius:999px;background:#E7F0EA;margin:0 auto 12px;display:flex;align-items:center;justify-content:center}
+.sum{background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin-top:16px}
+.kv{display:flex;justify-content:space-between;gap:10px;padding:4px 0}
+.modal{position:fixed;inset:0;background:#0008;z-index:50;display:none;align-items:flex-end;justify-content:center}
+.modal .sh{background:#fff;width:100%;max-width:520px;border-radius:22px 22px 0 0;padding:20px 18px 26px;max-height:88vh;overflow:auto}
+.promo{display:flex;gap:8px;margin-top:6px}.promo input{margin:0}.promo button{flex:0 0 auto;border:0;background:#111;color:#fff;border-radius:12px;padding:0 16px;font-weight:800}
 </style>
 </head>
 <body>
-<div class="top"><div class="wrap"><small>SHORT STAY · BOOK IN 1 MINUTE</small><h1 id="pname">…</h1></div></div>
-<div class="wrap" id="main"><div class="mute" style="padding:30px 0">Loading…</div></div>
+<div class="nav"><div class="in"><b id="pname"><small>SHORT STAY</small><span>…</span></b><button id="loginbtn">Member login</button></div></div>
+<div class="hero" id="hero"><div class="in"><h1>Rest for a few hours</h1><p>3, 6 or 12 hours · book in 1 minute · your door code comes by email</p></div></div>
+<div class="wrap" id="main"><div class="panel mute">Loading…</div></div>
+<div class="modal" id="modal" onclick="if(event.target===this)closeModal()"><div class="sh" id="msheet"></div></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 var URL_ = 'https://lerjwmbhxqnmzfqndqwq.supabase.co', KEY = 'sb_publishable_66Ftw7Bsu58mQR0I0npN1g_lPArAoKF';
 var sb = window.supabase ? window.supabase.createClient(URL_, KEY) : null;
-var P = null, Q = { hours: null, start: 'now', adults: 1, room: null }, ROWS = [], M = document.getElementById('main');
+var P = null, W = null, BE = {}, Q = { hours: null, start: 'now', adults: 1, room: null, pay: 'online', code: '' }, ROWS = [], MEMBER = null, M = document.getElementById('main');
+var TOK = (function(){ try { return localStorage.getItem('short_tok') || ''; } catch (e) { return ''; } })();
 
 function esc(s){ return String(s == null ? '' : s).replace(/[&<>"]/g, function(c){ return { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c]; }); }
 function peso(n){ return '₱' + Number(n || 0).toLocaleString('en-PH', { maximumFractionDigits: 2 }); }
-function msg(e){ return esc((e && (e.message || e.error_description)) || e || 'Something went wrong'); }
+function msg(e){ return esc((e && (e.message || e.error_description || e.error)) || e || 'Something went wrong'); }
 function fmtT(d){ return new Date(d).toLocaleString('en-PH', { weekday: 'short', hour: 'numeric', minute: '2-digit' }); }
-function startDate(){
-  if (Q.start === 'now') { var d = new Date(); d.setSeconds(0, 0); return d; }
-  return new Date(Q.start);
+function fmtH(d){ return new Date(d).toLocaleTimeString('en-PH', { hour: 'numeric', minute: '2-digit' }); }
+function startDate(){ if (Q.start === 'now') { var d = new Date(); d.setSeconds(0, 0); return d; } return new Date(Q.start); }
+function laterOptions(){ var out = [], d = new Date(); d.setSeconds(0, 0); d.setMinutes(d.getMinutes() < 30 ? 30 : 60);
+  for (var i = 0; i < 80; i++) { if (d.getTime() - Date.now() > 47 * 3600e3) break; out.push(new Date(d)); d = new Date(d.getTime() + 30 * 60e3); } return out; }
+function setTok(t){ TOK = t || ''; try { if (t) localStorage.setItem('short_tok', t); else localStorage.removeItem('short_tok'); } catch (e) {} }
+function closeModal(){ document.getElementById('modal').style.display = 'none'; }
+function openModal(h){ document.getElementById('msheet').innerHTML = h; document.getElementById('modal').style.display = 'flex'; }
+
+/* photos: same sources as the website booking engine */
+function photos(name){
+  var R = (BE && BE.rph) || {}, rk = String(name).toLowerCase(); if (R[rk] && R[rk].length) return R[rk];
+  var A = ((W && W.sec && W.sec.gallery) || {}).albums || [], n = rk;
+  var a = A.find(function(x){ var an = String(x.name || '').toLowerCase(); return x.photos && x.photos.length && (an.indexOf(n) >= 0 || n.indexOf(an) >= 0); });
+  if (!a) { var w = n.split(/\W+/).filter(function(x){ return x.length > 3; });
+    a = A.find(function(x){ var an = String(x.name || '').toLowerCase(); return x.photos && x.photos.length && w.filter(function(q){ return an.indexOf(q) >= 0; }).length >= 2; }); }
+  return a ? a.photos : [];
 }
-function laterOptions(){
-  var out = [], d = new Date(); d.setSeconds(0, 0); d.setMinutes(d.getMinutes() < 30 ? 30 : 60);
-  for (var i = 0; i < 40; i++) { if (d.getTime() - Date.now() > 23.5 * 3600e3) break; out.push(new Date(d)); d = new Date(d.getTime() + 30 * 60e3); }
-  return out;
+function allPhotos(){ var A = ((W && W.sec && W.sec.gallery) || {}).albums || [], out = []; A.forEach(function(a){ (a.photos || []).forEach(function(p){ out.push(p); }); });
+  var R = (BE && BE.rph) || {}; Object.keys(R).forEach(function(k){ (R[k] || []).forEach(function(p){ out.push(p); }); }); return out; }
+function slider(name, tag){
+  var L = photos(name);
+  return '<div class="ph" data-sl>' + (tag ? '<div class="tag">' + tag + '</div>' : '') +
+    (L.length ? L.map(function(u, i){ return '<img src="' + esc(u) + '" style="opacity:' + (i ? 0 : 1) + '" alt="">'; }).join('') +
+      (L.length > 1 ? '<button class="nv l" data-d="-1">‹</button><button class="nv r" data-d="1">›</button>' : '') : esc(String(name).charAt(0))) + '</div>';
 }
+function wireSliders(){ M.querySelectorAll('[data-sl]').forEach(function(el){ var i = 0, im = el.querySelectorAll('img');
+  el.querySelectorAll('.nv').forEach(function(b){ b.onclick = function(e){ e.stopPropagation(); if (!im.length) return; im[i].style.opacity = 0; i = (i + (+b.dataset.d) + im.length) % im.length; im[i].style.opacity = 1; }; }); }); }
 
 async function init(){
   if (!sb) { M.innerHTML = '<div class="err">No internet connection. Please try again.</div>'; return; }
   var r = await sb.rpc('public_info');
   if (r.error || !r.data) { M.innerHTML = '<div class="err">' + msg(r.error || 'Not available') + '</div>'; return; }
-  P = r.data; document.getElementById('pname').textContent = P.name || 'Short stay';
+  P = r.data; document.querySelector('#pname span').textContent = P.name || 'Short stay'; document.title = 'Short Stay — ' + (P.name || '');
+  try { var s = await sb.rpc('public_site', { p_property: P.property_id }); if (!s.error && s.data) { W = s.data; BE = W.be || {}; } } catch (e) {}
+  var hp = allPhotos(); if (hp.length) document.getElementById('hero').style.backgroundImage = 'url("' + String(hp[0]).replace(/"/g, '') + '")';
+  document.getElementById('loginbtn').onclick = function(){ MEMBER ? memberSheet() : loginSheet(); };
   var u = new URLSearchParams(location.search);
-  if (u.get('done')) { doneScreen(u.get('done'), true); return; }
+  if (u.get('done')) { doneScreen(u.get('done')); return; }
+  if (u.get('code')) Q.code = u.get('code');
   await search();
 }
 
 async function search(){
-  M.innerHTML = '<div class="mute" style="padding:30px 0">Checking free rooms…</div>';
-  var r = await sb.rpc('public_short_search', { p_property: P.property_id, p_start: startDate().toISOString(), p_adults: Q.adults });
+  M.innerHTML = '<div class="panel mute">Checking free rooms…</div>';
+  var r = await sb.rpc('public_short_quote', { p_property: P.property_id, p_start: startDate().toISOString(), p_adults: Q.adults, p_token: TOK || null, p_code: Q.code || null });
   if (r.error) { M.innerHTML = '<div class="err">' + msg(r.error) + '</div>'; return; }
-  ROWS = r.data || [];
-  var hours = []; ROWS.forEach(function(x){ if (hours.indexOf(x.hours) < 0) hours.push(x.hours); });
-  hours.sort(function(a, b){ return a - b; });
+  ROWS = (r.data && r.data.rooms) || []; MEMBER = r.data && r.data.member;
+  if (TOK && !MEMBER) setTok('');
+  document.getElementById('loginbtn').textContent = MEMBER ? '★ ' + (MEMBER.level || 'Member') : 'Member login';
+  var hours = []; ROWS.forEach(function(x){ if (hours.indexOf(x.hours) < 0) hours.push(x.hours); }); hours.sort(function(a, b){ return a - b; });
   if (!Q.hours || hours.indexOf(Q.hours) < 0) Q.hours = hours[0] || null;
   render(hours);
 }
 
+function memberBox(){
+  if (MEMBER) {
+    var unit = MEMBER.earn === 'nights' ? 'stays' : 'bookings', pc = MEMBER.next_n ? Math.min(100, Math.round(MEMBER.done / MEMBER.next_n * 100)) : 100;
+    return '<div class="member" id="mbox"><small>LOYALTY CARD</small><div class="lv">' + esc(MEMBER.level || 'Member') + '</div>' +
+      '<div style="font-size:13px;opacity:.8">' + esc(MEMBER.name || MEMBER.email) + '</div>' +
+      '<div class="bar"><i style="width:' + pc + '%"></i></div>' +
+      '<div style="font-size:12.5px;opacity:.85">' + (Number(MEMBER.disc) > 0 ? '<b>−' + MEMBER.disc + '% member price</b> on every short stay · ' : '') +
+      (MEMBER.next ? (MEMBER.next_n - MEMBER.done) + ' more ' + unit + ' to ' + esc(MEMBER.next) + (MEMBER.next_disc ? ' (−' + MEMBER.next_disc + '%)' : '') : 'Top level reached') + '</div></div>';
+  }
+  return '<div class="join" id="mbox"><div style="font-size:26px">★</div><div style="flex:1"><b>Member prices for short stays</b><div class="mute">Log in with your email — loyalty card, member discounts and promos.</div></div><b>›</b></div>';
+}
+
 function render(hours){
-  if (!hours.length) { M.innerHTML = '<div class="okb"><b>No short stay rates right now.</b><div class="mute" style="margin-top:6px">Please ask the front desk.</div></div>'; return; }
   var rooms = ROWS.filter(function(x){ return x.hours === Q.hours; });
-  if (Q.room && !rooms.some(function(x){ return x.room_type_id === Q.room && x.free > 0 && x.price != null; })) Q.room = null;
+  if (Q.room && !rooms.some(function(x){ return x.room_type_id === Q.room && x.free > 0; })) Q.room = null;
   var st = startDate(), end = new Date(st.getTime() + (Q.hours || 0) * 3600e3);
-  var h = '<h2>How long?</h2><div class="chips">' + hours.map(function(n){ return '<button class="chip' + (n === Q.hours ? ' on' : '') + '" data-h="' + n + '">' + n + ' hours</button>'; }).join('') + '</div>' +
-    '<h2>Start</h2><select id="q_start"><option value="now"' + (Q.start === 'now' ? ' selected' : '') + '>Now</option>' +
-      laterOptions().map(function(d){ var v = d.toISOString(); return '<option value="' + v + '"' + (Q.start === v ? ' selected' : '') + '>' + esc(fmtT(d)) + '</option>'; }).join('') + '</select>' +
-    '<div class="mute" style="margin:8px 2px 0">' + esc(fmtT(st)) + ' → <b style="color:#111">' + esc(fmtT(end)) + '</b></div>' +
-    '<h2>Guests</h2><div class="chips"><button class="chip' + (Q.adults === 1 ? ' on' : '') + '" data-a="1">1 guest</button><button class="chip' + (Q.adults === 2 ? ' on' : '') + '" data-a="2">2 guests</button></div>' +
-    '<h2>Room</h2>' + rooms.map(function(x){ var ok = x.free > 0 && x.price != null;
-      return '<div class="room' + (ok ? '' : ' off') + (Q.room === x.room_type_id ? ' on' : '') + '" data-r="' + (ok ? x.room_type_id : '') + '"><div><b>' + esc(x.name) + '</b><div class="mute">' + (ok ? x.free + ' free' : (x.price == null ? 'No price' : 'Full')) + '</div></div>' +
-        '<div class="p">' + (x.price != null ? peso(x.price) : '—') + '<small>' + x.hours + ' hours</small></div></div>'; }).join('') +
-    '<button class="btn" id="q_next"' + (Q.room ? '' : ' disabled') + '>Continue</button>';
-  M.innerHTML = h;
+  var h = '<div class="panel">' +
+    (hours.length ? '<h2>How long?</h2><div class="chips">' + hours.map(function(n){ return '<button class="chip' + (n === Q.hours ? ' on' : '') + '" data-h="' + n + '">' + n + ' hours</button>'; }).join('') + '</div>' : '') +
+    '<div class="row2"><div><h2>Start</h2><select id="q_start"><option value="now"' + (Q.start === 'now' ? ' selected' : '') + '>Now</option>' +
+      laterOptions().map(function(d){ var v = d.toISOString(); return '<option value="' + v + '"' + (Q.start === v ? ' selected' : '') + '>' + esc(fmtT(d)) + '</option>'; }).join('') + '</select></div>' +
+    '<div style="flex:0 0 110px"><h2>Guests</h2><select id="q_ad"><option value="1"' + (Q.adults === 1 ? ' selected' : '') + '>1</option><option value="2"' + (Q.adults === 2 ? ' selected' : '') + '>2</option></select></div></div>' +
+    (Q.hours ? '<div class="mute" style="margin-top:8px">' + esc(fmtT(st)) + ' → <b style="color:#111">' + esc(fmtT(end)) + '</b></div>' : '') +
+    '<h2>Promo code</h2><div class="promo"><input id="q_code" placeholder="Have a code?" value="' + esc(Q.code) + '" autocapitalize="characters"><button id="q_apply">Apply</button></div></div>' +
+    memberBox();
+  if (!hours.length) h += '<div class="okb"><b>No short stay rates right now.</b><div class="mute" style="margin-top:6px">Please ask the front desk.</div></div>';
+  rooms.forEach(function(x){
+    var free = x.free > 0, tag = free ? (x.free <= 2 ? 'Only ' + x.free + ' left' : x.free + ' free') : 'Full now';
+    h += '<div class="card">' + slider(x.name, tag) + '<div class="bd"><h3>' + esc(x.name) + '</h3>' +
+      '<div class="mute">Up to ' + x.max_guests + ' guest' + (x.max_guests > 1 ? 's' : '') + ' · ' + x.hours + ' hours</div>' +
+      (x.description ? '<div class="desc">' + esc(x.description) + '</div>' : '<div style="height:8px"></div>') +
+      '<div class="price">' + (Number(x.pct) > 0 ? '<s>' + peso(x.base) + '</s>' : '') + '<b>' + peso(x.total) + '</b><span class="mute">/ ' + x.hours + 'h</span></div>' +
+      (x.promo && Number(x.promo_pct) > 0 ? '<span class="disc">−' + x.promo_pct + '% ' + esc(x.promo) + '</span>' : '') +
+      (Number(x.loyalty_pct) > 0 ? '<span class="disc m">−' + x.loyalty_pct + '% ' + esc(x.loyalty || 'Member') + '</span>' : '') +
+      (free ? '<button class="btn" data-pick="' + x.room_type_id + '">Book this room</button>'
+            : (x.free_from ? '<div class="free" style="color:#B3261E">Full now · free from <b>' + esc(fmtT(x.free_from)) + '</b></div><button class="btn sec" data-at="' + esc(x.free_from) + '">Book from ' + esc(fmtH(x.free_from)) + '</button>'
+                           : '<div class="free" style="color:#B3261E">Full for the next 24 hours</div>')) +
+      '</div></div>';
+  });
+  M.innerHTML = h; wireSliders();
   M.querySelectorAll('[data-h]').forEach(function(b){ b.onclick = function(){ Q.hours = +b.dataset.h; render(hours); }; });
-  M.querySelectorAll('[data-a]').forEach(function(b){ b.onclick = function(){ Q.adults = +b.dataset.a; search(); }; });
-  M.querySelectorAll('[data-r]').forEach(function(b){ b.onclick = function(){ if (!b.dataset.r) return; Q.room = b.dataset.r; render(hours); }; });
+  M.querySelectorAll('[data-pick]').forEach(function(b){ b.onclick = function(){ Q.room = b.dataset.pick; details(); }; });
+  M.querySelectorAll('[data-at]').forEach(function(b){ b.onclick = function(){ Q.start = new Date(b.dataset.at).toISOString(); search(); window.scrollTo(0, 0); }; });
   document.getElementById('q_start').onchange = function(){ Q.start = this.value; search(); };
-  document.getElementById('q_next').onclick = details;
+  document.getElementById('q_ad').onchange = function(){ Q.adults = +this.value; search(); };
+  document.getElementById('q_apply').onclick = function(){ Q.code = document.getElementById('q_code').value.trim(); search(); };
+  document.getElementById('mbox').onclick = function(){ MEMBER ? memberSheet() : loginSheet(); };
 }
 
 function current(){ return ROWS.filter(function(x){ return x.hours === Q.hours && x.room_type_id === Q.room; })[0]; }
 
 function details(){
   var x = current(); if (!x) return;
-  var st = startDate(), end = new Date(st.getTime() + x.hours * 3600e3);
-  M.innerHTML = '<div class="sum"><div class="kv"><span>Room</span><b>' + esc(x.name) + '</b></div><div class="kv"><span>Time</span><b>' + x.hours + ' hours</b></div>' +
+  var st = startDate(), end = new Date(st.getTime() + x.hours * 3600e3), nm = MEMBER && MEMBER.name ? MEMBER.name.split(' ') : [];
+  window.scrollTo(0, 0);
+  M.innerHTML = '<div class="sum" style="margin-top:16px"><div class="kv"><span>Room</span><b>' + esc(x.name) + '</b></div><div class="kv"><span>Time</span><b>' + x.hours + ' hours</b></div>' +
       '<div class="kv"><span>From</span><span>' + esc(fmtT(st)) + '</span></div><div class="kv"><span>Until</span><span>' + esc(fmtT(end)) + '</span></div>' +
-      '<div class="kv" style="border-top:1px solid #E4E5E8;margin-top:6px;padding-top:8px"><span>Total</span><b style="font-size:18px">' + peso(x.price) + '</b></div></div>' +
+      (Number(x.pct) > 0 ? '<div class="kv"><span>Discount</span><span style="color:#1E7A35">−' + x.pct + '%</span></div>' : '') +
+      '<div class="kv" style="border-top:1px solid #E4E5E8;margin-top:6px;padding-top:8px"><span>Total</span><b style="font-size:19px">' + peso(x.total) + '</b></div></div>' +
     '<h2>Your details</h2>' +
-    '<label>FIRST NAME</label><input id="f_first" autocomplete="given-name">' +
-    '<label>LAST NAME</label><input id="f_last" autocomplete="family-name">' +
-    '<label>EMAIL — your door code is sent here</label><input id="f_email" type="email" autocomplete="email">' +
+    '<label>FIRST NAME</label><input id="f_first" autocomplete="given-name" value="' + esc(nm[0] || '') + '">' +
+    '<label>LAST NAME</label><input id="f_last" autocomplete="family-name" value="' + esc(nm.slice(1).join(' ')) + '">' +
+    '<label>EMAIL — your door code is sent here</label><input id="f_email" type="email" autocomplete="email" value="' + esc(MEMBER ? MEMBER.email : '') + '"' + (MEMBER ? ' readonly' : '') + '>' +
     '<label>MOBILE</label><input id="f_phone" type="tel" autocomplete="tel">' +
     '<h2>Payment</h2><div class="chips"><button class="chip on" data-pay="online">Pay online now</button><button class="chip" data-pay="desk">Pay at front desk</button></div>' +
     '<div class="mute" id="pay_note" style="margin:8px 2px 0">GCash, card or bank. Your door code is emailed right after payment.</div>' +
-    '<div id="f_err"></div>' +
-    '<button class="btn" id="f_go">Book and pay ' + peso(x.price) + '</button>' +
-    '<button class="btn" style="background:#fff;color:#111;border:1px solid #E4E5E8" id="f_back">Back</button>';
-  document.getElementById('f_back').onclick = function(){ search(); };
+    '<div id="f_err"></div><button class="btn" id="f_go">Book and pay ' + peso(x.total) + '</button><button class="btn sec" id="f_back">Back</button>';
   Q.pay = 'online';
   M.querySelectorAll('[data-pay]').forEach(function(b){ b.onclick = function(){ Q.pay = b.dataset.pay;
     M.querySelectorAll('[data-pay]').forEach(function(o){ o.classList.toggle('on', o === b); });
     document.getElementById('pay_note').textContent = Q.pay === 'online' ? 'GCash, card or bank. Your door code is emailed right after payment.' : 'Pay at the front desk. Your door code is emailed right after you pay.';
-    document.getElementById('f_go').textContent = (Q.pay === 'online' ? 'Book and pay ' : 'Book — pay at desk ') + peso(x.price); }; });
+    document.getElementById('f_go').textContent = (Q.pay === 'online' ? 'Book and pay ' : 'Book — pay at desk ') + peso(x.total); }; });
+  document.getElementById('f_back').onclick = function(){ search(); };
   document.getElementById('f_go').onclick = book;
 }
 
@@ -134,9 +211,9 @@ async function book(){
   er.innerHTML = '';
   if (!v('f_first') || !v('f_email') || !v('f_phone')) { er.innerHTML = '<div class="err">Please fill in your name, email and mobile.</div>'; return; }
   b.disabled = true; b.textContent = 'Booking…';
-  var r = await sb.rpc('public_short_book', { p_property: P.property_id, p_room_type: x.room_type_id, p_plan: x.rate_plan_id,
-    p_start: startDate().toISOString(), p_adults: Q.adults, p_first: v('f_first'), p_last: v('f_last'), p_email: v('f_email'), p_phone: v('f_phone') });
-  if (r.error) { b.disabled = false; b.textContent = 'Book and pay ' + peso(x.price); er.innerHTML = '<div class="err">' + msg(r.error) + '</div>'; return; }
+  var r = await sb.rpc('public_short_book', { p_property: P.property_id, p_room_type: x.room_type_id, p_plan: x.rate_plan_id, p_start: startDate().toISOString(), p_adults: Q.adults,
+    p_first: v('f_first'), p_last: v('f_last'), p_email: v('f_email'), p_phone: v('f_phone'), p_token: TOK || null, p_code: Q.code || null });
+  if (r.error) { b.disabled = false; b.textContent = 'Book'; er.innerHTML = '<div class="err">' + msg(r.error) + '</div>'; return; }
   var bk = r.data;
   fetch(URL_ + '/functions/v1/staylock-sync', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: KEY }, keepalive: true,
     body: JSON.stringify({ action: 'short_confirm', booking_id: bk.booking_id, pay: Q.pay }) }).catch(function(){});
@@ -152,8 +229,48 @@ async function book(){
     var j = await f.json(); if (j.invoice_url) { location.href = j.invoice_url; return; }
     throw new Error(j.error || 'No payment link');
   } catch (e) {
-    M.innerHTML = '<div class="okb"><b>Booked! #' + esc(bk.booking_no) + '</b><div class="mute" style="margin-top:8px">Total ' + peso(bk.total) + '. Online payment is not available right now — please pay at the front desk. Your door code is sent by email after payment.</div></div>';
+    M.innerHTML = '<div class="okb"><b>Booked! #' + esc(bk.booking_no) + '</b><div class="mute" style="margin-top:8px">Total ' + peso(bk.total) + '. Online payment is not available right now — please pay at the front desk. Your door code is emailed after payment.</div></div>';
   }
+}
+
+/* ---------- member login ---------- */
+function loginSheet(prefill){
+  openModal('<h3 style="margin:0 0 4px;font-size:20px">Member login</h3><div class="mute">We send a 6-digit code to your email. No password.</div>' +
+    '<label>EMAIL</label><input id="l_email" type="email" autocomplete="email" value="' + esc(prefill || '') + '">' +
+    '<div id="l_err"></div><button class="btn" id="l_send">Send code</button>');
+  document.getElementById('l_send').onclick = async function(){
+    var em = document.getElementById('l_email').value.trim(), b = this, er = document.getElementById('l_err'); er.innerHTML = '';
+    if (!em) return; b.disabled = true; b.textContent = 'Sending…';
+    try { var r = await fetch(URL_ + '/functions/v1/staylock-sync', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: KEY }, body: JSON.stringify({ action: 'short_code', email: em }) });
+      var j = {}; try { j = await r.json(); } catch (e) {} if (!r.ok || j.error) throw new Error(j.error || ('Error ' + r.status));
+      codeSheet(em);
+    } catch (e) { b.disabled = false; b.textContent = 'Send code'; er.innerHTML = '<div class="err">' + msg(e) + '</div>'; }
+  };
+}
+function codeSheet(em){
+  openModal('<h3 style="margin:0 0 4px;font-size:20px">Check your email</h3><div class="mute">Code sent to <b>' + esc(em) + '</b>. It works for 10 minutes.</div>' +
+    '<label>6-DIGIT CODE</label><input id="l_code" inputmode="numeric" maxlength="6" autocomplete="one-time-code" style="font-size:24px;letter-spacing:8px;text-align:center">' +
+    '<div id="l_err"></div><button class="btn" id="l_ok">Log in</button><button class="btn sec" id="l_back">Use another email</button>');
+  document.getElementById('l_back').onclick = function(){ loginSheet(em); };
+  document.getElementById('l_ok').onclick = async function(){
+    var b = this, er = document.getElementById('l_err'); er.innerHTML = ''; b.disabled = true; b.textContent = 'Checking…';
+    var r = await sb.rpc('public_short_verify', { p_email: em, p_code: document.getElementById('l_code').value.trim() });
+    if (r.error) { b.disabled = false; b.textContent = 'Log in'; er.innerHTML = '<div class="err">' + msg(r.error) + '</div>'; return; }
+    setTok(r.data.token); closeModal(); search();
+  };
+}
+async function memberSheet(){
+  openModal('<div class="mute">Loading…</div>');
+  var r = await sb.rpc('public_short_me', { p_property: P.property_id, p_token: TOK });
+  var m = r.data; if (!m) { setTok(''); closeModal(); search(); return; }
+  var unit = m.earn === 'nights' ? 'stays' : 'bookings';
+  var lv = (m.levels || []).map(function(l){ return '<div class="kv"><span>' + (l.name === m.level ? '<b>★ ' + esc(l.name) + '</b>' : esc(l.name)) + '</span><span class="mute">' + (l.n ? 'from ' + l.n + ' ' + unit : 'start') + ' · ' + (l.disc ? '−' + l.disc + '%' : 'member') + '</span></div>'; }).join('');
+  var stays = (m.stays || []).map(function(s){ return '<div class="kv"><span>#' + esc(s.no) + ' · ' + esc(fmtT(s.in)) + '</span><span class="mute">' + esc(String(s.status).replace('_', ' ')) + '</span></div>'; }).join('');
+  openModal('<div class="member" style="margin:0;cursor:default"><small>LOYALTY CARD</small><div class="lv">' + esc(m.level || 'Member') + '</div><div style="font-size:13px;opacity:.8">' + esc(m.email) + '</div>' +
+      '<div style="margin-top:8px;font-size:13px">' + m.done + ' ' + unit + ' done' + (Number(m.disc) > 0 ? ' · <b>−' + m.disc + '% member price</b>' : '') + '</div></div>' +
+    '<h2>Levels</h2>' + lv + (stays ? '<h2>Your recent bookings</h2>' + stays : '') +
+    '<button class="btn sec" id="m_out">Log out</button><button class="btn" onclick="closeModal()">Close</button>');
+  document.getElementById('m_out').onclick = function(){ setTok(''); MEMBER = null; closeModal(); search(); };
 }
 
 function doneScreen(no){
