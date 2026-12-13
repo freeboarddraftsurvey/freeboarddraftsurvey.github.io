@@ -56,7 +56,7 @@ async function tt(path: string, params: Record<string, string | number>) {
   for (const [k, v] of Object.entries(params)) body.set(k, String(v));
   const res = await fetch(BASE + path, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body });
   const j = await res.json().catch(() => ({}));
-  if (j && j.errcode && j.errcode !== 0) throw new Error(`TTLock ${path}: ${j.errcode} ${j.errmsg ?? ""}`);
+  if (j && j.errcode && j.errcode !== 0) throw new Error(`Lock cloud error ${j.errcode}: ${String(j.errmsg ?? "").replace(/ttlock/gi, "lock")}`);
   return j;
 }
 async function token(): Promise<string> {
@@ -67,7 +67,7 @@ async function token(): Promise<string> {
     password: md5(Deno.env.get("TTLOCK_PASSWORD") ?? ""),
     grant_type: "password",
   });
-  if (!j.access_token) throw new Error("TTLock sign-in failed: " + JSON.stringify(j));
+  if (!j.access_token) throw new Error("Lock cloud sign-in failed. Check the lock account secrets.");
   return j.access_token;
 }
 
@@ -386,7 +386,7 @@ Deno.serve(async (req) => {
       if (!body.lockData) return reply({ error: "No lock data from the app." }, 400);
       const alias = String(body.alias || "StayLock lock").slice(0, 40);
       const j = await tt("/v3/lock/initialize", { clientId: CID, accessToken: at, lockData: body.lockData, lockAlias: alias, date: Date.now() });
-      if (!j.lockId) throw new Error("TTLock did not accept the lock: " + JSON.stringify(j));
+      if (!j.lockId) throw new Error("The lock cloud did not accept this lock. Reset the lock and pair again.");
       newLockId = j.lockId;
       const row = { property_id: propId, ttlock_lock_id: j.lockId, name: alias, mac: body.mac ?? null,
         model: body.model === "keypad" ? "keypad" : "lever", has_gateway: false, synced_at: new Date().toISOString() };
@@ -440,7 +440,7 @@ Deno.serve(async (req) => {
         } else {
           // no gateway: timed code made by TTLock, works without internet at the lock
           const j = await tt("/v3/keyboardPwd/get", { clientId: CID, accessToken: at, lockId, keyboardPwdVersion: 4, keyboardPwdType: 3, keyboardPwdName: (r.label || "Guest").slice(0, 30), startDate: start, endDate: end, date: Date.now() });
-          if (!j.keyboardPwd) throw new Error("No code from TTLock");
+          if (!j.keyboardPwd) throw new Error("No code from the lock cloud");
           await sb.from("guest_access").update({ status: "active", pin: String(j.keyboardPwd), ttlock_pwd_id: j.keyboardPwdId ?? null, needs_sync: false, last_error: null, notified_at: null }).eq("id", r.id);
           if (r.booking_id) toMail.add(r.booking_id);
         }
