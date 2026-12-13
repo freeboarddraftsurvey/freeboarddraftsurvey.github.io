@@ -243,46 +243,54 @@
  {
   "app": "Draft Survey",
   "tip": 8,
-  "date": "2026-12-08",
+  "date": "2026-12-14",
   "time": "19:00 Asia/Manila",
   "title": "Draft Survey Tip 8: Arrival draft and handy tools #shorts",
   "file": "media/reels/DraftSurvey_Reel_Tip08.mp4",
   "raw": "https://raw.githubusercontent.com/freeboarddraftsurvey/freeboarddraftsurvey.github.io/main/media/reels/DraftSurvey_Reel_Tip08.mp4",
   "caption": "📐 Draft Survey | Tip 8: Arrival draft and handy tools\n\nFree draft survey app on your phone — works offline. Made by a ship master ⚓\nfreeboarddraftsurvey.github.io\n\n#seafarer #maritime #chiefofficer #cargosurveyor #pinoyseaman #arrivaldraft #stowagefactor #freeboard",
-  "posted": false
+  "posted": false,
+  "original_date": "2026-12-08",
+  "note": "moved: session was offline Dec 8-13, missed post"
  },
  {
   "tip": 9,
-  "date": "2026-12-09",
+  "date": "2026-12-15",
   "time": "19:00 Asia/Manila",
   "title": "Port to Port Tip 9: Load line zones on your passage #shorts",
   "file": "media/reels/PortToPort_Reel_Tip09.mp4",
   "raw": "https://raw.githubusercontent.com/freeboarddraftsurvey/freeboarddraftsurvey.github.io/main/media/reels/PortToPort_Reel_Tip09.mp4",
   "caption": "🧭 Port to Port | Tip 9: Load line zones on your passage\n\nFree passage planning app on your phone, made by a ship master ⚓\nFull tutorial 9 on our YouTube · App: freeboarddraftsurvey.github.io/porttoport.html\n\n#seafarer #maritime #shipmaster #pinoyseaman #loadline #ILLC #freeboard",
   "posted": false,
-  "app": "Port to Port"
+  "app": "Port to Port",
+  "original_date": "2026-12-09",
+  "note": "moved: session was offline Dec 8-13, missed post"
  },
  {
   "app": "Draft Survey",
   "tip": 9,
-  "date": "2026-12-10",
+  "date": "2026-12-16",
   "time": "19:00 Asia/Manila",
   "title": "Draft Survey Tip 9: Draft survey report PDF #shorts",
   "file": "media/reels/DraftSurvey_Reel_Tip09.mp4",
   "raw": "https://raw.githubusercontent.com/freeboarddraftsurvey/freeboarddraftsurvey.github.io/main/media/reels/DraftSurvey_Reel_Tip09.mp4",
   "caption": "📐 Draft Survey | Tip 9: Draft survey report PDF\n\nFree draft survey app on your phone — works offline. Made by a ship master ⚓\nfreeboarddraftsurvey.github.io\n\n#seafarer #maritime #chiefofficer #cargosurveyor #pinoyseaman #surveyreport #cargosurvey #freeboard",
-  "posted": false
+  "posted": false,
+  "original_date": "2026-12-10",
+  "note": "moved: session was offline Dec 8-13, missed post"
  },
  {
   "tip": 10,
-  "date": "2026-12-11",
+  "date": "2026-12-17",
   "time": "19:00 Asia/Manila",
   "title": "Port to Port Tip 10: Port details and your notes #shorts",
   "file": "media/reels/PortToPort_Reel_Tip10.mp4",
   "raw": "https://raw.githubusercontent.com/freeboarddraftsurvey/freeboarddraftsurvey.github.io/main/media/reels/PortToPort_Reel_Tip10.mp4",
   "caption": "🧭 Port to Port | Tip 10: Port details and your notes\n\nFree passage planning app on your phone, made by a ship master ⚓\nFull tutorial 10 on our YouTube · App: freeboarddraftsurvey.github.io/porttoport.html\n\n#seafarer #maritime #shipmaster #pinoyseaman #portinfo #pilotage #freeboard",
   "posted": false,
-  "app": "Port to Port"
+  "app": "Port to Port",
+  "original_date": "2026-12-11",
+  "note": "moved: session was offline Dec 8-13, missed post"
  },
  {
   "tip": 11,
@@ -292,7 +300,12 @@
   "file": "media/reels/PortToPort_Reel_Tip11.mp4",
   "raw": "https://raw.githubusercontent.com/freeboarddraftsurvey/freeboarddraftsurvey.github.io/main/media/reels/PortToPort_Reel_Tip11.mp4",
   "caption": "🧭 Port to Port | Tip 11: Bunker calculation for the voyage\n\nFree passage planning app on your phone, made by a ship master ⚓\nFull tutorial 11 on our YouTube · App: freeboarddraftsurvey.github.io/porttoport.html\n\n#seafarer #maritime #shipmaster #pinoyseaman #bunkers #fuelplanning #freeboard",
-  "posted": false,
-  "app": "Port to Port"
+  "posted": true,
+  "app": "Port to Port",
+  "links": {
+   "youtube": "https://youtube.com/shorts/6mOQ9aVMUiY",
+   "facebook": "https://www.facebook.com/reel/2403237393780620",
+   "instagram": "https://www.instagram.com/reel/Dg4udaztUXP/"
+  }
  }
 ]
