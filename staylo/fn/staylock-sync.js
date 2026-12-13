@@ -16,7 +16,9 @@
 //   { action: "init_lock" }    -> a lock just paired in the StayLock app:
 //                                 registers it in TTLock cloud, saves it,
 //                                 links it to the door, then sends keys
-//   { action: "sync" }         -> sends waiting guest keys to the real locks:
+//   { action: "send_key", booking_id } -> emails the guest their door codes now
+//   { action: "sync" }         -> sends waiting guest keys to the real locks
+//                                 (and emails new codes to the guest):
 //      * lock WITH gateway    : puts the guest's Staylo PIN on the lock,
 //                               changes dates on extend, deletes at check-out
 //      * lock WITHOUT gateway : asks TTLock for a timed code (works offline,
@@ -58,6 +60,55 @@ async function token(): Promise<string> {
   });
   if (!j.access_token) throw new Error("TTLock sign-in failed: " + JSON.stringify(j));
   return j.access_token;
+}
+
+// ---------- key email to the guest (Brevo, same secrets as send-email) ----------
+const TZ = "Asia/Manila";
+const escH = (x: unknown) => String(x ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c] as string));
+const fmtW = (d: string) => new Date(d).toLocaleString("en-GB", { timeZone: TZ, weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+// deno-lint-ignore no-explicit-any
+async function sendKeyEmail(sb: any, bookingId: string, force: boolean) {
+  const { data: bk } = await sb.from("bookings").select("id,booking_no,property_id,guests(first_name,last_name,email)").eq("id", bookingId).maybeSingle();
+  if (!bk) throw new Error("Booking not found");
+  const g = bk.guests || {};
+  if (!g.email) { if (force) throw new Error("This guest has no email address."); return null; }
+  const { data: keys } = await sb.from("guest_access").select("id,pin,status,valid_from,valid_to,notified_at,doors(name,kind)")
+    .eq("booking_id", bookingId).eq("status", "active");
+  const list = keys ?? [];
+  if (!list.length) { if (force) throw new Error("No working key yet — the door lock is not paired or not sent yet."); return null; }
+  // deno-lint-ignore no-explicit-any
+  if (!force && !list.some((k: any) => !k.notified_at)) return null;
+  const apiKey = Deno.env.get("BREVO_API_KEY"), from = Deno.env.get("MAIL_FROM");
+  if (!apiKey || !from) throw new Error("Email is not set up (BREVO_API_KEY / MAIL_FROM).");
+  const { data: prop } = await sb.from("properties").select("name").eq("id", bk.property_id).maybeSingle();
+  const pname = prop?.name || "your stay";
+  // deno-lint-ignore no-explicit-any
+  list.sort((a: any, b: any) => (a.doors?.kind === "common" ? 0 : 1) - (b.doors?.kind === "common" ? 0 : 1));
+  const from0 = list[0].valid_from, to0 = list[0].valid_to;
+  const link = "https://freeboarddraftsurvey.github.io/staylock/guest.html?code=" + encodeURIComponent(String(bk.booking_no));
+  // deno-lint-ignore no-explicit-any
+  const rows = list.map((k: any) => `<tr><td style="padding:12px 14px;border-top:1px solid #E4E5E8;font-size:15px">${escH(k.doors?.name || "Door")}${k.doors?.kind === "common" ? '<div style="font-size:12px;color:#6B6E74">Shared door</div>' : ""}</td><td style="padding:12px 14px;border-top:1px solid #E4E5E8;text-align:right;font:700 22px/1 monospace;letter-spacing:3px">${escH(k.pin)}<span style="color:#8A8D93">#</span></td></tr>`).join("");
+  const html = `<div style="background:#F5F5F6;padding:24px 12px;font-family:Arial,Helvetica,sans-serif;color:#111">
+<div style="max-width:520px;margin:0 auto;background:#fff;border-radius:16px;overflow:hidden;border:1px solid #E4E5E8">
+<div style="background:#111;color:#fff;padding:20px 22px"><div style="font-size:12px;letter-spacing:2px;opacity:.7">YOUR DOOR KEY</div><div style="font-size:22px;font-weight:700;margin-top:4px">${escH(pname)}</div></div>
+<div style="padding:20px 22px">
+<p style="margin:0 0 12px;font-size:15px">Hi ${escH(g.first_name || "Guest")},</p>
+<p style="margin:0 0 16px;font-size:15px;line-height:1.5">Here are the codes for your doors. Type the code on the keypad, then press <b>#</b>.</p>
+<table style="width:100%;border-collapse:collapse;border:1px solid #E4E5E8;border-radius:12px">${rows}</table>
+<p style="margin:16px 0 4px;font-size:14px;color:#4A4D52">Works from <b>${escH(fmtW(from0))}</b><br>until <b>${escH(fmtW(to0))}</b></p>
+<p style="margin:4px 0 18px;font-size:13px;color:#6B6E74">Booking #${escH(bk.booking_no)}</p>
+<a href="${link}" style="display:block;text-align:center;background:#111;color:#fff;text-decoration:none;padding:14px;border-radius:999px;font-weight:700">Open my key</a>
+<p style="margin:14px 0 0;font-size:12px;color:#8A8D93;line-height:1.5">Keep this code private. It stops working at check-out time.</p>
+</div></div></div>`;
+  const r = await fetch("https://api.brevo.com/v3/smtp/email", {
+    method: "POST", headers: { "api-key": apiKey, "Content-Type": "application/json", accept: "application/json" },
+    body: JSON.stringify({ sender: { email: from, name: pname }, to: [{ email: g.email, name: `${g.first_name || ""} ${g.last_name || ""}`.trim() || g.email }],
+      subject: `Your door key — ${pname}`, htmlContent: html }),
+  });
+  if (!r.ok) throw new Error("Email failed: " + (await r.text()).slice(0, 200));
+  // deno-lint-ignore no-explicit-any
+  await sb.from("guest_access").update({ notified_at: new Date().toISOString() }).in("id", list.map((k: any) => k.id));
+  return g.email;
 }
 
 Deno.serve(async (req) => {
@@ -114,6 +165,14 @@ Deno.serve(async (req) => {
       return reply({ ok: true, locks: saved });
     }
 
+    // ---------- staff button: send the key email now ----------
+    if (action === "send_key") {
+      const { data: b } = await sb.from("bookings").select("id,property_id").eq("id", body.booking_id).maybeSingle();
+      if (!b || !propIds.includes(b.property_id)) return reply({ error: "Booking not found." }, 404);
+      const to = await sendKeyEmail(sb, b.id, true);
+      return reply({ ok: true, to });
+    }
+
     // ---------- a lock just paired in the StayLock app ----------
     let newLockId: number | null = null;
     if (action === "init_lock") {
@@ -137,11 +196,12 @@ Deno.serve(async (req) => {
 
     // ---------- send waiting keys to the locks ----------
     const { data: rows, error } = await sb.from("guest_access")
-      .select("id,status,pin,label,valid_from,valid_to,ttlock_pwd_id,door_id,doors(name,lock_id,locks(ttlock_lock_id,has_gateway))")
+      .select("id,status,pin,label,valid_from,valid_to,ttlock_pwd_id,door_id,booking_id,doors(name,lock_id,locks(ttlock_lock_id,has_gateway))")
       .in("property_id", propIds).eq("needs_sync", true).limit(200);
     if (error) throw error;
 
     let done = 0, waiting = 0, failed = 0;
+    const toMail = new Set<string>();
     for (const r of rows ?? []) {
       // deno-lint-ignore no-explicit-any
       const lock = (r as any).doors?.locks;
@@ -168,12 +228,14 @@ Deno.serve(async (req) => {
           } else {
             const j = await tt("/v3/keyboardPwd/add", { clientId: CID, accessToken: at, lockId, keyboardPwd: r.pin, keyboardPwdName: (r.label || "Guest").slice(0, 30), startDate: start, endDate: end, addType: 2, date: Date.now() });
             await sb.from("guest_access").update({ status: "active", ttlock_pwd_id: j.keyboardPwdId, needs_sync: false, last_error: null }).eq("id", r.id);
+            if (r.booking_id) toMail.add(r.booking_id);
           }
         } else {
           // no gateway: timed code made by TTLock, works without internet at the lock
           const j = await tt("/v3/keyboardPwd/get", { clientId: CID, accessToken: at, lockId, keyboardPwdVersion: 4, keyboardPwdType: 3, keyboardPwdName: (r.label || "Guest").slice(0, 30), startDate: start, endDate: end, date: Date.now() });
           if (!j.keyboardPwd) throw new Error("No code from TTLock");
-          await sb.from("guest_access").update({ status: "active", pin: String(j.keyboardPwd), ttlock_pwd_id: j.keyboardPwdId ?? null, needs_sync: false, last_error: null }).eq("id", r.id);
+          await sb.from("guest_access").update({ status: "active", pin: String(j.keyboardPwd), ttlock_pwd_id: j.keyboardPwdId ?? null, needs_sync: false, last_error: null, notified_at: null }).eq("id", r.id);
+          if (r.booking_id) toMail.add(r.booking_id);
         }
         done++;
       } catch (e) {
@@ -181,7 +243,9 @@ Deno.serve(async (req) => {
         await sb.from("guest_access").update({ status: live ? "failed" : r.status, last_error: String((e as Error).message ?? e).slice(0, 300) }).eq("id", r.id);
       }
     }
-    return reply({ ok: true, done, waiting, failed, sent: done, lockId: newLockId });
+    let mailed = 0;
+    for (const bid of toMail) { try { if (await sendKeyEmail(sb, bid, false)) mailed++; } catch (e) { console.error("key email:", e); } }
+    return reply({ ok: true, done, waiting, failed, sent: done, mailed, lockId: newLockId });
   } catch (err) {
     console.error("staylock-sync error:", err);
     return reply({ error: err instanceof Error ? err.message : String(err) }, 500);

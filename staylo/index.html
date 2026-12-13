@@ -713,6 +713,7 @@ async function openBooking(brId){
   if(st==='checked_in') acts += '<button class="btn" data-a="out">Check-out</button>';
   if(st==='checked_in' || st==='checked_out') acts += '<button class="btn sec" data-a="reg">🖨 Registration card</button>';
   if(st==='new' || st==='confirmed' || st==='checked_in') acts += '<button class="btn sec" data-a="pay">'+t('add_payment')+'</button>';
+  if(st==='new' || st==='confirmed' || st==='checked_in') acts += '<button class="btn sec" data-a="move">⇄ Move room</button>';
   if(st==='new' || st==='confirmed') acts += '<button class="btn bad" data-a="noshow">No-show</button><button class="btn bad" data-a="cancel">Cancel</button>';
   sh.innerHTML = '<div class="bk"><div><h3>'+esc(guestName(bk))+'</h3><div class="dim">Booking #'+esc(bk.booking_no)+'</div></div>'+badge(st)+'</div>'
     + '<div style="margin-top:8px">'
@@ -738,6 +739,7 @@ async function bookingAction(a, b, bk, bal){
   if(a==='close'){ closeSheet(); return; }
   if(a==='pay'){ payForm2(bk, bal, function(){ openFolio(bk.id); }); return; }
   if(a==='folio'){ openFolio(bk.id); return; }
+  if(a==='move'){ moveRoomForm(b, bk); return; }
   var res;
   try{
     if(a==='in'){ openCheckin(b.id); return; }
@@ -4942,7 +4944,7 @@ AN_TABS.keys = async function(){ var m = document.getElementById('main'), $ = fu
   var rows = order.map(function(id){ var ks = byBk[id], k0 = ks[0];
     return '<div style="background:#fff;border:1px solid #e4e5e8;border-radius:12px;padding:12px 14px;margin-bottom:8px">'
       + '<div class="row" style="align-items:center;gap:8px"><b style="flex:1">'+esc(k0.label||'Guest')+'</b>'+(k0.bookings?'<span class="dim">#'+esc(k0.bookings.booking_no)+'</span>':'')+'</div>'
-      + '<div class="dim" style="font-size:12.5px;margin:2px 0 6px">'+esc(fmtDT(k0.valid_from))+' → '+esc(fmtDT(k0.valid_to))+' · PIN <b style="color:#111;letter-spacing:.08em">'+esc(k0.pin||'—')+'</b></div>'
+      + '<div class="dim" style="font-size:12.5px;margin:2px 0 6px">'+esc(fmtDT(k0.valid_from))+' → '+esc(fmtDT(k0.valid_to))+(k0.status!=='deleted'?' · <b style="color:#111">'+esc(lkLeft(k0.valid_to))+'</b>':'')+' · PIN <b style="color:#111;letter-spacing:.08em">'+esc(k0.pin||'—')+'</b></div>'
       + ks.map(function(k){ return '<div class="row" style="align-items:center;gap:8px;padding:6px 0;border-top:1px solid #f0f0f0"><span style="flex:1">'+esc(k.doors?k.doors.name:'?')+(k.pin && k.pin!==k0.pin?' <b style="letter-spacing:.06em">'+esc(k.pin)+'</b>':'')+(k.doors&&k.doors.kind==='common'?' <span class="dim" style="font-size:11px">COMMON</span>':'')+'</span>'+lkStatus(k)+'</div>'+(k.last_error && k.status!=='deleted'?'<div style="font-size:11.5px;color:#B3261E;margin:-2px 0 4px">'+esc(k.last_error)+'</div>':''); }).join('')
       + '</div>'; }).join('');
   m.innerHTML = '<div class="pad" style="max-width:760px">'
@@ -4957,11 +4959,53 @@ async function loadBkKeys(bkId, st){ var box = document.getElementById('bkkeys')
   if(r.error){ box.innerHTML = lkMissing(r.error) ? '' : '<div class="dim" style="font-size:12.5px">'+esc(errText(r.error))+'</div>'; return; }
   var L = r.data||[];
   var head = '<div class="row" style="align-items:center;margin-top:12px"><b style="flex:1">🔑 Door keys</b>'+(st==='checked_in'||st==='new'||st==='confirmed'?'<button class="btn sec" style="padding:5px 10px;font-size:12.5px" id="bk_rk">Make keys again</button>':'')+'</div>';
-  var body = L.length ? '<div class="kv"><span>PIN</span><span><b style="letter-spacing:.1em">'+esc(L[0].pin||'—')+'</b></span></div>' + L.map(function(k){ return '<div class="kv"><span>'+esc(k.doors?k.doors.name:'?')+(k.pin && k.pin!==L[0].pin?' · <b>'+esc(k.pin)+'</b>':'')+'</span><span>'+lkStatus(k)+'</span></div>'; }).join('')
+  var body = L.length ? '<div class="kv"><span>PIN</span><span><b style="letter-spacing:.1em">'+esc(L[0].pin||'—')+'</b></span></div>' + (L[0].valid_to ? '<div class="kv"><span>Key works until</span><span>'+esc(fmtDT(L[0].valid_to))+' · <b>'+esc(lkLeft(L[0].valid_to))+'</b></span></div>' : '') + L.map(function(k){ return '<div class="kv"><span>'+esc(k.doors?k.doors.name:'?')+(k.pin && k.pin!==L[0].pin?' · <b>'+esc(k.pin)+'</b>':'')+'</span><span>'+lkStatus(k)+'</span></div>'; }).join('')
     : '<div class="dim" style="font-size:12.5px;padding:6px 0">'+(st==='checked_in' ? 'No key — this unit has no door yet (Smart locks › Doors).' : 'Keys are made at check-in.')+'</div>';
-  box.innerHTML = head + body;
+  box.innerHTML = head + body + (L.length ? '<button class="btn sec" style="padding:5px 10px;font-size:12.5px;margin-top:6px" id="bk_mail">✉ Send key to guest</button>' : '');
+  var bm = document.getElementById('bk_mail'); if(bm) bm.onclick = async function(){ bm.disabled = true; bm.textContent = 'Sending…';
+    try{ var ss = await S.sb.auth.getSession(), tok = ss.data && ss.data.session && ss.data.session.access_token;
+      var r = await fetch(SUPABASE_URL+'/functions/v1/staylock-sync', { method:'POST', headers:{ 'Content-Type':'application/json', apikey:SUPABASE_KEY, Authorization:'Bearer '+(tok||SUPABASE_KEY) }, body:JSON.stringify({ action:'send_key', booking_id:bkId, property_id:S.prop.id }) });
+      var j = {}; try{ j = await r.json(); }catch(e){} if(!r.ok || j.error) throw new Error(j.error || ('Error '+r.status)); toast('Key sent to '+(j.to||'guest')); }
+    catch(e){ toast(errText(e)); } bm.disabled = false; bm.textContent = '✉ Send key to guest'; };
   var b = document.getElementById('bk_rk'); if(b) b.onclick = async function(){ b.disabled = true; var x = await S.sb.rpc('staylock_resync', { p_booking:bkId }); if(x.error) toast(errText(x.error)); else { await lkSync(false); } loadBkKeys(bkId, st); };
 }
+
+// ---------- Move room (StayLock moves the door key automatically) ----------
+async function moveRoomForm(b, bk){
+  var sh = document.getElementById('sheet');
+  sh.innerHTML = '<div class="dim">'+t('loading')+'</div>';
+  var ov = await S.sb.from('booking_rooms').select('unit_id,booking_id,bookings(status)').eq('active', true)
+    .lt('check_in', b.check_out).gt('check_out', b.check_in).neq('id', b.id);
+  if(ov.error){ sh.innerHTML = '<div class="err">'+esc(errText(ov.error))+'</div>'; return; }
+  var busy = {}; (ov.data||[]).forEach(function(x){ var s = x.bookings && x.bookings.status; if(s!=='cancelled' && s!=='no_show' && s!=='checked_out') busy[x.unit_id] = 1; });
+  var cur = unitById(b.unit_id);
+  var free = S.units.filter(function(u){ return u.id!==b.unit_id && !busy[u.id] && u.status!=='out_of_order' && u.status!=='ooo'; });
+  var same = free.filter(function(u){ return cur && u.room_type_id===cur.room_type_id; });
+  var other = free.filter(function(u){ return !cur || u.room_type_id!==cur.room_type_id; });
+  var opt = function(u){ var rt = rtById(u.room_type_id); return '<label style="display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid #f0f0f0"><input type="radio" name="mv_u" value="'+u.id+'" style="width:20px;height:20px;accent-color:#111"><b style="flex:1">'+esc(u.name)+'</b><span class="dim">'+esc(rt?rt.code:'')+(u.status==='dirty'?' · dirty':'')+'</span></label>'; };
+  sh.innerHTML = '<h3>Move room</h3><div class="dim">'+esc(guestName(bk))+' · now in <b>'+esc(cur?cur.name:'?')+'</b><br>'+esc(fmtDT(b.check_in))+' → '+esc(fmtDT(b.check_out))+'</div>'
+    + '<div style="background:#E7F0EA;color:#1E7A35;border-radius:10px;padding:9px 12px;font-size:13px;margin:10px 0">No new payment — the price and the amount already paid stay with this booking. The door key moves to the new room by itself.</div>'
+    + (same.length ? '<div class="dim" style="margin-top:6px;font-weight:600">Same room type</div>'+same.map(opt).join('') : '')
+    + (other.length ? '<div class="dim" style="margin-top:12px;font-weight:600">Other room types</div>'+other.map(opt).join('') : '')
+    + (!free.length ? '<div class="dim" style="padding:14px 0">No free room for these dates.</div>' : '')
+    + '<div id="mverr"></div><div class="row" style="margin-top:14px"><button class="btn grow" id="mvsave"'+(free.length?'':' disabled')+'>Move guest</button><button class="btn sec" id="mvback">'+t('back')+'</button></div>';
+  document.getElementById('mvback').onclick = function(){ openBooking(b.id); };
+  document.getElementById('mvsave').onclick = async function(){
+    var pick = sh.querySelector('input[name=mv_u]:checked'); if(!pick){ toast('Choose the new room'); return; }
+    var nu = unitById(pick.value); this.disabled = true; this.textContent = 'Moving…';
+    var r = await S.sb.from('booking_rooms').update({ unit_id: nu.id, room_type_id: nu.room_type_id }).eq('id', b.id);
+    if(r.error){ this.disabled = false; this.textContent = 'Move guest'; document.getElementById('mverr').innerHTML = '<div class="err">'+esc(errText(r.error))+'</div>'; return; }
+    if(bk.status==='checked_in' && cur){
+      await S.sb.from('units').update({status:'dirty'}).eq('id', cur.id);
+      await S.sb.from('cleaning_tasks').insert({ property_id: S.prop.id, unit_id: cur.id });
+      cur.status = 'dirty';
+    }
+    toast('Moved to '+nu.name+' — door key moved too'); lkSync(true);
+    openBooking(b.id); renderTab();
+  };
+}
+function lkLeft(to){ var ms = new Date(to).getTime() - Date.now(); if(ms <= 0) return 'ended';
+  var h = Math.floor(ms/36e5), m = Math.floor(ms%36e5/6e4); return h >= 24 ? Math.floor(h/24)+'d '+(h%24)+'h left' : h+'h '+m+'m left'; }
 
 // ---------- Staff accounts + roles ----------
 var PERM_DEF = { front_desk:['today','cal','shift','hk','tasks','list','newbk','rb_list','gm_g','keys'], housekeeping:['hk','tasks'] };

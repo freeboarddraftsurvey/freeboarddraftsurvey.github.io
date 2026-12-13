@@ -891,6 +891,7 @@ var LIVE_KEYS = null;
 
 function gFmtDay(d){ var x = new Date(d + 'T00:00:00'); return x.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }); }
 
+(function(){ var m = /[?&]code=([^&]+)/.exec(location.search); if (m) { var run = function(){ var el = document.getElementById('booking-code'); if (el) el.value = decodeURIComponent(m[1]); }; if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', run); else run(); } })();
 function gCodeMsg(t){
   var e = document.getElementById('code-error');
   e.textContent = t; e.style.display = 'block';
