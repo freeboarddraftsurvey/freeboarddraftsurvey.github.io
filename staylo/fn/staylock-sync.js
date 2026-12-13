@@ -4,7 +4,8 @@
 // HOW TO DEPLOY (phone):
 //   Supabase > Edge Functions > Deploy a new function > Via Editor
 //   Name: staylock-sync  > delete the sample code > paste ALL of this > Deploy
-//   Keep "Verify JWT" ON (only signed-in Staylo staff can call it).
+//   Turn "Verify JWT" OFF (this function checks who is calling by itself:
+//   signed-in Staylo staff, or the database with its secret).
 //
 // Uses the SAME secrets you already made for issue-guest-key:
 //   TTLOCK_CLIENT_ID, TTLOCK_CLIENT_SECRET, TTLOCK_USERNAME,
@@ -116,21 +117,33 @@ Deno.serve(async (req) => {
   try {
     const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 
-    // who is calling? must be Staylo staff
-    const jwt = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
-    const { data: who } = await sb.auth.getUser(jwt);
-    if (!who?.user) return reply({ error: "Please sign in to Staylo again." }, 401);
-    // the properties this person can see in Staylo (Staylo's own security decides)
-    const asUser = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, {
-      global: { headers: { Authorization: "Bearer " + jwt } },
-    });
-    const { data: props, error: pErr } = await asUser.from("properties").select("id");
-    if (pErr) return reply({ error: "Could not read your property: " + pErr.message }, 403);
-    const propIds = (props ?? []).map((p: { id: string }) => p.id);
-    if (!propIds.length) return reply({ error: "This account has no Staylo property." }, 403);
-
     const body = await req.json().catch(() => ({}));
     const { action = "sync", property_id } = body;
+    let propIds: string[] = [];
+
+    // automatic call from the database (new key waiting) - checked with a secret kept in the database
+    const cronSecret = req.headers.get("x-sync-secret");
+    if (cronSecret) {
+      const { data: sec } = await sb.from("staylock_private").select("v").eq("k", "cron_secret").maybeSingle();
+      if (!sec?.v || sec.v !== cronSecret) return reply({ error: "Bad secret." }, 401);
+      const { data: all } = await sb.from("properties").select("id");
+      propIds = (all ?? []).map((p: { id: string }) => p.id);
+    } else {
+      // a person in Staylo / StayLock app: must be signed in
+      const jwt = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
+      const { data: who } = await sb.auth.getUser(jwt);
+      if (!who?.user) return reply({ error: "Please sign in to Staylo again." }, 401);
+      // the properties this person can see in Staylo (Staylo's own security decides)
+      const asUser = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, {
+        global: { headers: { Authorization: "Bearer " + jwt } },
+      });
+      const { data: props, error: pErr } = await asUser.from("properties").select("id");
+      if (pErr) return reply({ error: "Could not read your property: " + pErr.message }, 403);
+      propIds = (props ?? []).map((p: { id: string }) => p.id);
+    }
+    if (!propIds.length) return reply({ error: "This account has no Staylo property." }, 403);
+    if (cronSecret && action !== "sync") return reply({ error: "Not allowed." }, 403);
+
     const propId = property_id && propIds.includes(property_id) ? property_id : propIds[0];
     const at = await token();
 

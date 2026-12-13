@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Short stay</title>
+<style>
+:root{--bg:#F5F5F6;--card:#fff;--line:#E4E5E8;--text:#111;--mute:#6B6E74;--ok:#1E7A35}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;padding-bottom:60px}
+.top{background:#111;color:#fff;padding:18px 18px 22px}
+.top small{opacity:.65;letter-spacing:.14em;font-size:11px;font-weight:700}
+.top h1{margin:4px 0 0;font-size:24px}
+.wrap{max-width:560px;margin:0 auto;padding:0 16px}
+h2{font-size:13px;letter-spacing:.1em;color:var(--mute);margin:22px 2px 10px;text-transform:uppercase}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip{border:1.5px solid var(--line);background:#fff;border-radius:999px;padding:11px 18px;font-weight:700;font-size:15px;cursor:pointer;color:#111}
+.chip.on{background:#111;color:#fff;border-color:#111}
+.chip[disabled]{opacity:.35}
+select,input{width:100%;border:1px solid var(--line);border-radius:12px;padding:13px 14px;font:16px Inter,system-ui,sans-serif;background:#fff;color:#111;margin-top:6px}
+label{font-size:12px;font-weight:700;color:var(--mute);letter-spacing:.06em;display:block;margin-top:12px}
+.room{background:#fff;border:1.5px solid var(--line);border-radius:16px;padding:14px 16px;margin-bottom:10px;display:flex;align-items:center;gap:12px;cursor:pointer}
+.room.on{border-color:#111;box-shadow:0 0 0 2px #111 inset}
+.room.off{opacity:.45;cursor:default}
+.room b{font-size:16px}
+.room .p{margin-left:auto;text-align:right;font-weight:800;font-size:18px;white-space:nowrap}
+.room .p small{display:block;font-weight:500;font-size:12px;color:var(--mute)}
+.mute{color:var(--mute);font-size:13px}
+.btn{width:100%;border:0;background:#111;color:#fff;border-radius:999px;padding:16px;font-weight:800;font-size:16px;cursor:pointer;margin-top:18px}
+.btn[disabled]{opacity:.4}
+.sum{background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin-top:14px}
+.kv{display:flex;justify-content:space-between;padding:4px 0}
+.err{background:#FDE7E6;color:#B3261E;border-radius:12px;padding:11px 13px;margin-top:12px;font-size:14px}
+.okb{background:#fff;border:1px solid var(--line);border-radius:18px;padding:22px 18px;margin-top:20px;text-align:center}
+.okb .ic{width:64px;height:64px;border-radius:999px;background:#E7F0EA;margin:0 auto 12px;display:flex;align-items:center;justify-content:center}
+</style>
+</head>
+<body>
+<div class="top"><div class="wrap"><small>SHORT STAY · BOOK IN 1 MINUTE</small><h1 id="pname">…</h1></div></div>
+<div class="wrap" id="main"><div class="mute" style="padding:30px 0">Loading…</div></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+var URL_ = 'https://lerjwmbhxqnmzfqndqwq.supabase.co', KEY = 'sb_publishable_66Ftw7Bsu58mQR0I0npN1g_lPArAoKF';
+var sb = window.supabase ? window.supabase.createClient(URL_, KEY) : null;
+var P = null, Q = { hours: null, start: 'now', adults: 1, room: null }, ROWS = [], M = document.getElementById('main');
+
+function esc(s){ return String(s == null ? '' : s).replace(/[&<>"]/g, function(c){ return { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c]; }); }
+function peso(n){ return '₱' + Number(n || 0).toLocaleString('en-PH', { maximumFractionDigits: 2 }); }
+function msg(e){ return esc((e && (e.message || e.error_description)) || e || 'Something went wrong'); }
+function fmtT(d){ return new Date(d).toLocaleString('en-PH', { weekday: 'short', hour: 'numeric', minute: '2-digit' }); }
+function startDate(){
+  if (Q.start === 'now') { var d = new Date(); d.setSeconds(0, 0); return d; }
+  return new Date(Q.start);
+}
+function laterOptions(){
+  var out = [], d = new Date(); d.setSeconds(0, 0); d.setMinutes(d.getMinutes() < 30 ? 30 : 60);
+  for (var i = 0; i < 40; i++) { if (d.getTime() - Date.now() > 23.5 * 3600e3) break; out.push(new Date(d)); d = new Date(d.getTime() + 30 * 60e3); }
+  return out;
+}
+
+async function init(){
+  if (!sb) { M.innerHTML = '<div class="err">No internet connection. Please try again.</div>'; return; }
+  var r = await sb.rpc('public_info');
+  if (r.error || !r.data) { M.innerHTML = '<div class="err">' + msg(r.error || 'Not available') + '</div>'; return; }
+  P = r.data; document.getElementById('pname').textContent = P.name || 'Short stay';
+  var u = new URLSearchParams(location.search);
+  if (u.get('done')) { doneScreen(u.get('done'), true); return; }
+  await search();
+}
+
+async function search(){
+  M.innerHTML = '<div class="mute" style="padding:30px 0">Checking free rooms…</div>';
+  var r = await sb.rpc('public_short_search', { p_property: P.property_id, p_start: startDate().toISOString(), p_adults: Q.adults });
+  if (r.error) { M.innerHTML = '<div class="err">' + msg(r.error) + '</div>'; return; }
+  ROWS = r.data || [];
+  var hours = []; ROWS.forEach(function(x){ if (hours.indexOf(x.hours) < 0) hours.push(x.hours); });
+  hours.sort(function(a, b){ return a - b; });
+  if (!Q.hours || hours.indexOf(Q.hours) < 0) Q.hours = hours[0] || null;
+  render(hours);
+}
+
+function render(hours){
+  if (!hours.length) { M.innerHTML = '<div class="okb"><b>No short stay rates right now.</b><div class="mute" style="margin-top:6px">Please ask the front desk.</div></div>'; return; }
+  var rooms = ROWS.filter(function(x){ return x.hours === Q.hours; });
+  if (Q.room && !rooms.some(function(x){ return x.room_type_id === Q.room && x.free > 0 && x.price != null; })) Q.room = null;
+  var st = startDate(), end = new Date(st.getTime() + (Q.hours || 0) * 3600e3);
+  var h = '<h2>How long?</h2><div class="chips">' + hours.map(function(n){ return '<button class="chip' + (n === Q.hours ? ' on' : '') + '" data-h="' + n + '">' + n + ' hours</button>'; }).join('') + '</div>' +
+    '<h2>Start</h2><select id="q_start"><option value="now"' + (Q.start === 'now' ? ' selected' : '') + '>Now</option>' +
+      laterOptions().map(function(d){ var v = d.toISOString(); return '<option value="' + v + '"' + (Q.start === v ? ' selected' : '') + '>' + esc(fmtT(d)) + '</option>'; }).join('') + '</select>' +
+    '<div class="mute" style="margin:8px 2px 0">' + esc(fmtT(st)) + ' → <b style="color:#111">' + esc(fmtT(end)) + '</b></div>' +
+    '<h2>Guests</h2><div class="chips"><button class="chip' + (Q.adults === 1 ? ' on' : '') + '" data-a="1">1 guest</button><button class="chip' + (Q.adults === 2 ? ' on' : '') + '" data-a="2">2 guests</button></div>' +
+    '<h2>Room</h2>' + rooms.map(function(x){ var ok = x.free > 0 && x.price != null;
+      return '<div class="room' + (ok ? '' : ' off') + (Q.room === x.room_type_id ? ' on' : '') + '" data-r="' + (ok ? x.room_type_id : '') + '"><div><b>' + esc(x.name) + '</b><div class="mute">' + (ok ? x.free + ' free' : (x.price == null ? 'No price' : 'Full')) + '</div></div>' +
+        '<div class="p">' + (x.price != null ? peso(x.price) : '—') + '<small>' + x.hours + ' hours</small></div></div>'; }).join('') +
+    '<button class="btn" id="q_next"' + (Q.room ? '' : ' disabled') + '>Continue</button>';
+  M.innerHTML = h;
+  M.querySelectorAll('[data-h]').forEach(function(b){ b.onclick = function(){ Q.hours = +b.dataset.h; render(hours); }; });
+  M.querySelectorAll('[data-a]').forEach(function(b){ b.onclick = function(){ Q.adults = +b.dataset.a; search(); }; });
+  M.querySelectorAll('[data-r]').forEach(function(b){ b.onclick = function(){ if (!b.dataset.r) return; Q.room = b.dataset.r; render(hours); }; });
+  document.getElementById('q_start').onchange = function(){ Q.start = this.value; search(); };
+  document.getElementById('q_next').onclick = details;
+}
+
+function current(){ return ROWS.filter(function(x){ return x.hours === Q.hours && x.room_type_id === Q.room; })[0]; }
+
+function details(){
+  var x = current(); if (!x) return;
+  var st = startDate(), end = new Date(st.getTime() + x.hours * 3600e3);
+  M.innerHTML = '<div class="sum"><div class="kv"><span>Room</span><b>' + esc(x.name) + '</b></div><div class="kv"><span>Time</span><b>' + x.hours + ' hours</b></div>' +
+      '<div class="kv"><span>From</span><span>' + esc(fmtT(st)) + '</span></div><div class="kv"><span>Until</span><span>' + esc(fmtT(end)) + '</span></div>' +
+      '<div class="kv" style="border-top:1px solid #E4E5E8;margin-top:6px;padding-top:8px"><span>Total</span><b style="font-size:18px">' + peso(x.price) + '</b></div></div>' +
+    '<h2>Your details</h2>' +
+    '<label>FIRST NAME</label><input id="f_first" autocomplete="given-name">' +
+    '<label>LAST NAME</label><input id="f_last" autocomplete="family-name">' +
+    '<label>EMAIL — your door code is sent here</label><input id="f_email" type="email" autocomplete="email">' +
+    '<label>MOBILE</label><input id="f_phone" type="tel" autocomplete="tel">' +
+    '<div id="f_err"></div>' +
+    '<button class="btn" id="f_go">Book and pay ' + peso(x.price) + '</button>' +
+    '<button class="btn" style="background:#fff;color:#111;border:1px solid #E4E5E8" id="f_back">Back</button>';
+  document.getElementById('f_back').onclick = function(){ search(); };
+  document.getElementById('f_go').onclick = book;
+}
+
+async function book(){
+  var x = current(), v = function(id){ return document.getElementById(id).value.trim(); }, er = document.getElementById('f_err'), b = document.getElementById('f_go');
+  er.innerHTML = '';
+  if (!v('f_first') || !v('f_email') || !v('f_phone')) { er.innerHTML = '<div class="err">Please fill in your name, email and mobile.</div>'; return; }
+  b.disabled = true; b.textContent = 'Booking…';
+  var r = await sb.rpc('public_short_book', { p_property: P.property_id, p_room_type: x.room_type_id, p_plan: x.rate_plan_id,
+    p_start: startDate().toISOString(), p_adults: Q.adults, p_first: v('f_first'), p_last: v('f_last'), p_email: v('f_email'), p_phone: v('f_phone') });
+  if (r.error) { b.disabled = false; b.textContent = 'Book and pay ' + peso(x.price); er.innerHTML = '<div class="err">' + msg(r.error) + '</div>'; return; }
+  var bk = r.data;
+  M.innerHTML = '<div class="okb"><b>Opening payment…</b></div>';
+  try {
+    var f = await fetch(URL_ + '/functions/v1/xendit-invoice', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: KEY },
+      body: JSON.stringify({ booking_id: bk.booking_id, return_url: location.origin + location.pathname + '?done=' + bk.booking_no }) });
+    var j = await f.json(); if (j.invoice_url) { location.href = j.invoice_url; return; }
+    throw new Error(j.error || 'No payment link');
+  } catch (e) {
+    M.innerHTML = '<div class="okb"><b>Booked! #' + esc(bk.booking_no) + '</b><div class="mute" style="margin-top:8px">Total ' + peso(bk.total) + '. Online payment is not available right now — please pay at the front desk. Your door code is sent by email after payment.</div></div>';
+  }
+}
+
+function doneScreen(no){
+  M.innerHTML = '<div class="okb"><div class="ic"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#1E7A35" stroke-width="2.4"><path d="M5 12l5 5 9-10"/></svg></div>' +
+    '<b style="font-size:18px">Thank you!</b><div class="mute" style="margin-top:8px">Booking #' + esc(no) + '. As soon as your payment is confirmed, your <b>door code</b> is sent to your email.</div>' +
+    '<a class="btn" style="display:block;text-decoration:none;text-align:center" href="../staylock/guest.html?code=' + encodeURIComponent(no) + '">Open my key</a></div>';
+}
+
+init();
+</script>
+</body>
+</html>

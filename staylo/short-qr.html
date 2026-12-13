@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Short stay QR — print</title>
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif;color:#111;background:#fff}
+.sheet{max-width:560px;margin:24px auto;border:3px solid #111;border-radius:24px;padding:34px 28px;text-align:center}
+.k{letter-spacing:.2em;font-size:13px;font-weight:800;color:#6B6E74}
+h1{font-size:44px;margin:8px 0 2px;line-height:1}
+.hrs{font-size:22px;font-weight:800;margin:10px 0 22px}
+#qr{display:inline-block;padding:14px;border:1px solid #E4E5E8;border-radius:16px}
+.s{margin-top:20px;font-size:18px;line-height:1.5}
+.u{margin-top:10px;font-size:12px;color:#6B6E74;word-break:break-all}
+.pbtn{display:block;margin:0 auto 30px;border:0;background:#111;color:#fff;border-radius:999px;padding:14px 26px;font-weight:800;font-size:15px}
+@media print{.pbtn{display:none}.sheet{margin:0 auto}}
+</style></head><body>
+<div class="sheet">
+  <div class="k">SHORT STAY</div>
+  <h1>Scan to book</h1>
+  <div class="hrs">3 · 6 · 12 hours</div>
+  <div id="qr"></div>
+  <div class="s">1. Scan with your phone camera<br>2. Choose hours and room, then pay<br>3. Your door code comes by email</div>
+  <div class="u" id="u"></div>
+</div>
+<button class="pbtn" onclick="window.print()">Print</button>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script>
+var link = location.origin + location.pathname.replace(/short-qr\.html$/, 'short.html');
+document.getElementById('u').textContent = link;
+new QRCode(document.getElementById('qr'), { text: link, width: 280, height: 280, colorDark: '#111111', colorLight: '#ffffff', correctLevel: QRCode.CorrectLevel.M });
+</script>
+</body></html>
