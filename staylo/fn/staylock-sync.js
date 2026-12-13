@@ -10,6 +10,8 @@
 // Uses the SAME secrets you already made for issue-guest-key:
 //   TTLOCK_CLIENT_ID, TTLOCK_CLIENT_SECRET, TTLOCK_USERNAME,
 //   TTLOCK_PASSWORD, TTLOCK_API_BASE (https://euapi.ttlock.com)
+// Optional SMS (your own Android phone + SMS Gate app, Cloud Server mode):
+//   SMSGATE_USER, SMSGATE_PASS  (shown in the SMS Gate app)
 //
 // What it does (called by Staylo):
 //   { action: "import_locks" } -> reads every lock in your TTLock account
@@ -69,12 +71,35 @@ async function token(): Promise<string> {
 const TZ = "Asia/Manila";
 const escH = (x: unknown) => String(x ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c] as string));
 const fmtW = (d: string) => new Date(d).toLocaleString("en-GB", { timeZone: TZ, weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+// ---------- SMS through your own Android phone (SMS Gate app, cloud mode) ----------
+function phPhone(raw: string): string | null {
+  let d = String(raw || "").replace(/[^0-9+]/g, "");
+  if (d.startsWith("+")) return d.length >= 11 ? d : null;
+  if (d.startsWith("09") && d.length === 11) return "+63" + d.slice(1);
+  if (d.startsWith("63") && d.length === 12) return "+" + d;
+  if (d.startsWith("9") && d.length === 10) return "+63" + d;
+  return null;
+}
+async function sendSms(phone: string, text: string): Promise<boolean> {
+  const u = Deno.env.get("SMSGATE_USER"), pw = Deno.env.get("SMSGATE_PASS");
+  const to = phPhone(phone);
+  if (!u || !pw || !to) return false;
+  const r = await fetch("https://api.sms-gate.app/3rdparty/v1/message", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: "Basic " + btoa(u + ":" + pw) },
+    body: JSON.stringify({ textMessage: { text }, phoneNumbers: [to] }),
+  });
+  if (!r.ok) { console.error("sms failed", r.status, (await r.text()).slice(0, 200)); return false; }
+  return true;
+}
+const fmtS = (d: string) => new Date(d).toLocaleString("en-US", { timeZone: TZ, month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }).replace(":00", "");
+
 // deno-lint-ignore no-explicit-any
 async function sendKeyEmail(sb: any, bookingId: string, force: boolean) {
-  const { data: bk } = await sb.from("bookings").select("id,booking_no,property_id,guests(first_name,last_name,email)").eq("id", bookingId).maybeSingle();
+  const { data: bk } = await sb.from("bookings").select("id,booking_no,property_id,guests(first_name,last_name,email,phone)").eq("id", bookingId).maybeSingle();
   if (!bk) throw new Error("Booking not found");
   const g = bk.guests || {};
-  if (!g.email) { if (force) throw new Error("This guest has no email address."); return null; }
+  if (!g.email && !g.phone) { if (force) throw new Error("This guest has no email or mobile number."); return null; }
   const { data: keys } = await sb.from("guest_access").select("id,pin,status,valid_from,valid_to,notified_at,doors(name,kind)")
     .eq("booking_id", bookingId).eq("status", "active");
   const list = keys ?? [];
@@ -82,7 +107,6 @@ async function sendKeyEmail(sb: any, bookingId: string, force: boolean) {
   // deno-lint-ignore no-explicit-any
   if (!force && !list.some((k: any) => !k.notified_at)) return null;
   const apiKey = Deno.env.get("BREVO_API_KEY"), from = Deno.env.get("MAIL_FROM");
-  if (!apiKey || !from) throw new Error("Email is not set up (BREVO_API_KEY / MAIL_FROM).");
   const { data: prop } = await sb.from("properties").select("name").eq("id", bk.property_id).maybeSingle();
   const pname = prop?.name || "your stay";
   // deno-lint-ignore no-explicit-any
@@ -104,15 +128,29 @@ ${new Date(from0).getTime() > Date.now() + 5 * 60 * 1000 ? `<div style="margin:1
 <a href="${link}" style="display:block;text-align:center;background:#111;color:#fff;text-decoration:none;padding:14px;border-radius:999px;font-weight:700">Open my key</a>
 <p style="margin:14px 0 0;font-size:12px;color:#8A8D93;line-height:1.5">Keep this code private. It stops working at check-out time.</p>
 </div></div></div>`;
-  const r = await fetch("https://api.brevo.com/v3/smtp/email", {
-    method: "POST", headers: { "api-key": apiKey, "Content-Type": "application/json", accept: "application/json" },
-    body: JSON.stringify({ sender: { email: from, name: pname }, to: [{ email: g.email, name: `${g.first_name || ""} ${g.last_name || ""}`.trim() || g.email }],
-      subject: `Your door key — ${pname}`, htmlContent: html }),
-  });
-  if (!r.ok) throw new Error("Email failed: " + (await r.text()).slice(0, 200));
+  let sentTo = "";
+  if (g.email && apiKey && from) {
+    const r = await fetch("https://api.brevo.com/v3/smtp/email", {
+      method: "POST", headers: { "api-key": apiKey, "Content-Type": "application/json", accept: "application/json" },
+      body: JSON.stringify({ sender: { email: from, name: pname }, to: [{ email: g.email, name: `${g.first_name || ""} ${g.last_name || ""}`.trim() || g.email }],
+        subject: `Your door key — ${pname}`, htmlContent: html }),
+    });
+    if (!r.ok) throw new Error("Email failed: " + (await r.text()).slice(0, 200));
+    sentTo = g.email;
+  }
+  // one SMS: booking confirmed + door code (guests cannot see a hostel name as sender on a normal SIM, so the text starts with it)
+  if (g.phone) {
+    // deno-lint-ignore no-explicit-any
+    const pins = [...new Set(list.map((k: any) => k.pin))];
+    // deno-lint-ignore no-explicit-any
+    const codeTxt = pins.length === 1 ? `Door code: ${pins[0]}# (all your doors)` : "Door codes: " + list.map((k: any) => `${k.doors?.name || "Door"} ${k.pin}#`).join(", ");
+    const sms = `${pname}: Booking #${bk.booking_no} confirmed. ${fmtS(from0)} to ${fmtS(to0)}. ${codeTxt}. Works only from check-in time. Key: freeboarddraftsurvey.github.io/staylock/guest.html?code=${bk.booking_no} - automatic message, please do not reply.`;
+    if (await sendSms(g.phone, sms)) sentTo = sentTo ? sentTo + " + SMS" : "SMS " + g.phone;
+  }
+  if (!sentTo) { if (force) throw new Error("Email/SMS is not set up."); return null; }
   // deno-lint-ignore no-explicit-any
   await sb.from("guest_access").update({ notified_at: new Date().toISOString() }).in("id", list.map((k: any) => k.id));
-  return g.email;
+  return sentTo;
 }
 
 Deno.serve(async (req) => {
