@@ -1,0 +1,12 @@
+{
+  "name": "Staylo + StayLock (free AI)",
+  "image": "mcr.microsoft.com/devcontainers/javascript-node:22",
+  "features": { "ghcr.io/devcontainers/features/python:1": {} },
+  "postCreateCommand": "bash .devcontainer/setup.sh",
+  "postStartCommand": "bash .devcontainer/start.sh",
+  "forwardPorts": [5173, 3001],
+  "portsAttributes": {
+    "5173": { "label": "FreeLLMAPI dashboard", "onAutoForward": "openBrowser" },
+    "3001": { "label": "FreeLLMAPI API", "onAutoForward": "silent" }
+  }
+}
