@@ -266,10 +266,15 @@
   "file": "media/reels/PortToPort_Reel_Tip09.mp4",
   "raw": "https://raw.githubusercontent.com/freeboarddraftsurvey/freeboarddraftsurvey.github.io/main/media/reels/PortToPort_Reel_Tip09.mp4",
   "caption": "🧭 Port to Port | Tip 9: Load line zones on your passage\n\nFree passage planning app on your phone, made by a ship master ⚓\nFull tutorial 9 on our YouTube · App: freeboarddraftsurvey.github.io/porttoport.html\n\n#seafarer #maritime #shipmaster #pinoyseaman #loadline #ILLC #freeboard",
-  "posted": false,
+  "posted": true,
   "app": "Port to Port",
   "original_date": "2026-12-09",
-  "note": "moved: session was offline Dec 8-13, missed post"
+  "note": "moved: session was offline Dec 8-13, missed post",
+  "links": {
+   "youtube": "https://youtube.com/shorts/Atx_ix4Gw4g",
+   "facebook": "https://www.facebook.com/reel/29341123955549097",
+   "instagram": "https://www.instagram.com/reel/Dg936KRv-Bp/"
+  }
  },
  {
   "app": "Draft Survey",
