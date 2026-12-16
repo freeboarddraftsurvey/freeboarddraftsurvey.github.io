@@ -20,6 +20,7 @@ import com.ttlock.bl.sdk.api.ExtendedBluetoothDevice;
 import com.ttlock.bl.sdk.api.TTLockClient;
 import com.ttlock.bl.sdk.callback.ControlLockCallback;
 import com.ttlock.bl.sdk.callback.InitLockCallback;
+import com.ttlock.bl.sdk.callback.ResetLockCallback;
 import com.ttlock.bl.sdk.callback.ScanLockCallback;
 import com.ttlock.bl.sdk.constant.ControlAction;
 import com.ttlock.bl.sdk.entity.ControlLockResult;
@@ -39,6 +40,7 @@ import java.util.Map;
  *   stopScan()
  *   initLock(mac)         -> events {type:"init", ok, lockData | error}
  *   unlock(lockData)      -> events {type:"unlock", ok | error}
+ *   resetLock(lockData, mac) -> events {type:"reset", ok | error}
  * Events arrive in the page as window.StayLockEvent(json).
  */
 public class MainActivity extends AppCompatActivity {
@@ -192,6 +194,20 @@ public class MainActivity extends AppCompatActivity {
                     }
                 });
             });
+        }
+
+        @JavascriptInterface
+        public void resetLock(final String lockData, final String mac) {
+            runOnUiThread(() -> TTLockClient.getDefault().resetLock(lockData, mac, new ResetLockCallback() {
+                @Override
+                public void onResetLockSuccess() {
+                    try { JSONObject o = new JSONObject(); o.put("type", "reset"); o.put("ok", true); emit(o); } catch (Exception ignored) {}
+                }
+                @Override
+                public void onFail(LockError error) {
+                    emitError("reset", error == null ? "Could not reset the lock" : error.getDescription());
+                }
+            }));
         }
 
         @JavascriptInterface
