@@ -383,10 +383,10 @@ Deno.serve(async (req) => {
     // ---------- Bluetooth key for the StayLock admin app (staff only) ----------
     if (action === "lock_key") {
       if (cronSecret) return reply({ error: "Not allowed." }, 403);
-      const { data: d } = await sb.from("doors").select("id,property_id,locks(ttlock_lock_id)").eq("id", body.door_id).maybeSingle();
+      const { data: d } = await sb.from("doors").select("id,property_id,locks(ttlock_lock_id,mac)").eq("id", body.door_id).maybeSingle();
       if (!d || !propIds.includes(d.property_id)) return reply({ error: "Door not found." }, 404);
       // deno-lint-ignore no-explicit-any
-      const lid = (d as any).locks?.ttlock_lock_id;
+      const lid = (d as any).locks?.ttlock_lock_id, savedMac = (d as any).locks?.mac ?? null;
       if (!lid) return reply({ error: "This door has no lock paired yet." }, 400);
       const det = await tt("/v3/lock/detail", { clientId: CID, accessToken: at, lockId: lid, date: Date.now() });
       let lockData = det.lockData;
@@ -395,7 +395,7 @@ Deno.serve(async (req) => {
         lockData = (kl.list ?? []).find((k: { lockId: number }) => k.lockId === lid)?.lockData;
       }
       if (!lockData) return reply({ error: "No Bluetooth key for this lock. Pair it again." }, 400);
-      return reply({ ok: true, lockData, mac: det.lockMac ?? null });
+      return reply({ ok: true, lockData, mac: det.lockMac || savedMac });
     }
 
     // ---------- disconnect: remove the lock from the cloud + StayLock ----------

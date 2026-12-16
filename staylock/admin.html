@@ -1988,7 +1988,10 @@ async function resetDone(ev, doorArg){
   var door = doorArg || (RESET && RESET.door); if (RESET) clearTimeout(RESET.timer); RESET = null;
   document.getElementById('unlock-label').textContent = 'OPEN';
   if (!door) return;
-  if (!ev.ok && !confirm('The lock did not answer: ' + (ev.error || '') + '\n\nRemove it from StayLock anyway? (Then reset the lock by hand with its reset button before pairing again.)')) return;
+  if (!ev.ok) {
+    if (!confirm('The lock was NOT reset: ' + (ev.error || 'no answer') + '\n\nTap Cancel, stand next to the lock, touch the keypad and try Disconnect again.\n\nTap OK only if you already reset the lock by hand with its reset button.')) return;
+    if (!confirm('Sure? If the lock was not reset, only its reset button can free it after this.')) return;
+  }
   try {
     var ss = await LIVE.sb.auth.getSession(), tok = ss.data && ss.data.session && ss.data.session.access_token;
     var r = await fetch(SUPABASE_URL + '/functions/v1/staylock-sync', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: SUPABASE_KEY, Authorization: 'Bearer ' + (tok || SUPABASE_KEY) }, body: JSON.stringify({ action: 'delete_lock', door_id: door.doorId }) });
