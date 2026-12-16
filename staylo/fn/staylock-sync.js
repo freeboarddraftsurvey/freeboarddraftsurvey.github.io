@@ -380,6 +380,24 @@ Deno.serve(async (req) => {
       return reply({ ok: true, door: d.name });
     }
 
+    // ---------- Bluetooth key for the StayLock admin app (staff only) ----------
+    if (action === "lock_key") {
+      if (cronSecret) return reply({ error: "Not allowed." }, 403);
+      const { data: d } = await sb.from("doors").select("id,property_id,locks(ttlock_lock_id)").eq("id", body.door_id).maybeSingle();
+      if (!d || !propIds.includes(d.property_id)) return reply({ error: "Door not found." }, 404);
+      // deno-lint-ignore no-explicit-any
+      const lid = (d as any).locks?.ttlock_lock_id;
+      if (!lid) return reply({ error: "This door has no lock paired yet." }, 400);
+      const det = await tt("/v3/lock/detail", { clientId: CID, accessToken: at, lockId: lid, date: Date.now() });
+      let lockData = det.lockData;
+      if (!lockData) {
+        const kl = await tt("/v3/key/list", { clientId: CID, accessToken: at, pageNo: 1, pageSize: 100, date: Date.now() });
+        lockData = (kl.list ?? []).find((k: { lockId: number }) => k.lockId === lid)?.lockData;
+      }
+      if (!lockData) return reply({ error: "No Bluetooth key for this lock. Pair it again." }, 400);
+      return reply({ ok: true, lockData });
+    }
+
     // ---------- a lock just paired in the StayLock app ----------
     let newLockId: number | null = null;
     if (action === "init_lock") {
