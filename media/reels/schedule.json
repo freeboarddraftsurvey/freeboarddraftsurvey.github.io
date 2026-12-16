@@ -285,9 +285,14 @@
   "file": "media/reels/DraftSurvey_Reel_Tip09.mp4",
   "raw": "https://raw.githubusercontent.com/freeboarddraftsurvey/freeboarddraftsurvey.github.io/main/media/reels/DraftSurvey_Reel_Tip09.mp4",
   "caption": "📐 Draft Survey | Tip 9: Draft survey report PDF\n\nFree draft survey app on your phone — works offline. Made by a ship master ⚓\nfreeboarddraftsurvey.github.io\n\n#seafarer #maritime #chiefofficer #cargosurveyor #pinoyseaman #surveyreport #cargosurvey #freeboard",
-  "posted": false,
+  "posted": true,
   "original_date": "2026-12-10",
-  "note": "moved: session was offline Dec 8-13, missed post"
+  "note": "moved: session was offline Dec 8-13, missed post",
+  "links": {
+   "youtube": "https://youtube.com/shorts/aucA3S0Yt2Y",
+   "facebook": "https://www.facebook.com/reel/2072179220016337",
+   "instagram": "https://www.instagram.com/reel/DhAcpy1pzUV/"
+  }
  },
  {
   "tip": 10,
