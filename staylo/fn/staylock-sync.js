@@ -59,6 +59,7 @@ async function tt(path: string, params: Record<string, string | number>) {
   if (j && j.errcode && j.errcode !== 0) throw new Error(`Lock cloud error ${j.errcode}: ${String(j.errmsg ?? "").replace(/ttlock/gi, "lock")}`);
   return j;
 }
+let TT_UID = 0; // lock-cloud account id, needed to set up a gateway
 async function token(): Promise<string> {
   const j = await tt("/oauth2/token", {
     clientId: CID,
@@ -68,6 +69,7 @@ async function token(): Promise<string> {
     grant_type: "password",
   });
   if (!j.access_token) throw new Error("Lock cloud sign-in failed. Check the lock account secrets.");
+  TT_UID = j.uid ?? 0;
   return j.access_token;
 }
 
@@ -378,6 +380,63 @@ Deno.serve(async (req) => {
       await tt("/v3/lock/unlock", { clientId: CID, accessToken: at, lockId: lk.ttlock_lock_id, date: Date.now() });
       await sb.from("door_logs").insert({ property_id: d.property_id, door_id: d.id, who: userEmail || "Staff", method: "remote", detail: "Opened from Staylo (remote)", success: true });
       return reply({ ok: true, door: d.name });
+    }
+
+    // ---------- StayLock Air (gateway) ----------
+    if (action.startsWith("gw_") && cronSecret) return reply({ error: "Not allowed." }, 403);
+    if (action === "gw_cred") {
+      // shortcut: the gateway needs the cloud account uid + md5 password over Bluetooth (vendor design); staff only, never stored on the phone
+      return reply({ ok: true, uid: TT_UID, pwd: md5(Deno.env.get("TTLOCK_PASSWORD") ?? "") });
+    }
+    if (action === "gw_done") {
+      const mac = String(body.mac ?? "");
+      if (!mac) return reply({ error: "No device address." }, 400);
+      let gid = 0;
+      for (let i = 0; i < 6 && !gid; i++) {          // the cloud needs a few seconds after setup
+        try { const r = await tt("/v3/gateway/isInitSuccess", { clientId: CID, accessToken: at, gatewayNetMac: mac, date: Date.now() }); gid = r.gatewayId ?? 0; }
+        catch (_) { await new Promise((ok) => setTimeout(ok, 2500)); }
+      }
+      if (!gid) return reply({ error: "StayLock Air is set up but not online yet. Check the Wi-Fi name and password, then try again." }, 400);
+      try { await tt("/v3/gateway/uploadDetail", { clientId: CID, accessToken: at, gatewayId: gid, modelNum: body.modelNum ?? "", hardwareRevision: body.hardwareRevision ?? "", firmwareRevision: body.firmwareRevision ?? "", networkName: body.network ?? "", date: Date.now() }); } catch (_) { /* optional */ }
+      const name = String(body.name || mac).slice(0, 40);
+      const { data: ex } = await sb.from("gateways").select("id").eq("ttlock_gateway_id", gid).maybeSingle();
+      const row = { property_id: propId, name, ttlock_gateway_id: gid, network: body.network ?? null, online: true, last_seen_at: new Date().toISOString() };
+      const w = ex ? await sb.from("gateways").update(row).eq("id", ex.id) : await sb.from("gateways").insert(row);
+      if (w.error) throw new Error("Saving StayLock Air failed: " + w.error.message);
+      return reply({ ok: true, gatewayId: gid });
+    }
+    if (action === "gw_list") {
+      const { data: gws } = await sb.from("gateways").select("id,name,ttlock_gateway_id,network,online,last_seen_at").in("property_id", propIds).order("name");
+      let cloud: Record<string, any>[] = [];
+      try { cloud = (await tt("/v3/gateway/list", { clientId: CID, accessToken: at, pageNo: 1, pageSize: 100, date: Date.now() })).list ?? []; } catch (_) { /* show saved list */ }
+      const out = [];
+      for (const g of gws ?? []) {
+        const c = cloud.find((x) => x.gatewayId === g.ttlock_gateway_id);
+        if (c) { g.online = c.isOnline === 1; await sb.from("gateways").update({ online: g.online, last_seen_at: new Date().toISOString() }).eq("id", g.id); }
+        out.push({ ...g, lockCount: c?.lockNum ?? null });
+      }
+      return reply({ ok: true, gateways: out });
+    }
+    if (action === "gw_locks") {
+      const { data: g } = await sb.from("gateways").select("id,property_id,ttlock_gateway_id").eq("id", body.id).maybeSingle();
+      if (!g || !propIds.includes(g.property_id)) return reply({ error: "StayLock Air not found." }, 404);
+      const r = await tt("/v3/gateway/listLock", { clientId: CID, accessToken: at, gatewayId: g.ttlock_gateway_id, date: Date.now() });
+      const ids = (r.list ?? []).map((x: { lockId: number }) => x.lockId);
+      if (ids.length) await sb.from("locks").update({ has_gateway: true }).in("ttlock_lock_id", ids).in("property_id", propIds);
+      const { data: mine } = ids.length ? await sb.from("locks").select("ttlock_lock_id,name,doors(name)").in("ttlock_lock_id", ids) : { data: [] };
+      return reply({ ok: true, locks: (r.list ?? []).map((x: Record<string, any>) => {
+        // deno-lint-ignore no-explicit-any
+        const m = (mine ?? []).find((y: any) => y.ttlock_lock_id === x.lockId) as any;
+        return { name: m?.doors?.[0]?.name ?? m?.name ?? x.lockAlias ?? x.lockName, device: x.lockName, rssi: x.rssi ?? null };
+      }) });
+    }
+    if (action === "gw_delete") {
+      const { data: g } = await sb.from("gateways").select("id,property_id,ttlock_gateway_id").eq("id", body.id).maybeSingle();
+      if (!g || !propIds.includes(g.property_id)) return reply({ error: "StayLock Air not found." }, 404);
+      let warning: string | null = null;
+      if (g.ttlock_gateway_id) { try { await tt("/v3/gateway/delete", { clientId: CID, accessToken: at, gatewayId: g.ttlock_gateway_id, date: Date.now() }); } catch (e) { warning = (e as Error).message; } }
+      await sb.from("gateways").delete().eq("id", g.id);
+      return reply({ ok: true, warning });
     }
 
     // ---------- Bluetooth key for the StayLock admin app (staff only) ----------

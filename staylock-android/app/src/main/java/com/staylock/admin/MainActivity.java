@@ -26,9 +26,21 @@ import com.ttlock.bl.sdk.constant.ControlAction;
 import com.ttlock.bl.sdk.entity.ControlLockResult;
 import com.ttlock.bl.sdk.entity.LockError;
 
+import com.ttlock.bl.sdk.gateway.api.GatewayClient;
+import com.ttlock.bl.sdk.gateway.callback.ConnectCallback;
+import com.ttlock.bl.sdk.gateway.callback.InitGatewayCallback;
+import com.ttlock.bl.sdk.gateway.callback.ScanGatewayCallback;
+import com.ttlock.bl.sdk.gateway.callback.ScanWiFiByGatewayCallback;
+import com.ttlock.bl.sdk.gateway.model.ConfigureGatewayInfo;
+import com.ttlock.bl.sdk.gateway.model.DeviceInfo;
+import com.ttlock.bl.sdk.gateway.model.GatewayError;
+import com.ttlock.bl.sdk.gateway.model.WiFi;
+
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -41,6 +53,10 @@ import java.util.Map;
  *   initLock(mac)         -> events {type:"init", ok, lockData | error}
  *   unlock(lockData)      -> events {type:"unlock", ok | error}
  *   resetLock(lockData, mac) -> events {type:"reset", ok | error}
+ *   startGatewayScan()    -> events {type:"gwscan", mac, name, rssi, settingMode}
+ *   stopGatewayScan()
+ *   connectGateway(mac)   -> events {type:"gwconn", ok}, then {type:"gwwifi", list:[ssid]}
+ *   initGateway(mac, ssid, wifiPwd, uid, md5Pwd) -> events {type:"gwinit", ok, modelNum, hardwareRevision | error}
  * Events arrive in the page as window.StayLockEvent(json).
  */
 public class MainActivity extends AppCompatActivity {
@@ -50,13 +66,15 @@ public class MainActivity extends AppCompatActivity {
 
     private WebView web;
     private final Map<String, ExtendedBluetoothDevice> found = new HashMap<>();
-    private boolean scanAfterPermission = false;
+    private final Map<String, ExtendedBluetoothDevice> gwFound = new HashMap<>();
+    private boolean scanAfterPermission = false, gwScanAfterPermission = false, gwIniting = false;
 
     @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         TTLockClient.getDefault().prepareBTService(getApplicationContext());
+        GatewayClient.getDefault().prepareBTService(getApplicationContext());
 
         web = new WebView(this);
         setContentView(web);
@@ -82,6 +100,7 @@ public class MainActivity extends AppCompatActivity {
     protected void onDestroy() {
         try { TTLockClient.getDefault().stopScanLock(); } catch (Exception ignored) {}
         try { TTLockClient.getDefault().stopBTService(); } catch (Exception ignored) {}
+        try { GatewayClient.getDefault().stopScanGateway(); } catch (Exception ignored) {}
         super.onDestroy();
     }
 
@@ -114,10 +133,55 @@ public class MainActivity extends AppCompatActivity {
         if (code != REQ_BT) return;
         if (hasPerms()) {
             if (scanAfterPermission) doScan();
+            if (gwScanAfterPermission) doGwScan();
         } else {
-            emitError("scan", "Bluetooth permission was not allowed. Allow 'Nearby devices' for StayLock in phone Settings.");
+            emitError(gwScanAfterPermission ? "gwscan" : "scan", "Bluetooth permission was not allowed. Allow 'Nearby devices' for StayLock in phone Settings.");
         }
-        scanAfterPermission = false;
+        scanAfterPermission = false; gwScanAfterPermission = false;
+    }
+
+
+    // ---------- StayLock Air (gateway) ----------
+    private void doGwScan() {
+        if (!GatewayClient.getDefault().isBLEEnabled(this)) {
+            GatewayClient.getDefault().requestBleEnable(this);
+            emitError("gwscan", "Bluetooth is OFF. Turn it on, then try again.");
+            return;
+        }
+        gwFound.clear();
+        GatewayClient.getDefault().startScanGateway(new ScanGatewayCallback() {
+            @Override
+            public void onScanGatewaySuccess(ExtendedBluetoothDevice device) {
+                if (device == null || device.getAddress() == null) return;
+                gwFound.put(device.getAddress(), device);
+                try {
+                    JSONObject o = new JSONObject();
+                    o.put("type", "gwscan"); o.put("mac", device.getAddress());
+                    o.put("name", device.getName() == null ? "" : device.getName());
+                    o.put("rssi", device.getRssi()); o.put("settingMode", device.isSettingMode());
+                    emit(o);
+                } catch (Exception ignored) {}
+            }
+            @Override
+            public void onScanFailed(int errorCode) { emitError("gwscan", "Scan failed (" + errorCode + ")"); }
+        });
+    }
+
+    private void gwWifi(final String mac) {
+        GatewayClient.getDefault().scanWiFiByGateway(mac, new ScanWiFiByGatewayCallback() {
+            @Override
+            public void onScanWiFiByGateway(List<WiFi> wiFis) {
+                try {
+                    JSONArray a = new JSONArray();
+                    if (wiFis != null) for (WiFi w : wiFis) if (w != null && w.ssid != null) a.put(w.ssid);
+                    JSONObject o = new JSONObject(); o.put("type", "gwwifi"); o.put("ok", true); o.put("list", a); emit(o);
+                } catch (Exception ignored) {}
+            }
+            @Override
+            public void onScanWiFiByGatewaySuccess() {}
+            @Override
+            public void onFail(GatewayError error) { emitError("gwwifi", error == null ? "Wi-Fi scan failed" : error.getDescription()); }
+        });
     }
 
     private void doScan() {
@@ -191,6 +255,70 @@ public class MainActivity extends AppCompatActivity {
                     @Override
                     public void onFail(LockError error) {
                         emitError("init", error == null ? "Pairing failed" : error.getDescription());
+                    }
+                });
+            });
+        }
+
+        @JavascriptInterface
+        public void startGatewayScan() {
+            runOnUiThread(() -> {
+                if (!hasPerms()) {
+                    gwScanAfterPermission = true;
+                    ActivityCompat.requestPermissions(MainActivity.this, neededPerms(), REQ_BT);
+                } else doGwScan();
+            });
+        }
+
+        @JavascriptInterface
+        public void stopGatewayScan() {
+            runOnUiThread(() -> { try { GatewayClient.getDefault().stopScanGateway(); } catch (Exception ignored) {} });
+        }
+
+        @JavascriptInterface
+        public void connectGateway(final String mac) {
+            runOnUiThread(() -> {
+                ExtendedBluetoothDevice d = gwFound.get(mac);
+                if (d == null) { emitError("gwconn", "StayLock Air not found. Replug its power and search again."); return; }
+                try { GatewayClient.getDefault().stopScanGateway(); } catch (Exception ignored) {}
+                GatewayClient.getDefault().connectGateway(d, new ConnectCallback() {
+                    @Override
+                    public void onConnectSuccess(ExtendedBluetoothDevice device) {
+                        try { JSONObject o = new JSONObject(); o.put("type", "gwconn"); o.put("ok", true); o.put("mac", mac); emit(o); } catch (Exception ignored) {}
+                        gwWifi(mac);
+                    }
+                    @Override
+                    public void onDisconnected() {
+                        if (!gwIniting) emitError("gwconn", "StayLock Air left setup mode. Replug its power and search again.");
+                    }
+                });
+            });
+        }
+
+        @JavascriptInterface
+        public void initGateway(final String mac, final String ssid, final String wifiPwd, final int uid, final String md5Pwd) {
+            runOnUiThread(() -> {
+                ExtendedBluetoothDevice d = gwFound.get(mac);
+                if (d == null) { emitError("gwinit", "StayLock Air not found. Search again."); return; }
+                ConfigureGatewayInfo c = new ConfigureGatewayInfo();
+                c.uid = uid; c.userPwd = md5Pwd; c.ssid = ssid; c.wifiPwd = wifiPwd;
+                c.plugName = mac; c.plugVersion = d.getGatewayType();
+                gwIniting = true;
+                GatewayClient.getDefault().initGateway(c, new InitGatewayCallback() {
+                    @Override
+                    public void onInitGatewaySuccess(DeviceInfo info) {
+                        gwIniting = false;
+                        try {
+                            JSONObject o = new JSONObject(); o.put("type", "gwinit"); o.put("ok", true); o.put("mac", mac);
+                            o.put("modelNum", info == null ? "" : info.getModelNum());
+                            o.put("hardwareRevision", info == null ? "" : info.hardwareRevision);
+                            emit(o);
+                        } catch (Exception ignored) {}
+                    }
+                    @Override
+                    public void onFail(GatewayError error) {
+                        gwIniting = false;
+                        emitError("gwinit", error == null ? "Setup failed" : error.getDescription());
                     }
                 });
             });
