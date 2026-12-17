@@ -174,6 +174,29 @@ Deno.serve(async (req) => {
     // deno-lint-ignore no-explicit-any
     let asUserDb: any = null;
 
+    // ---------- guest app: open my door over the internet (doors with a StayLock Air) ----------
+    if (action === "guest_open") {
+      const code = String(body.code ?? "").trim(), email = String(body.email ?? "").trim().toLowerCase(), door = String(body.door ?? "");
+      if (!code || !email || !door) return reply({ error: "Missing booking code, email or door." }, 400);
+      const { data: bks } = await sb.from("bookings").select("id,status,guests(email)").eq("booking_no", code).limit(5);
+      // deno-lint-ignore no-explicit-any
+      const bk = (bks ?? []).find((x: any) => String(x.guests?.email ?? "").trim().toLowerCase() === email && !["cancelled", "no_show", "checked_out"].includes(x.status));
+      if (!bk) return reply({ error: "Booking not found or already finished." }, 404);
+      const { data: keys } = await sb.from("guest_access").select("id,pin,status,valid_from,valid_to,door_id,doors(id,name,property_id,locks(ttlock_lock_id,has_gateway))").eq("booking_id", bk.id).eq("status", "active");
+      // deno-lint-ignore no-explicit-any
+      const k = (keys ?? []).find((x: any) => x.doors?.name === door) as any;
+      if (!k) return reply({ error: "Your key for this door is not ready yet." }, 400);
+      const now = Date.now();
+      if (k.valid_from && new Date(k.valid_from).getTime() > now) return reply({ error: "Your key starts at " + fmtW(k.valid_from) + "." }, 400);
+      if (k.valid_to && new Date(k.valid_to).getTime() < now) return reply({ error: "Your key has ended." }, 400);
+      const lk = k.doors?.locks;
+      if (!lk?.ttlock_lock_id || !lk.has_gateway) return reply({ error: "This door opens with your PIN on the keypad: " + (k.pin ?? "") + " then #", pinOnly: true }, 400);
+      const at0 = await token();
+      await tt("/v3/lock/unlock", { clientId: CID, accessToken: at0, lockId: lk.ttlock_lock_id, date: Date.now() });
+      await sb.from("door_logs").insert({ property_id: k.doors.property_id, door_id: k.door_id, access_id: k.id, who: "Guest app", method: "remote", detail: "Opened from the guest app", success: true });
+      return reply({ ok: true });
+    }
+
     // ---------- short stay website: send a 6-digit login code by email ----------
     if (action === "short_code") {
       const em = String(body.email || "").trim().toLowerCase();

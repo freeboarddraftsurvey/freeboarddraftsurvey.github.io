@@ -782,13 +782,27 @@
     document.getElementById('gd-icon').innerHTML = open ? GD_UNLOCK : GD_LOCK;
     lab.textContent = open ? 'OPENED' : st === 'opening' ? 'OPENING' : st === 'failed' ? 'FAILED' : 'OPEN';
     note.style.color = open ? '#2F9E55' : st === 'failed' ? '#D2382B' : '#8A8D93';
-    note.textContent = open ? 'Door is open (preview — no real lock yet).' :
+    note.textContent = open ? (LIVE.stay ? 'Door is open — push or turn the handle.' : 'Door is open (preview — no real lock yet).') :
                        st === 'opening' ? 'Opening ' + stayKeys[gdIdx].name + '…' :
                        st === 'failed' ? 'Bluetooth is OFF — turn it on, then tap again.' :
                        'Stand near the door, then tap OPEN.';
   }
-  function gdOpen(){
+  async function gdOpen(){
     if (gdBusy) return;
+    if (LIVE.stay && LIVE.code) {
+      var b0 = document.getElementById('gd-btn');
+      if (b0.classList.contains('unlocked')) { clearTimeout(gdTimer); gdState(''); return; }
+      gdBusy = true; gdState('opening');
+      try {
+        var r = await fetch(SUPABASE_URL + '/functions/v1/staylock-sync', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY },
+          body: JSON.stringify({ action: 'guest_open', code: LIVE.code, email: LIVE.email, door: stayKeys[gdIdx].name }) });
+        var j = {}; try { j = await r.json(); } catch (e) {}
+        gdBusy = false;
+        if (!r.ok || j.error) { gdState('failed'); document.getElementById('gd-note').textContent = j.error || ('Could not open (' + r.status + ')'); return; }
+        gdState('open'); gdTimer = setTimeout(function(){ gdState(''); }, 6000);
+      } catch (e) { gdBusy = false; gdState('failed'); document.getElementById('gd-note').textContent = 'No internet — use your PIN on the keypad.'; }
+      return;
+    }
     var b = document.getElementById('gd-btn');
     if (b.classList.contains('unlocked')) { clearTimeout(gdTimer); gdState(''); return; }
     if (!bluetoothOn) { gdBusy = true; gdState('failed'); setTimeout(function(){ bluetoothOn = true; gdState(''); gdBusy = false; }, 2600); return; }
@@ -915,6 +929,7 @@ async function submitBookingCode(){
     return;
   }
   if (!res.data) { gCodeMsg('Code not found — check your confirmation email and try again.'); return; }
+  LIVE.code = code; LIVE.email = email;
   liveApplyStay(res.data);
   showScreen('checkin');
 }
@@ -930,17 +945,18 @@ function liveApplyStay(s){
   reservation.roomName = roomName;
   reservation.property = prop;
   if (cin && cout) {
-    var co = new Date(cout + 'T00:00:00');
-    reservation.checkInLabel = gFmtDay(cin) + ' – ' + gFmtDay(cout) + ' · ' + prop;
-    reservation.validUntilLabel = 'Valid until ' + gFmtDay(cout) + ', 11:00 AM';
-    reservation.checkoutLabel = gFmtDay(cout) + ', 11:00 AM';
+    var co = new Date(cout), ci = new Date(cin);
+    var dd = function(x){ return x.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }); }, tm = function(x){ return x.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }); };
+    reservation.checkInLabel = dd(ci) + ' ' + tm(ci) + ' – ' + dd(co) + ' ' + tm(co) + ' · ' + prop;
+    reservation.validUntilLabel = 'Valid until ' + dd(co) + ', ' + tm(co);
+    reservation.checkoutLabel = dd(co) + ', ' + tm(co);
     reservation.checkoutDay = co.getDate();
     reservation.checkoutMonthLabel = co.toLocaleDateString('en-US', { month: 'short' });
   }
   var vf = (s.keys || []).map(function(k){ return k.valid_from; }).filter(Boolean).sort()[0];
   if (vf && new Date(vf).getTime() > Date.now() + 5 * 60e3) {
     var vd = new Date(vf);
-    reservation.validUntilLabel = 'Starts ' + gFmtDay(vd.toISOString().slice(0, 10)) + ', ' + vd.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) + ' (check-in)';
+    reservation.validUntilLabel = 'Starts ' + vd.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) + ', ' + vd.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) + ' (check-in)';
   }
   var keys = (s.keys || []).map(function(k){
     return { name: k.door, lockType: k.model === 'keypad' ? 'keypad' : 'lever', pin: k.status === 'active' && k.pin ? k.pin : '····', common: k.kind === 'common' };
