@@ -302,10 +302,15 @@
   "file": "media/reels/PortToPort_Reel_Tip10.mp4",
   "raw": "https://raw.githubusercontent.com/freeboarddraftsurvey/freeboarddraftsurvey.github.io/main/media/reels/PortToPort_Reel_Tip10.mp4",
   "caption": "🧭 Port to Port | Tip 10: Port details and your notes\n\nFree passage planning app on your phone, made by a ship master ⚓\nFull tutorial 10 on our YouTube · App: freeboarddraftsurvey.github.io/porttoport.html\n\n#seafarer #maritime #shipmaster #pinoyseaman #portinfo #pilotage #freeboard",
-  "posted": false,
+  "posted": true,
   "app": "Port to Port",
   "original_date": "2026-12-11",
-  "note": "moved: session was offline Dec 8-13, missed post"
+  "note": "moved: session was offline Dec 8-13, missed post",
+  "links": {
+   "youtube": "https://youtube.com/shorts/JfNBMrzkaI8",
+   "facebook": "https://www.facebook.com/reel/2244947136118496",
+   "instagram": "https://www.instagram.com/reel/DhDBhC4BYTE/"
+  }
  },
  {
   "tip": 11,
