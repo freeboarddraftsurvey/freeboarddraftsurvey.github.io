@@ -170,6 +170,8 @@ Deno.serve(async (req) => {
     const { action = "sync", property_id } = body;
     let propIds: string[] = [];
     let userEmail = "";
+    // deno-lint-ignore no-explicit-any
+    let asUserDb: any = null;
 
     // ---------- short stay website: send a 6-digit login code by email ----------
     if (action === "short_code") {
@@ -203,7 +205,8 @@ Deno.serve(async (req) => {
       const { data: bk } = await sb.from("bookings")
         .select("id,booking_no,source,booked_at,total,paid,emails_sent,property_id,guests(first_name,last_name,email),booking_rooms(check_in,check_out,room_type_id,rate_plan_id)")
         .eq("id", body.booking_id).maybeSingle();
-      if (!bk || bk.source !== "walk_in" || Date.now() - new Date(bk.booked_at).getTime() > 20 * 60 * 1000) return reply({ error: "forbidden" }, 403);
+      const fresh = !bk?.booked_at || Date.now() - new Date(bk.booked_at).getTime() <= 20 * 60 * 1000;
+      if (!bk || bk.source !== "walk_in" || !fresh) return reply({ error: "This confirmation can only be sent right after booking." }, 403);
       const sent = bk.emails_sent || {};
       if (sent.confirm) return reply({ ok: true, already: true });
       const g = bk.guests || {}; if (!g.email) return reply({ ok: true, skipped: "no email" });
@@ -257,6 +260,7 @@ Deno.serve(async (req) => {
       const asUser = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, {
         global: { headers: { Authorization: "Bearer " + jwt } },
       });
+      asUserDb = asUser;
       const { data: props, error: pErr } = await asUser.from("properties").select("id");
       if (pErr) return reply({ error: "Could not read your property: " + pErr.message }, 403);
       propIds = (props ?? []).map((p: { id: string }) => p.id);
@@ -317,7 +321,12 @@ Deno.serve(async (req) => {
     // ---------- staff button: send the key email now ----------
     if (action === "send_key") {
       const { data: b } = await sb.from("bookings").select("id,property_id").eq("id", body.booking_id).maybeSingle();
-      if (!b || !propIds.includes(b.property_id)) return reply({ error: "Booking not found." }, 404);
+      if (!b) return reply({ error: "Booking not found (no booking with this id)." }, 404);
+      if (!propIds.includes(b.property_id)) {
+        // Staylo's own security decides: if this person can open the booking in Staylo, they may send its key
+        const { data: vis } = asUserDb ? await asUserDb.from("bookings").select("id").eq("id", b.id).maybeSingle() : { data: null };
+        if (!vis) return reply({ error: "Booking not found for your account (property " + String(b.property_id).slice(0, 8) + ")." }, 404);
+      }
       const to = await sendKeyEmail(sb, b.id, true);
       return reply({ ok: true, to });
     }
