@@ -187,7 +187,7 @@
     <button id="code-btn" class="primary-btn" style="margin-top:6px" onclick="submitBookingCode()">CONTINUE</button>
     <button id="saved-key-btn" onclick="openSavedKey()" style="display:none;width:100%;padding:14px;border-radius:14px;border:1.5px solid #3DDC6B;background:transparent;color:#3DDC6B;font-size:15px;font-weight:700;cursor:pointer">🔑 MY SAVED KEY <span id="saved-key-sub" style="display:block;font-size:12px;font-weight:500;color:#8A8D93;margin-top:2px"></span></button>
     <div style="color:#6B6E74;font-size:12px;margin-top:6px">Your code was sent with your booking confirmation.</div>
-    <div id="offline-ready" style="color:#6B6E74;font-size:11px;margin-top:-6px">Guest key v3</div>
+    <div id="offline-ready" style="color:#6B6E74;font-size:11px;margin-top:-6px">Guest key v4</div>
   </div>
 
   <!-- CHECK-IN -->
@@ -915,7 +915,22 @@ function gSaveKey(stay){
   var ok = false;
   try { localStorage.setItem(G_SAVE, JSON.stringify({ code: LIVE.code, email: LIVE.email, stay: stay, at: Date.now() })); ok = true; } catch (e) {}
   gSavedBtn();
-  if (ok && !gSaveKey.told) { gSaveKey.told = true; gNote('✓ Key saved on this phone — opens even without internet'); }
+  if (ok && !gSaveKey.told) { gSaveKey.told = true; gNote('✓ Key saved on this phone — opens even without internet'); setTimeout(gHomeTip, 4800); }
+}
+/* Links in Gmail go through google.com first, so they cannot open with no internet.
+   A home-screen icon opens the saved key straight away, offline too. */
+var gInstall = null;
+window.addEventListener('beforeinstallprompt', function(e){ e.preventDefault(); gInstall = e; });
+function gHomeTip(){
+  if (window.matchMedia('(display-mode: standalone)').matches || navigator.standalone) return; // already the icon
+  try { if (localStorage.getItem('staylock_hometip')) return; localStorage.setItem('staylock_hometip', '1'); } catch (e) {}
+  var ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  openGSheet('Keep your key on your home screen',
+    '<div style="font-size:15px;line-height:1.55;padding-bottom:6px">With no internet, the link in your email cannot open. A <b>My Key</b> icon on your home screen opens your key and PIN any time — even offline.</div>'
+    + (gInstall ? '<button class="primary-btn" style="margin-top:14px" onclick="gInstall.prompt();closeGSheet()">ADD MY KEY ICON</button>'
+       : ios ? '<div style="font-size:15px;line-height:1.6;margin-top:10px">Tap <b>Share</b> <span style="font-size:18px">⬆︎</span> then <b>Add to Home Screen</b>.<br><span style="color:#8A8D93;font-size:13px">On iPhone/iPad use Safari for this. Open the icon once with internet so it keeps your key.</span></div>'
+       : '<div style="font-size:15px;line-height:1.6;margin-top:10px">Tap the browser menu <b>⋮</b> then <b>Add to Home screen</b> (or <b>Install app</b>).</div>')
+    + '<div style="color:#8A8D93;font-size:13px;margin-top:12px">Tip: your PIN is also in the key email, which your mail app keeps offline.</div>');
 }
 function gNote(t){
   var n = document.createElement('div');
@@ -957,8 +972,8 @@ function gShowPinBig(k){
 window.addEventListener('load', function(){
   gSavedBtn();
   var ol = document.getElementById('offline-ready');
-  if ('serviceWorker' in navigator) navigator.serviceWorker.ready.then(function(){ if (ol) ol.textContent = 'Guest key v3 · ✓ works offline'; });
-  else if (ol) ol.textContent = 'Guest key v3 · this browser cannot save for offline';
+  if ('serviceWorker' in navigator) navigator.serviceWorker.ready.then(function(){ if (ol) ol.textContent = 'Guest key v4 · ✓ works offline'; });
+  else if (ol) ol.textContent = 'Guest key v4 · this browser cannot save for offline';
   if (!navigator.onLine && gLoadKey() && !/[?&]code=/.test(location.search)) openSavedKey();
 });
 
