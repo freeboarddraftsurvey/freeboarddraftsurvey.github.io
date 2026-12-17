@@ -187,7 +187,7 @@
     <button id="code-btn" class="primary-btn" style="margin-top:6px" onclick="submitBookingCode()">CONTINUE</button>
     <button id="saved-key-btn" onclick="openSavedKey()" style="display:none;width:100%;padding:14px;border-radius:14px;border:1.5px solid #3DDC6B;background:transparent;color:#3DDC6B;font-size:15px;font-weight:700;cursor:pointer">🔑 MY SAVED KEY <span id="saved-key-sub" style="display:block;font-size:12px;font-weight:500;color:#8A8D93;margin-top:2px"></span></button>
     <div style="color:#6B6E74;font-size:12px;margin-top:6px">Your code was sent with your booking confirmation.</div>
-    <div id="offline-ready" style="color:#6B6E74;font-size:11px;margin-top:-6px">Guest key v4</div>
+    <div id="offline-ready" style="color:#6B6E74;font-size:11px;margin-top:-6px">Guest key v5</div>
   </div>
 
   <!-- CHECK-IN -->
@@ -949,10 +949,15 @@ function gLoadKey(){
 function gSavedBtn(){
   var x = gLoadKey(), b = document.getElementById('saved-key-btn'); if (!b) return;
   b.style.display = x ? 'block' : 'none';
-  if (x) document.getElementById('saved-key-sub').textContent = 'Booking ' + x.code + ' · works without internet';
+  if (x) document.getElementById('saved-key-sub').textContent = 'Booking ' + x.code + ' · type your email first · works offline';
 }
 function openSavedKey(){
   var x = gLoadKey(); if (!x) return;
+  // same check as online: the booking email must be typed (checked on this phone, so it also works offline)
+  var em = (document.getElementById('booking-email').value || '').trim().toLowerCase();
+  if (!em) { gCodeMsg('Type the email you booked with, then tap MY SAVED KEY.'); document.getElementById('booking-email').focus(); return; }
+  if (em !== String(x.email || '').trim().toLowerCase()) { gCodeMsg('This email does not match the saved key.'); return; }
+  document.getElementById('code-error').style.display = 'none';
   LIVE.code = x.code; LIVE.email = x.email;
   liveApplyStay(x.stay);
   finishCheckin();
@@ -972,9 +977,9 @@ function gShowPinBig(k){
 window.addEventListener('load', function(){
   gSavedBtn();
   var ol = document.getElementById('offline-ready');
-  if ('serviceWorker' in navigator) navigator.serviceWorker.ready.then(function(){ if (ol) ol.textContent = 'Guest key v4 · ✓ works offline'; });
-  else if (ol) ol.textContent = 'Guest key v4 · this browser cannot save for offline';
-  if (!navigator.onLine && gLoadKey() && !/[?&]code=/.test(location.search)) openSavedKey();
+  if ('serviceWorker' in navigator) navigator.serviceWorker.ready.then(function(){ if (ol) ol.textContent = 'Guest key v5 · ✓ works offline'; });
+  else if (ol) ol.textContent = 'Guest key v5 · this browser cannot save for offline';
+  var sv = gLoadKey(); if (sv) { var bc = document.getElementById('booking-code'); if (bc && !bc.value) bc.value = sv.code; }
 });
 
 
