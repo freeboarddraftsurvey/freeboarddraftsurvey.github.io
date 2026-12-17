@@ -5083,7 +5083,7 @@ function lkLeft(to){ var ms = new Date(to).getTime() - Date.now(); if(ms <= 0) r
 async function loadShortBox(){
   var el = document.getElementById('shortbox'); if(!el) return;
   var hp = (S.plans||[]).filter(function(p){ return p.stay_type==='hourly'; }).map(function(p){ return p.id; });
-  if(!hp.length){ el.innerHTML = ''; return; }
+  if(!hp.length){ el.innerHTML = '<div style="margin:4px 14px 10px;text-align:right"><button class="btn sec" style="padding:6px 12px;font-size:12.5px" onclick="customStayForm()">+ Custom stay</button></div>'; return; }
   var now = new Date(), until = new Date(now.getTime() + 24*36e5);
   var r = await S.sb.from('booking_rooms').select('id,unit_id,rate_plan_id,check_in,check_out,booking_id,bookings(id,booking_no,status,source,paid,total,guests(first_name,last_name))')
     .eq('property_id', S.prop.id).eq('active', true).in('rate_plan_id', hp).gt('check_out', new Date(now.getTime()-2*36e5).toISOString()).lt('check_in', until.toISOString()).order('check_in');
@@ -5103,9 +5103,37 @@ async function loadShortBox(){
       + '<div class="dim" style="font-size:12.5px">'+esc(fmtDT(x.check_in))+' → '+esc(fmtDT(x.check_out))+' · '+(paid?'<span style="color:#1E7A35">Paid</span>':'<span style="color:#B3261E">Unpaid '+peso(Number(bk.total||0)-Number(bk.paid||0))+'</span>')+' · '+kt+'</div></div>'
       + '<div style="font-weight:700;font-size:13px;color:'+col+';white-space:nowrap">'+esc(state)+'</div></div>'; };
   el.innerHTML = '<div style="margin:4px 14px 10px;background:#fff;border:1px solid #e4e5e8;border-radius:14px;overflow:hidden">'
-    + '<div style="display:flex;align-items:center;padding:10px 12px"><b style="flex:1">⏱ Short stays · next 24 hours ('+L.length+')</b><a href="short-qr.html" target="_blank" class="dim" style="font-size:12.5px">QR to print</a></div>'
+    + '<div style="display:flex;align-items:center;padding:10px 12px"><b style="flex:1">⏱ Short stays · next 24 hours ('+L.length+')</b><button class="btn sec" style="padding:5px 10px;font-size:12.5px;margin-right:10px" onclick="customStayForm()">+ Custom stay</button><a href="short-qr.html" target="_blank" class="dim" style="font-size:12.5px">QR to print</a></div>'
     + (L.length ? L.map(row).join('') : '<div class="dim" style="padding:4px 12px 12px;font-size:13px">No short stays right now.</div>') + '</div>';
   Array.prototype.forEach.call(el.querySelectorAll('[data-sb]'), function(d){ d.onclick = function(){ openBooking(d.dataset.sb); }; });
+}
+
+// ---------- Custom stay: any start + end (day, hour, minute) ----------
+function customStayForm(){
+  var pad = function(n){ return (n<10?'0':'')+n; }, loc = function(d){ return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())+'T'+pad(d.getHours())+':'+pad(d.getMinutes()); };
+  var a = new Date(Date.now()+10*6e4); a.setSeconds(0,0); var b = new Date(a.getTime()+3*36e5);
+  var units = (S.units||[]).filter(function(u){ return u.property_id===undefined || u.property_id===S.prop.id; }).slice().sort(function(x,y){ return String(x.name).localeCompare(String(y.name), undefined, { numeric:true }); });
+  var sh = openSheet('<h3>⏱ Custom stay</h3><div class="dim" style="margin-bottom:10px">Any start and end — day, hour and minute. The door key works only from the start time.</div>'
+    + '<label>Room</label><select id="cs_u">'+units.map(function(u){ return '<option value="'+u.id+'">'+esc(u.name)+'</option>'; }).join('')+'</select>'
+    + '<div class="row" style="gap:10px;margin-top:10px"><div class="grow"><label>Start</label><input type="datetime-local" id="cs_a" value="'+loc(a)+'"></div><div class="grow"><label>End</label><input type="datetime-local" id="cs_b" value="'+loc(b)+'"></div></div>'
+    + '<div class="row" style="gap:6px;flex-wrap:wrap;margin-top:8px">'+[['30m',.5],['1h',1],['2h',2],['3h',3],['6h',6],['12h',12],['1 day',24]].map(function(x){ return '<button class="btn sec" style="padding:6px 10px;font-size:12.5px" data-cd="'+x[1]+'">'+x[0]+'</button>'; }).join('')+'</div>'
+    + '<div id="cs_len" class="dim" style="font-size:12.5px;margin-top:6px"></div>'
+    + '<div class="row" style="gap:10px;margin-top:10px"><div class="grow"><label>First name</label><input id="cs_f"></div><div class="grow"><label>Last name</label><input id="cs_l"></div></div>'
+    + '<label style="margin-top:10px">Email (gets the confirmation + door key)</label><input id="cs_e" type="email">'
+    + '<label style="margin-top:10px">Phone</label><input id="cs_p" type="tel">'
+    + '<div class="row" style="gap:10px;margin-top:10px;align-items:flex-end"><div class="grow"><label>Amount</label><input id="cs_t" type="number" min="0" step="1" value="0"></div><label style="display:flex;align-items:center;gap:6px;padding-bottom:10px"><input type="checkbox" id="cs_pd" checked style="width:auto"> Paid now (cash)</label></div>'
+    + '<div id="cs_err"></div><div class="row" style="margin-top:14px;gap:8px"><button class="btn sec grow" onclick="closeSheet()">'+t('back')+'</button><button class="btn grow" id="cs_go">Book</button></div>');
+  var $ = function(i){ return document.getElementById(i); };
+  var len = function(){ var x = new Date($('cs_a').value), y = new Date($('cs_b').value), m = Math.round((y-x)/6e4);
+    $('cs_len').textContent = m > 0 ? 'Length: '+(m>=1440?Math.floor(m/1440)+' d ':'')+Math.floor(m%1440/60)+' h '+(m%60)+' min' : 'End must be after start'; };
+  $('cs_a').onchange = $('cs_b').onchange = len; len();
+  Array.prototype.forEach.call(sh.querySelectorAll('[data-cd]'), function(btn){ btn.onclick = function(){ var x = new Date($('cs_a').value); $('cs_b').value = loc(new Date(x.getTime()+(+btn.dataset.cd)*36e5)); len(); }; });
+  $('cs_go').onclick = async function(){ var go = this; go.disabled = true; $('cs_err').innerHTML = '';
+    var x = new Date($('cs_a').value), y = new Date($('cs_b').value), paid = $('cs_pd').checked;
+    var r = await S.sb.rpc('staff_custom_stay', { p_unit:$('cs_u').value, p_from:x.toISOString(), p_to:y.toISOString(), p_first:$('cs_f').value, p_last:$('cs_l').value, p_email:$('cs_e').value, p_phone:$('cs_p').value, p_total:Number($('cs_t').value)||0, p_paid:paid });
+    if(r.error){ go.disabled = false; $('cs_err').innerHTML = '<div class="err" style="margin-top:10px">'+esc(/staff_custom_stay|schema cache|does not exist/i.test(r.error.message||'') ? 'Run staylock_custom_stay.txt in Supabase SQL Editor first.' : errText(r.error))+'</div>'; return; }
+    if($('cs_e').value.trim()) { try{ await lkCall({ action:'short_confirm', booking_id:r.data.booking_id, pay: paid ? 'paid' : 'desk' }); }catch(e){ toast('Booked, but the email failed: '+errText(e)); } }
+    lkSync(true); closeSheet(); toast('Booked #'+r.data.booking_no+(paid ? ' · door key on its way' : ' · key after payment')); renderTab(); };
 }
 
 // ---------- Staff accounts + roles ----------

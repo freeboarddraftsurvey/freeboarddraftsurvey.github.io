@@ -212,7 +212,8 @@ Deno.serve(async (req) => {
       const { data: prop } = await sb.from("properties").select("name").eq("id", bk.property_id).maybeSingle();
       const br = (bk.booking_rooms || [])[0] || {};
       const { data: rt } = br.room_type_id ? await sb.from("room_types").select("name").eq("id", br.room_type_id).maybeSingle() : { data: null };
-      const hrs = br.check_in ? Math.round((new Date(br.check_out).getTime() - new Date(br.check_in).getTime()) / 36e5) : 0;
+      const mins = br.check_in ? Math.round((new Date(br.check_out).getTime() - new Date(br.check_in).getTime()) / 6e4) : 0;
+      const hrs = Math.floor(mins / 60) + (mins % 60 ? ` h ${mins % 60} min` : "");
       const pname = prop?.name || "our hostel", online = body.pay === "online";
       const peso = (n: number) => "₱" + Number(n || 0).toLocaleString("en-PH", { maximumFractionDigits: 2 });
       const html = `<div style="background:#F5F5F6;padding:24px 12px;font-family:Arial,Helvetica,sans-serif;color:#111">
@@ -222,12 +223,12 @@ Deno.serve(async (req) => {
 <p style="margin:0 0 12px">Hi ${escH(g.first_name || "Guest")}, thank you! Booking <b>#${escH(bk.booking_no)}</b>.</p>
 <table style="width:100%;border-collapse:collapse">
 <tr><td style="padding:6px 0;color:#6B6E74">Room</td><td style="text-align:right"><b>${escH(rt?.name || "Room")}</b></td></tr>
-<tr><td style="padding:6px 0;color:#6B6E74">Time</td><td style="text-align:right"><b>${hrs} hours</b></td></tr>
+<tr><td style="padding:6px 0;color:#6B6E74">Time</td><td style="text-align:right"><b>${mins % 60 ? hrs : hrs + " hours"}</b></td></tr>
 <tr><td style="padding:6px 0;color:#6B6E74">From</td><td style="text-align:right">${br.check_in ? escH(fmtW(br.check_in)) : ""}</td></tr>
 <tr><td style="padding:6px 0;color:#6B6E74">Until</td><td style="text-align:right">${br.check_out ? escH(fmtW(br.check_out)) : ""}</td></tr>
 <tr><td style="padding:10px 0 6px;border-top:1px solid #E4E5E8;color:#6B6E74">Total</td><td style="padding-top:10px;border-top:1px solid #E4E5E8;text-align:right;font-size:18px"><b>${peso(bk.total)}</b></td></tr>
 </table>
-<p style="margin:14px 0 0;padding:12px 14px;background:#F5F5F6;border-radius:12px">${online ? "You chose to <b>pay online</b>. As soon as the payment is confirmed, your <b>door code</b> is sent to this email." : "Please <b>pay at the front desk</b>. Your <b>door code</b> is sent to this email right after payment."}</p>
+<p style="margin:14px 0 0;padding:12px 14px;background:#F5F5F6;border-radius:12px">${body.pay === "paid" ? "<b>Paid in full.</b> Your <b>door code</b> comes in a separate email and works from the start time above." : online ? "You chose to <b>pay online</b>. As soon as the payment is confirmed, your <b>door code</b> is sent to this email." : "Please <b>pay at the front desk</b>. Your <b>door code</b> is sent to this email right after payment."}</p>
 </div></div></div>`;
       const r = await fetch("https://api.brevo.com/v3/smtp/email", {
         method: "POST", headers: { "api-key": apiKey, "Content-Type": "application/json", accept: "application/json" },
