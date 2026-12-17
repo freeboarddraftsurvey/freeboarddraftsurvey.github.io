@@ -149,6 +149,13 @@ public class MainActivity extends AppCompatActivity {
             return;
         }
         gwFound.clear();
+        // Android refuses a 2nd scan while one runs (error 1): stop the lock scan and any old gateway scan first
+        try { TTLockClient.getDefault().stopScanLock(); } catch (Exception ignored) {}
+        try { GatewayClient.getDefault().stopScanGateway(); } catch (Exception ignored) {}
+        web.postDelayed(this::startGwScan, 600);
+    }
+
+    private void startGwScan() {
         GatewayClient.getDefault().startScanGateway(new ScanGatewayCallback() {
             @Override
             public void onScanGatewaySuccess(ExtendedBluetoothDevice device) {
@@ -163,7 +170,10 @@ public class MainActivity extends AppCompatActivity {
                 } catch (Exception ignored) {}
             }
             @Override
-            public void onScanFailed(int errorCode) { emitError("gwscan", "Scan failed (" + errorCode + ")"); }
+            public void onScanFailed(int errorCode) {
+                if (errorCode == 1) return; // a scan is already running: its results still arrive
+                emitError("gwscan", "Bluetooth scan failed (" + errorCode + "). Turn Bluetooth off and on, then try again.");
+            }
         });
     }
 
@@ -191,6 +201,7 @@ public class MainActivity extends AppCompatActivity {
             return;
         }
         found.clear();
+        try { GatewayClient.getDefault().stopScanGateway(); } catch (Exception ignored) {}
         TTLockClient.getDefault().startScanLock(new ScanLockCallback() {
             @Override
             public void onScanLockSuccess(ExtendedBluetoothDevice device) {
