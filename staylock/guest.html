@@ -187,7 +187,7 @@
     <button id="code-btn" class="primary-btn" style="margin-top:6px" onclick="submitBookingCode()">CONTINUE</button>
     <button id="saved-key-btn" onclick="openSavedKey()" style="display:none;width:100%;padding:14px;border-radius:14px;border:1.5px solid #3DDC6B;background:transparent;color:#3DDC6B;font-size:15px;font-weight:700;cursor:pointer">🔑 MY SAVED KEY <span id="saved-key-sub" style="display:block;font-size:12px;font-weight:500;color:#8A8D93;margin-top:2px"></span></button>
     <div style="color:#6B6E74;font-size:12px;margin-top:6px">Your code was sent with your booking confirmation.</div>
-    <div id="offline-ready" style="color:#6B6E74;font-size:11px;margin-top:-6px">Guest key v7</div>
+    <div id="offline-ready" style="color:#6B6E74;font-size:11px;margin-top:-6px">Guest key v8</div>
   </div>
 
   <!-- CHECK-IN -->
@@ -987,8 +987,8 @@ function gShowPinBig(k){
 window.addEventListener('load', function(){
   gSavedBtn();
   var ol = document.getElementById('offline-ready');
-  if ('serviceWorker' in navigator) navigator.serviceWorker.ready.then(function(){ if (ol) ol.textContent = 'Guest key v7 · ✓ works offline'; });
-  else if (ol) ol.textContent = 'Guest key v7 · this browser cannot save for offline';
+  if ('serviceWorker' in navigator) navigator.serviceWorker.ready.then(function(){ if (ol) ol.textContent = 'Guest key v8 · ✓ works offline'; });
+  else if (ol) ol.textContent = 'Guest key v8 · this browser cannot save for offline';
   var sv = gLoadKey(); if (sv) { var bc = document.getElementById('booking-code'); if (bc && !bc.value) bc.value = sv.code; }
 });
 

@@ -155,7 +155,7 @@ ${new Date(from0).getTime() > Date.now() + 5 * 60 * 1000 ? `<div style="margin:1
     const pins = [...new Set(list.map((k: any) => k.pin))];
     // deno-lint-ignore no-explicit-any
     const codeTxt = pins.length === 1 ? `Door code: ${pins[0]}# (all your doors)` : "Door codes: " + list.map((k: any) => `${k.doors?.name || "Door"} ${k.pin}#`).join(", ");
-    const sms = `${pname}: Booking #${bk.booking_no} confirmed. ${fmtS(from0)} to ${fmtS(to0)}. ${codeTxt}. Works only from check-in time. Key: freeboarddraftsurvey.github.io/staylock/guest.html?code=${bk.booking_no} - automatic message, please do not reply.`;
+    const sms = `${pname}: Booking #${bk.booking_no} confirmed. ${fmtS(from0)} to ${fmtS(to0)}. ${codeTxt}. Works only from check-in time. Key: freeboarddraftsurvey.github.io/staylock/guest.html?code=${bk.booking_no}&v=${Date.now() % 100000} - automatic message, please do not reply.`;
     if (await sendSms(g.phone, sms)) sentTo = sentTo ? sentTo + " + SMS" : "SMS " + g.phone;
   }
   if (!sentTo) { if (force) throw new Error("Email/SMS is not set up."); return null; }
