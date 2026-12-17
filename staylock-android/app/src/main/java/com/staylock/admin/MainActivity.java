@@ -329,7 +329,11 @@ public class MainActivity extends AppCompatActivity {
                     @Override
                     public void onFail(GatewayError error) {
                         gwIniting = false;
-                        emitError("gwinit", error == null ? "Setup failed" : error.getDescription());
+                        // diagnostics: which settings this SDK's gateway setup accepts (helps fix account/server problems)
+                        StringBuilder f = new StringBuilder();
+                        for (java.lang.reflect.Field x : ConfigureGatewayInfo.class.getFields()) f.append(x.getName()).append(' ');
+                        emitError("gwinit", (error == null ? "Setup failed" : error.getDescription())
+                            + " [account " + uid + ", fields: " + f.toString().trim() + "]");
                     }
                 });
             });
