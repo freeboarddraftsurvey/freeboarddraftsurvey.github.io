@@ -2002,8 +2002,110 @@ async function resetDone(ev, doorArg){
     liveReloadDoors();
   } catch (e) { alert('Removing failed: ' + e.message); }
 }
+
+/* ---------- StayLock Air: real devices (Android app, signed in) ---------- */
+var GW = { list: [], found: {}, mac: null, timer: null };
+function gwLive(){ return NATIVE && LIVE.mode === 'live' && StayLockNative.startGatewayScan; }
+async function gwCall(body){
+  var ss = await LIVE.sb.auth.getSession(), tok = ss.data && ss.data.session && ss.data.session.access_token;
+  var r = await fetch(SUPABASE_URL + '/functions/v1/staylock-sync', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: SUPABASE_KEY, Authorization: 'Bearer ' + (tok || SUPABASE_KEY) }, body: JSON.stringify(body) });
+  var j = {}; try { j = await r.json(); } catch (e) {}
+  if (!r.ok || j.error) throw new Error(j.error || ('Error ' + r.status)); return j;
+}
+function gwBody(html){ document.getElementById('air-connect-body').innerHTML = html; }
+var _demoOpenAirList = openAirList;
+openAirList = async function(){
+  if (LIVE.mode !== 'live') return _demoOpenAirList();
+  showScreen('air-list');
+  var foot = document.querySelector('#screen-air-list [style*="Copied from"]') || null;
+  document.getElementById('air-list').innerHTML = '<div style="padding:20px;color:#8A8D93">Loading…</div>';
+  try { var j = await gwCall({ action: 'gw_list' }); GW.list = j.gateways || []; }
+  catch (e) { document.getElementById('air-list').innerHTML = '<div style="padding:20px;color:#C1472B">' + esc2(e.message) + '</div>'; return; }
+  document.getElementById('air-list').innerHTML = GW.list.length ? GW.list.map(function(g, i){
+    return '<div class="opt-row" onclick="gwOpen(' + i + ')" style="display:flex;align-items:center;padding:0 0 0 20px;cursor:pointer"><div style="flex:1;display:flex;align-items:center;padding:20px 18px 20px 0;border-bottom:1px solid #EFEFF1"><div style="flex:1"><div style="font-size:17px;color:#111">' + esc2(g.name) + '</div><div style="font-size:13px;color:' + (g.online ? '#2F7A52' : '#C1472B') + ';margin-top:3px">' + (g.online ? 'Online' : 'Offline') + (g.network ? ' · ' + esc2(g.network) : '') + (g.lockCount != null ? ' · ' + g.lockCount + ' locks' : '') + '</div></div><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#A3A6AB" stroke-width="1.8"><path d="M9 6l6 6-6 6"/></svg></div></div>';
+  }).join('') : '<div style="padding:24px 20px;font-size:14.5px;color:#6B6E74;line-height:1.5">No StayLock Air connected yet. Tap <b>+</b> to add one.</div>';
+  Array.prototype.forEach.call(document.querySelectorAll('#screen-air-list div'), function(d){ if (/Copied from your GOKi/.test(d.textContent) && !d.children.length) d.style.display = 'none'; });
+};
+async function gwOpen(i){
+  var g = GW.list[i]; GW.cur = g;
+  document.getElementById('air-detail-name').textContent = g.name;
+  document.getElementById('air-detail-art').innerHTML = airArt(g.online ? '#C9CBCF' : '#FF5A36', 210);
+  document.getElementById('air-detail-count').textContent = 'Connected locks';
+  document.getElementById('air-detail-list').innerHTML = '<div style="padding:10px 20px;color:#8A8D93">Loading…</div>';
+  showScreen('air-detail');
+  var del = '<div style="padding:24px 20px"><button onclick="gwDelete()" style="width:100%;padding:14px;border-radius:14px;border:1.5px solid #C1472B;background:#fff;color:#C1472B;font-size:14px;font-weight:700">DELETE THIS STAYLOCK AIR</button></div>';
+  try {
+    var j = await gwCall({ action: 'gw_locks', id: g.id });
+    document.getElementById('air-detail-count').textContent = 'Connected (' + j.locks.length + ')';
+    document.getElementById('air-detail-list').innerHTML = (j.locks.length ? j.locks.map(function(l){
+      return '<div style="display:flex;align-items:center;gap:14px;padding:14px 20px;border-bottom:1px solid #EFEFF1"><div style="flex:1"><div style="font-size:16px;color:#111">' + esc2(l.name) + '</div><div style="font-size:12.5px;color:#8A8D93">' + esc2(l.device || '') + (l.rssi != null ? ' · signal ' + l.rssi : '') + '</div></div></div>'; }).join('')
+      : '<div style="padding:10px 20px 4px;font-size:13.5px;color:#8A8D93">No lock reached yet. It can take a few minutes after setup. Locks must be within about 10 meters.</div>') + del;
+  } catch (e) { document.getElementById('air-detail-list').innerHTML = '<div style="padding:10px 20px;color:#C1472B">' + esc2(e.message) + '</div>' + del; }
+}
+async function gwDelete(){
+  var g = GW.cur; if (!g || !confirm('Delete "' + g.name + '"?\n\nLocks stop working remotely through it. To use it again, replug its power and add it again.')) return;
+  try { var j = await gwCall({ action: 'gw_delete', id: g.id }); alert(g.name + ' deleted.' + (j.warning ? '\n(Cloud note: ' + j.warning + ')' : '')); openAirList(); }
+  catch (e) { alert('Delete failed: ' + e.message); }
+}
+var _demoStartAirSearch = startAirSearch;
+startAirSearch = function(){
+  if (!gwLive()) return _demoStartAirSearch();
+  showScreen('air-connect'); GW.found = {}; clearTimeout(airSearchTimer); clearTimeout(GW.timer);
+  gwBody('<div style="position:relative;width:220px;height:220px;border-radius:999px;background:#E8ECF2;display:flex;align-items:center;justify-content:center">' + airArt('#16A9F0', 180, true) + '</div>' +
+    '<div style="font-size:18px;font-weight:700;color:#111;line-height:1.35">Unplug and replug the power</div>' +
+    '<div style="font-size:14px;color:#6B6E74;line-height:1.5">Wait until the light <b>blinks red and blue</b>, then keep the phone close.</div><div id="gw-found" style="width:100%"></div>');
+  try { StayLockNative.startGatewayScan(); } catch (e) { gwFail(e.message); return; }
+  GW.timer = setTimeout(function(){ if (!Object.keys(GW.found).length) { try { StayLockNative.stopGatewayScan(); } catch (e) {} gwFail('No StayLock Air in setup mode found.', true); } }, 45000);
+};
+function gwFail(msg, notFound){
+  gwBody('<div style="width:72px;height:72px;border-radius:999px;background:#FBEAE6;display:flex;align-items:center;justify-content:center"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#C1472B" stroke-width="2.5"><path d="M18 6L6 18M6 6l12 12"/></svg></div>' +
+    '<div style="font-size:17px;font-weight:700;color:#111">' + esc2(msg) + '</div>' +
+    (notFound ? '<div style="font-size:13.5px;color:#6B6E74;line-height:1.55;max-width:300px;text-align:left">• A <b>steady red</b> light means it still belongs to another account. Remove it there first, or press its reset hole for about 5 seconds.<br>• Then replug the power. The light must <b>blink red and blue</b>.<br>• Keep the phone within 2 meters.</div>' : '') +
+    '<button class="primary-btn" style="max-width:320px" onclick="startAirSearch()">TRY AGAIN</button>');
+}
+function gwRenderFound(){
+  var el = document.getElementById('gw-found'); if (!el) return;
+  el.innerHTML = Object.keys(GW.found).map(function(m){ var d = GW.found[m];
+    return '<div onclick="gwPick(\'' + m + '\')" style="display:flex;align-items:center;gap:12px;padding:14px;margin-top:10px;border:1.5px solid ' + (d.settingMode ? '#111' : '#E4E5E8') + ';border-radius:14px;cursor:pointer;text-align:left"><div style="flex:1"><div style="font-size:15px;font-weight:700;color:#111">' + esc2(d.name || m) + '</div><div style="font-size:12.5px;color:' + (d.settingMode ? '#2F7A52' : '#C1472B') + '">' + (d.settingMode ? 'Ready to set up' : 'Not in setup mode — replug its power') + '</div></div><div style="font-size:13px;font-weight:700">CONNECT</div></div>'; }).join('');
+}
+function gwPick(mac){
+  var d = GW.found[mac]; if (!d.settingMode) { alert('Replug the power of this StayLock Air and wait for red-blue blinking first.'); return; }
+  clearTimeout(GW.timer); try { StayLockNative.stopGatewayScan(); } catch (e) {}
+  GW.mac = mac; GW.wifi = [];
+  gwBody('<div style="font-size:17px;font-weight:700;color:#111">Connecting…</div><div style="font-size:14px;color:#6B6E74">Keep the phone close to the StayLock Air.</div>');
+  try { StayLockNative.connectGateway(mac); } catch (e) { gwFail(e.message); }
+}
+function gwWifiForm(){
+  var opts = (GW.wifi || []).map(function(w){ return '<option value="' + esc2(w) + '">'; }).join('');
+  gwBody('<div style="width:100%;text-align:left"><div style="font-size:17px;font-weight:700;color:#111;margin-bottom:6px">Connect to Wi-Fi</div><div style="font-size:13.5px;color:#6B6E74;margin-bottom:14px">2.4 GHz Wi-Fi only. The StayLock Air uses it to reach the internet.</div>' +
+    '<div style="font-size:14px;font-weight:600;margin-bottom:6px">Wi-Fi name</div><input id="gw-ssid" class="field-input" list="gw-ssids" autocomplete="off" value="' + esc2((GW.wifi || [])[0] || '') + '"><datalist id="gw-ssids">' + opts + '</datalist>' +
+    '<div style="font-size:14px;font-weight:600;margin:14px 0 6px">Wi-Fi password</div><input id="gw-pwd" class="field-input" type="password" autocomplete="off">' +
+    '<button class="primary-btn" style="margin-top:20px" onclick="gwInit()">SET UP</button></div>');
+}
+async function gwInit(){
+  var ssid = document.getElementById('gw-ssid').value.trim(), pwd = document.getElementById('gw-pwd').value;
+  if (!ssid) { alert('Type the Wi-Fi name.'); return; }
+  GW.ssid = ssid;
+  gwBody('<div style="font-size:17px;font-weight:700;color:#111">Setting up…</div><div style="font-size:14px;color:#6B6E74">This takes up to a minute. Do not unplug it.</div>');
+  try { var c = await gwCall({ action: 'gw_cred' }); StayLockNative.initGateway(GW.mac, ssid, pwd, c.uid, c.pwd); }
+  catch (e) { gwFail('Setup failed: ' + e.message); }
+}
+async function gwSaved(ev){
+  gwBody('<div style="font-size:17px;font-weight:700;color:#111">Going online…</div><div style="font-size:14px;color:#6B6E74">Waiting for the StayLock Air to reach the internet.</div>');
+  try {
+    await gwCall({ action: 'gw_done', mac: ev.mac || GW.mac, name: (airPending && airPending.name) || '', network: GW.ssid, modelNum: ev.modelNum, hardwareRevision: ev.hardwareRevision });
+    gwBody('<div style="width:72px;height:72px;border-radius:999px;background:#E7F0EA;display:flex;align-items:center;justify-content:center"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#2F7A52" stroke-width="2.4"><path d="M5 12l5 5 9-10"/></svg></div><div style="font-size:18px;font-weight:700">StayLock Air is online</div><div style="font-size:13.5px;color:#6B6E74">Locks nearby link to it by themselves within a few minutes.</div><button class="primary-btn" style="max-width:320px" onclick="openAirList()">DONE</button>');
+  } catch (e) { gwFail(e.message); }
+}
+function gwEvent(ev){
+  if (ev.type === 'gwscan') { if (ev.ok === false) { gwFail(ev.error); return; } GW.found[ev.mac] = ev; gwRenderFound(); }
+  else if (ev.type === 'gwconn') { if (!ev.ok) { gwFail(ev.error); return; } gwWifiForm(); }
+  else if (ev.type === 'gwwifi') { if (ev.ok && ev.list) { GW.wifi = ev.list; if (document.getElementById('gw-ssid') && !document.getElementById('gw-ssid').value) gwWifiForm(); else { var dl = document.getElementById('gw-ssids'); if (dl) dl.innerHTML = ev.list.map(function(w){ return '<option value="' + esc2(w) + '">'; }).join(''); } } }
+  else if (ev.type === 'gwinit') { if (!ev.ok) { gwFail('Setup failed: ' + ev.error); return; } gwSaved(ev); }
+}
 window.StayLockEvent = function(json){
   var ev = {}; try { ev = JSON.parse(json); } catch (e) { return; }
+  if (/^gw/.test(ev.type)) { gwEvent(ev); return; }
   if (ev.type === 'scan') {
     if (ev.ok === false) { pairMsg(ev.error, true); return; }
     PAIR.found[ev.mac] = ev; renderFound();
