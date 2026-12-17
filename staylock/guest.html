@@ -187,7 +187,7 @@
     <button id="code-btn" class="primary-btn" style="margin-top:6px" onclick="submitBookingCode()">CONTINUE</button>
     <button id="saved-key-btn" onclick="openSavedKey()" style="display:none;width:100%;padding:14px;border-radius:14px;border:1.5px solid #3DDC6B;background:transparent;color:#3DDC6B;font-size:15px;font-weight:700;cursor:pointer">🔑 MY SAVED KEY <span id="saved-key-sub" style="display:block;font-size:12px;font-weight:500;color:#8A8D93;margin-top:2px"></span></button>
     <div style="color:#6B6E74;font-size:12px;margin-top:6px">Your code was sent with your booking confirmation.</div>
-    <div id="offline-ready" style="color:#6B6E74;font-size:11px;margin-top:-6px">Guest key v5</div>
+    <div id="offline-ready" style="color:#6B6E74;font-size:11px;margin-top:-6px">Guest key v6</div>
   </div>
 
   <!-- CHECK-IN -->
@@ -236,6 +236,7 @@
         </div>
         <div id="stay-keys" style="display:flex;gap:12px;margin-top:16px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px"></div>
         <div id="stay-key-note" style="font-size:12.5px;color:#8A8D93;margin-top:10px">Tap a key to open that door.</div>
+        <button id="home-icon-btn" onclick="gHomeTip(true)" style="display:none;width:100%;margin-top:12px;padding:12px;border-radius:12px;border:1.5px solid #3DDC6B;background:transparent;color:#3DDC6B;font-size:14px;font-weight:700;cursor:pointer">📲 PUT MY KEY ON MY HOME SCREEN<span style="display:block;font-size:12px;font-weight:500;color:#8A8D93;margin-top:2px">Opens your key with no internet</span></button>
       </div>
       <div style="padding:20px 0 90px">
         <div style="display:flex;align-items:center;justify-content:space-between;padding:0 20px 6px">
@@ -480,6 +481,7 @@
     renderCommon();
     renderMessages();
     renderStay();
+    var hb = document.getElementById('home-icon-btn'); if (hb) hb.style.display = (LIVE.code && !gIsIcon()) ? 'block' : 'none';
     showScreen('stay');
   }
 
@@ -921,9 +923,10 @@ function gSaveKey(stay){
    A home-screen icon opens the saved key straight away, offline too. */
 var gInstall = null;
 window.addEventListener('beforeinstallprompt', function(e){ e.preventDefault(); gInstall = e; });
-function gHomeTip(){
-  if (window.matchMedia('(display-mode: standalone)').matches || navigator.standalone) return; // already the icon
-  try { if (localStorage.getItem('staylock_hometip')) return; localStorage.setItem('staylock_hometip', '1'); } catch (e) {}
+function gIsIcon(){ return window.matchMedia('(display-mode: standalone)').matches || navigator.standalone; }
+function gHomeTip(force){
+  if (gIsIcon()) return; // already opened from the icon
+  if (!force) { try { if (localStorage.getItem('staylock_hometip')) return; localStorage.setItem('staylock_hometip', '1'); } catch (e) {} }
   var ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   openGSheet('Keep your key on your home screen',
     '<div style="font-size:15px;line-height:1.55;padding-bottom:6px">With no internet, the link in your email cannot open. A <b>My Key</b> icon on your home screen opens your key and PIN any time — even offline.</div>'
@@ -977,8 +980,8 @@ function gShowPinBig(k){
 window.addEventListener('load', function(){
   gSavedBtn();
   var ol = document.getElementById('offline-ready');
-  if ('serviceWorker' in navigator) navigator.serviceWorker.ready.then(function(){ if (ol) ol.textContent = 'Guest key v5 · ✓ works offline'; });
-  else if (ol) ol.textContent = 'Guest key v5 · this browser cannot save for offline';
+  if ('serviceWorker' in navigator) navigator.serviceWorker.ready.then(function(){ if (ol) ol.textContent = 'Guest key v6 · ✓ works offline'; });
+  else if (ol) ol.textContent = 'Guest key v6 · this browser cannot save for offline';
   var sv = gLoadKey(); if (sv) { var bc = document.getElementById('booking-code'); if (bc && !bc.value) bc.value = sv.code; }
 });
 
