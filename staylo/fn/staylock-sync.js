@@ -95,7 +95,8 @@ async function sendSms(phone: string, text: string): Promise<boolean> {
   const r = await fetch("https://api.sms-gate.app/3rdparty/v1/message", {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: "Basic " + btoa(u + ":" + pw) },
-    body: JSON.stringify({ textMessage: { text }, phoneNumbers: [to] }),
+    // SMSGATE_SIM = 1 or 2: which SIM of the phone sends (dual-SIM phones), else the phone's default
+    body: JSON.stringify({ textMessage: { text }, phoneNumbers: [to], ...(Number(Deno.env.get("SMSGATE_SIM")) ? { simNumber: Number(Deno.env.get("SMSGATE_SIM")) } : {}) }),
   });
   if (!r.ok) { console.error("sms failed", r.status, (await r.text()).slice(0, 200)); return false; }
   return true;
