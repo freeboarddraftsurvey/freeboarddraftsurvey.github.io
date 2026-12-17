@@ -104,7 +104,8 @@ const fmtS = (d: string) => new Date(d).toLocaleString("en-US", { timeZone: TZ, 
 
 // deno-lint-ignore no-explicit-any
 async function sendKeyEmail(sb: any, bookingId: string, force: boolean) {
-  const { data: bk } = await sb.from("bookings").select("id,booking_no,property_id,guests(first_name,last_name,email,phone)").eq("id", bookingId).maybeSingle();
+  const { data: bk, error: bkErr } = await sb.from("bookings").select("id,booking_no,property_id,guests(first_name,last_name,email,phone)").eq("id", bookingId).maybeSingle();
+  if (bkErr) throw new Error("Could not read the booking: " + bkErr.message);
   if (!bk) throw new Error("Booking not found");
   const g = bk.guests || {};
   if (!g.email && !g.phone) { if (force) throw new Error("This guest has no email or mobile number."); return null; }
@@ -320,7 +321,8 @@ Deno.serve(async (req) => {
 
     // ---------- staff button: send the key email now ----------
     if (action === "send_key") {
-      const { data: b } = await sb.from("bookings").select("id,property_id").eq("id", body.booking_id).maybeSingle();
+      const { data: b, error: bErr } = await sb.from("bookings").select("id,property_id").eq("id", body.booking_id).maybeSingle();
+      if (bErr) return reply({ error: "Could not read the booking: " + bErr.message + ". Run staylock_grants2.txt in SQL Editor." }, 500);
       if (!b) return reply({ error: "Booking not found (no booking with this id)." }, 404);
       if (!propIds.includes(b.property_id)) {
         // Staylo's own security decides: if this person can open the booking in Staylo, they may send its key
