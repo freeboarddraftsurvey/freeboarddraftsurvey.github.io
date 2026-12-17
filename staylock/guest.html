@@ -181,6 +181,7 @@
       <div id="code-error" style="display:none;color:#8A8D93;font-size:13px;margin-top:8px;text-align:left">Code not found — check your confirmation email and try again.</div>
     </div>
     <button id="code-btn" class="primary-btn" style="margin-top:6px" onclick="submitBookingCode()">CONTINUE</button>
+    <button id="saved-key-btn" onclick="openSavedKey()" style="display:none;width:100%;padding:14px;border-radius:14px;border:1.5px solid #3DDC6B;background:transparent;color:#3DDC6B;font-size:15px;font-weight:700;cursor:pointer">🔑 MY SAVED KEY <span id="saved-key-sub" style="display:block;font-size:12px;font-weight:500;color:#8A8D93;margin-top:2px"></span></button>
     <div style="color:#6B6E74;font-size:12px;margin-top:6px">Your code was sent with your booking confirmation.</div>
   </div>
 
@@ -789,6 +790,7 @@
   }
   async function gdOpen(){
     if (gdBusy) return;
+    if (LIVE.stay && LIVE.code && !navigator.onLine) { gShowPinBig(stayKeys[gdIdx]); return; }
     if (LIVE.stay && LIVE.code) {
       var b0 = document.getElementById('gd-btn');
       if (b0.classList.contains('unlocked')) { clearTimeout(gdTimer); gdState(''); return; }
@@ -800,7 +802,7 @@
         gdBusy = false;
         if (!r.ok || j.error) { gdState('failed'); document.getElementById('gd-note').textContent = j.error || ('Could not open (' + r.status + ')'); return; }
         gdState('open'); gdTimer = setTimeout(function(){ gdState(''); }, 6000);
-      } catch (e) { gdBusy = false; gdState('failed'); document.getElementById('gd-note').textContent = 'No internet — use your PIN on the keypad.'; }
+      } catch (e) { gdBusy = false; gdState(''); gShowPinBig(stayKeys[gdIdx]); }
       return;
     }
     var b = document.getElementById('gd-btn');
@@ -902,6 +904,46 @@ var SUPABASE_URL = 'https://lerjwmbhxqnmzfqndqwq.supabase.co';
 var SUPABASE_KEY = 'sb_publishable_66Ftw7Bsu58mQR0I0npN1g_lPArAoKF';
 var LIVE = { sb: null, stay: null };
 var LIVE_KEYS = null;
+/* ---------- saved key: works with no internet ---------- */
+var G_SAVE = 'staylock_guest_key';
+function gSaveKey(stay){ try { localStorage.setItem(G_SAVE, JSON.stringify({ code: LIVE.code, email: LIVE.email, stay: stay, at: Date.now() })); } catch (e) {} gSavedBtn(); }
+function gLoadKey(){
+  try {
+    var x = JSON.parse(localStorage.getItem(G_SAVE) || 'null'); if (!x || !x.stay) return null;
+    var ends = (x.stay.rooms || []).map(function(r){ return new Date(r.check_out).getTime(); }).sort().pop() || 0;
+    if (ends && ends < Date.now() - 6 * 36e5) { localStorage.removeItem(G_SAVE); return null; } // stay is over: forget it
+    return x;
+  } catch (e) { return null; }
+}
+function gSavedBtn(){
+  var x = gLoadKey(), b = document.getElementById('saved-key-btn'); if (!b) return;
+  b.style.display = x ? 'block' : 'none';
+  if (x) document.getElementById('saved-key-sub').textContent = 'Booking ' + x.code + ' · works without internet';
+}
+function openSavedKey(){
+  var x = gLoadKey(); if (!x) return;
+  LIVE.code = x.code; LIVE.email = x.email;
+  liveApplyStay(x.stay);
+  finishCheckin();
+  if (navigator.onLine && window.supabase) { // refresh quietly when online
+    if (!LIVE.sb) LIVE.sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+    LIVE.sb.rpc('guest_stay', { p_code: x.code, p_email: x.email }).then(function(r){ if (r.data) { gSaveKey(r.data); liveApplyStay(r.data); finishCheckin(); } });
+  }
+}
+function gShowPinBig(k){
+  var pin = k && k.pin && k.pin !== '····' ? k.pin : null;
+  openGSheet(k ? k.name : 'Your key', pin
+    ? '<div style="text-align:center;padding:8px 0 18px"><div style="color:#8A8D93;font-size:14px">No internet? No problem.</div><div style="font-size:15px;margin-top:6px">Type this on the door keypad:</div>'
+      + '<div style="font-family:\'Space Grotesk\',sans-serif;font-size:46px;font-weight:700;letter-spacing:.12em;margin:14px 0 4px">' + pin + '<span style="color:#3DDC6B">#</span></div>'
+      + '<div style="color:#8A8D93;font-size:13px">Touch the keypad first to wake it up. Press # at the end.</div></div>'
+    : '<div style="text-align:center;padding:12px 0 18px;color:#8A8D93">Your PIN is not ready yet. Connect to the internet once and open your key again.</div>');
+}
+window.addEventListener('load', function(){
+  gSavedBtn();
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('guest-sw.js').catch(function(){});
+  if (!navigator.onLine && gLoadKey() && !/[?&]code=/.test(location.search)) openSavedKey();
+});
+
 
 function gFmtDay(d){ var x = new Date(d + 'T00:00:00'); return x.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }); }
 
@@ -930,6 +972,7 @@ async function submitBookingCode(){
   }
   if (!res.data) { gCodeMsg('Code not found — check your confirmation email and try again.'); return; }
   LIVE.code = code; LIVE.email = email;
+  gSaveKey(res.data);
   liveApplyStay(res.data);
   showScreen('checkin');
 }
