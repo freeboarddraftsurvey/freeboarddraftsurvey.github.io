@@ -179,10 +179,14 @@ Deno.serve(async (req) => {
     // ---------- guest app: open my door over the internet (doors with a StayLock Air) ----------
     if (action === "guest_open") {
       const code = String(body.code ?? "").trim(), email = String(body.email ?? "").trim().toLowerCase(), door = String(body.door ?? "");
-      if (!code || !email || !door) return reply({ error: "Missing booking code, email or door." }, 400);
-      const { data: bks } = await sb.from("bookings").select("id,status,guests(email)").eq("booking_no", code).limit(5);
+      if (!code || !email || !door) return reply({ error: "Missing booking code, email/mobile or door." }, 400);
+      const { data: bks } = await sb.from("bookings").select("id,status,guests(email,phone)").eq("booking_no", code).limit(5);
+      // the guest may sign in with their email OR their mobile number (last 10 digits compared)
+      const d10 = (v: string) => String(v ?? "").replace(/\D/g, "").slice(-10);
       // deno-lint-ignore no-explicit-any
-      const bk = (bks ?? []).find((x: any) => String(x.guests?.email ?? "").trim().toLowerCase() === email && !["cancelled", "no_show", "checked_out"].includes(x.status));
+      const same = (g: any) => String(g?.email ?? "").trim().toLowerCase() === email || (d10(email).length === 10 && d10(g?.phone) === d10(email));
+      // deno-lint-ignore no-explicit-any
+      const bk = (bks ?? []).find((x: any) => same(x.guests) && !["cancelled", "no_show", "checked_out"].includes(x.status));
       if (!bk) return reply({ error: "Booking not found or already finished." }, 404);
       const { data: keys } = await sb.from("guest_access").select("id,pin,status,valid_from,valid_to,door_id,doors(id,name,property_id,locks(ttlock_lock_id,has_gateway))").eq("booking_id", bk.id).eq("status", "active");
       // deno-lint-ignore no-explicit-any

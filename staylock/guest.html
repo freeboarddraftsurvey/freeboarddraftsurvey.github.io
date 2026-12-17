@@ -180,14 +180,14 @@
     <div style="width:100%;margin-top:10px">
       <div class="field-label" style="color:#F5F5F6">Booking code</div>
       <input id="booking-code" class="field-input" type="text" autocapitalize="characters" placeholder="From your confirmation email" />
-      <div class="field-label" style="color:#F5F5F6;margin-top:14px">Email used for booking</div>
-      <input id="booking-email" class="field-input" type="email" autocomplete="email" placeholder="you@example.com" />
+      <div class="field-label" style="color:#F5F5F6;margin-top:14px">Email or mobile number used for booking</div>
+      <input id="booking-email" class="field-input" type="text" inputmode="email" autocomplete="email" autocapitalize="off" placeholder="you@example.com or 09XX XXX XXXX" />
       <div id="code-error" style="display:none;color:#8A8D93;font-size:13px;margin-top:8px;text-align:left">Code not found — check your confirmation email and try again.</div>
     </div>
     <button id="code-btn" class="primary-btn" style="margin-top:6px" onclick="submitBookingCode()">CONTINUE</button>
     <button id="saved-key-btn" onclick="openSavedKey()" style="display:none;width:100%;padding:14px;border-radius:14px;border:1.5px solid #3DDC6B;background:transparent;color:#3DDC6B;font-size:15px;font-weight:700;cursor:pointer">🔑 MY SAVED KEY <span id="saved-key-sub" style="display:block;font-size:12px;font-weight:500;color:#8A8D93;margin-top:2px"></span></button>
     <div style="color:#6B6E74;font-size:12px;margin-top:6px">Your code was sent with your booking confirmation.</div>
-    <div id="offline-ready" style="color:#6B6E74;font-size:11px;margin-top:-6px">Guest key v6</div>
+    <div id="offline-ready" style="color:#6B6E74;font-size:11px;margin-top:-6px">Guest key v7</div>
   </div>
 
   <!-- CHECK-IN -->
@@ -952,14 +952,21 @@ function gLoadKey(){
 function gSavedBtn(){
   var x = gLoadKey(), b = document.getElementById('saved-key-btn'); if (!b) return;
   b.style.display = x ? 'block' : 'none';
-  if (x) document.getElementById('saved-key-sub').textContent = 'Booking ' + x.code + ' · type your email first · works offline';
+  if (x) document.getElementById('saved-key-sub').textContent = 'Booking ' + x.code + ' · type your email or mobile first · works offline';
+}
+// email, or mobile number compared by its last 10 digits (09… = +639…)
+function gD10(v){ return String(v || '').replace(/\D/g, '').slice(-10); }
+function gSameId(typed, savedId, stay){
+  var t = String(typed || '').trim().toLowerCase();
+  if (t === String(savedId || '').trim().toLowerCase()) return true;
+  return gD10(t).length === 10 && (gD10(t) === gD10(savedId) || gD10(t) === gD10(stay && stay.phone));
 }
 function openSavedKey(){
   var x = gLoadKey(); if (!x) return;
   // same check as online: the booking email must be typed (checked on this phone, so it also works offline)
   var em = (document.getElementById('booking-email').value || '').trim().toLowerCase();
-  if (!em) { gCodeMsg('Type the email you booked with, then tap MY SAVED KEY.'); document.getElementById('booking-email').focus(); return; }
-  if (em !== String(x.email || '').trim().toLowerCase()) { gCodeMsg('This email does not match the saved key.'); return; }
+  if (!em) { gCodeMsg('Type the email or mobile number you booked with, then tap MY SAVED KEY.'); document.getElementById('booking-email').focus(); return; }
+  if (!gSameId(em, x.email, x.stay)) { gCodeMsg('This does not match the saved key.'); return; }
   document.getElementById('code-error').style.display = 'none';
   LIVE.code = x.code; LIVE.email = x.email;
   liveApplyStay(x.stay);
@@ -980,8 +987,8 @@ function gShowPinBig(k){
 window.addEventListener('load', function(){
   gSavedBtn();
   var ol = document.getElementById('offline-ready');
-  if ('serviceWorker' in navigator) navigator.serviceWorker.ready.then(function(){ if (ol) ol.textContent = 'Guest key v6 · ✓ works offline'; });
-  else if (ol) ol.textContent = 'Guest key v6 · this browser cannot save for offline';
+  if ('serviceWorker' in navigator) navigator.serviceWorker.ready.then(function(){ if (ol) ol.textContent = 'Guest key v7 · ✓ works offline'; });
+  else if (ol) ol.textContent = 'Guest key v7 · this browser cannot save for offline';
   var sv = gLoadKey(); if (sv) { var bc = document.getElementById('booking-code'); if (bc && !bc.value) bc.value = sv.code; }
 });
 
@@ -1000,7 +1007,7 @@ async function submitBookingCode(){
   document.getElementById('code-error').style.display = 'none';
   if (!code) { gCodeMsg('Enter your booking code.'); return; }
   if (code.toUpperCase() === 'DEMO') { showScreen('checkin'); return; }
-  if (!email) { gCodeMsg('Enter the email you booked with.'); return; }
+  if (!email) { gCodeMsg('Enter the email or mobile number you booked with.'); return; }
   if (!window.supabase) { gCodeMsg('No internet connection. Try again.'); return; }
   if (!LIVE.sb) LIVE.sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
   var btn = document.getElementById('code-btn'); btn.textContent = 'CHECKING…'; btn.disabled = true;
