@@ -187,7 +187,7 @@
     <button id="code-btn" class="primary-btn" style="margin-top:6px" onclick="submitBookingCode()">CONTINUE</button>
     <button id="saved-key-btn" onclick="openSavedKey()" style="display:none;width:100%;padding:14px;border-radius:14px;border:1.5px solid #3DDC6B;background:transparent;color:#3DDC6B;font-size:15px;font-weight:700;cursor:pointer">🔑 MY SAVED KEY <span id="saved-key-sub" style="display:block;font-size:12px;font-weight:500;color:#8A8D93;margin-top:2px"></span></button>
     <div style="color:#6B6E74;font-size:12px;margin-top:6px">Your code was sent with your booking confirmation.</div>
-    <div id="offline-ready" style="color:#6B6E74;font-size:11px;margin-top:-6px">Guest key v2</div>
+    <div id="offline-ready" style="color:#6B6E74;font-size:11px;margin-top:-6px">Guest key v3</div>
   </div>
 
   <!-- CHECK-IN -->
@@ -911,7 +911,18 @@ var LIVE = { sb: null, stay: null };
 var LIVE_KEYS = null;
 /* ---------- saved key: works with no internet ---------- */
 var G_SAVE = 'staylock_guest_key';
-function gSaveKey(stay){ try { localStorage.setItem(G_SAVE, JSON.stringify({ code: LIVE.code, email: LIVE.email, stay: stay, at: Date.now() })); } catch (e) {} gSavedBtn(); }
+function gSaveKey(stay){
+  var ok = false;
+  try { localStorage.setItem(G_SAVE, JSON.stringify({ code: LIVE.code, email: LIVE.email, stay: stay, at: Date.now() })); ok = true; } catch (e) {}
+  gSavedBtn();
+  if (ok && !gSaveKey.told) { gSaveKey.told = true; gNote('✓ Key saved on this phone — opens even without internet'); }
+}
+function gNote(t){
+  var n = document.createElement('div');
+  n.textContent = t;
+  n.style.cssText = 'position:fixed;left:16px;right:16px;bottom:86px;z-index:99;background:#1E7A35;color:#fff;font-size:14px;font-weight:600;padding:12px 14px;border-radius:12px;text-align:center;box-shadow:0 6px 20px rgba(0,0,0,.25)';
+  document.body.appendChild(n); setTimeout(function(){ n.remove(); }, 4500);
+}
 function gLoadKey(){
   try {
     var x = JSON.parse(localStorage.getItem(G_SAVE) || 'null'); if (!x || !x.stay) return null;
@@ -946,8 +957,8 @@ function gShowPinBig(k){
 window.addEventListener('load', function(){
   gSavedBtn();
   var ol = document.getElementById('offline-ready');
-  if ('serviceWorker' in navigator) navigator.serviceWorker.ready.then(function(){ if (ol) ol.textContent = 'Guest key v2 · ✓ works offline'; });
-  else if (ol) ol.textContent = 'Guest key v2 · this browser cannot save for offline';
+  if ('serviceWorker' in navigator) navigator.serviceWorker.ready.then(function(){ if (ol) ol.textContent = 'Guest key v3 · ✓ works offline'; });
+  else if (ol) ol.textContent = 'Guest key v3 · this browser cannot save for offline';
   if (!navigator.onLine && gLoadKey() && !/[?&]code=/.test(location.search)) openSavedKey();
 });
 
