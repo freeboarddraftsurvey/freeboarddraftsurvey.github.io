@@ -413,7 +413,17 @@ Deno.serve(async (req) => {
       for (const g of gws ?? []) {
         const c = cloud.find((x) => x.gatewayId === g.ttlock_gateway_id);
         if (c) { g.online = c.isOnline === 1; await sb.from("gateways").update({ online: g.online, last_seen_at: new Date().toISOString() }).eq("id", g.id); }
-        out.push({ ...g, lockCount: c?.lockNum ?? null });
+        // the cloud's lockNum lags behind, so count the locks this gateway reaches now
+        let lockCount: number | null = c?.lockNum ?? null;
+        if (g.ttlock_gateway_id) {
+          try {
+            const ll = (await tt("/v3/gateway/listLock", { clientId: CID, accessToken: at, gatewayId: g.ttlock_gateway_id, date: Date.now() })).list ?? [];
+            lockCount = ll.length;
+            const ids = ll.map((x: { lockId: number }) => x.lockId);
+            if (ids.length) await sb.from("locks").update({ has_gateway: true }).in("ttlock_lock_id", ids).in("property_id", propIds);
+          } catch (_) { /* keep cloud count */ }
+        }
+        out.push({ ...g, lockCount });
       }
       return reply({ ok: true, gateways: out });
     }
