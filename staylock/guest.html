@@ -187,7 +187,7 @@
     <button id="code-btn" class="primary-btn" style="margin-top:6px" onclick="submitBookingCode()">CONTINUE</button>
     <button id="saved-key-btn" onclick="openSavedKey()" style="display:none;width:100%;padding:14px;border-radius:14px;border:1.5px solid #3DDC6B;background:transparent;color:#3DDC6B;font-size:15px;font-weight:700;cursor:pointer">🔑 MY SAVED KEY <span id="saved-key-sub" style="display:block;font-size:12px;font-weight:500;color:#8A8D93;margin-top:2px"></span></button>
     <div style="color:#6B6E74;font-size:12px;margin-top:6px">Your code was sent with your booking confirmation.</div>
-    <div id="offline-ready" style="color:#6B6E74;font-size:11px;margin-top:-6px">Guest key v8</div>
+    <div id="offline-ready" style="color:#6B6E74;font-size:11px;margin-top:-6px">Guest key v9</div>
   </div>
 
   <!-- CHECK-IN -->
@@ -316,6 +316,12 @@
         <div class="gd-ripple"></div>
         <div class="gd-core"><svg id="gd-icon" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span id="gd-label">OPEN</span></div>
       </div>
+    </div>
+    <div id="gd-offline" style="display:none;margin:4px 16px 0;padding:18px 16px 16px;border-radius:18px;background:#111111;color:#FFFFFF;text-align:center">
+      <div style="font-size:13px;color:#FFB020;font-weight:700;letter-spacing:.04em">📵 NO INTERNET — USE YOUR CODE</div>
+      <div style="font-size:15px;margin-top:8px;color:#D0D2D6">Type this code on the door keypad:</div>
+      <div id="gd-offline-pin" style="font-family:'Space Grotesk',sans-serif;font-size:44px;font-weight:700;letter-spacing:.1em;margin:10px 0 6px">······</div>
+      <div style="font-size:13.5px;color:#A3A6AB;line-height:1.5">1. Touch the keypad to wake it up.<br>2. Type the numbers.<br>3. Press <b style="color:#3DDC6B">#</b> at the end.</div>
     </div>
     <div style="text-align:center;font-size:12.5px;color:#8A8D93;padding:96px 20px 0;min-height:18px" id="gd-note">Stand near the door, then tap OPEN.</div>
     <div class="gd-chips" style="padding-top:12px">
@@ -774,8 +780,24 @@
     document.getElementById('gd-pin').textContent = 'PIN ••••';
     document.getElementById('gd-valid').textContent = (reservation.validUntilLabel || '').replace('Valid until ', 'Until ').replace(':00 ', ' ');
     clearTimeout(gdTimer); gdState('');
+    gdOfflineView();
     showScreen('gdoor');
   }
+  // no internet: replace the OPEN button with the big PIN and simple steps (easy for every guest)
+  var gdNoNet = false;
+  function gdOfflineView(){
+    var off = (!navigator.onLine || gdNoNet) && LIVE.stay, k = stayKeys[gdIdx] || {};
+    var pin = k.pin && k.pin !== '····' ? k.pin : null;
+    var box = document.getElementById('gd-offline'), wrap = document.querySelector('#screen-gdoor .gd-btnwrap'), note = document.getElementById('gd-note');
+    if (!box) return;
+    box.style.display = off ? 'block' : 'none';
+    if (wrap) wrap.style.display = off ? 'none' : '';
+    note.style.display = off ? 'none' : '';
+    document.getElementById('gd-offline-pin').innerHTML = pin ? pin + '<span style="color:#3DDC6B">#</span>' : '<span style="font-size:15px;font-weight:500">Code not ready yet — connect once to the internet</span>';
+    if (off && pin) document.getElementById('gd-pin').textContent = 'PIN ' + pin + '#';
+  }
+  window.addEventListener('offline', function(){ gdOfflineView(); });
+  window.addEventListener('online', function(){ gdNoNet = false; gdOfflineView(); });
   var GD_LOCK = '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>';
   var GD_UNLOCK = '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.5-2"/>';
   var gdTimer = null;
@@ -797,7 +819,7 @@
   }
   async function gdOpen(){
     if (gdBusy) return;
-    if (LIVE.stay && LIVE.code && !navigator.onLine) { gShowPinBig(stayKeys[gdIdx]); return; }
+    if (LIVE.stay && LIVE.code && !navigator.onLine) { gdOfflineView(); return; }
     if (LIVE.stay && LIVE.code) {
       var b0 = document.getElementById('gd-btn');
       if (b0.classList.contains('unlocked')) { clearTimeout(gdTimer); gdState(''); return; }
@@ -809,7 +831,7 @@
         gdBusy = false;
         if (!r.ok || j.error) { gdState('failed'); document.getElementById('gd-note').textContent = j.error || ('Could not open (' + r.status + ')'); return; }
         gdState('open'); gdTimer = setTimeout(function(){ gdState(''); }, 6000);
-      } catch (e) { gdBusy = false; gdState(''); gShowPinBig(stayKeys[gdIdx]); }
+      } catch (e) { gdBusy = false; gdState(''); gdNoNet = true; gdOfflineView(); }
       return;
     }
     var b = document.getElementById('gd-btn');
@@ -987,8 +1009,8 @@ function gShowPinBig(k){
 window.addEventListener('load', function(){
   gSavedBtn();
   var ol = document.getElementById('offline-ready');
-  if ('serviceWorker' in navigator) navigator.serviceWorker.ready.then(function(){ if (ol) ol.textContent = 'Guest key v8 · ✓ works offline'; });
-  else if (ol) ol.textContent = 'Guest key v8 · this browser cannot save for offline';
+  if ('serviceWorker' in navigator) navigator.serviceWorker.ready.then(function(){ if (ol) ol.textContent = 'Guest key v9 · ✓ works offline'; });
+  else if (ol) ol.textContent = 'Guest key v9 · this browser cannot save for offline';
   var sv = gLoadKey(); if (sv) { var bc = document.getElementById('booking-code'); if (bc && !bc.value) bc.value = sv.code; }
 });
 
