@@ -766,7 +766,7 @@
   function gCopyWifi(b, c){ try { navigator.clipboard.writeText(c); b.textContent = 'Copied'; setTimeout(function(){ b.textContent = 'Copy'; }, 1500); } catch (e) {} }
   function renderStay(){
     renderWifi();
-    document.getElementById('stay-dates').innerHTML = fmtDay(reservation.checkoutDay - stayNights()) + ' &rarr; ' + fmtDay(reservation.checkoutDay);
+    document.getElementById('stay-dates').innerHTML = reservation.stayDatesLabel || (fmtDay(reservation.checkoutDay - stayNights()) + ' &rarr; ' + fmtDay(reservation.checkoutDay));
     stayKeys = LIVE_KEYS || [ { name: 'Main Entrance Ground Floor', lockType: 'keypad', pin: '5782', common: true }, { name: reservation.roomName, lockType: 'lever', pin: '4086' } ];
     document.getElementById('stay-key-sub').textContent = stayKeys.length + ' keys · ' + stayKeys[0].name;
     document.getElementById('stay-keys').innerHTML = stayKeys.map(function(k, i){
@@ -1082,6 +1082,7 @@ function liveApplyStay(s){
     reservation.validUntilLabel = 'Valid until ' + dd(co) + ', ' + tm(co);
     reservation.checkoutLabel = dd(co) + ', ' + tm(co);
     reservation.checkoutDay = co.getDate();
+    reservation.stayDatesLabel = dd(ci) === dd(co) ? dd(ci) + ', ' + tm(ci) + ' &rarr; ' + tm(co) : dd(ci) + ' &rarr; ' + dd(co);
     reservation.checkoutMonthLabel = co.toLocaleDateString('en-US', { month: 'short' });
   }
   var vf = (s.keys || []).map(function(k){ return k.valid_from; }).filter(Boolean).sort()[0];
