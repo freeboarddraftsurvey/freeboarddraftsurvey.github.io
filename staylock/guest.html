@@ -187,7 +187,7 @@
     <button id="code-btn" class="primary-btn" style="margin-top:6px" onclick="submitBookingCode()">CONTINUE</button>
     <button id="saved-key-btn" onclick="openSavedKey()" style="display:none;width:100%;padding:14px;border-radius:14px;border:1.5px solid #3DDC6B;background:transparent;color:#3DDC6B;font-size:15px;font-weight:700;cursor:pointer">🔑 MY SAVED KEY <span id="saved-key-sub" style="display:block;font-size:12px;font-weight:500;color:#8A8D93;margin-top:2px"></span></button>
     <div style="color:#6B6E74;font-size:12px;margin-top:6px">Your code was sent with your booking confirmation.</div>
-    <div id="offline-ready" style="color:#6B6E74;font-size:11px;margin-top:-6px">Guest key v9</div>
+    <div id="offline-ready" style="color:#6B6E74;font-size:11px;margin-top:-6px">Guest key v10</div>
   </div>
 
   <!-- CHECK-IN -->
@@ -238,6 +238,7 @@
         <div id="stay-key-note" style="font-size:12.5px;color:#8A8D93;margin-top:10px">Tap a key to open that door.</div>
         <button id="home-icon-btn" onclick="gHomeTip(true)" style="display:none;width:100%;margin-top:12px;padding:12px;border-radius:12px;border:1.5px solid #3DDC6B;background:transparent;color:#3DDC6B;font-size:14px;font-weight:700;cursor:pointer">📲 PUT MY KEY ON MY HOME SCREEN<span style="display:block;font-size:12px;font-weight:500;color:#8A8D93;margin-top:2px">Opens your key with no internet</span></button>
       </div>
+      <div id="stay-wifi" style="display:none;padding:16px 20px 18px;border-bottom:1px solid #2C2C2E"></div>
       <div style="padding:20px 0 90px">
         <div style="display:flex;align-items:center;justify-content:space-between;padding:0 20px 6px">
           <div style="font-family:'Space Grotesk',sans-serif;font-size:19px;font-weight:700;color:#FFFFFF">Concierge</div>
@@ -747,7 +748,24 @@
   var HOSTEL_MAP = 'https://www.google.com/maps/search/?api=1&query=Isabelle+de+Hidalgo+Condominium+Quiapo+Manila';
   var stayKeys = [];
   function fmtDay(d){ return 'Dec ' + (d < 10 ? '0' : '') + d; }
+  function gWifiLen(m){ return m % 1440 === 0 ? (m / 1440) + (m === 1440 ? ' day' : ' days') : m % 60 === 0 ? (m / 60) + (m === 60 ? ' hour' : ' hours') : m + ' min'; }
+  function gEsc(v){ return String(v == null ? '' : v).replace(/[&<>"']/g, function(c){ return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function renderWifi(){
+    var box = document.getElementById('stay-wifi'); if (!box) return;
+    var w = (LIVE.stay && LIVE.stay.wifi) || [];
+    if (!w.length) { box.style.display = 'none'; return; }
+    box.style.display = 'block';
+    box.innerHTML = '<div style="font-family:\'Space Grotesk\',sans-serif;font-size:19px;font-weight:700;color:#FFFFFF">Wi-Fi</div>' +
+      '<div style="font-size:12.5px;color:#A3A6AB;margin-top:4px;line-height:1.45">Join <b style="color:#FFFFFF">' + gEsc(w[0].ssid) + '</b>. A page opens — type the code.' + (w.length > 1 ? ' When a code ends, use the next one.' : '') + '</div>' +
+      w.map(function(x, i){ return '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:10px;padding:12px 14px;border-radius:14px;background:#2A2A2D">' +
+        '<div style="font-size:12px;color:#8A8D93">' + (w.length > 1 ? 'Code ' + (i + 1) + ' · ' : '') + gWifiLen(x.minutes) + '</div>' +
+        '<div style="display:flex;align-items:center;gap:10px"><b style="font:700 22px/1 monospace;letter-spacing:3px;color:#FFFFFF">' + gEsc(x.code) + '</b>' +
+        '<button onclick="gCopyWifi(this,\'' + gEsc(x.code) + '\')" style="padding:6px 10px;border-radius:999px;border:1.3px solid #3A3A3C;background:none;color:#FFFFFF;font-size:12px;cursor:pointer">Copy</button></div></div>'; }).join('') +
+      '<div style="font-size:11.5px;color:#8A8D93;margin-top:8px">Time starts when you first log in · 1 device per code</div>';
+  }
+  function gCopyWifi(b, c){ try { navigator.clipboard.writeText(c); b.textContent = 'Copied'; setTimeout(function(){ b.textContent = 'Copy'; }, 1500); } catch (e) {} }
   function renderStay(){
+    renderWifi();
     document.getElementById('stay-dates').innerHTML = fmtDay(reservation.checkoutDay - stayNights()) + ' &rarr; ' + fmtDay(reservation.checkoutDay);
     stayKeys = LIVE_KEYS || [ { name: 'Main Entrance Ground Floor', lockType: 'keypad', pin: '5782', common: true }, { name: reservation.roomName, lockType: 'lever', pin: '4086' } ];
     document.getElementById('stay-key-sub').textContent = stayKeys.length + ' keys · ' + stayKeys[0].name;
@@ -1009,8 +1027,8 @@ function gShowPinBig(k){
 window.addEventListener('load', function(){
   gSavedBtn();
   var ol = document.getElementById('offline-ready');
-  if ('serviceWorker' in navigator) navigator.serviceWorker.ready.then(function(){ if (ol) ol.textContent = 'Guest key v9 · ✓ works offline'; });
-  else if (ol) ol.textContent = 'Guest key v9 · this browser cannot save for offline';
+  if ('serviceWorker' in navigator) navigator.serviceWorker.ready.then(function(){ if (ol) ol.textContent = 'Guest key v10 · ✓ works offline'; });
+  else if (ol) ol.textContent = 'Guest key v10 · this browser cannot save for offline';
   var sv = gLoadKey(); if (sv) { var bc = document.getElementById('booking-code'); if (bc && !bc.value) bc.value = sv.code; }
 });
 

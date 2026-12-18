@@ -103,6 +103,17 @@ async function sendSms(phone: string, text: string): Promise<boolean> {
 }
 const fmtS = (d: string) => new Date(d).toLocaleString("en-US", { timeZone: TZ, month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }).replace(":00", "");
 
+// Wi-Fi code(s) for the booking from the voucher pool (wifi_codes.txt). Never stops the key email.
+const wifiLen = (m: number) => m % 1440 === 0 ? `${m / 1440} day${m === 1440 ? "" : "s"}` : m % 60 === 0 ? `${m / 60} hour${m === 60 ? "" : "s"}` : `${m} min`;
+// deno-lint-ignore no-explicit-any
+async function wifiFor(sb: any, bookingId: string): Promise<{ code: string; ssid: string; minutes: number }[]> {
+  try {
+    const r = await sb.rpc("wifi_assign", { p_booking: bookingId });
+    if (r.error) { if (!/wifi_assign|does not exist|schema cache/i.test(r.error.message || "")) console.error("wifi:", r.error.message); return []; }
+    return Array.isArray(r.data) ? r.data : [];
+  } catch (e) { console.error("wifi:", e); return []; }
+}
+
 // deno-lint-ignore no-explicit-any
 async function sendKeyEmail(sb: any, bookingId: string, force: boolean) {
   const { data: bk, error: bkErr } = await sb.from("bookings").select("id,booking_no,property_id,guests(first_name,last_name,email,phone)").eq("id", bookingId).maybeSingle();
@@ -119,6 +130,12 @@ async function sendKeyEmail(sb: any, bookingId: string, force: boolean) {
   const apiKey = Deno.env.get("BREVO_API_KEY"), from = Deno.env.get("MAIL_FROM");
   const { data: prop } = await sb.from("properties").select("name").eq("id", bk.property_id).maybeSingle();
   const pname = prop?.name || "your stay";
+  const wifi = await wifiFor(sb, bookingId);
+  const wifiHtml = wifi.length ? `<div style="margin:16px 0 0;padding:14px;background:#EEF4FF;border-radius:12px">
+<div style="font-size:12px;letter-spacing:1.5px;color:#1D4E89;font-weight:700">FREE WI-FI</div>
+<div style="font-size:14px;margin:6px 0 10px;line-height:1.5">Join the Wi-Fi <b>${escH(wifi[0].ssid)}</b>. A page opens: type the code below.${wifi.length > 1 ? " When a code ends, use the next one." : ""}</div>
+${wifi.map((w, i) => `<div style="display:flex;justify-content:space-between;align-items:center;background:#fff;border-radius:10px;padding:10px 12px;margin-top:6px"><span style="font-size:13px;color:#4A4D52">${wifi.length > 1 ? `Code ${i + 1} · ` : ""}${escH(wifiLen(w.minutes))}</span><b style="font:700 20px/1 monospace;letter-spacing:2px">${escH(w.code)}</b></div>`).join("")}
+<div style="font-size:12px;color:#6B6E74;margin-top:8px">The time starts when you first log in. One device per code.</div></div>` : "";
   // deno-lint-ignore no-explicit-any
   list.sort((a: any, b: any) => (a.doors?.kind === "common" ? 0 : 1) - (b.doors?.kind === "common" ? 0 : 1));
   const from0 = list[0].valid_from, to0 = list[0].valid_to;
@@ -134,6 +151,7 @@ async function sendKeyEmail(sb: any, bookingId: string, force: boolean) {
 <p style="margin:0 0 16px;font-size:15px;line-height:1.5">Your booking is confirmed. Here are the codes for your doors. Type the code on the keypad, then press <b>#</b>.</p>
 <table style="width:100%;border-collapse:collapse;border:1px solid #E4E5E8;border-radius:12px">${rows}</table>
 ${new Date(from0).getTime() > Date.now() + 5 * 60 * 1000 ? `<div style="margin:16px 0 0;padding:12px 14px;background:#FFF4DB;border-radius:12px;font-size:14px;color:#6B4A00"><b>Note:</b> your code is ready, but it only opens the door from your <b>check-in time: ${escH(fmtW(from0))}</b>. Before that time the door stays locked.</div>` : ""}
+${wifiHtml}
 <p style="margin:16px 0 4px;font-size:14px;color:#4A4D52">Works from <b>${escH(fmtW(from0))}</b><br>until <b>${escH(fmtW(to0))}</b></p>
 <p style="margin:4px 0 18px;font-size:13px;color:#6B6E74">Booking #${escH(bk.booking_no)}</p>
 <a href="${link}" style="display:block;text-align:center;background:#111;color:#fff;text-decoration:none;padding:14px;border-radius:999px;font-weight:700">Open my key</a>
@@ -155,7 +173,7 @@ ${new Date(from0).getTime() > Date.now() + 5 * 60 * 1000 ? `<div style="margin:1
     const pins = [...new Set(list.map((k: any) => k.pin))];
     // deno-lint-ignore no-explicit-any
     const codeTxt = pins.length === 1 ? `Door code: ${pins[0]}# (all your doors)` : "Door codes: " + list.map((k: any) => `${k.doors?.name || "Door"} ${k.pin}#`).join(", ");
-    const sms = `${pname}: Booking #${bk.booking_no} confirmed. ${fmtS(from0)} to ${fmtS(to0)}. ${codeTxt}. Works only from check-in time. Key: freeboarddraftsurvey.github.io/staylock/guest.html?code=${bk.booking_no}&v=${Date.now() % 100000} - automatic message, please do not reply.`;
+    const sms = `${pname}: Booking #${bk.booking_no} confirmed. ${fmtS(from0)} to ${fmtS(to0)}. ${codeTxt}.${wifi.length ? ` WiFi ${wifi[0].ssid} code: ${wifi.map((w) => w.code).join(" then ")}.` : ""} Works only from check-in time. Key: freeboarddraftsurvey.github.io/staylock/guest.html?code=${bk.booking_no}&v=${Date.now() % 100000} - automatic message, please do not reply.`;
     if (await sendSms(g.phone, sms)) sentTo = sentTo ? sentTo + " + SMS" : "SMS " + g.phone;
   }
   if (!sentTo) { if (force) throw new Error("Email/SMS is not set up."); return null; }
