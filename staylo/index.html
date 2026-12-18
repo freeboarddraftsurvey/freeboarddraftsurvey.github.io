@@ -714,7 +714,7 @@ async function openBooking(brId){
   if(st==='checked_in') acts += '<button class="btn" data-a="out">Check-out</button>';
   if(st==='checked_in' || st==='checked_out') acts += '<button class="btn sec" data-a="reg">🖨 Registration card</button>';
   if(st==='new' || st==='confirmed' || st==='checked_in') acts += '<button class="btn sec" data-a="pay">'+t('add_payment')+'</button>';
-  if(st==='new' || st==='confirmed' || st==='checked_in') acts += '<button class="btn sec" data-a="move">⇄ Move room</button>';
+  if(st==='new' || st==='confirmed' || st==='checked_in') acts += '<button class="btn sec" data-a="move">⇄ Move room</button><button class="btn sec" data-a="upgrade">⬆ Upgrade room</button>';
   if(st==='new' || st==='confirmed' || st==='checked_in') acts += '<button class="btn sec" data-a="ext">⏱ Extend</button>';
   if(st==='new' || st==='confirmed') acts += '<button class="btn bad" data-a="noshow">No-show</button><button class="btn bad" data-a="cancel">Cancel</button>';
   sh.innerHTML = '<div class="bk"><div><h3>'+esc(guestName(bk))+'</h3><div class="dim">Booking #'+esc(bk.booking_no)+'</div></div>'+badge(st)+'</div>'
@@ -741,7 +741,8 @@ async function bookingAction(a, b, bk, bal){
   if(a==='close'){ closeSheet(); return; }
   if(a==='pay'){ payForm2(bk, bal, function(){ openFolio(bk.id); }); return; }
   if(a==='folio'){ openFolio(bk.id); return; }
-  if(a==='move'){ moveRoomForm(b, bk); return; }
+  if(a==='move'){ moveRoomForm(b, bk, 'move'); return; }
+  if(a==='upgrade'){ moveRoomForm(b, bk, 'up'); return; }
   if(a==='ext'){ extendForm(b, bk); return; }
   var res;
   try{
@@ -5107,39 +5108,102 @@ AN_TABS.wifi = async function(){ var m = document.getElementById('main'), $ = fu
     if(r.error) toast(errText(r.error)); else { toast('Removed'); AN_TABS.wifi(); } }; });
 };
 
-// ---------- Move room (StayLock moves the door key automatically) ----------
-async function moveRoomForm(b, bk){
-  var sh = document.getElementById('sheet');
+// ---------- Move room (same room type) / Upgrade room (other room type, with price difference) ----------
+// StayLock moves the door key to the new room by itself in both cases.
+async function moveRoomForm(b, bk, mode){
+  var up = mode==='up', sh = document.getElementById('sheet'), $ = function(i){ return document.getElementById(i); };
   sh.innerHTML = '<div class="dim">'+t('loading')+'</div>';
   var ov = await S.sb.from('booking_rooms').select('unit_id,booking_id,bookings(status)').eq('active', true)
     .lt('check_in', b.check_out).gt('check_out', b.check_in).neq('id', b.id);
   if(ov.error){ sh.innerHTML = '<div class="err">'+esc(errText(ov.error))+'</div>'; return; }
   var busy = {}; (ov.data||[]).forEach(function(x){ var s = x.bookings && x.bookings.status; if(s!=='cancelled' && s!=='no_show' && s!=='checked_out') busy[x.unit_id] = 1; });
-  var cur = unitById(b.unit_id);
+  var cur = unitById(b.unit_id), curRt = rtById(b.room_type_id || (cur && cur.room_type_id));
   var free = S.units.filter(function(u){ return u.id!==b.unit_id && !busy[u.id] && u.status!=='out_of_order' && u.status!=='ooo'; });
-  var same = free.filter(function(u){ return cur && u.room_type_id===cur.room_type_id; });
-  var other = free.filter(function(u){ return !cur || u.room_type_id!==cur.room_type_id; });
-  var opt = function(u){ var rt = rtById(u.room_type_id); return '<label style="display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid #f0f0f0"><input type="radio" name="mv_u" value="'+u.id+'" style="width:20px;height:20px;accent-color:#111"><b style="flex:1">'+esc(u.name)+'</b><span class="dim">'+esc(rt?rt.code:'')+(u.status==='dirty'?' · dirty':'')+'</span></label>'; };
-  sh.innerHTML = '<h3>Move room</h3><div class="dim">'+esc(guestName(bk))+' · now in <b>'+esc(cur?cur.name:'?')+'</b><br>'+esc(fmtDT(b.check_in))+' → '+esc(fmtDT(b.check_out))+'</div>'
-    + '<div style="background:#E7F0EA;color:#1E7A35;border-radius:10px;padding:9px 12px;font-size:13px;margin:10px 0">No new payment — the price and the amount already paid stay with this booking. The door key moves to the new room by itself.</div>'
-    + (same.length ? '<div class="dim" style="margin-top:6px;font-weight:600">Same room type</div>'+same.map(opt).join('') : '')
-    + (other.length ? '<div class="dim" style="margin-top:12px;font-weight:600">Other room types</div>'+other.map(opt).join('') : '')
-    + (!free.length ? '<div class="dim" style="padding:14px 0">No free room for these dates.</div>' : '')
-    + '<div id="mverr"></div><div class="row" style="margin-top:14px"><button class="btn grow" id="mvsave"'+(free.length?'':' disabled')+'>Move guest</button><button class="btn sec" id="mvback">'+t('back')+'</button></div>';
-  document.getElementById('mvback').onclick = function(){ openBooking(b.id); };
-  document.getElementById('mvsave').onclick = async function(){
+  var list = free.filter(function(u){ return up ? (!cur || u.room_type_id!==cur.room_type_id) : (cur && u.room_type_id===cur.room_type_id); });
+  var oldPrice = Number(b.price||0), plan = S.plans.find(function(p){ return p.id===b.rate_plan_id; }), prices = {};
+  if(up && list.length){ // price of the same stay in each other room type (same rate plan, same guests)
+    var ci = new Date(b.check_in), co = new Date(b.check_out);
+    var nights = Math.max(1, Math.round((startOfDay(co) - startOfDay(ci)) / 864e5));
+    var dates = plan && plan.stay_type==='hourly' ? [ymd(ci)] : nightDates(startOfDay(ci), nights);
+    var tids = list.map(function(u){ return u.room_type_id; }).filter(function(x, i, a){ return a.indexOf(x)===i; });
+    var pr = plan ? await S.sb.from('daily_rates').select('room_type_id,rate_date,price_1,price_2').eq('rate_plan_id', plan.id).in('room_type_id', tids).in('rate_date', dates) : { data:[] };
+    tids.forEach(function(tid){ var sum = 0, miss = 0;
+      dates.forEach(function(d){ var v = pickPrice((pr.data||[]).find(function(x){ return x.room_type_id===tid && x.rate_date===d; }), b.adults||1); if(v==null) miss++; else sum += v; });
+      prices[tid] = miss ? null : sum; });
+  }
+  var diffTxt = function(d){ return (d>0?'+':d<0?'−':'')+peso(Math.abs(d)); };
+  var opt = function(u){ var rt = rtById(u.room_type_id), np = prices[u.room_type_id];
+    var right = up ? (np==null ? '<span class="dim">price ?</span>' : '<b style="color:'+(np-oldPrice>0?'#B3261E':'#1E7A35')+'">'+diffTxt(np-oldPrice)+'</b>') : '<span class="dim">'+(u.status==='dirty'?'dirty':'')+'</span>';
+    return '<label style="display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid #f0f0f0"><input type="radio" name="mv_u" value="'+u.id+'" style="width:20px;height:20px;accent-color:#111"><span style="flex:1"><b>'+esc(u.name)+'</b> <span class="dim">'+esc(rt?rt.name||rt.code:'')+(up&&u.status==='dirty'?' · dirty':'')+'</span></span>'+right+'</label>'; };
+  // group the list by room type for upgrades
+  var body = '';
+  if(up){ var byT = {}; list.forEach(function(u){ (byT[u.room_type_id] = byT[u.room_type_id] || []).push(u); });
+    Object.keys(byT).forEach(function(tid){ var rt = rtById(tid), np = prices[tid];
+      body += '<div class="dim" style="margin-top:12px;font-weight:600">'+esc(rt?rt.name||rt.code:'')+' · '+(np==null?'no price for this plan':peso(np))+'</div>'+byT[tid].map(opt).join(''); }); }
+  else body = list.map(opt).join('');
+  sh.innerHTML = '<h3>'+(up?'⬆ Upgrade room':'⇄ Move room')+'</h3><div class="dim">'+esc(guestName(bk))+' · now in <b>'+esc(cur?cur.name:'?')+'</b> ('+esc(curRt?curRt.name||curRt.code:'')+')<br>'+esc(fmtDT(b.check_in))+' → '+esc(fmtDT(b.check_out))+(up?'<br>Room price now: <b>'+peso(oldPrice)+'</b>':'')+'</div>'
+    + (up ? '<div style="background:#EEF4FF;color:#1D4E89;border-radius:10px;padding:9px 12px;font-size:13px;margin:10px 0">Another room type. Choose the room — the price difference and the balance show before you confirm.</div>'
+          : '<div style="background:#E7F0EA;color:#1E7A35;border-radius:10px;padding:9px 12px;font-size:13px;margin:10px 0">Same room type only — no price change. For another room type use ⬆ Upgrade room. The door key moves by itself.</div>')
+    + body + (!list.length ? '<div class="dim" style="padding:14px 0">'+(up?'No free room of another type for these dates.':'No free room of the same type for these dates.')+'</div>' : '')
+    + '<div id="mverr"></div><div class="row" style="margin-top:14px"><button class="btn grow" id="mvsave"'+(list.length?'':' disabled')+'>'+(up?'Next':'Move guest')+'</button><button class="btn sec" id="mvback">'+t('back')+'</button></div>';
+  $('mvback').onclick = function(){ openBooking(b.id); };
+  $('mvsave').onclick = function(){
     var pick = sh.querySelector('input[name=mv_u]:checked'); if(!pick){ toast('Choose the new room'); return; }
-    var nu = unitById(pick.value); this.disabled = true; this.textContent = 'Moving…';
-    var r = await S.sb.from('booking_rooms').update({ unit_id: nu.id, room_type_id: nu.room_type_id }).eq('id', b.id);
-    if(r.error){ this.disabled = false; this.textContent = 'Move guest'; document.getElementById('mverr').innerHTML = '<div class="err">'+esc(errText(r.error))+'</div>'; return; }
-    if(bk.status==='checked_in' && cur){
-      await S.sb.from('units').update({status:'dirty'}).eq('id', cur.id);
-      await S.sb.from('cleaning_tasks').insert({ property_id: S.prop.id, unit_id: cur.id });
-      cur.status = 'dirty';
-    }
-    toast('Moved to '+nu.name+' — door key moved too'); lkSync(true);
-    openBooking(b.id); renderTab();
+    var nu = unitById(pick.value);
+    if(up) upgradeSummary(b, bk, cur, nu, oldPrice, prices[nu.room_type_id]); else doMove(b, bk, cur, nu, null, this);
   };
+}
+// the popup the guest agrees to before the staff confirms the upgrade
+function upgradeSummary(b, bk, cur, nu, oldPrice, newPrice){
+  var sh = document.getElementById('sheet'), $ = function(i){ return document.getElementById(i); };
+  var paid = Number(bk.paid||0), total0 = Number(bk.total||0), crt = rtById(b.room_type_id || cur.room_type_id), nrt = rtById(nu.room_type_id);
+  sh.innerHTML = '<h3>⬆ Upgrade — show this to the guest</h3><div class="dim">'+esc(guestName(bk))+' · Booking #'+esc(bk.booking_no)+'<br>'+esc(fmtDT(b.check_in))+' → '+esc(fmtDT(b.check_out))+'</div>'
+    + '<div style="margin-top:10px">'
+    + '<div class="kv"><span>From</span><span><b>'+esc(cur?cur.name:'?')+'</b> · '+esc(crt?crt.name||crt.code:'')+'</span></div>'
+    + '<div class="kv"><span>To</span><span><b>'+esc(nu.name)+'</b> · '+esc(nrt?nrt.name||nrt.code:'')+'</span></div>'
+    + '<div class="kv"><span>Old room price</span><span>'+peso(oldPrice)+'</span></div>'
+    + '<div class="kv"><span>New room price</span><span><input type="number" id="up_np" min="0" step="any" value="'+(newPrice==null?'':newPrice)+'" placeholder="type price" style="width:120px;text-align:right"></span></div>'
+    + (newPrice==null ? '<div class="dim" style="font-size:12px;margin:-4px 0 6px">No rate for this room type in the guest’s rate plan — type the price.</div>' : '')
+    + '<div class="kv"><span>Difference</span><span id="up_d"></span></div>'
+    + '<div id="up_lo"></div>'
+    + '<div class="kv"><span>New total</span><span><b id="up_t"></b></span></div>'
+    + '<div class="kv"><span>'+t('paid_lbl')+'</span><span>'+peso(paid)+'</span></div>'
+    + '<div class="kv"><span>Balance to pay</span><span><b id="up_b"></b></span></div></div>'
+    + '<label style="display:flex;gap:10px;align-items:flex-start;margin:14px 0 4px;font-size:14px"><input type="checkbox" id="up_ok" style="width:20px;height:20px;accent-color:#111;margin-top:1px"> The guest saw this and agrees to the upgrade and the new price.</label>'
+    + '<div id="mverr"></div><div class="row" style="margin-top:12px"><button class="btn grow" id="up_go" disabled>Confirm upgrade</button><button class="btn sec" id="up_bk">'+t('back')+'</button></div>';
+  var calc = function(){ var np = parseFloat($('up_np').value), ok = !isNaN(np) && np >= 0;
+    var d = ok ? Math.round((np - oldPrice)*100)/100 : 0, add = Math.max(0, d), tot = Math.round((total0 + add)*100)/100, bal = Math.round((tot - paid)*100)/100;
+    $('up_d').innerHTML = ok ? '<b style="color:'+(d>0?'#B3261E':'#1E7A35')+'">'+(d>0?'+':d<0?'−':'')+peso(Math.abs(d))+'</b>' : '—';
+    $('up_lo').innerHTML = ok && d<0 ? '<div style="background:#FFF4E0;color:#8A5A00;border-radius:10px;padding:8px 12px;font-size:12.5px;margin:4px 0">The new room costs '+peso(-d)+' less. The guest keeps the old price — no refund.</div>' : '';
+    $('up_t').textContent = ok ? peso(tot) : '—';
+    $('up_b').innerHTML = ok ? '<span style="color:'+(bal>0?'var(--bad)':'var(--ok)')+'">'+peso(Math.max(0, bal))+'</span>' : '—';
+    $('up_go').disabled = !ok || !$('up_ok').checked;
+    return ok ? { np:np, d:d, add:add, tot:tot, bal:bal } : null; };
+  $('up_np').oninput = calc; $('up_ok').onchange = calc; calc();
+  $('up_bk').onclick = function(){ moveRoomForm(b, bk, 'up'); };
+  $('up_go').onclick = function(){ var c = calc(); if(!c || !$('up_ok').checked) return; doMove(b, bk, cur, nu, c, this); };
+}
+async function doMove(b, bk, cur, nu, c, btn){
+  var label = btn.textContent; btn.disabled = true; btn.textContent = c ? 'Upgrading…' : 'Moving…';
+  var fail = function(e){ btn.disabled = false; btn.textContent = label; document.getElementById('mverr').innerHTML = '<div class="err">'+esc(errText(e))+'</div>'; };
+  var row = { unit_id: nu.id, room_type_id: nu.room_type_id };
+  if(c && c.add > 0) row.price = Math.round((Number(b.price||0) + c.add)*100)/100;
+  var r = await S.sb.from('booking_rooms').update(row).eq('id', b.id);
+  if(r.error) return fail(r.error);
+  if(c){
+    var note = 'Upgraded '+(cur?cur.name:'?')+' → '+nu.name+(c.d ? ' ('+(c.d>0?'+':'−')+'₱'+Math.abs(c.d)+(c.d<0?', old price kept':'')+')' : '');
+    var r2 = await S.sb.from('bookings').update({ total: c.tot, notes: [bk.notes, note].filter(Boolean).join(' · ') }).eq('id', bk.id);
+    if(r2.error) toast('Room changed, but the total did not save: '+errText(r2.error));
+    else { bk.total = c.tot; bk.notes = [bk.notes, note].filter(Boolean).join(' · '); }
+  }
+  if(bk.status==='checked_in' && cur){
+    await S.sb.from('units').update({status:'dirty'}).eq('id', cur.id);
+    await S.sb.from('cleaning_tasks').insert({ property_id: S.prop.id, unit_id: cur.id });
+    cur.status = 'dirty';
+  }
+  lkSync(true); renderTab();
+  if(c && c.bal > 0){ toast('Upgraded to '+nu.name+' — door key moved too'); payForm2(bk, c.bal, function(){ openFolio(bk.id); }); return; }
+  toast((c?'Upgraded':'Moved')+' to '+nu.name+' — door key moved too'); openBooking(b.id);
 }
 function lkLeft(to){ var ms = new Date(to).getTime() - Date.now(); if(ms <= 0) return 'ended';
   var h = Math.floor(ms/36e5), m = Math.floor(ms%36e5/6e4); return h >= 24 ? Math.floor(h/24)+'d '+(h%24)+'h left' : h+'h '+m+'m left'; }
