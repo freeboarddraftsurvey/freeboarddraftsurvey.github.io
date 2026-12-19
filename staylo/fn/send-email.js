@@ -82,6 +82,7 @@ function render(type, ctx) {
   const mail = ((ct.emails || [])[0] || {}).em || (ctx.st.pmain || {}).email_guest || "";
   const addr = ct.addr || (ctx.st.pmain || {}).street || "";
   const nights = br.check_in ? Math.max(1, Math.round((new Date(dayKey(br.check_out)).getTime() - new Date(dayKey(br.check_in)).getTime()) / 864e5)) : 1;
+  const hrs = br.check_in ? Math.round((new Date(br.check_out).getTime() - new Date(br.check_in).getTime()) / 36e5 * 10) / 10 : 0, isShort = hrs > 0 && hrs < 24;
   const h2 = (t) => `<div style="color:${acc};font-size:18px;font-weight:700;margin:0 0 8px">${t}</div>`;
   let body = "";
   for (const s of T.secs || []) {
@@ -91,14 +92,16 @@ function render(type, ctx) {
     else if (s.k === "bk" && b.id) {
       const bal = Number(b.total) - Number(b.paid || 0);
       x = h2("Booking details") + `<div style="font-size:13px;margin-bottom:8px">Booking No. <b>${esc(b.booking_no)}</b></div>`
-        + `<table style="width:100%;border-collapse:collapse;font-size:13px"><tr><td style="border:1px solid #eee;padding:8px">Check-in<br><b>${fmtD(br.check_in)}</b> from ${fmtT(br.check_in)}</td><td style="border:1px solid #eee;padding:8px">Check-out<br><b>${fmtD(br.check_out)}</b> until ${fmtT(br.check_out)}</td><td style="border:1px solid #eee;padding:8px;text-align:center">Nights<br><b>${nights}</b></td></tr></table>`
+        + `<table style="width:100%;border-collapse:collapse;font-size:13px"><tr><td style="border:1px solid #eee;padding:8px">Check-in<br><b>${fmtD(br.check_in)}</b> from ${fmtT(br.check_in)}</td><td style="border:1px solid #eee;padding:8px">Check-out<br><b>${fmtD(br.check_out)}</b> until ${fmtT(br.check_out)}</td><td style="border:1px solid #eee;padding:8px;text-align:center">${isShort ? `Hours<br><b>${hrs}</b>` : `Nights<br><b>${nights}</b>`}</td></tr></table>`
         + `<table style="width:100%;border-collapse:collapse;font-size:13px;margin-top:10px"><tr style="background:${c}"><td style="padding:8px">Room</td><td style="padding:8px">Guests</td><td style="padding:8px;text-align:right">Total</td></tr>`
         + `<tr><td style="padding:8px;border-bottom:1px solid #eee">${esc(ctx.rt?.name || "Room")}${ctx.rp?.name ? `<br><span style="color:#777">${esc(ctx.rp.name)}</span>` : ""}</td><td style="padding:8px;border-bottom:1px solid #eee">${br.adults || 1}</td><td style="padding:8px;border-bottom:1px solid #eee;text-align:right">${peso(b.total)}</td></tr>`
         + `<tr><td colspan="2" style="padding:8px;text-align:right">Paid</td><td style="padding:8px;text-align:right">${peso(b.paid)}</td></tr>`
         + `<tr><td colspan="2" style="padding:8px;text-align:right"><b>Balance due</b></td><td style="padding:8px;text-align:right"><b>${peso(bal)}</b></td></tr></table>`;
     } else if (s.k === "pay" && b.id) {
       const pm = /Payment: ([^|]+)/.exec(b.notes || "");
-      x = `<div style="font-size:14px">Payment method: <b>${esc(pm ? pm[1].trim() : "Pay at the hostel")}</b>${Number(b.total) - Number(b.paid || 0) > 0 ? ". The balance is paid at check-in (cash, GCash or card)." : "."}</div>`;
+      const due = Number(b.total) - Number(b.paid || 0);
+      x = due <= 0 && Number(b.total) > 0 ? `<div style="font-size:14px"><b>Paid in full.</b> Thank you!</div>`
+        : `<div style="font-size:14px">Payment method: <b>${esc(pm ? pm[1].trim() : "Pay at the hostel")}</b>${due > 0 ? ". The balance is paid at check-in (cash, GCash or card)." : "."}</div>`;
     } else if (s.k === "canc" && b.id) {
       const cp = ctx.cp, lines = cancelLines(cp, ctx.st);
       x = h2("Cancellation terms") + `<div style="font-size:13px;line-height:1.6">${cp ? `<b>${esc(cp.name)}</b><br>` : ""}${lines.map((l) => "• " + esc(l)).join("<br>")}${cp?.description ? `<br>${nl(cp.description)}` : ""}<br><span style="color:#777">To change or cancel, contact us${phone ? " by phone " + esc(phone) : ""}${mail ? " or email " + esc(mail) : ""}.</span></div>`;
@@ -119,7 +122,8 @@ function render(type, ctx) {
     } else if (s.f) x = `<div style="font-size:14px;line-height:1.6${s.k === "close" ? ";font-weight:600" : ""}">${nl(fill(s.f[0][2]))}</div>`;
     if (x) body += `<div style="border-top:1px solid #eee;padding:14px 0">${x}</div>`;
   }
-  const logo = ws.logo && /^https?:/.test(ws.logo) ? `<img src="${esc(ws.logo)}" alt="" style="max-height:56px">` : `<b style="font-size:24px;color:${onDark ? "#ffffff" : acc}">${esc(ctx.p.name)}</b>`;
+  const logoUrl = /^https:\/\//.test(ctx.st.ae_logo || "") ? ctx.st.ae_logo : (ws.logo && /^https?:/.test(ws.logo) ? ws.logo : "");
+  const logo = logoUrl ? `<img src="${esc(logoUrl)}" alt="${esc(ctx.p.name)}" style="max-height:56px">` : `<b style="font-size:24px;color:${onDark ? "#ffffff" : acc}">${esc(ctx.p.name)}</b>`;
   const html = `<!doctype html><html><body style="margin:0;background:${c};font-family:Arial,Helvetica,sans-serif;color:#222"><div style="max-width:600px;margin:0 auto;padding:16px">`
     + `<table style="width:100%"><tr><td>${logo}</td><td style="text-align:right;font-size:11px;color:${onDark ? "#cccccc" : "#555"}">${esc(ctx.p.name)}<br>${esc(addr)}</td></tr></table>`
     + `<div style="background:#fff;padding:6px 20px;margin-top:12px;border-radius:6px">${body}</div>`
@@ -236,7 +240,9 @@ Deno.serve(async (req) => {
     // daily job
     if (body.cron) {
       if (!sb) return bad("Server key not available. Add secret STAYLO_SERVICE_KEY (Settings > API Keys > secret key).");
-      if (!Deno.env.get("CRON_SECRET") || req.headers.get("x-cron-secret") !== Deno.env.get("CRON_SECRET")) return bad("forbidden", 403);
+      let okCron = !!Deno.env.get("CRON_SECRET") && req.headers.get("x-cron-secret") === Deno.env.get("CRON_SECRET");
+      if (!okCron && req.headers.get("x-sync-secret")) { const { data: sec } = await sb.from("staylock_private").select("v").eq("k", "cron_secret").maybeSingle(); okCron = !!sec?.v && sec.v === req.headers.get("x-sync-secret"); }
+      if (!okCron) return bad("forbidden", 403);
       const out = [];
       const { data: props } = await sb.from("property_settings").select("property_id,settings");
       for (const pr of props || []) {
