@@ -5261,7 +5261,7 @@ function customStayForm(){
     var x = new Date($('cs_a').value), y = new Date($('cs_b').value), paid = $('cs_pd').checked;
     var r = await S.sb.rpc('staff_custom_stay', { p_unit:$('cs_u').value, p_from:x.toISOString(), p_to:y.toISOString(), p_first:$('cs_f').value, p_last:$('cs_l').value, p_email:$('cs_e').value, p_phone:$('cs_p').value, p_total:Number($('cs_t').value)||0, p_paid:paid });
     if(r.error){ go.disabled = false; $('cs_err').innerHTML = '<div class="err" style="margin-top:10px">'+esc(/staff_custom_stay|schema cache|does not exist/i.test(r.error.message||'') ? 'Run staylock_custom_stay.txt in Supabase SQL Editor first.' : errText(r.error))+'</div>'; return; }
-    if($('cs_e').value.trim()) { try{ var cj = await lkCall({ action:'short_confirm', booking_id:r.data.booking_id, pay: paid ? 'paid' : 'desk' }) || {}; setTimeout(function(){ toast(cj.skipped ? 'Confirmation email NOT sent: '+cj.skipped : cj.template ? 'Confirmation sent with your email template ✓' : 'Confirmation sent (built-in email — template not used)'); }, 1600); }catch(e){ toast('Booked, but the email failed: '+errText(e)); } }
+    if($('cs_e').value.trim()) { try{ var cj = await lkCall({ action:'short_confirm', booking_id:r.data.booking_id, pay: paid ? 'paid' : 'desk' }) || {}; setTimeout(function(){ if(cj.skipped){ alert('Confirmation email NOT sent:\n'+cj.skipped); return; } toast(cj.template ? 'Confirmation sent with your email template ✓' : 'Confirmation sent (built-in email — template not used)'); }, 1600); }catch(e){ toast('Booked, but the email failed: '+errText(e)); } }
     lkSync(true); closeSheet(); toast('Booked #'+r.data.booking_no+(paid ? ' · door key on its way' : ' · key after payment')); renderTab(); };
 }
 

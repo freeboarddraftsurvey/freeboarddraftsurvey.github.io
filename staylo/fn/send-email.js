@@ -138,6 +138,7 @@ async function sendFor(sb, bookingId, type, force) {
   const r = rowFor(ctx.st, type);
   if (!force && (!r || !(r.pos || {})[posKey(ctx.b.source)])) {
     const found = Object.keys(ctx.st || {}).length > 0;
+    console.log("confirm skipped:", ctx.b.booking_no, ctx.b.source, posKey(ctx.b.source), "settings", found ? "found" : "NOT readable", "row", JSON.stringify(r || null));
     return { skipped: `email is off for this booking source (source ${ctx.b.source || "?"} = ${posKey(ctx.b.source)}; saved settings ${found ? "found" : "NOT readable — check the server key"})` };
   }
   const { subject, html } = render(type, ctx);
