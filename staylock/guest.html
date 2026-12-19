@@ -974,7 +974,7 @@ window.addEventListener('appinstalled', function(){ gInstall = null; var b = doc
 // one tap: the phone's own install window right away; steps only if the phone cannot show it
 function gAddHome(){
   if (gIsIcon()) { gNote('✓ You opened My Key from your home screen'); return; }
-  if (!gInstall) { gInstalled(function(yes){ if (yes) gNote('✓ My Key is already on your home screen. Open it from there.'); else gHomeTip(true); }); return; }
+  if (!gInstall) { gHomeTip(true); return; }
   if (gInstall) { var ev = gInstall; gInstall = null; ev.prompt(); if (ev.userChoice) ev.userChoice.then(function(r){ if (r && r.outcome === 'accepted') { var b = document.getElementById('home-icon-btn'); if (b) b.style.display = 'none'; } }); return; }
   gHomeTip(true);
 }
@@ -983,21 +983,40 @@ function gIsIcon(){ return window.matchMedia('(display-mode: standalone)').match
 function gOtherBrowser(){
   var ua = navigator.userAgent, and = /Android/i.test(ua), edge = /EdgA\//.test(ua), sams = /SamsungBrowser/.test(ua), chrome = and && /Chrome\//.test(ua) && !edge && !sams && !/OPR\/|Firefox|wv\)/.test(ua);
   var url = location.href.replace(/^https?:\/\//, ''), toChrome = 'intent://' + url + '#Intent;scheme=https;package=com.android.chrome;end';
-  var steps = edge ? 'In Edge: tap the menu <b>⋯</b> at the bottom, then <b>Add to phone</b>.'
-    : sams ? 'In Samsung Internet: tap the menu <b>≡</b>, then <b>Add page to</b> › <b>Home screen</b>.'
-    : 'Tap the browser menu <b>⋮</b> at the top, then <b>Install app</b> or <b>Add to Home screen</b>. <span style="color:#8A8D93">If the menu says <b>Open app</b>, My Key is already on your home screen.</span>';
-  return (and && !chrome ? '<a class="primary-btn" href="' + toChrome + '" style="display:block;text-align:center;margin-top:14px;text-decoration:none">OPEN IN CHROME TO INSTALL</a><div style="color:#8A8D93;font-size:13px;margin-top:8px;text-align:center">In Chrome, tap <b>Put my key on my home screen</b> again and the install window opens.</div><div style="font-size:14px;line-height:1.6;margin-top:14px">Or stay here: ' + steps + '</div>'
-    : '<div style="font-size:15px;line-height:1.6;margin-top:10px">' + steps + '</div><div style="color:#8A8D93;font-size:13px;margin-top:10px">The one-tap <b>Install</b> button appears here by itself once your phone is ready, usually within 30 seconds of opening this page.</div>'); }
+  var menu = edge ? ['Tap the menu <b>⋯</b> at the bottom', 'Tap <b>Add to phone</b>']
+    : sams ? ['Tap the menu <b>≡</b>', 'Tap <b>Add page to</b> › <b>Home screen</b>']
+    : ['Tap the menu <b>⋮</b> at the top', 'Tap <b>Install app</b> or <b>Add to Home screen</b>'];
+  return { chrome: chrome, other: and && !chrome, toChrome: toChrome, menu: menu };
+}
+function gStep(n, t){ return '<div style="display:flex;gap:10px;align-items:flex-start;margin-top:8px"><span style="flex:none;width:22px;height:22px;border-radius:999px;background:#2C2C2E;color:#fff;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center">' + n + '</span><span style="font-size:14px;line-height:1.45;color:#D1D1D6;padding-top:1px">' + t + '</span></div>'; }
+function gRow(ok, label, val, id){ return '<div style="display:flex;align-items:center;gap:10px;padding:10px 12px"><span ' + (id ? 'id="' + id + '-i" ' : '') + 'style="flex:none;width:24px;height:24px;border-radius:999px;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:800;' + (ok === true ? 'background:#1E7A35;color:#fff">✓' : ok === false ? 'background:#3A2A12;color:#F5A623">!' : 'background:#2C2C2E;color:#8A8D93">?') + '</span><span style="flex:1;font-size:14px;color:#fff">' + label + '</span><span ' + (id ? 'id="' + id + '-v" ' : '') + 'style="font-size:13px;font-weight:600;color:' + (ok === true ? '#3DDC6B' : ok === false ? '#F5A623' : '#8A8D93') + '">' + val + '</span></div>'; }
 function gHomeTip(force){
   if (gIsIcon()) return; // already opened from the icon
   if (!force) { try { if (localStorage.getItem('staylock_hometip')) return; localStorage.setItem('staylock_hometip', '1'); } catch (e) {} }
   var ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-  openGSheet('Keep your key on your home screen',
-    '<div style="font-size:15px;line-height:1.55;padding-bottom:6px">With no internet, the link in your email cannot open. A <b>My Key</b> icon on your home screen opens your key and PIN any time — even offline.</div>'
-    + (gInstall ? '<button class="primary-btn" style="margin-top:14px" onclick="gInstall.prompt();closeGSheet()">ADD MY KEY ICON</button>'
-       : ios ? '<div style="font-size:15px;line-height:1.6;margin-top:10px">Tap <b>Share</b> <span style="font-size:18px">⬆︎</span> then <b>Add to Home Screen</b>.<br><span style="color:#8A8D93;font-size:13px">On iPhone/iPad use Safari for this. Open the icon once with internet so it keeps your key.</span></div>'
-       : gOtherBrowser())
-    + '<div style="color:#8A8D93;font-size:13px;margin-top:12px">Tip: your PIN is also in the key email, which your mail app keeps offline.</div>');
+  var br = gOtherBrowser(), saved = !!gLoadKey(), how = '';
+  if (gInstall) how = '<button class="primary-btn" style="background:#3DDC6B;color:#0B0B0C;border:none;font-weight:800;margin-top:4px" onclick="gAddHome();closeGSheet()">INSTALL MY KEY</button><div style="color:#8A8D93;font-size:12px;margin-top:6px;text-align:center">One tap. Your phone asks once, then the icon appears.</div>';
+  else if (ios) how = '<div style="font-size:13px;font-weight:700;color:#8A8D93;letter-spacing:.06em">HOW TO ADD (SAFARI)</div>' + gStep(1, 'Tap <b>Share</b> ⬆︎ at the bottom') + gStep(2, 'Tap <b>Add to Home Screen</b>, then <b>Add</b>');
+  else if (br.other) how = '<a class="primary-btn" href="' + br.toChrome + '" style="background:#3DDC6B;color:#0B0B0C;border:none;font-weight:800;display:block;text-align:center;text-decoration:none">OPEN IN CHROME TO INSTALL</a><div style="color:#8A8D93;font-size:12px;margin-top:6px;text-align:center">In Chrome, tap the green button again and press <b>Install</b>.</div>'
+    + '<div style="font-size:13px;font-weight:700;color:#8A8D93;letter-spacing:.06em;margin-top:14px">OR STAY IN THIS BROWSER</div>' + gStep(1, br.menu[0]) + gStep(2, br.menu[1]);
+  else how = '<div style="font-size:13px;font-weight:700;color:#8A8D93;letter-spacing:.06em">HOW TO ADD</div>' + gStep(1, br.menu[0]) + gStep(2, br.menu[1]) + '<div style="color:#8A8D93;font-size:12px;margin-top:8px">The one-tap Install button shows here by itself when your phone is ready (about 30 seconds).</div>';
+  openGSheet('My Key on your home screen',
+    '<div style="padding:14px 18px 18px">'
+    + '<div style="background:#2C2C2E33;border:1px solid #2C2C2E;border-radius:14px;overflow:hidden;margin-bottom:14px">'
+    +   gRow(saved, 'Key saved on this phone', saved ? 'Saved' : 'Not yet')
+    +   '<div style="height:1px;background:#2C2C2E;margin:0 12px"></div>'
+    +   gRow(null, 'My Key icon on home screen', 'Checking…', 'ghs')
+    + '</div>'
+    + '<div id="ghs-how">' + how + '</div>'
+    + '<div style="color:#8A8D93;font-size:12px;line-height:1.45;margin-top:14px;padding-top:12px;border-top:1px solid #2C2C2E">The icon opens your key and PIN even with no internet. Your PIN is also in your key email.</div>'
+    + '</div>');
+  gInstalled(function(yes){
+    var i = document.getElementById('ghs-i'), v = document.getElementById('ghs-v'), h = document.getElementById('ghs-how'); if (!i) return;
+    if (yes) { i.outerHTML = '<span style="flex:none;width:24px;height:24px;border-radius:999px;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:800;background:#1E7A35;color:#fff">✓</span>'; v.textContent = 'Added'; v.style.color = '#3DDC6B';
+      if (h) h.innerHTML = '<div style="font-size:14px;color:#D1D1D6;line-height:1.5">You already have it. Close this and open <b>My Key</b> from your home screen.</div><button class="primary-btn" style="background:#3DDC6B;color:#0B0B0C;border:none;font-weight:800;margin-top:12px" onclick="closeGSheet()">OK, GOT IT</button>'; }
+    else if (navigator.getInstalledRelatedApps && br.chrome) { v.textContent = 'Not added'; v.style.color = '#F5A623'; i.outerHTML = '<span style="flex:none;width:24px;height:24px;border-radius:999px;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:800;background:#3A2A12;color:#F5A623">!</span>'; }
+    else { v.textContent = 'Check phone'; }
+  });
 }
 function gNote(t){
   var n = document.createElement('div');
