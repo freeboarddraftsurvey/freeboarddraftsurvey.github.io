@@ -5,6 +5,7 @@
   "start_url": "./guest.html",
   "scope": "./",
   "display": "standalone",
+  "related_applications": [{ "platform": "webapp", "url": "https://freeboarddraftsurvey.github.io/staylock/guest.webmanifest" }],
   "background_color": "#111111",
   "theme_color": "#111111",
   "icons": [

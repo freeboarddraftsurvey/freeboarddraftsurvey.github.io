@@ -962,11 +962,19 @@ function gSaveKey(stay){
 /* Links in Gmail go through google.com first, so they cannot open with no internet.
    A home-screen icon opens the saved key straight away, offline too. */
 var gInstall = null;
-window.addEventListener('beforeinstallprompt', function(e){ e.preventDefault(); gInstall = e; });
+window.addEventListener('beforeinstallprompt', function(e){ e.preventDefault(); gInstall = e;
+  // Chrome gets ready a little after the page opens: if the guest is already looking at the steps, swap them for the one-tap button
+  var t = document.getElementById('gsheet-title'), sh = document.getElementById('gsheet');
+  if (sh && sh.style.display !== 'none' && t && /home screen/i.test(t.textContent)) gHomeTip(true);
+  var b = document.getElementById('home-icon-btn'); if (b && !gIsIcon()) b.style.display = '';
+});
+// already on the home screen? (Chrome can tell)
+function gInstalled(cb){ try { if (navigator.getInstalledRelatedApps) navigator.getInstalledRelatedApps().then(function(l){ cb(l && l.length > 0); }).catch(function(){ cb(false); }); else cb(false); } catch (e) { cb(false); } }
 window.addEventListener('appinstalled', function(){ gInstall = null; var b = document.getElementById('home-icon-btn'); if (b) b.style.display = 'none'; gNote('✓ My Key is on your home screen'); });
 // one tap: the phone's own install window right away; steps only if the phone cannot show it
 function gAddHome(){
   if (gIsIcon()) { gNote('✓ You opened My Key from your home screen'); return; }
+  if (!gInstall) { gInstalled(function(yes){ if (yes) gNote('✓ My Key is already on your home screen. Open it from there.'); else gHomeTip(true); }); return; }
   if (gInstall) { var ev = gInstall; gInstall = null; ev.prompt(); if (ev.userChoice) ev.userChoice.then(function(r){ if (r && r.outcome === 'accepted') { var b = document.getElementById('home-icon-btn'); if (b) b.style.display = 'none'; } }); return; }
   gHomeTip(true);
 }
@@ -977,9 +985,9 @@ function gOtherBrowser(){
   var url = location.href.replace(/^https?:\/\//, ''), toChrome = 'intent://' + url + '#Intent;scheme=https;package=com.android.chrome;end';
   var steps = edge ? 'In Edge: tap the menu <b>⋯</b> at the bottom, then <b>Add to phone</b>.'
     : sams ? 'In Samsung Internet: tap the menu <b>≡</b>, then <b>Add page to</b> › <b>Home screen</b>.'
-    : 'Tap the browser menu <b>⋮</b> then <b>Add to Home screen</b> (or <b>Install app</b>).';
+    : 'Tap the browser menu <b>⋮</b> at the top, then <b>Install app</b> or <b>Add to Home screen</b>. <span style="color:#8A8D93">If the menu says <b>Open app</b>, My Key is already on your home screen.</span>';
   return (and && !chrome ? '<a class="primary-btn" href="' + toChrome + '" style="display:block;text-align:center;margin-top:14px;text-decoration:none">OPEN IN CHROME TO INSTALL</a><div style="color:#8A8D93;font-size:13px;margin-top:8px;text-align:center">In Chrome, tap <b>Put my key on my home screen</b> again and the install window opens.</div><div style="font-size:14px;line-height:1.6;margin-top:14px">Or stay here: ' + steps + '</div>'
-    : '<div style="font-size:15px;line-height:1.6;margin-top:10px">' + steps + '</div>'); }
+    : '<div style="font-size:15px;line-height:1.6;margin-top:10px">' + steps + '</div><div style="color:#8A8D93;font-size:13px;margin-top:10px">The one-tap <b>Install</b> button appears here by itself once your phone is ready, usually within 30 seconds of opening this page.</div>'); }
 function gHomeTip(force){
   if (gIsIcon()) return; // already opened from the icon
   if (!force) { try { if (localStorage.getItem('staylock_hometip')) return; localStorage.setItem('staylock_hometip', '1'); } catch (e) {} }
