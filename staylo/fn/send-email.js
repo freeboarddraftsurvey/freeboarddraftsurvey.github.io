@@ -7,9 +7,10 @@
 //  { booking_id, type:"confirm"|"welcome"|"feedback" }  from Staylo PMS (staff login required)
 //  { test_to, type }                                    test email from Staylo PMS (staff login required)
 //  { cron:true }  + header x-cron-secret                daily job: welcome emails before arrival, feedback emails after check-out
+//  { booking_id, type } + header x-sync-secret           from staylock-sync (short stay / custom stay): uses YOUR templates and tick boxes
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
-const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-cron-secret", "Content-Type": "application/json" };
+const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-cron-secret, x-sync-secret", "Content-Type": "application/json" };
 const ok = (o) => new Response(JSON.stringify(o), { headers: cors });
 const bad = (m, s = 400) => new Response(JSON.stringify({ error: m }), { status: s, headers: cors });
 
@@ -115,7 +116,9 @@ async function context(sb, bookingId) {
 }
 
 function rowFor(st, type) { const R = st.ae_rows || []; return R.find((r) => r.t === type) || (type === "confirm" ? { t: "confirm", pos: { be: true } } : null); }
-function posKey(source) { return source === "official_site" ? "be" : source === "front_desk" ? "fd" : "cm"; }
+// which "Point of sale" tick box a booking uses: website = be, channels (OTAs) = cm, everything made at the hostel = fd
+const CM_SOURCES = ["booking_com", "agoda", "airbnb", "expedia", "trip_com", "hostelworld", "channel"];
+function posKey(source) { return source === "official_site" ? "be" : CM_SOURCES.includes(String(source || "")) ? "cm" : "fd"; }
 function copies(st, type) { const r = rowFor(st, type); return String(r?.copy || "").split(/[,;\s]+/).filter((e) => /@/.test(e)); }
 
 async function sendFor(sb, bookingId, type, force) {
@@ -180,6 +183,15 @@ Deno.serve(async (req) => {
         }
       }
       return ok({ done: out.length, out });
+    }
+
+    // call from staylock-sync (short stays, custom stays) - checked with the secret kept in the database
+    const syncSec = req.headers.get("x-sync-secret");
+    if (syncSec && body.booking_id) {
+      if (!sb) return bad("Server key not available");
+      const { data: sec } = await sb.from("staylock_private").select("v").eq("k", "cron_secret").maybeSingle();
+      if (!sec?.v || sec.v !== syncSec) return bad("forbidden", 403);
+      return ok(await sendFor(sb, body.booking_id, type, !!body.force));
     }
 
     // staff call? (logged in to Staylo PMS)

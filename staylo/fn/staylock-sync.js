@@ -258,6 +258,19 @@ Deno.serve(async (req) => {
       const sent = bk.emails_sent || {};
       if (sent.confirm) return reply({ ok: true, already: true });
       const g = bk.guests || {}; if (!g.email) return reply({ ok: true, skipped: "no email" });
+      // 1st choice: YOUR "Booking confirmation" template from Staylo > Automated emails (send-email function)
+      try {
+        const { data: sec } = await sb.from("staylock_private").select("v").eq("k", "cron_secret").maybeSingle();
+        if (sec?.v) {
+          const rr = await fetch(`${Deno.env.get("SUPABASE_URL")}/functions/v1/send-email`, {
+            method: "POST", headers: { "Content-Type": "application/json", "x-sync-secret": sec.v },
+            body: JSON.stringify({ booking_id: bk.id, type: "confirm" }) });
+          const jj = await rr.json().catch(() => ({}));
+          if (rr.ok && !jj.error) return reply({ ok: true, template: true, ...jj });
+          console.error("template confirm failed:", rr.status, jj.error || "");
+        }
+      } catch (e) { console.error("template confirm:", e); }
+      // fallback (send-email not deployed yet): the built-in short stay email
       const apiKey = Deno.env.get("BREVO_API_KEY"), from = Deno.env.get("MAIL_FROM");
       if (!apiKey || !from) return reply({ error: "Email is not set up." }, 500);
       const { data: prop } = await sb.from("properties").select("name").eq("id", bk.property_id).maybeSingle();
