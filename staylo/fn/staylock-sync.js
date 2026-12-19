@@ -328,6 +328,31 @@ Deno.serve(async (req) => {
     if (cronSecret) {
       const { data: sec } = await sb.from("staylock_private").select("v").eq("k", "cron_secret").maybeSingle();
       if (!sec?.v || sec.v !== cronSecret) return reply({ error: "Bad secret." }, 401);
+      // a guest left 1-3 stars: tell the owner by email + SMS (contacts from Staylo > Reputation > Reviews)
+      if (action === "review_alert") {
+        const { data: rv } = await sb.from("guest_reviews").select("id,property_id,guest_name,stars,comment,booking_id,bookings(booking_no)").eq("id", body.review_id).maybeSingle();
+        if (!rv) return reply({ error: "Review not found" }, 404);
+        const [{ data: prop }, { data: pst }] = await Promise.all([
+          sb.from("properties").select("name").eq("id", rv.property_id).maybeSingle(),
+          sb.from("property_settings").select("settings").eq("property_id", rv.property_id) ]);
+        // deno-lint-ignore no-explicit-any
+        const st: any = ((pst ?? []).map((x: any) => x.settings).filter(Boolean).sort((a: any, b: any) => JSON.stringify(b).length - JSON.stringify(a).length)[0]) || {};
+        const al = st.rv_alert || {}, toMail = al.email || st.pmain?.email_guest || "", toPhone = al.phone || "";
+        const pname = prop?.name || "Staylo";
+        // deno-lint-ignore no-explicit-any
+        const bno = (rv as any).bookings?.booking_no || "";
+        const txt = `${pname}: new ${rv.stars}-star review${bno ? ` (booking #${bno})` : ""} from ${rv.guest_name || "a guest"}. "${String(rv.comment || "no comment").slice(0, 160)}" It is NOT on the website. Answer it in Staylo > Reputation > Reviews.`;
+        const done: string[] = [];
+        const apiKey = Deno.env.get("BREVO_API_KEY"), from = Deno.env.get("MAIL_FROM");
+        if (toMail && apiKey && from) {
+          const r = await fetch("https://api.brevo.com/v3/smtp/email", { method: "POST", headers: { "api-key": apiKey, "Content-Type": "application/json", accept: "application/json" },
+            body: JSON.stringify({ sender: { email: from, name: "Staylo" }, to: [{ email: toMail }], subject: `⚠️ ${rv.stars}-star review — ${pname}`,
+              htmlContent: `<div style="font-family:Arial,sans-serif;font-size:15px;line-height:1.5"><p><b>${escH(rv.stars)} ★</b> from <b>${escH(rv.guest_name || "a guest")}</b>${bno ? ` · booking #${escH(bno)}` : ""}</p><p style="background:#F4F4F5;padding:12px;border-radius:10px">${escH(rv.comment || "(no comment)")}</p><p>This review is <b>not</b> posted on the website. Open Staylo › Reputation › Reviews to reply, post or hide it.</p></div>` }) });
+          if (r.ok) done.push("email");
+        }
+        if (toPhone && await sendSms(toPhone, txt)) done.push("sms");
+        return reply({ ok: true, sent: done });
+      }
       const { data: all } = await sb.from("properties").select("id");
       propIds = (all ?? []).map((p: { id: string }) => p.id);
     } else {

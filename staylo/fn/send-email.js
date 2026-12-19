@@ -117,7 +117,7 @@ function render(type, ctx) {
     } else if (s.k === "link" && x0.link) {
       x = `<a href="${esc(x0.link)}" style="display:block;text-align:center;background:${RED};color:#ffffff;text-decoration:none;padding:14px;border-radius:999px;font-weight:700;font-size:15px">Open my key</a>`;
     } else if (s.k === "survey") {
-      const link = ctx.site ? ctx.site + "#/reviews" : "";
+      const link = b.id && b.id !== "x" ? "https://freeboarddraftsurvey.github.io/staylo/review.html?b=" + encodeURIComponent(b.id) : ctx.site ? ctx.site + "#/reviews" : "";
       x = link ? `<a href="${esc(link)}" style="display:inline-block;background:${acc};color:#fff;text-decoration:none;padding:10px 18px;border-radius:8px;font-size:14px">Leave your feedback</a>` : "";
     } else if (s.f) x = `<div style="font-size:14px;line-height:1.6${s.k === "close" ? ";font-weight:600" : ""}">${nl(fill(s.f[0][2]))}</div>`;
     if (x) body += `<div style="border-top:1px solid #eee;padding:14px 0">${x}</div>`;

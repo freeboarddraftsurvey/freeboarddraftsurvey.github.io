@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Your review</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#111;color:#111;font-family:-apple-system,Segoe UI,Roboto,Arial,sans-serif}
+  .top{padding:22px 18px 14px;text-align:center;color:#fff}
+  .top img{max-height:64px}
+  .top .nm{font-size:22px;font-weight:700}
+  .card{background:#fff;max-width:520px;margin:0 auto 24px;border-radius:18px;padding:22px 18px}
+  h1{font-size:22px;margin:0 0 6px}
+  .mut{color:#6B6E74;font-size:14px;line-height:1.5}
+  .q{margin-top:18px}
+  .q b{display:block;font-size:15px;margin-bottom:6px}
+  .stars{display:flex;gap:6px}
+  .stars button{border:0;background:none;font-size:34px;line-height:1;padding:0 2px;cursor:pointer;color:#D9DADD}
+  .stars button.on{color:#b0201c}
+  .small .stars button{font-size:26px}
+  .lbl{font-size:12px;color:#b0201c;min-height:16px;margin-top:2px}
+  textarea{width:100%;min-height:110px;border:1.5px solid #D9DADD;border-radius:12px;padding:12px;font:15px/1.4 inherit;margin-top:6px}
+  .btn{display:block;width:100%;margin-top:20px;padding:15px;border:0;border-radius:999px;background:#b0201c;color:#fff;font-size:16px;font-weight:700;cursor:pointer}
+  .btn:disabled{opacity:.5}
+  .err{background:#FBE9E7;color:#b0201c;border-radius:10px;padding:10px 12px;margin-top:12px;font-size:14px}
+  .done{text-align:center;padding:20px 0}
+  .done .big{font-size:56px}
+</style>
+</head>
+<body>
+<div class="top" id="top"><div class="nm">&nbsp;</div></div>
+<div class="card" id="card"><div class="mut">Loading…</div></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+var URL_ = 'https://lerjwmbhxqnmzfqndqwq.supabase.co', KEY = 'sb_publishable_66Ftw7Bsu58mQR0I0npN1g_lPArAoKF';
+var sb = supabase.createClient(URL_, KEY);
+var bid = new URLSearchParams(location.search).get('b') || '';
+var CATS = [['clean','Cleanliness'],['staff','Staff'],['location','Location'],['comfort','Comfort'],['value','Value for money']];
+var WORD = ['', 'Poor', 'Fair', 'Good', 'Very good', 'Excellent'];
+var V = { stars:0, scores:{} };
+function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]; }); }
+function starRow(key){ var h = '<div class="stars" data-k="'+key+'">'; for(var i=1;i<=5;i++) h += '<button type="button" data-v="'+i+'" aria-label="'+i+' star'+(i>1?'s':'')+'">★</button>'; return h+'</div><div class="lbl" id="l_'+key+'"></div>'; }
+function paint(key, v){ var row = document.querySelector('.stars[data-k="'+key+'"]'); Array.prototype.forEach.call(row.children, function(b){ b.classList.toggle('on', +b.dataset.v <= v); }); document.getElementById('l_'+key).textContent = v ? WORD[v] : ''; }
+function show(msg){ document.getElementById('card').innerHTML = '<div class="done"><div class="big">🙏</div><h1>'+msg+'</h1></div>'; }
+(async function(){
+  if(!/^[0-9a-f-]{36}$/i.test(bid)){ show('This review link is not valid.'); return; }
+  var r = await sb.rpc('review_info', { p_booking: bid });
+  if(r.error || !r.data){ show('This review link is not valid.'); return; }
+  var I = r.data;
+  document.title = 'Your review — ' + I.property;
+  document.getElementById('top').innerHTML = /^https:\/\//.test(I.logo||'') ? '<img src="'+esc(I.logo)+'" alt="'+esc(I.property)+'">' : '<div class="nm">'+esc(I.property)+'</div>';
+  if(I.done){ show('Thank you — we already have your review!'); return; }
+  document.getElementById('card').innerHTML = '<h1>How was your stay'+(I.first_name ? ', '+esc(I.first_name) : '')+'?</h1><div class="mut">Your feedback helps us make '+esc(I.property)+' better. It takes 1 minute.</div>'
+    + '<div class="q"><b>Overall</b>'+starRow('stars')+'</div>'
+    + '<div class="small">'+CATS.map(function(c){ return '<div class="q"><b>'+c[1]+'</b>'+starRow(c[0])+'</div>'; }).join('')+'</div>'
+    + '<div class="q"><b>Tell us more (optional)</b><textarea id="cm" maxlength="2000" placeholder="What did you like? What can we do better?"></textarea></div>'
+    + '<div id="er"></div><button class="btn" id="go" disabled>Send my review</button>';
+  Array.prototype.forEach.call(document.querySelectorAll('.stars'), function(row){ row.onclick = function(e){ var b = e.target.closest('button'); if(!b) return; var k = row.dataset.k, v = +b.dataset.v;
+    if(k==='stars') V.stars = v; else V.scores[k] = v; paint(k, v); document.getElementById('go').disabled = !V.stars; }; });
+  document.getElementById('go').onclick = async function(){ var b = this; b.disabled = true; b.textContent = 'Sending…';
+    var s = await sb.rpc('review_submit', { p_booking: bid, p_stars: V.stars, p_scores: V.scores, p_comment: document.getElementById('cm').value });
+    if(s.error){ b.disabled = false; b.textContent = 'Send my review'; document.getElementById('er').innerHTML = '<div class="err">'+esc(s.error.message||'Could not send. Please try again.')+'</div>'; return; }
+    show('Thank you for your review!'); };
+})();
+</script>
+</body>
+</html>
