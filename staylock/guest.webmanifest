@@ -1,4 +1,5 @@
 {
+  "id": "./guest.html",
   "name": "StayLock Guest Key",
   "short_name": "My Key",
   "start_url": "./guest.html",

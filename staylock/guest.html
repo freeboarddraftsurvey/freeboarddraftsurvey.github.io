@@ -236,7 +236,7 @@
         </div>
         <div id="stay-keys" style="display:flex;gap:12px;margin-top:16px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px"></div>
         <div id="stay-key-note" style="font-size:12.5px;color:#8A8D93;margin-top:10px">Tap a key to open that door.</div>
-        <button id="home-icon-btn" onclick="gHomeTip(true)" style="display:none;width:100%;margin-top:12px;padding:12px;border-radius:12px;border:1.5px solid #3DDC6B;background:transparent;color:#3DDC6B;font-size:14px;font-weight:700;cursor:pointer">📲 PUT MY KEY ON MY HOME SCREEN<span style="display:block;font-size:12px;font-weight:500;color:#8A8D93;margin-top:2px">Opens your key with no internet</span></button>
+        <button id="home-icon-btn" onclick="gAddHome()" style="display:none;width:100%;margin-top:12px;padding:12px;border-radius:12px;border:1.5px solid #3DDC6B;background:transparent;color:#3DDC6B;font-size:14px;font-weight:700;cursor:pointer">📲 PUT MY KEY ON MY HOME SCREEN<span style="display:block;font-size:12px;font-weight:500;color:#8A8D93;margin-top:2px">Opens your key with no internet</span></button>
       </div>
       <div id="stay-wifi" style="display:none;padding:16px 20px 18px;border-bottom:1px solid #2C2C2E"></div>
       <div style="padding:20px 0 90px">
@@ -963,6 +963,13 @@ function gSaveKey(stay){
    A home-screen icon opens the saved key straight away, offline too. */
 var gInstall = null;
 window.addEventListener('beforeinstallprompt', function(e){ e.preventDefault(); gInstall = e; });
+window.addEventListener('appinstalled', function(){ gInstall = null; var b = document.getElementById('home-icon-btn'); if (b) b.style.display = 'none'; gNote('✓ My Key is on your home screen'); });
+// one tap: the phone's own install window right away; steps only if the phone cannot show it
+function gAddHome(){
+  if (gIsIcon()) { gNote('✓ You opened My Key from your home screen'); return; }
+  if (gInstall) { var ev = gInstall; gInstall = null; ev.prompt(); if (ev.userChoice) ev.userChoice.then(function(r){ if (r && r.outcome === 'accepted') { var b = document.getElementById('home-icon-btn'); if (b) b.style.display = 'none'; } }); return; }
+  gHomeTip(true);
+}
 function gIsIcon(){ return window.matchMedia('(display-mode: standalone)').matches || navigator.standalone; }
 function gHomeTip(force){
   if (gIsIcon()) return; // already opened from the icon
