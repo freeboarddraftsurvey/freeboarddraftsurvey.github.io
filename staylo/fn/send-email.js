@@ -334,7 +334,7 @@ Deno.serve(async (req) => {
     // call from staylock-sync (short stays, custom stays) - checked with the secret kept in the database
     const syncSec = req.headers.get("x-sync-secret");
     // guest sign-in code for the booking page (sent by the database function guest_code_request)
-    if (syncSec && type === "guest_code" && body.to && body.code) {
+    if (syncSec && body.type === "guest_code" && body.to && body.code) {
       if (!sb) return bad("Server key not available");
       const { data: sec } = await sb.from("staylock_private").select("v").eq("k", "cron_secret").maybeSingle();
       if (!sec?.v || sec.v !== syncSec) return bad("forbidden", 403);
