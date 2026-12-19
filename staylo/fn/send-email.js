@@ -95,6 +95,15 @@ async function brevo(to, toName, subject, html, fromName, replyTo, cc) {
   if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error("Brevo: " + (j.message || r.status)); }
 }
 
+// settings of a property. If there is more than one row (old saves), use the fullest one, so the
+// "Point of sale" tick boxes and templates you saved are never lost.
+// deno-lint-ignore no-explicit-any
+function pickSettings(rows: any): any {
+  const list = (Array.isArray(rows) ? rows : rows ? [rows] : []).map((r) => r?.settings).filter((x) => x && typeof x === "object");
+  list.sort((a, b) => JSON.stringify(b).length - JSON.stringify(a).length);
+  return list[0] || {};
+}
+
 async function context(sb, bookingId) {
   const { data: b } = await sb.from("bookings").select("*").eq("id", bookingId).single();
   if (!b) throw new Error("Booking not found");
@@ -103,7 +112,7 @@ async function context(sb, bookingId) {
     sb.from("properties").select("*").eq("id", b.property_id).single(),
     b.guest_id ? sb.from("guests").select("*").eq("id", b.guest_id).single() : Promise.resolve({ data: null }),
     sb.from("booking_rooms").select("*").eq("booking_id", b.id).order("check_in"),
-    sb.from("property_settings").select("settings").eq("property_id", b.property_id).maybeSingle(),
+    sb.from("property_settings").select("settings").eq("property_id", b.property_id),
   ]);
   const br = (brs || [])[0] || {};
   const [{ data: rt }, { data: rp }] = await Promise.all([
@@ -111,7 +120,7 @@ async function context(sb, bookingId) {
     br.rate_plan_id ? sb.from("rate_plans").select("name,cancellation_policy_id").eq("id", br.rate_plan_id).single() : Promise.resolve({ data: null }),
   ]);
   const { data: cp } = rp?.cancellation_policy_id ? await sb.from("cancellation_policies").select("*").eq("id", rp.cancellation_policy_id).single() : { data: null };
-  const st = ps?.settings || {};
+  const st = pickSettings(ps);
   return { b, p, g, br, rt, rp, cp, st, site: "https://freeboarddraftsurvey.github.io/staylo/site.html" };
 }
 
@@ -204,7 +213,7 @@ Deno.serve(async (req) => {
       if (who?.user) {
         if (body.test_to) {
           const { data: p } = await u.from("properties").select("*").limit(1).maybeSingle(); if (!p) return bad("No property found for this login", 403);
-          const { data: ps } = await u.from("property_settings").select("settings").eq("property_id", p.id).maybeSingle();
+          const { data: psl } = await u.from("property_settings").select("settings").eq("property_id", p.id); const ps = { settings: pickSettings(psl) };
           const now = Date.now(), ci = new Date(now + 3 * 864e5).toISOString(), co = new Date(now + 4 * 864e5).toISOString();
           const ctx = { b: { id: "x", booking_no: 1001, total: 999, paid: 0, notes: "Payment: Pay at the hostel" }, p, g: { first_name: "Juan", last_name: "Dela Cruz" }, br: { check_in: ci, check_out: co, adults: 2 }, rt: { name: "Budget Double Room" }, rp: { name: "Standard rate" }, cp: null, st: ps?.settings || {}, site: "https://freeboarddraftsurvey.github.io/staylo/site.html" };
           const { subject, html } = render(type, ctx);
