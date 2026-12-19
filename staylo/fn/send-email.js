@@ -136,7 +136,10 @@ async function sendFor(sb, bookingId, type, force) {
   const sent = ctx.b.emails_sent || {};
   if (!force && sent[type]) return { skipped: "already sent" };
   const r = rowFor(ctx.st, type);
-  if (!force && (!r || !(r.pos || {})[posKey(ctx.b.source)])) return { skipped: "email is off for this booking source" };
+  if (!force && (!r || !(r.pos || {})[posKey(ctx.b.source)])) {
+    const found = Object.keys(ctx.st || {}).length > 0;
+    return { skipped: `email is off for this booking source (source ${ctx.b.source || "?"} = ${posKey(ctx.b.source)}; saved settings ${found ? "found" : "NOT readable — check the server key"})` };
+  }
   const { subject, html } = render(type, ctx);
   await brevo(to, [ctx.g.first_name, ctx.g.last_name].filter(Boolean).join(" "), subject, html, ctx.p.name, ctx.st.pmain?.email_guest, copies(ctx.st, type));
   sent[type] = new Date().toISOString();
