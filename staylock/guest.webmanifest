@@ -1,10 +1,11 @@
 {
-  "name": "StayLock Guest Key",
+  "id": "./guest.html",
+  "name": "My Key",
   "short_name": "My Key",
   "start_url": "./guest.html",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#111111",
+  "background_color": "#ffffff",
   "theme_color": "#111111",
   "icons": [
     { "src": "guest-icon-192.png", "sizes": "192x192", "type": "image/png" },
