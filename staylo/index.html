@@ -4095,7 +4095,59 @@ async function renderAeList(){ await loadTagList(); if(S.ae.t) return renderAeEd
     if(bad){ toast('Check the email list for copies'); return; } var lg = (document.getElementById('ae_logo')||{}).value||''; lg = lg.trim(); if(lg && !/^https:\/\//.test(lg)){ toast('The logo address must start with https://'); return; } await savePS({ ae_rows:R, ae_logo:lg }); toast('Saved'); renderAeList(); };
 }
 function aeFill(s){ var nm = (S.prop&&S.prop.name)||'8 Hostel'; return esc(s||'').replace(/#FirstName#/g,'Michael').replace(/#LastName#/g,'Johnson').replace(/#MiddleName#/g,'').replace(/#PropertyName#/g,esc(nm)).replace(/#DaysBeforeArrival#/g,'3 days left').replace(/#BookingNumber#/g,'1001').replace(/\n/g,'<br>'); }
-function aePreview(T){ var c = T.color, dark = AE_COL.indexOf(c)>=0 && AE_COL.indexOf(c)<7, acc = dark ? c : '#b0201c', ws = (S.psettings||{}).ws||(S.ws&&S.ws.d)||{}, ct = (ws.sec||{}).contacts||{ addr:'Unit 102 Ground floor, Isabelle de Hidalgo Condominium, Hidalgo St, Quiapo, Manila', phones:[{ph:'+63 945 432 9372'}], emails:[{em:'bookings@8hostel.com'}] }, nm = (S.prop&&S.prop.name)||'8 Hostel', n = 0;
+// Booking confirmation: professional, print-friendly (white page, black text, thin red accents, little ink)
+function proConfirm(d) {
+  var E = function (s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); };
+  var N = function (s) { return E(s).replace(/\n/g, "<br>"); };
+  var R = "#c8102e", K = "#111111", G = "#6b6b6b", L = "#dddddd", F = "font-family:Arial,Helvetica,sans-serif";
+  var ic = function (ch) { return '<span style="display:inline-block;width:22px;color:' + R + ';font-size:15px;line-height:1">' + ch + "\uFE0E</span>"; };
+  var row = function (i, l, v) { return '<tr><td style="padding:9px 0;border-bottom:1px solid #eeeeee;width:26px;vertical-align:top">' + ic(i) + '</td><td style="padding:9px 0;border-bottom:1px solid #eeeeee;color:' + G + ';font-size:13px;width:38%;vertical-align:top">' + l + '</td><td style="padding:9px 0;border-bottom:1px solid #eeeeee;color:' + K + ';font-size:14px;font-weight:bold;vertical-align:top">' + v + "</td></tr>"; };
+  var box = function (i, l, v, s) { return '<td style="width:33%;padding:12px 10px;border:1px solid ' + L + ';vertical-align:top">' + '<div style="color:' + G + ';font-size:11px;letter-spacing:1px;text-transform:uppercase">' + ic(i) + l + '</div><div style="color:' + K + ';font-size:16px;font-weight:bold;margin-top:6px">' + v + '</div><div style="color:' + G + ';font-size:12px;margin-top:2px">' + s + "</div></td>"; };
+  var h = function (t) { return '<div style="color:' + K + ';font-size:12px;font-weight:bold;letter-spacing:2px;text-transform:uppercase;margin:26px 0 8px;padding-bottom:6px;border-bottom:2px solid ' + K + '">' + t + "</div>"; };
+  var o = '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta name="color-scheme" content="light only"></head>'
+    + '<body style="margin:0;padding:0;background:#ffffff;' + F + ';color:' + K + '"><div style="max-width:640px;margin:0 auto;padding:24px 22px;background:#ffffff">';
+  // header
+  o += '<table style="width:100%;border-collapse:collapse"><tr><td style="vertical-align:middle">' + (d.logo ? '<img src="' + E(d.logo) + '" alt="' + E(d.name) + '" style="max-height:54px;display:block">' : '<div style="font-size:24px;font-weight:bold">' + E(d.name) + "</div>")
+    + '</td><td style="text-align:right;vertical-align:middle"><div style="color:' + G + ';font-size:11px;letter-spacing:2px;text-transform:uppercase">Booking confirmation</div><div style="font-size:26px;font-weight:bold;color:' + K + '">No. ' + E(d.no) + "</div></td></tr></table>";
+  o += '<table style="width:100%;border-collapse:collapse;margin:14px 0 0"><tr><td style="width:70px;height:3px;background:' + R + ';font-size:0;line-height:0">&nbsp;</td><td style="height:3px;background:' + K + ';font-size:0;line-height:0">&nbsp;</td></tr></table>';
+  // message
+  if (d.showMsg) o += '<div style="font-size:18px;font-weight:bold;margin:22px 0 6px">' + N(d.msgOpen) + '</div><div style="font-size:14px;line-height:1.6;color:#333333">' + N(d.msgText) + "</div>";
+  o += '<div style="margin:16px 0 0"><span style="display:inline-block;border:1.5px solid ' + R + ';color:' + R + ';font-size:12px;font-weight:bold;letter-spacing:1.5px;padding:5px 12px;border-radius:999px">&#10003; ' + E(d.status || "CONFIRMED") + "</span></div>";
+  // stay
+  if (d.showBk) {
+    o += h("Your stay") + '<table style="width:100%;border-collapse:collapse"><tr>' + box("\u2198", "Check-in", E(d.ciD), "from " + E(d.ciT)) + box("\u2197", "Check-out", E(d.coD), "until " + E(d.coT)) + box("\u263E", E(d.unitsLabel), E(d.units), d.unitsLabel === "Hours" ? "hours" : (Number(d.units) === 1 ? "night" : "nights")) + "</tr></table>";
+    o += h("Booking details") + '<table style="width:100%;border-collapse:collapse">' + row("\u263A", "Guest", E(d.guest)) + row("\u2302", "Room", E(d.room)) + (d.plan ? row("\u2605", "Rate plan", E(d.plan)) : "") + row("\u263B", "Guests", E(d.guests)) + (d.booked ? row("\u270E", "Booked on", E(d.booked)) : "") + "</table>";
+    o += h("Payment") + '<table style="width:100%;border-collapse:collapse;font-size:14px">'
+      + '<tr><td style="padding:7px 0;color:' + G + '">Total</td><td style="padding:7px 0;text-align:right;font-weight:bold">' + E(d.total) + "</td></tr>"
+      + '<tr><td style="padding:7px 0;color:' + G + ';border-bottom:1px solid #eeeeee">Paid</td><td style="padding:7px 0;text-align:right;border-bottom:1px solid #eeeeee">' + E(d.paid) + "</td></tr>"
+      + '<tr><td style="padding:12px 0 12px 12px;border-left:3px solid ' + R + ';font-weight:bold;font-size:15px">' + (d.paidFull ? "Paid in full" : "Balance due") + '</td><td style="padding:12px 0;text-align:right;font-weight:bold;font-size:20px;color:' + (d.paidFull ? K : R) + '">' + E(d.bal) + "</td></tr></table>";
+    if (d.showPay) o += '<div style="font-size:13px;color:#333333;margin-top:6px">' + ic("\u20B1") + (d.paidFull ? "Thank you, your stay is fully paid." : "Payment method: <b>" + E(d.payMethod) + "</b>. The balance is paid at check-in (cash, GCash or card).") + "</div>";
+  }
+  // cancellation
+  if (d.showCanc && (d.cancLines || []).length) {
+    o += h("Cancellation policy") + '<div style="border:1px solid ' + L + ';padding:12px 14px;font-size:13px;line-height:1.7">' + (d.cancTitle ? '<div style="font-weight:bold;margin-bottom:4px">' + ic("\u2691") + E(d.cancTitle) + "</div>" : "")
+      + d.cancLines.map(function (l) { return "&bull; " + E(l); }).join("<br>") + (d.cancDesc ? '<div style="color:' + G + ';margin-top:6px">' + N(d.cancDesc) + "</div>" : "") + "</div>";
+  }
+  // contact
+  o += h("Need help?") + '<table style="width:100%;border-collapse:collapse;font-size:13px">'
+    + (d.phone ? '<tr><td style="padding:4px 0">' + ic("\u260E") + E(d.phone) + "</td></tr>" : "")
+    + (d.mail ? '<tr><td style="padding:4px 0">' + ic("\u2709") + '<a href="mailto:' + E(d.mail) + '" style="color:' + K + '">' + E(d.mail) + "</a></td></tr>" : "")
+    + (d.addr ? '<tr><td style="padding:4px 0">' + ic("\u2316") + E(d.addr) + "</td></tr>" : "") + "</table>";
+  if (d.showClose) o += '<div style="font-size:14px;line-height:1.6;font-weight:bold;margin-top:22px">' + N(d.close) + "</div>";
+  o += '<div style="border-top:1px solid ' + L + ';margin-top:26px;padding-top:12px;color:' + G + ';font-size:11px;text-align:center">' + E(d.name) + (d.addr ? " &middot; " + E(d.addr) : "") + "<br>Please keep this confirmation and show it at check-in.</div></div></body></html>";
+  return o;
+}
+
+function aeProPreview(T){ var ws = (S.psettings||{}).ws||(S.ws&&S.ws.d)||{}, ct = (ws.sec||{}).contacts||{}, nm = (S.prop&&S.prop.name)||'8 Hostel', sec = function(k){ return T.secs.find(function(s){ return s.k===k; })||{ on:false }; }, m = sec('msg'), cl = sec('close');
+  var fill = function(x){ return String(x||'').replace(/#FirstName#/g,'Juan').replace(/#LastName#/g,'Dela Cruz').replace(/#MiddleName#/g,'').replace(/#PropertyName#/g,nm).replace(/#BookingNumber#/g,'6422').replace(/#DaysBeforeArrival#/g,'3 days'); };
+  var d = { name:nm, logo:aeLogo()||(/^https?:/.test(ws.logo||'')?ws.logo:''), addr:ct.addr||'', phone:((ct.phones||[])[0]||{}).ph||'', mail:((ct.emails||[])[0]||{}).em||'', no:'6422',
+    showMsg:m.on!==false, msgOpen:fill(m.f&&m.f[0]&&m.f[0][2]), msgText:fill(m.f&&m.f[1]&&m.f[1][2]), status:'CONFIRMED', showBk:true,
+    ciD:'Tue, 22 Dec 2026', ciT:'14:00', coD:'Wed, 23 Dec 2026', coT:'12:00', unitsLabel:'Nights', units:1, guest:'Juan Dela Cruz', room:'Budget Double Room [Shared Bath]', plan:'Daily Rate 22 Hours', guests:'2', booked:'Sat, 19 Dec 2026',
+    total:'₱1,049', paid:'₱0', bal:'₱1,049', paidFull:false, showPay:sec('pay').on!==false, payMethod:'Pay at the hostel',
+    showCanc:sec('canc').on!==false, cancTitle:'Free until 1 day before', cancLines:['Free cancellation until 24 hours before check-in.','Cancel less than 24 hours before check-in: the first night is charged.','No-show: 100% of the payment is charged.'], cancDesc:'',
+    showClose:cl.on!==false, close:fill(cl.f&&cl.f[0]&&cl.f[0][2]) };
+  return '<div class="dim" style="font-size:12px;margin-bottom:6px">Print-friendly design: white page, black text, thin red lines.</div><iframe style="width:100%;height:1250px;border:1px solid #e2e8f0;background:#fff" srcdoc="'+esc(proConfirm(d))+'"></iframe>'; }
+function aePreview(T){ if(S.ae && S.ae.t==='confirm') return aeProPreview(T); var c = T.color, dark = AE_COL.indexOf(c)>=0 && AE_COL.indexOf(c)<7, acc = dark ? c : '#b0201c', ws = (S.psettings||{}).ws||(S.ws&&S.ws.d)||{}, ct = (ws.sec||{}).contacts||{ addr:'Unit 102 Ground floor, Isabelle de Hidalgo Condominium, Hidalgo St, Quiapo, Manila', phones:[{ph:'+63 945 432 9372'}], emails:[{em:'bookings@8hostel.com'}] }, nm = (S.prop&&S.prop.name)||'8 Hostel', n = 0;
   var num = function(){ n++; return '<span style="display:inline-flex;width:20px;height:20px;border-radius:50%;background:#222;color:#fff;font-size:11px;align-items:center;justify-content:center;margin-right:8px">'+n+'</span>'; };
   var o = '<div style="background:'+c+';padding:16px 16px 0">'+num()+'<div class="row" style="align-items:center;gap:10px;padding:10px 0 20px">'+((aeLogo()||ws.logo)?'<img src="'+esc(aeLogo()||ws.logo)+'" style="max-height:60px">':'<b style="font-size:26px;color:'+(dark?'#fff':acc)+'">'+esc(nm)+'</b>')+'<div style="flex:1;text-align:right;font-size:11px;color:'+(dark?'#ccc':'#555')+'">'+esc(nm)+'<br>'+esc(ct.addr||'')+'</div></div><div style="background:#fff;padding:14px 18px">';
   T.secs.forEach(function(s){ if(!s.on) return; o += '<div style="border-top:1px solid #eee;padding:12px 0">';

@@ -68,6 +68,49 @@ function cancelLines(cp, st) {
   return out;
 }
 
+// Booking confirmation: professional, print-friendly (white page, black text, thin red accents, little ink)
+function proConfirm(d) {
+  var E = function (s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); };
+  var N = function (s) { return E(s).replace(/\n/g, "<br>"); };
+  var R = "#c8102e", K = "#111111", G = "#6b6b6b", L = "#dddddd", F = "font-family:Arial,Helvetica,sans-serif";
+  var ic = function (ch) { return '<span style="display:inline-block;width:22px;color:' + R + ';font-size:15px;line-height:1">' + ch + "\uFE0E</span>"; };
+  var row = function (i, l, v) { return '<tr><td style="padding:9px 0;border-bottom:1px solid #eeeeee;width:26px;vertical-align:top">' + ic(i) + '</td><td style="padding:9px 0;border-bottom:1px solid #eeeeee;color:' + G + ';font-size:13px;width:38%;vertical-align:top">' + l + '</td><td style="padding:9px 0;border-bottom:1px solid #eeeeee;color:' + K + ';font-size:14px;font-weight:bold;vertical-align:top">' + v + "</td></tr>"; };
+  var box = function (i, l, v, s) { return '<td style="width:33%;padding:12px 10px;border:1px solid ' + L + ';vertical-align:top">' + '<div style="color:' + G + ';font-size:11px;letter-spacing:1px;text-transform:uppercase">' + ic(i) + l + '</div><div style="color:' + K + ';font-size:16px;font-weight:bold;margin-top:6px">' + v + '</div><div style="color:' + G + ';font-size:12px;margin-top:2px">' + s + "</div></td>"; };
+  var h = function (t) { return '<div style="color:' + K + ';font-size:12px;font-weight:bold;letter-spacing:2px;text-transform:uppercase;margin:26px 0 8px;padding-bottom:6px;border-bottom:2px solid ' + K + '">' + t + "</div>"; };
+  var o = '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta name="color-scheme" content="light only"></head>'
+    + '<body style="margin:0;padding:0;background:#ffffff;' + F + ';color:' + K + '"><div style="max-width:640px;margin:0 auto;padding:24px 22px;background:#ffffff">';
+  // header
+  o += '<table style="width:100%;border-collapse:collapse"><tr><td style="vertical-align:middle">' + (d.logo ? '<img src="' + E(d.logo) + '" alt="' + E(d.name) + '" style="max-height:54px;display:block">' : '<div style="font-size:24px;font-weight:bold">' + E(d.name) + "</div>")
+    + '</td><td style="text-align:right;vertical-align:middle"><div style="color:' + G + ';font-size:11px;letter-spacing:2px;text-transform:uppercase">Booking confirmation</div><div style="font-size:26px;font-weight:bold;color:' + K + '">No. ' + E(d.no) + "</div></td></tr></table>";
+  o += '<table style="width:100%;border-collapse:collapse;margin:14px 0 0"><tr><td style="width:70px;height:3px;background:' + R + ';font-size:0;line-height:0">&nbsp;</td><td style="height:3px;background:' + K + ';font-size:0;line-height:0">&nbsp;</td></tr></table>';
+  // message
+  if (d.showMsg) o += '<div style="font-size:18px;font-weight:bold;margin:22px 0 6px">' + N(d.msgOpen) + '</div><div style="font-size:14px;line-height:1.6;color:#333333">' + N(d.msgText) + "</div>";
+  o += '<div style="margin:16px 0 0"><span style="display:inline-block;border:1.5px solid ' + R + ';color:' + R + ';font-size:12px;font-weight:bold;letter-spacing:1.5px;padding:5px 12px;border-radius:999px">&#10003; ' + E(d.status || "CONFIRMED") + "</span></div>";
+  // stay
+  if (d.showBk) {
+    o += h("Your stay") + '<table style="width:100%;border-collapse:collapse"><tr>' + box("\u2198", "Check-in", E(d.ciD), "from " + E(d.ciT)) + box("\u2197", "Check-out", E(d.coD), "until " + E(d.coT)) + box("\u263E", E(d.unitsLabel), E(d.units), d.unitsLabel === "Hours" ? "hours" : (Number(d.units) === 1 ? "night" : "nights")) + "</tr></table>";
+    o += h("Booking details") + '<table style="width:100%;border-collapse:collapse">' + row("\u263A", "Guest", E(d.guest)) + row("\u2302", "Room", E(d.room)) + (d.plan ? row("\u2605", "Rate plan", E(d.plan)) : "") + row("\u263B", "Guests", E(d.guests)) + (d.booked ? row("\u270E", "Booked on", E(d.booked)) : "") + "</table>";
+    o += h("Payment") + '<table style="width:100%;border-collapse:collapse;font-size:14px">'
+      + '<tr><td style="padding:7px 0;color:' + G + '">Total</td><td style="padding:7px 0;text-align:right;font-weight:bold">' + E(d.total) + "</td></tr>"
+      + '<tr><td style="padding:7px 0;color:' + G + ';border-bottom:1px solid #eeeeee">Paid</td><td style="padding:7px 0;text-align:right;border-bottom:1px solid #eeeeee">' + E(d.paid) + "</td></tr>"
+      + '<tr><td style="padding:12px 0 12px 12px;border-left:3px solid ' + R + ';font-weight:bold;font-size:15px">' + (d.paidFull ? "Paid in full" : "Balance due") + '</td><td style="padding:12px 0;text-align:right;font-weight:bold;font-size:20px;color:' + (d.paidFull ? K : R) + '">' + E(d.bal) + "</td></tr></table>";
+    if (d.showPay) o += '<div style="font-size:13px;color:#333333;margin-top:6px">' + ic("\u20B1") + (d.paidFull ? "Thank you, your stay is fully paid." : "Payment method: <b>" + E(d.payMethod) + "</b>. The balance is paid at check-in (cash, GCash or card).") + "</div>";
+  }
+  // cancellation
+  if (d.showCanc && (d.cancLines || []).length) {
+    o += h("Cancellation policy") + '<div style="border:1px solid ' + L + ';padding:12px 14px;font-size:13px;line-height:1.7">' + (d.cancTitle ? '<div style="font-weight:bold;margin-bottom:4px">' + ic("\u2691") + E(d.cancTitle) + "</div>" : "")
+      + d.cancLines.map(function (l) { return "&bull; " + E(l); }).join("<br>") + (d.cancDesc ? '<div style="color:' + G + ';margin-top:6px">' + N(d.cancDesc) + "</div>" : "") + "</div>";
+  }
+  // contact
+  o += h("Need help?") + '<table style="width:100%;border-collapse:collapse;font-size:13px">'
+    + (d.phone ? '<tr><td style="padding:4px 0">' + ic("\u260E") + E(d.phone) + "</td></tr>" : "")
+    + (d.mail ? '<tr><td style="padding:4px 0">' + ic("\u2709") + '<a href="mailto:' + E(d.mail) + '" style="color:' + K + '">' + E(d.mail) + "</a></td></tr>" : "")
+    + (d.addr ? '<tr><td style="padding:4px 0">' + ic("\u2316") + E(d.addr) + "</td></tr>" : "") + "</table>";
+  if (d.showClose) o += '<div style="font-size:14px;line-height:1.6;font-weight:bold;margin-top:22px">' + N(d.close) + "</div>";
+  o += '<div style="border-top:1px solid ' + L + ';margin-top:26px;padding-top:12px;color:' + G + ';font-size:11px;text-align:center">' + E(d.name) + (d.addr ? " &middot; " + E(d.addr) : "") + "<br>Please keep this confirmation and show it at check-in.</div></div></body></html>";
+  return o;
+}
+
 function render(type, ctx) {
   const all = (ctx.st.ae_tpl || {})[type] || {};
   const T = all["English UK"] || Object.values(all)[0] || DEF[type];
@@ -84,6 +127,27 @@ function render(type, ctx) {
   const nights = br.check_in ? Math.max(1, Math.round((new Date(dayKey(br.check_out)).getTime() - new Date(dayKey(br.check_in)).getTime()) / 864e5)) : 1;
   const hrs = br.check_in ? Math.round((new Date(br.check_out).getTime() - new Date(br.check_in).getTime()) / 36e5 * 10) / 10 : 0, isShort = hrs > 0 && hrs < 24;
   const h2 = (t) => `<div style="color:${acc};font-size:18px;font-weight:700;margin:0 0 8px">${t}</div>`;
+  if (type === "confirm") {
+    // deno-lint-ignore no-explicit-any
+    const sec = (k) => (T.secs || []).find((s: any) => s.k === k) || { on: false };
+    const m = sec("msg"), cl = sec("close"), pm = /Payment: ([^|]+)/.exec(b.notes || "");
+    const due = Number(b.total || 0) - Number(b.paid || 0);
+    const logoUrl0 = /^https:\/\//.test(ctx.st.ae_logo || "") ? ctx.st.ae_logo : (ws.logo && /^https?:/.test(ws.logo) ? ws.logo : "");
+    const html = proConfirm({
+      name: ctx.p.name || "", logo: logoUrl0, addr, phone, mail, no: b.booking_no || "",
+      showMsg: m.on !== false, msgOpen: fill(m.f?.[0]?.[2] || ""), msgText: fill(m.f?.[1]?.[2] || ""),
+      status: b.status === "cancelled" ? "CANCELLED" : "CONFIRMED",
+      showBk: !!b.id, ciD: br.check_in ? fmtD(br.check_in) : "", ciT: br.check_in ? fmtT(br.check_in) : "", coD: br.check_out ? fmtD(br.check_out) : "", coT: br.check_out ? fmtT(br.check_out) : "",
+      unitsLabel: isShort ? "Hours" : "Nights", units: isShort ? hrs : nights,
+      guest: `${g.first_name || ""} ${g.last_name || ""}`.trim() || "Guest", room: ctx.rt?.name || "Room", plan: ctx.rp?.name || "", guests: String(br.adults || 1),
+      booked: b.created_at ? fmtD(b.created_at) : "",
+      total: peso(b.total), paid: peso(b.paid), bal: peso(Math.max(0, due)), paidFull: due <= 0 && Number(b.total) > 0,
+      showPay: sec("pay").on !== false, payMethod: pm ? pm[1].trim() : "Pay at the hostel",
+      showCanc: sec("canc").on !== false, cancTitle: ctx.cp?.name || "", cancLines: cancelLines(ctx.cp, ctx.st), cancDesc: ctx.cp?.description || "",
+      showClose: cl.on !== false, close: fill(cl.f?.[0]?.[2] || ""),
+    });
+    return { subject: fill(T.subj || DEF[type].subj), html };
+  }
   let body = "";
   for (const s of T.secs || []) {
     if (!s.on) continue;
