@@ -42,7 +42,7 @@ body.t-cinema .brand,body.t-cinema nav a{color:#fff}body.t-cinema nav a:hover,bo
 body.t-cinema .burg{color:#fff}@media(max-width:860px){body.t-cinema nav{background:#0a0a0b}}
 body.t-cinema .hero{min-height:100svh;align-items:flex-end}
 body.t-cinema .hero .bgimg{animation:kb 16s ease-out both}@keyframes kb{from{transform:scale(1.14)}to{transform:scale(1)}}
-body.t-cinema .hero .shade{background:linear-gradient(180deg,#0a0a0b99 0%,#0a0a0b00 28%,#0a0a0b33 55%,#0a0a0b 100%)}
+body.t-cinema .hero .shade{background:linear-gradient(180deg,#0a0a0bb3 0%,#0a0a0b59 30%,#0a0a0b8c 60%,#0a0a0b 100%)}body.t-cinema .hero h1,body.t-cinema .hero p,body.t-cinema .hero .eyebrow{text-shadow:0 2px 30px #000c}
 body.t-cinema .hero .in{padding:140px 20px 70px;width:100%}
 body.t-cinema .hero .eyebrow{display:inline-flex;align-items:center;gap:10px;font-size:12px;letter-spacing:.32em;text-transform:uppercase;opacity:.85;margin-bottom:18px}
 body.t-cinema .hero .eyebrow:before{content:"";width:34px;height:1px;background:var(--p)}
@@ -79,7 +79,7 @@ body.t-cinema .map{filter:grayscale(1) invert(.92) contrast(.9);border-radius:va
 body.t-cinema footer{background:#050506;border-top:1px solid #ffffff12}
 body.t-cinema .gal img{border-radius:16px;transition:transform .8s}body.t-cinema .gal img:hover{transform:scale(1.03)}
 body.t-cinema .rv-o{opacity:0;transform:translateY(46px);transition:opacity 1s cubic-bezier(.2,.7,.2,1),transform 1s cubic-bezier(.2,.7,.2,1)}body.t-cinema .rv-o.in{opacity:1;transform:none}
-body.t-cinema .mbook{display:none}@media(max-width:860px){body.t-cinema .mbook{display:flex;position:fixed;left:14px;right:14px;bottom:14px;z-index:45;justify-content:center;border-radius:999px}body.t-cinema .fab{bottom:84px}}
+body.t-cinema .mbook{display:none}@media(max-width:860px){body.t-cinema .mbook.show{display:flex;position:fixed;left:14px;right:14px;bottom:14px;z-index:45;justify-content:center;border-radius:999px}body.t-cinema .fab{bottom:84px}}
 @media(prefers-reduced-motion:reduce){body.t-cinema *{animation:none!important;transition:none!important}body.t-cinema .rv-o{opacity:1;transform:none}}
 
 body.t-neon{--card:#121a33;--mut:#9aa7c7;--line:#ffffff14}body.t-neon .card{box-shadow:0 0 0 1px #22d3ee22}body.t-neon .card:hover{box-shadow:0 0 40px color-mix(in srgb,var(--p) 30%,transparent)}body.t-neon .hero .shade{background:radial-gradient(circle at 75% 20%,color-mix(in srgb,var(--p) 40%,transparent),transparent 50%),linear-gradient(180deg,#0b102099,#0b1020)}body.t-neon .search{background:#ffffff12;color:#fff;backdrop-filter:blur(12px);border:1px solid #ffffff22}body.t-neon .search input,body.t-neon .search select{color:#fff}body.t-neon .search select option{color:#111}body.t-neon .search label{color:#9aa7c7}body.t-neon h2{text-shadow:0 0 30px color-mix(in srgb,var(--p) 40%,transparent)}body.t-neon footer{background:#060913}body.t-neon .alt{background:#0e1529}
@@ -104,6 +104,12 @@ function albumFor(name){ var A=(S('gallery').albums||[]), n=String(name).toLower
 function allPhotos(){ var L=[].concat(S('home').slides||[]); (S('gallery').albums||[]).forEach(function(a){ L=L.concat(a.photos||[]); }); return L.concat(S('gallery').loose||[]); }
 var PAGES=[['','Home'],['rooms','Rooms'],['gallery','Gallery'],['offers','Offers'],['reviews','Reviews'],['amen','Amenities'],['loyalty','Loyalty'],['contacts','Contacts']];
 function navOk(p){ if(p==='') return true; if(p==='reviews') return S('reviews').list!==false && W.rev && W.rev.n; if(p==='gallery') return shown('gallery') && allPhotos().length; if(p==='offers') return S('offers').show!==false && (W.plans||[]).length; return shown(p); }
+// a logo saved as JPG has a black or white square behind it: make that background see-through
+function cleanLogo(done){ var u=W.logo||''; if(!/^data:image\/jpe?g/i.test(u) || W._logoClean){ done(); return; }
+  var im=new Image(); im.onload=function(){ try{ var c=document.createElement('canvas'), w=c.width=im.width, h=c.height=im.height, x=c.getContext('2d'); x.drawImage(im,0,0); var d=x.getImageData(0,0,w,h), p=d.data;
+    var px=function(i){ return [p[i],p[i+1],p[i+2]]; }, cs=[px(0),px((w-1)*4),px((h-1)*w*4),px(((h-1)*w+w-1)*4)], dark=cs.every(function(q){ return q[0]<45&&q[1]<45&&q[2]<45; }), light=cs.every(function(q){ return q[0]>215&&q[1]>215&&q[2]>215; });
+    if(dark||light){ for(var i=0;i<p.length;i+=4){ var m=dark?Math.max(p[i],p[i+1],p[i+2]):255-Math.min(p[i],p[i+1],p[i+2]); if(m<40) p[i+3]=0; else if(m<90) p[i+3]=Math.round((m-40)/50*255); } x.putImageData(d,0,0); W.logo=c.toDataURL('image/png'); }
+  }catch(e){} W._logoClean=true; done(); }; im.onerror=function(){ W._logoClean=true; done(); }; im.src=u; }
 function head(){ var name=(INFO&&INFO.name)||'8 Hostel', r=location.hash.replace('#/','');
   return '<header><div class="wrap hd"><a class="brand" href="#/">'+(W.logo?'<img src="'+W.logo+'" alt="">':'')+'<span>'+esc(name)+'</span></a><nav id="nav">'+PAGES.filter(function(p){return navOk(p[0]);}).map(function(p){return '<a href="#/'+p[0]+'"'+(r===p[0]?' class="on"':'')+'>'+p[1]+'</a>';}).join('')+'</nav><a class="bk" href="book.html">Book now</a><button class="burg" id="burg" aria-label="Menu">☰</button></div></header>'; }
 function searchForm(){ var t=new Date(); t.setDate(t.getDate()+1); return (T('booking','above')?'<p style="margin:0 0 10px">'+esc(T('booking','above'))+'</p>':'')+'<form class="search" id="sf"><label>Check-in<input type="date" name="d" min="'+ymd(new Date())+'" value="'+ymd(t)+'"></label><label>Nights<select name="n">'+[1,2,3,4,5,6,7,10,14,30].map(function(i){return '<option>'+i+'</option>';}).join('')+'</select></label><label>Guests<select name="a">'+[1,2,3,4].map(function(i){return '<option>'+i+'</option>';}).join('')+'</select></label><button class="bk">Check availability</button></form>'; }
@@ -152,7 +158,7 @@ function render(){ var r=location.hash.replace(/^#\/?/,''), k=r||'home'; var seo
   Array.prototype.forEach.call(document.querySelectorAll('[data-lb]'), function(im){ im.onclick=function(){ var d=document.createElement('div'); d.className='lb'; d.innerHTML='<img src="'+im.src+'">'; d.onclick=function(){d.remove();}; document.body.appendChild(d); }; });
   var sl=document.querySelectorAll('.hero .bgimg[data-s]'); if(sl.length>1){ clearInterval(window._sl); var i=0; window._sl=setInterval(function(){ sl[i].style.opacity=0; i=(i+1)%sl.length; sl[i].style.opacity=1; },5000); }
   if(W.tpl==='cinema'){ document.body.insertAdjacentHTML('beforeend', document.querySelector('.mbook') ? '' : '<a class="bk mbook" href="book.html">Book your stay</a>');
-    var hd=document.querySelector('header'), sol=function(){ if(hd) hd.classList.toggle('solid', window.scrollY>40 || !!r); }; window.onscroll=sol; sol();
+    var hd=document.querySelector('header'), mb=document.querySelector('.mbook'), sol=function(){ if(hd) hd.classList.toggle('solid', window.scrollY>40 || !!r); if(mb) mb.classList.toggle('show', !!r || window.scrollY>window.innerHeight*.8); }; window.onscroll=sol; sol();
     Array.prototype.forEach.call(document.querySelectorAll('section h2, section .card, section .gal img, .split > div'), function(e){ if(!e.closest('.hero')) e.classList.add('rv-o'); });
     if('IntersectionObserver' in window){ var io=new IntersectionObserver(function(es){ es.forEach(function(en){ if(en.isIntersecting){ en.target.classList.add('in'); io.unobserve(en.target); } }); },{rootMargin:'0px 0px -8% 0px'}); Array.prototype.forEach.call(document.querySelectorAll('.rv-o'), function(e){ io.observe(e); }); }
     else Array.prototype.forEach.call(document.querySelectorAll('.rv-o'), function(e){ e.classList.add('in'); });
@@ -176,7 +182,7 @@ async function init(){
   try{ if(W && INFO && sb){ var rv=await sb.rpc('public_reviews',{p_property:INFO.property_id}); if(!rv.error && rv.data && rv.data.n){ W.rev={ avg:rv.data.avg, n:rv.data.n, list:rv.data.list }; } } }catch(e){}
   if(!W){ document.getElementById('app').innerHTML='<div style="padding:80px 20px;text-align:center;font-family:system-ui"><h2>'+esc(INFO&&INFO.name||'Website')+'</h2><p>The website is not published yet.</p><a href="book.html">Book a room →</a></div>'; return; }
   W.lang=W.lang||{list:['English UK'],def:'English UK',tr:{}}; try{ LANG=localStorage.getItem('staylo_lang'); }catch(e){} if(!LANG || W.lang.list.indexOf(LANG)<0) LANG=W.lang.def;
-  theme(); extras(); render();
+  theme(); extras(); render(); cleanLogo(function(){ render(); });
   if(INFO && sb){ var t=new Date(); t.setDate(t.getDate()+1); var q=await sb.rpc('public_search',{p_property:INFO.property_id,p_in:ymd(t),p_nights:1,p_adults:1}); if(!q.error && q.data){ ROOMS=q.data.filter(function(x){return x.total!=null;}).sort(function(a,b){return a.total-b.total;}); render(); } }
 }
 window.addEventListener('hashchange', function(){ if(W) render(); });
