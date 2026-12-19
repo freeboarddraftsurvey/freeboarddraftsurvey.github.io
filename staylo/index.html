@@ -2097,6 +2097,27 @@ function cxTermText(t){ var p = t.pen==='first_night' ? 'Cost of the first night
   var b = t.bef==='any' ? 'Any' : (t.bef==='less'?'Less than ':'More than ')+t.n+' '+t.unit;
   var a = t.unl ? 'starting from '+(t.from ? t.from.split('-').reverse().join('/') : '—') : (t.from||'—').split('-').reverse().join('/')+' – '+(t.to||'—').split('-').reverse().join('/');
   return { p:p, b:b, a:a }; }
+var CX_PRESETS = [
+  { name:'Non-refundable', desc:'Paid 100% when booking. No cancellation, no refund. Good for short stays and promo rates.', terms:[{ pen:'percent', val:100, bef:'any', n:0, unit:'days', unl:true }] },
+  { name:'Free cancellation until 3 days before arrival', desc:'Cancel 3 days or more before check-in: full refund. Less than 3 days or no-show: no refund.', terms:[{ pen:'percent', val:100, bef:'less', n:3, unit:'days', unl:true }] },
+  { name:'Free cancellation until 1 day before arrival', desc:'Cancel 24 hours or more before check-in: full refund. Less than 24 hours or no-show: no refund.', terms:[{ pen:'percent', val:100, bef:'less', n:24, unit:'hours', unl:true }] },
+  { name:'50% refund until 7 days before arrival', desc:'Cancel 7 days or more before check-in: 50% refund. Less than 7 days or no-show: no refund.', terms:[{ pen:'percent', val:50, bef:'more', n:7, unit:'days', unl:true },{ pen:'percent', val:100, bef:'less', n:7, unit:'days', unl:true }] }
+];
+function cxPresetSheet(q, plans, store){ var $ = function(i){ return document.getElementById(i); };
+  openSheet('<h3>'+esc(q.name)+'</h3><div class="dim" style="font-size:13px;margin-bottom:10px">'+esc(q.desc)+'</div><label>Rule name</label><input id="qp_n" value="'+esc(q.name)+'">'
+    + '<label style="margin-top:12px">Use this rule for these rate plans</label>'+(S.plans||[]).map(function(p){ var cur = plans.find(function(z){ return z.id===p.id; }); return '<label style="display:flex;gap:10px;align-items:center;padding:6px 0;font-weight:400"><input type="checkbox" data-qpp="'+p.id+'" style="width:20px;height:20px;accent-color:#111"> '+esc(p.name)+(cur && cur.cancellation_policy_id ? ' <span class="dim" style="font-size:12px">(has a rule — will be replaced)</span>' : '')+'</label>'; }).join('')
+    + '<div id="qp_e"></div><div class="row" style="margin-top:14px"><button class="btn grow" id="qp_go">Create rule</button><button class="btn sec" id="qp_x">'+t('back')+'</button></div>');
+  $('qp_x').onclick = closeSheet;
+  $('qp_go').onclick = async function(){ var b = this, nm = $('qp_n').value.trim(); if(!nm){ toast('Enter a name'); return; } b.disabled = true;
+    var main = q.terms.find(function(t){ return t.bef==='less' || t.bef==='any'; }), hrs = main.bef==='any' ? null : (main.unit==='days' ? main.n*24 : main.n), pct = main.val;
+    var terms = JSON.parse(JSON.stringify(q.terms)).map(function(t){ t.from = ymd(new Date()); t.to = ''; return t; });
+    var ins = await S.sb.from('cancellation_policies').insert({ property_id:S.prop.id, name:nm, description:q.desc, free_until_hours_before:hrs, penalty_percent:pct }).select('id').single();
+    if(ins.error){ b.disabled = false; $('qp_e').innerHTML = '<div class="err">'+esc(errText(ins.error))+'</div>'; return; }
+    var st2 = Object.assign({}, store); st2[ins.data.id] = { start:'checkin', terms:terms }; await savePS({ cx_rules:st2 });
+    var ids = Array.prototype.map.call(document.querySelectorAll('[data-qpp]:checked'), function(c){ return c.dataset.qpp; });
+    if(ids.length){ var u = await S.sb.from('rate_plans').update({ cancellation_policy_id:ins.data.id }).in('id', ids); if(u.error) toast('Rule created, but linking failed: '+errText(u.error)); }
+    closeSheet(); toast('Rule created'+(ids.length ? ' and linked to '+ids.length+' rate plan'+(ids.length>1?'s':'') : '')); await reloadSetup(); renderCancelRules(); };
+}
 function cxDefTerm(){ return { pen:'first_night', val:100, bef:'less', n:48, unit:'hours', from:ymd(new Date()), to:'', unl:true }; }
 async function renderCancelRules(){
   var m = document.getElementById('main'), P = S.cxr, $ = function(id){ return document.getElementById(id); }; await loadTagList();
@@ -2111,7 +2132,10 @@ async function renderCancelRules(){
       : '<div style="overflow-x:auto"><table class="rt" style="min-width:560px"><thead><tr><th>Name</th><th>Cancellation terms</th><th>Link to rate plans</th><th style="text-align:right">Action</th></tr></thead><tbody>'
       + (sorted.length ? sorted.map(function(x){ var tt = termsOf(x), cnt = plans.filter(function(p){ return p.cancellation_policy_id===x.id; }).length;
         return '<tr><td><a class="lnk" data-e="'+x.id+'">'+esc(x.name)+'</a></td><td>'+tt.map(function(t){ var z = cxTermText(t); return esc(z.p)+(t.bef!=='any'?', '+esc(z.b):''); }).join('<br>')+'</td><td><span class="pill" style="background:#111111;color:#fff">'+cnt+'</span></td><td style="text-align:right"><button class="ibtn ring" data-a="'+x.id+'">'+ic('list',15)+'</button></td></tr>'; }).join('') : '<tr><td colspan="4" class="dim" style="padding:16px">No rules yet</td></tr>')+'</tbody></table></div>';
-    m.innerHTML = '<div style="padding:16px 18px"><h2 style="font-weight:400;font-size:30px;margin:0 0 14px">Cancellation policy</h2><div class="row" style="margin-bottom:14px;flex-wrap:wrap"><button class="btn sm" id="cx_add">'+ic('plus',14)+' Add a cancellation rule</button><button class="btn sm sec" id="cx_pr">Cancellation rules priority</button></div>'+body+'</div>';
+    var quick = P.prio ? '' : card('Quick setup — ready-made rules','<div class="dim" style="font-size:13px;margin-bottom:10px">Tap one: it is created with the right terms, and you choose the rate plans that use it. You can edit it later.</div>'
+      + CX_PRESETS.map(function(q, i){ return '<button class="btn sec" data-qp="'+i+'" style="display:block;width:100%;text-align:left;margin-bottom:8px;padding:10px 12px"><b>'+esc(q.name)+'</b><div class="dim" style="font-size:12.5px;font-weight:400;margin-top:2px">'+esc(q.desc)+'</div></button>'; }).join(''));
+    m.innerHTML = '<div style="padding:16px 18px"><h2 style="font-weight:400;font-size:30px;margin:0 0 14px">Cancellation policy</h2><div class="dim" style="font-size:13px;margin:-6px 0 12px">Each rate plan uses one rule (Rate plans › edit › Cancellation policy). The rule of the booked rate plan is shown in the booking confirmation email.</div><div class="row" style="margin-bottom:14px;flex-wrap:wrap"><button class="btn sm" id="cx_add">'+ic('plus',14)+' Add a cancellation rule</button><button class="btn sm sec" id="cx_pr">Cancellation rules priority</button></div>'+body+'<div style="height:14px"></div>'+quick+'</div>';
+    Array.prototype.forEach.call(m.querySelectorAll('[data-qp]'), function(b){ b.onclick = function(){ cxPresetSheet(CX_PRESETS[+b.dataset.qp], plans, store); }; });
     $('cx_add').onclick = function(){ P.edit = { id:null, name:'', description:'' }; P.draft = null; P.term = null; renderCancelRules(); };
     $('cx_pr').onclick = function(){ P.prio = !P.prio; renderCancelRules(); };
     var sv = function(ids){ return savePS({ cx_prio:ids }).then(function(){ return reloadSetup(); }).then(renderCancelRules); };

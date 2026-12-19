@@ -44,6 +44,30 @@ DEF.key = { subj: "Your door key — #PropertyName# · Booking No. #BookingNumbe
 const DARK = ["#111111", "#a07a2c", "#3aa335", "#4a4a4a", "#b0201c", "#d68a00"];
 const RED = "#b0201c";
 
+// cancellation terms in plain words, from Staylo > Cancellation policy (terms saved in settings, or the simple columns)
+function cancelLines(cp, st) {
+  if (!cp) return [];
+  // deno-lint-ignore no-explicit-any
+  let terms: any[] = ((st?.cx_rules || {})[cp.id] || {}).terms || [];
+  if (!terms.length) {
+    if (cp.free_until_hours_before == null) terms = [{ pen: Number(cp.penalty_percent) === 0 ? "none" : "percent", val: cp.penalty_percent ?? 100, bef: "any" }];
+    else if (Number(cp.free_until_hours_before) > 0) terms = [{ pen: "percent", val: cp.penalty_percent ?? 100, bef: "less", n: cp.free_until_hours_before, unit: "hours" }];
+  }
+  const per = (t) => `${t.n} ${t.unit === "days" ? (Number(t.n) === 1 ? "day" : "days") : (Number(t.n) === 1 ? "hour" : "hours")}`;
+  const pen = (t) => t.pen === "none" ? "free of charge" : t.pen === "first_night" ? "the first night is charged" : t.pen === "fixed" ? `₱${t.val} is charged` : Number(t.val) >= 100 ? "100% of the payment is charged (no refund)" : `${t.val}% of the payment is charged`;
+  const out = [];
+  if (!terms.length) out.push("Free cancellation.");
+  const anyT = terms.find((t) => t.bef === "any");
+  if (anyT) out.push(anyT.pen === "none" ? "Free cancellation at any time." : Number(anyT.val) >= 100 && anyT.pen === "percent" ? "Non-refundable: no cancellation and no refund once booked." : `If you cancel at any time, ${pen(anyT)}.`);
+  const less = terms.filter((t) => t.bef === "less").sort((a, b) => (b.unit === "days" ? b.n * 24 : b.n) - (a.unit === "days" ? a.n * 24 : a.n));
+  const more = terms.filter((t) => t.bef === "more");
+  if (less.length && !more.length && !anyT) out.push(`Free cancellation until ${per(less[0])} before check-in.`);
+  for (const t of more) out.push(`Cancel more than ${per(t)} before check-in: ${pen(t)}.`);
+  for (const t of less) out.push(`Cancel less than ${per(t)} before check-in: ${pen(t)}.`);
+  if (terms.length && !(anyT && anyT.pen !== "none")) out.push("No-show: 100% of the payment is charged.");
+  return out;
+}
+
 function render(type, ctx) {
   const all = (ctx.st.ae_tpl || {})[type] || {};
   const T = all["English UK"] || Object.values(all)[0] || DEF[type];
@@ -76,8 +100,8 @@ function render(type, ctx) {
       const pm = /Payment: ([^|]+)/.exec(b.notes || "");
       x = `<div style="font-size:14px">Payment method: <b>${esc(pm ? pm[1].trim() : "Pay at the hostel")}</b>${Number(b.total) - Number(b.paid || 0) > 0 ? ". The balance is paid at check-in (cash, GCash or card)." : "."}</div>`;
     } else if (s.k === "canc" && b.id) {
-      const cp = ctx.cp;
-      x = h2("Cancellation terms") + `<div style="font-size:13px;line-height:1.6">${cp ? esc(cp.name) + ". " + (cp.free_until_hours_before != null ? `Free cancellation until ${cp.free_until_hours_before} hours before check-in. ` : "") + nl(cp.description || "") : ""}<br>To change or cancel, contact us${phone ? " by phone " + esc(phone) : ""}${mail ? " or email " + esc(mail) : ""}.</div>`;
+      const cp = ctx.cp, lines = cancelLines(cp, ctx.st);
+      x = h2("Cancellation terms") + `<div style="font-size:13px;line-height:1.6">${cp ? `<b>${esc(cp.name)}</b><br>` : ""}${lines.map((l) => "• " + esc(l)).join("<br>")}${cp?.description ? `<br>${nl(cp.description)}` : ""}<br><span style="color:#777">To change or cancel, contact us${phone ? " by phone " + esc(phone) : ""}${mail ? " or email " + esc(mail) : ""}.</span></div>`;
     } else if (s.k === "keys" && (x0.keys || []).length) {
       x = h2("Your door codes")
         + (x0.early ? `<div style="background:#FBE9E7;color:${RED};border-radius:8px;padding:10px 12px;font-size:13px;margin-bottom:10px"><b>Note:</b> your code is ready, but it only opens the door from your check-in time: <b>${esc(x0.from)}</b>.</div>` : "")
