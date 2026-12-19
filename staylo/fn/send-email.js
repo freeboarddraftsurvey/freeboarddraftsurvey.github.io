@@ -114,7 +114,8 @@ function proConfirm(d) {
 function render(type, ctx) {
   const all = (ctx.st.ae_tpl || {})[type] || {};
   const T = all["English UK"] || Object.values(all)[0] || DEF[type];
-  const c = T.color || "#EFEFF1", acc = DARK.includes(c) ? c : "#b0201c", onDark = DARK.includes(c);
+  const proKey = type === "key" && (T.design || "pro") === "pro";
+  const c = proKey ? "#ffffff" : (T.color || "#EFEFF1"), acc = proKey ? "#c8102e" : DARK.includes(c) ? c : "#b0201c", onDark = !proKey && DARK.includes(c);
   const x0 = ctx.x || {};
   const b = ctx.b, g = ctx.g || {}, br = ctx.br || {};
   const days = br.check_in ? Math.max(0, Math.round((new Date(dayKey(br.check_in)).getTime() - new Date(dayKey(Date.now())).getTime()) / 864e5)) : 0;
@@ -172,7 +173,7 @@ function render(type, ctx) {
     } else if (s.k === "keys" && (x0.keys || []).length) {
       x = h2("Your door codes")
         + (x0.early ? `<div style="background:#FBE9E7;color:${RED};border-radius:8px;padding:10px 12px;font-size:13px;margin-bottom:10px"><b>Note:</b> your code is ready, but it only opens the door from your check-in time: <b>${esc(x0.from)}</b>.</div>` : "")
-        + x0.keys.map((k) => `<table style="width:100%;border-collapse:collapse;margin-top:8px"><tr><td style="padding:12px 14px;background:#F4F4F5;border-radius:10px 0 0 10px;font-size:14px"><b>${esc(k.door)}</b>${k.common ? `<div style="font-size:11px;color:${RED};letter-spacing:1px">SHARED DOOR</div>` : ""}</td><td style="padding:12px 16px;background:#111111;color:#ffffff;border-radius:0 10px 10px 0;text-align:right;white-space:nowrap;font:700 22px/1 monospace;letter-spacing:3px">${esc(k.pin)}<span style="color:${RED}">#</span></td></tr></table>`).join("")
+        + x0.keys.map((k) => `<table style="width:100%;border-collapse:collapse;margin-top:8px"><tr><td style="padding:12px 14px;${proKey ? "background:#ffffff;border:2px solid #111111;border-right:1px solid #dddddd" : "background:#F4F4F5"};border-radius:10px 0 0 10px;font-size:14px"><b>${esc(k.door)}</b>${k.common ? `<div style="font-size:11px;color:${RED};letter-spacing:1px">SHARED DOOR</div>` : ""}</td><td style="padding:12px 16px;${proKey ? "background:#ffffff;color:#111111;border:2px solid #111111;border-left:0" : "background:#111111;color:#ffffff"};border-radius:0 10px 10px 0;text-align:right;white-space:nowrap;font:700 22px/1 monospace;letter-spacing:3px">${esc(k.pin)}<span style="color:${RED}">#</span></td></tr></table>`).join("")
         + `<div style="font-size:13px;color:#555;margin-top:10px">Works from <b>${esc(x0.from)}</b> until <b>${esc(x0.to)}</b></div>`;
     } else if (s.k === "wifi" && (x0.wifi || []).length) {
       x = h2("Free Wi-Fi") + `<div style="font-size:14px;line-height:1.5;margin-bottom:6px">Join <b>${esc(x0.wifi[0].ssid)}</b>. A page opens — type the code.${x0.wifi.length > 1 ? " When a code ends, use the next one." : ""}</div>`
@@ -190,6 +191,7 @@ function render(type, ctx) {
   const logo = logoUrl ? `<img src="${esc(logoUrl)}" alt="${esc(ctx.p.name)}" style="max-height:56px">` : `<b style="font-size:24px;color:${onDark ? "#ffffff" : acc}">${esc(ctx.p.name)}</b>`;
   const html = `<!doctype html><html><body style="margin:0;background:${c};font-family:Arial,Helvetica,sans-serif;color:#222"><div style="max-width:600px;margin:0 auto;padding:16px">`
     + `<table style="width:100%"><tr><td>${logo}</td><td style="text-align:right;font-size:11px;color:${onDark ? "#cccccc" : "#555"}">${esc(ctx.p.name)}<br>${esc(addr)}</td></tr></table>`
+    + (proKey ? `<table style="width:100%;border-collapse:collapse;margin:12px 0 0"><tr><td style="width:70px;height:3px;background:#c8102e;font-size:0;line-height:0">&nbsp;</td><td style="height:3px;background:#111111;font-size:0;line-height:0">&nbsp;</td></tr></table>` : "")
     + `<div style="background:#fff;padding:6px 20px;margin-top:12px;border-radius:6px">${body}</div>`
     + `<div style="font-size:11px;color:${onDark ? "#bbbbbb" : "#777"};text-align:center;padding:12px">${esc(ctx.p.name)}${phone ? " · " + esc(phone) : ""}${mail ? " · " + esc(mail) : ""}</div></div></body></html>`;
   return { subject: fill(T.subj || DEF[type].subj), html };
