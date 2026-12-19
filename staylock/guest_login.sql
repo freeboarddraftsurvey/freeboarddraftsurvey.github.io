@@ -51,7 +51,7 @@ declare s record; lv jsonb; nights int; cur jsonb := null; nxt jsonb := null; x 
 begin
   select * into s from guest_sessions where token = p_token and expires_at > now();
   if s.token is null then return json_build_object('ok', false); end if;
-  select g.first_name into nm from bookings b join guests g on g.id = b.guest_id where b.property_id = s.property_id and lower(trim(g.email)) = s.email order by b.created_at desc limit 1;
+  select g.first_name into nm from bookings b join guests g on g.id = b.guest_id where b.property_id = s.property_id and lower(trim(g.email)) = s.email order by b.booking_no desc limit 1;
   select coalesce(sum(greatest(1, (br.check_out::date - br.check_in::date))), 0) into nights
     from bookings b join guests g on g.id = b.guest_id join booking_rooms br on br.booking_id = b.id
    where b.property_id = s.property_id and lower(trim(g.email)) = s.email and b.status not in ('cancelled','no_show') and br.check_out <= now() and coalesce(br.active, true);
