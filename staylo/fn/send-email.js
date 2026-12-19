@@ -333,6 +333,19 @@ Deno.serve(async (req) => {
 
     // call from staylock-sync (short stays, custom stays) - checked with the secret kept in the database
     const syncSec = req.headers.get("x-sync-secret");
+    // guest sign-in code for the booking page (sent by the database function guest_code_request)
+    if (syncSec && type === "guest_code" && body.to && body.code) {
+      if (!sb) return bad("Server key not available");
+      const { data: sec } = await sb.from("staylock_private").select("v").eq("k", "cron_secret").maybeSingle();
+      if (!sec?.v || sec.v !== syncSec) return bad("forbidden", 403);
+      const code = String(body.code).replace(/\D/g, "").slice(0, 6), name = String(body.property || "8 Hostel").slice(0, 80);
+      const html = `<!doctype html><html><body style="margin:0;background:#ffffff;font-family:Arial,Helvetica,sans-serif;color:#111"><div style="max-width:520px;margin:0 auto;padding:28px 22px">`
+        + `<div style="font-size:22px;font-weight:bold">${esc(name)}</div><table style="width:100%;border-collapse:collapse;margin:12px 0 22px"><tr><td style="width:60px;height:3px;background:#c8102e;font-size:0">&nbsp;</td><td style="height:3px;background:#111;font-size:0">&nbsp;</td></tr></table>`
+        + `<div style="font-size:16px;margin-bottom:10px">Your sign-in code:</div><div style="font:700 34px/1 monospace;letter-spacing:8px;border:2px solid #111;border-radius:12px;padding:16px;text-align:center">${code}</div>`
+        + `<div style="font-size:13px;color:#666;margin-top:14px">The code works for 10 minutes. If you did not ask for it, you can ignore this email.</div></div></body></html>`;
+      await brevo(String(body.to), "", `${code} is your ${name} sign-in code`, html, name);
+      return ok({ sent: true });
+    }
     if (syncSec && body.booking_id) {
       if (!sb) return bad("Server key not available");
       const { data: sec } = await sb.from("staylock_private").select("v").eq("k", "cron_secret").maybeSingle();

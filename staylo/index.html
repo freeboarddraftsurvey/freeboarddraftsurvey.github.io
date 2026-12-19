@@ -1052,7 +1052,7 @@ function editRoom(rt, units){
     btn.disabled = true; var r;
     if(isNew){ row.property_id = S.prop.id; r = await S.sb.from('room_types').insert(row); } else r = await S.sb.from('room_types').update(row).eq('id', rt.id);
     if(r.error){ er.innerHTML = '<div class="err">'+esc(errText(r.error))+'</div>'; btn.disabled = false; return; }
-    await reloadSetup(); toast('Saved'); openRooms();
+    await reloadSetup(); toast('Saved'); wsSyncRoomPhotos(); openRooms();
   };
   if(isNew) return;
   var after = async function(){ await reloadSetup(); openRooms(); };
@@ -1427,7 +1427,7 @@ var PHOTO_BUCKET = 'staylo-photos';
 async function wsSyncRoomPhotos(){ try{ var pub = (S.psettings||{}).ws_pub; if(!pub) return; var ids = (S.rts||[]).map(function(r){ return r.id; }); if(!ids.length) return;
   var rp = await S.sb.from('room_type_photos').select('room_type_id,storage_path,sort_order').in('room_type_id', ids).order('sort_order'); if(rp.error) return; var rph = {};
   (rp.data||[]).forEach(function(z){ var rt = S.rts.find(function(r){ return r.id===z.room_type_id; }); if(!rt) return; var k = String(rt.name).toLowerCase(), u = phUrl(z.storage_path); (rph[k] = rph[k]||[]).push(u); (rph[z.room_type_id] = rph[z.room_type_id]||[]).push(u); });
-  pub = Object.assign({}, pub); pub.be = Object.assign({}, pub.be||{}, { rph:rph }); await savePS({ ws_pub:pub }); }catch(e){} }
+  pub = Object.assign({}, pub); pub.be = Object.assign({}, pub.be||{}, { rph:rph, rts:(S.rts||[]).filter(function(r){ return r.active!==false; }).map(function(r){ return { id:r.id, name:r.name, max_guests:r.max_guests, am:r.amenities||[] }; }) }); await savePS({ ws_pub:pub }); }catch(e){} }
 function phUrl(path){ if(!path) return ''; if(/^(https?:|data:)/.test(path)) return path; try{ return S.sb.storage.from(PHOTO_BUCKET).getPublicUrl(path).data.publicUrl; }catch(e){ return ''; } }
 function phBlob(file, max){ return new Promise(function(res, rej){ if(file.size>10*1024*1024){ rej(new Error('Max file size is 10 MB.')); return; } var fr = new FileReader(); fr.onerror = function(){ rej(new Error('Cannot read the file.')); }; fr.onload = function(){ var im = new Image(); im.onerror = function(){ rej(new Error('This file is not a picture.')); }; im.onload = function(){ var k = Math.min(1, (max||1600)/Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.round(im.width*k); c.height = Math.round(im.height*k); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); c.toBlob(function(b){ b ? res(b) : rej(new Error('Cannot convert the picture.')); }, 'image/jpeg', max>=1920 ? .9 : .82); }; im.src = fr.result; }; fr.readAsDataURL(file); }); }
 async function phUpload(file, folder, max){ var b = await phBlob(file, max), path = (S.prop&&S.prop.id||'x')+'/'+(folder||'misc')+'/'+Date.now()+'-'+Math.random().toString(36).slice(2,7)+'.jpg';
@@ -3719,6 +3719,7 @@ async function wsPublish(){ var D = S.ws.d, P = JSON.parse(JSON.stringify(D)), p
       tr:(ps.tr_list||[]).filter(function(t){ return t.on; }).map(function(t){ var veh = ps.tr_vehicles||[], fees = (t.fees||[]).map(function(f){ var v = veh.find(function(z){ return z.id===f.vehicle; })||{}, pr = (f.prices||[]).find(function(p){ return p.cur==='PHP'; }); return { v:v.name||'Vehicle', cap:v.cap||'', php:pr?pr.val:null }; }); return { id:t.id, place:t.place, dir:t.dir, desc:t.desc||'', fees:fees }; }),
       pay:(ps.paymethods||[]).map(function(p){ return { name:p.name, prepay:p.prepay||0 }; }), ci:(S.prop&&S.prop.default_check_in)||'14:00', co:(S.prop&&S.prop.default_check_out)||'12:00' }; }catch(e){}
   try{ var ids = (S.rts||[]).map(function(r){ return r.id; }); if(ids.length){ var rp = await S.sb.from('room_type_photos').select('room_type_id,storage_path,sort_order').in('room_type_id', ids).order('sort_order'); var rph = {}; (rp.data||[]).forEach(function(z){ var rt = S.rts.find(function(r){ return r.id===z.room_type_id; }); if(!rt) return; var k = String(rt.name).toLowerCase(); (rph[k] = rph[k]||[]).push(phUrl(z.storage_path)); (rph[z.room_type_id] = rph[z.room_type_id]||[]).push(phUrl(z.storage_path)); }); P.be = P.be||{}; P.be.rph = rph; } }catch(e){}
+  P.be = P.be||{}; P.be.rts = (S.rts||[]).filter(function(r){ return r.active!==false; }).map(function(r){ return { id:r.id, name:r.name, max_guests:r.max_guests, am:r.amenities||[] }; });
   P.ts = new Date().toISOString(); S.ws.d.pubAt = P.ts; var r = await savePS({ ws:S.ws.d, ws_pub:P }); if(r && r.error){ toast(errText(r.error)); return; } S.ws.dirty = false; toast('Published'); return P; }
 function wsPreview(){ var P = JSON.parse(JSON.stringify(S.ws.d)), ps = S.psettings||{}, rv = (ps.rm_rev||[]).filter(function(r){ return r.p; });
   P.rev = { avg: rv.length ? Math.round(rv.reduce(function(a, r){ return a+r.r; }, 0)/rv.length*100)/100 : null, n:rv.length, list:rv.slice(0,12) }; P.plans = (S.plans||[]).filter(function(p){ return !(S.ws.d.sec.offers.off||{})[p.id]; }).map(function(p){ return { id:p.id, name:p.name }; });
