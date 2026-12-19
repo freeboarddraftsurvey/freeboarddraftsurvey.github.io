@@ -75,7 +75,7 @@ async function init(){
   theme();
   var u=new URLSearchParams(location.search);
   if(u.get('done')){ M.innerHTML=head()+'<div class="okb"><b>Thank you!</b><br>Your payment is being confirmed. We will email your booking details shortly. Booking #'+esc(u.get('done'))+'</div>'; return; }
-  var t=new Date(); t.setDate(t.getDate()+1); Q={d:u.get('d')||ymd(new Date()), n:+(u.get('n')||1), a:+(u.get('a')||2)}; if(Q.d<ymd(new Date())) Q.d=ymd(new Date());
+  var t=new Date(); t.setDate(t.getDate()+1); Q={d:u.get('d')||ymd(new Date()), n:+(u.get('n')||1), a:+(u.get('a')||2)}; if(u.get('promo')) ST.promo=String(u.get('promo')).trim().toUpperCase().slice(0,40); if(Q.d<ymd(new Date())) Q.d=ymd(new Date());
   if(u.get('d')) run(); else render();
 }
 function head(){ var h=(W&&W.sec&&W.sec.booking&&W.sec.booking.seo&&W.sec.booking.seo.h)||'Rooms and Reservations'; return '<div class="crumb"><a href="site.html">Home</a> – Booking</div><h1>'+esc(h)+'</h1>'; }

@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Loading…</title><meta name="description" content="">
+<title>8 Hostel, Manila | Capsule Hostel in Quiapo</title><meta name="description" content="8 Hostel is a budget friendly capsule hostel in Quiapo, Manila. Cozy pods, keyless smart lock entry, free Wi-Fi. Book direct for the best price."><meta name="robots" content="index,follow,max-image-preview:large"><meta name="theme-color" content="#0a0a0b"><link rel="canonical" href="https://freeboarddraftsurvey.github.io/staylo/site.html"><meta property="og:type" content="website"><meta property="og:site_name" content="8 Hostel"><meta property="og:title" content="8 Hostel, Manila | Capsule Hostel in Quiapo"><meta property="og:description" content="Budget friendly capsule hostel in Quiapo, Manila with smart key access, cozy pods and free Wi-Fi. Book direct for the best price."><meta property="og:url" content="https://freeboarddraftsurvey.github.io/staylo/site.html"><meta property="og:image" content="https://freeboarddraftsurvey.github.io/staylo/assets/8hostel-logo-email.png"><meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link id="gf" rel="stylesheet" href="">
 <style>
 :root{--bg:#fff;--p:#e5322d;--tx:#1f2937;--btn:#e5322d;--card:#fff;--mut:#6b7280;--line:#e5e7eb;--r:18px;--font:Poppins}
@@ -112,7 +112,7 @@ function cleanLogo(done){ var u=W.logo||''; if(!/^data:image\/jpe?g/i.test(u) ||
     if(dark||light){ for(var i=0;i<p.length;i+=4){ var m=dark?Math.max(p[i],p[i+1],p[i+2]):255-Math.min(p[i],p[i+1],p[i+2]); if(m<40) p[i+3]=0; else if(m<90) p[i+3]=Math.round((m-40)/50*255); } x.putImageData(d,0,0); W.logo=c.toDataURL('image/png'); }
   }catch(e){} W._logoClean=true; done(); }; im.onerror=function(){ W._logoClean=true; done(); }; im.src=u; }
 function head(){ var name=(INFO&&INFO.name)||'8 Hostel', r=location.hash.replace('#/','');
-  return '<header><div class="wrap hd"><a class="brand" href="#/">'+(W.logo?'<img src="'+W.logo+'" alt="">':'')+'<span>'+esc(name)+'</span></a><nav id="nav">'+PAGES.filter(function(p){return navOk(p[0]);}).map(function(p){return '<a href="#/'+p[0]+'"'+(r===p[0]?' class="on"':'')+'>'+p[1]+'</a>';}).join('')+'</nav><a class="bk" href="book.html">Book now</a><button class="burg" id="burg" aria-label="Menu">☰</button></div></header>'; }
+  return '<header><div class="wrap hd"><a class="brand" href="#/">'+(W.logo?'<img src="'+W.logo+'" alt="'+esc(name)+' logo">':'')+'<span>'+esc(name)+'</span></a><nav id="nav">'+PAGES.filter(function(p){return navOk(p[0]);}).map(function(p){return '<a href="#/'+p[0]+'"'+(r===p[0]?' class="on"':'')+'>'+p[1]+'</a>';}).join('')+'</nav><a class="bk" href="book.html">Book now</a><button class="burg" id="burg" aria-label="Menu">☰</button></div></header>'; }
 function searchForm(){ var t=new Date(); t.setDate(t.getDate()+1); return (T('booking','above')?'<p style="margin:0 0 10px">'+esc(T('booking','above'))+'</p>':'')+'<form class="search" id="sf"><label>Check-in<input type="date" name="d" min="'+ymd(new Date())+'" value="'+ymd(t)+'"></label><label>Nights<select name="n">'+[1,2,3,4,5,6,7,10,14,30].map(function(i){return '<option>'+i+'</option>';}).join('')+'</select></label><label>Guests<select name="a">'+[1,2,3,4].map(function(i){return '<option>'+i+'</option>';}).join('')+'</select></label><button class="bk">Check availability</button></form>'; }
 function roomCards(lim){ var L=ROOMS.slice(0,lim||99); if(!L.length) return '<p class="mut">Our rooms are loading or fully booked for tomorrow. <a href="book.html">Check other dates →</a></p>';
   return '<div class="grid rooms">'+L.map(function(x){ var ph=albumFor(x.name)[0]; return '<div class="card"><div class="ph" style="'+(ph?'background-image:url('+ph+')':'')+'">'+(ph?'':esc(String(x.name).charAt(0)))+'</div><div class="bd"><h3>'+esc(x.name)+'</h3><div class="chips"><span class="chip">Up to '+x.max_guests+' guest'+(x.max_guests>1?'s':'')+'</span>'+(x.free>0&&x.free<=2?'<span class="chip">Only '+x.free+' left</span>':'')+'</div>'+(x.description?'<p class="mut">'+esc(x.description)+'</p>':'')+'<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:10px">'+(x.total!=null?'<div><div class="mut">from</div><div class="price">'+peso(x.total)+'</div></div>':'<span></span>')+'<a class="bk" href="book.html">Book</a></div></div></div>'; }).join('')+'</div>'; }
@@ -172,14 +172,14 @@ function promo(){ var P=S('promo'); if(!P.show || !(P.title||P.text)) return; va
   if(!PREVIEW && last && (!again || Date.now()-last<again*60000)) return;
   var wait=Math.max(1,Number(P.delay)||5)*1000, life=Math.max(0,Number(P.hide)||0)*1000;
   setTimeout(function(){ if(document.querySelector('.promo')) return; var d=document.createElement('div'); d.className='promo'; d.setAttribute('role','dialog');
-    d.innerHTML=(P.photo?'<div class="pim" style="background-image:url('+P.photo+')"></div>':'')+'<button class="x" aria-label="Close">×</button><div class="pb">'+(P.tag?'<span class="tag">'+esc(P.tag)+'</span>':'')+'<h3>'+esc(P.title||'')+'</h3>'+(P.text?'<p>'+esc(P.text)+'</p>':'')+(P.code?'<div class="code" title="Tap to copy">'+esc(P.code)+'</div>':'')+'<a class="bk" href="'+esc(/^(https?:|book\.html|#)/.test(P.link||'')?P.link:'book.html')+'">'+esc(P.btn||'Book now')+'</a></div>'+(life?'<div class="bar"></div>':'');
+    d.innerHTML=(P.photo?'<div class="pim" style="background-image:url('+P.photo+')"></div>':'')+'<button class="x" aria-label="Close">×</button><div class="pb">'+(P.tag?'<span class="tag">'+esc(P.tag)+'</span>':'')+'<h3>'+esc(P.title||'')+'</h3>'+(P.text?'<p>'+esc(P.text)+'</p>':'')+(P.code?'<div class="code" title="Tap to copy">'+esc(P.code)+'</div>':'')+'<a class="bk" href="'+esc(/^(https?:|book\.html|#)/.test(P.link||'')?P.link:('book.html'+(P.code?'?promo='+encodeURIComponent(P.code):'')))+'">'+esc(P.btn||'Book now')+'</a></div>'+(life?'<div class="bar"></div>':'');
     document.body.appendChild(d); requestAnimationFrame(function(){ d.classList.add('on'); }); try{ localStorage.setItem(key, String(Date.now())); }catch(e){}
     var close=function(){ d.classList.remove('on'); setTimeout(function(){ d.remove(); },600); };
     d.querySelector('.x').onclick=close; var cd=d.querySelector('.code'); if(cd) cd.onclick=function(){ try{ navigator.clipboard.writeText(P.code); cd.textContent='Copied ✓'; }catch(e){} };
     if(life){ var b=d.querySelector('.bar'); b.animate([{transform:'scaleX(1)'},{transform:'scaleX(0)'}],{duration:life,easing:'linear'}); var t=setTimeout(close,life); d.onmouseenter=function(){ clearTimeout(t); b.getAnimations().forEach(function(a){ a.pause(); }); }; }
   }, wait); }
 function render(){ var r=location.hash.replace(/^#\/?/,''), k=r||'home'; var seoK = {amen:'amen',gallery:'gallery'}[k]||k;
-  document.title = (T(seoK,'seo.t')||T('home','seo.t')||(INFO&&INFO.name)||''); var md=document.querySelector('meta[name=description]'); md.content = T(seoK,'seo.d')||T('home','seo.d')||'';
+  document.title = (T(seoK,'seo.t')||T('home','seo.t')||(INFO&&INFO.name)||''); var md=document.querySelector('meta[name=description]'); md.content = T(seoK,'seo.d')||T('home','seo.d')||''; seoTags(md.content);
   document.getElementById('app').innerHTML = head()+(r?page(r):home())+foot()+(PREVIEW?'<div class="prev">Preview — not published</div>':'');
   agCycle();
   var b=document.getElementById('burg'); if(b) b.onclick=function(){ document.getElementById('nav').classList.toggle('open'); };
@@ -194,6 +194,20 @@ function render(){ var r=location.hash.replace(/^#\/?/,''), k=r||'home'; var seo
     else Array.prototype.forEach.call(document.querySelectorAll('.rv-o'), function(e){ e.classList.add('in'); });
     if(r){ var f=document.querySelector('section'); if(f) f.style.paddingTop='150px'; } }
   window.scrollTo(0,0); }
+function meta(attr, key, val){ if(!val) return; var e=document.querySelector('meta['+attr+'="'+key+'"]'); if(!e){ e=document.createElement('meta'); e.setAttribute(attr,key); document.head.appendChild(e); } e.setAttribute('content', val); }
+function firstPhoto(){ var h=S('home').slides||[]; return h.find(function(u){ return /^https?:/.test(u); }) || (/^https?:/.test(W.logo||'')?W.logo:'') || 'https://freeboarddraftsurvey.github.io/staylo/assets/8hostel-logo-email.png'; }
+function seoTags(desc){ var url=location.origin+location.pathname, nm=(INFO&&INFO.name)||'';
+  document.documentElement.lang='en'; var cl=document.querySelector('link[rel=canonical]'); if(cl) cl.href=url;
+  meta('name','keywords',(W.seox||{}).kw); meta('property','og:title',document.title); meta('property','og:description',desc); meta('property','og:url',url+location.hash); meta('property','og:site_name',nm); meta('property','og:image',firstPhoto());
+  meta('name','twitter:title',document.title); meta('name','twitter:description',desc); meta('name','twitter:image',firstPhoto()); }
+// structured data so Google knows this is a hostel: name, address, map pin, phone, rating, prices
+function schema(){ var c=S('contacts'), nm=(INFO&&INFO.name)||'', url=location.origin+location.pathname, ph=mainPhone(c)||c.wa, j={ '@context':'https://schema.org', '@type':'Hostel', name:nm, url:url, image:[firstPhoto()], description:T('home','seo.d')||T('home','text')||'', priceRange:(W.seox||{}).price||'₱', currenciesAccepted:'PHP',
+    address:{ '@type':'PostalAddress', streetAddress:c.addr||'', addressLocality:c.city||'Manila', addressCountry:'PH' } };
+  if(ph) j.telephone='+'+digits(ph); if(c.lat&&c.lng) j.geo={ '@type':'GeoCoordinates', latitude:+c.lat, longitude:+c.lng };
+  var so=['fb','ig','tt','yt','x'].map(function(k){ return c[k]; }).filter(function(u){ return /^https?:/.test(u||''); }); if(so.length) j.sameAs=so;
+  if(W.rev && W.rev.n && W.rev.avg) j.aggregateRating={ '@type':'AggregateRating', ratingValue:W.rev.avg, bestRating:10, reviewCount:W.rev.n };
+  if(ROOMS.length) j.makesOffer=ROOMS.slice(0,6).map(function(x){ return { '@type':'Offer', name:x.name, price:x.total, priceCurrency:'PHP', url:location.origin+location.pathname.replace(/site\.html$/,'book.html') }; });
+  var e=document.getElementById('ldj'); if(!e){ e=document.createElement('script'); e.type='application/ld+json'; e.id='ldj'; document.head.appendChild(e); } e.textContent=JSON.stringify(j); }
 function addScript(src, inline){ var s=document.createElement('script'); if(src){ s.src=src; s.async=true; } if(inline) s.text=inline; document.head.appendChild(s); }
 function extras(){ var M=W.wm||{}, V=W.svc||{};
   if(M.ga) { addScript('https://www.googletagmanager.com/gtag/js?id='+encodeURIComponent(M.ga)); addScript(null,"window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','"+M.ga.replace(/[^\w-]/g,'')+"');"); }
@@ -204,7 +218,7 @@ function extras(){ var M=W.wm||{}, V=W.svc||{};
   if(M.cookie){ var ok=false; try{ ok=localStorage.getItem('staylo_cookie')==='1'; }catch(e){} if(!ok){ var c=document.createElement('div'); c.className='cookie '+(M.cpos==='bottom'?'bottom':'center'); c.innerHTML='<b>We use cookies</b><p style="font-size:14px;margin:8px 0 14px">This website uses cookies to improve your experience and to analyse traffic. By continuing you agree to our <a href="#/privacy">Privacy Policy</a>.</p><button class="bk" id="ck_ok">Accept</button>'; document.body.appendChild(c); document.getElementById('ck_ok').onclick=function(){ try{localStorage.setItem('staylo_cookie','1');}catch(e){} c.remove(); }; } }
   if(W.fav){ var l=document.createElement('link'); l.rel='icon'; l.href=W.fav; document.head.appendChild(l); } }
 function theme(){ var C=W.col||{}, r=document.documentElement.style; r.setProperty('--bg',C.bg||'#fff'); r.setProperty('--p',C.p||'#e5322d'); r.setProperty('--tx',C.tx||'#1f2937'); r.setProperty('--btn',C.btn||C.p||'#e5322d'); r.setProperty('--font',"'"+(W.font||'Poppins')+"'");
-  document.body.className='t-'+(W.tpl||'coral'); document.getElementById('gf').href='https://fonts.googleapis.com/css2?family='+encodeURIComponent(W.font||'Poppins')+':wght@400;600;800&family=Playfair+Display:wght@500&display=swap'; }
+  W.tpl='cinema'; document.body.className='t-cinema'; document.getElementById('gf').href='https://fonts.googleapis.com/css2?family='+encodeURIComponent(W.font||'Poppins')+':wght@400;600;800&family=Playfair+Display:wght@500&display=swap'; }
 async function init(){
   if(PREVIEW){ try{ W=JSON.parse(localStorage.getItem('staylo_ws_preview')); }catch(e){} }
   try{ sb=supabase.createClient(URL_,KEY); var r=await sb.rpc('public_info'); if(!r.error) INFO=r.data;
@@ -212,8 +226,8 @@ async function init(){
   try{ if(W && INFO && sb){ var rv=await sb.rpc('public_reviews',{p_property:INFO.property_id}); if(!rv.error && rv.data && rv.data.n){ W.rev={ avg:rv.data.avg, n:rv.data.n, list:rv.data.list }; } } }catch(e){}
   if(!W){ document.getElementById('app').innerHTML='<div style="padding:80px 20px;text-align:center;font-family:system-ui"><h2>'+esc(INFO&&INFO.name||'Website')+'</h2><p>The website is not published yet.</p><a href="book.html">Book a room →</a></div>'; return; }
   W.lang=W.lang||{list:['English UK'],def:'English UK',tr:{}}; try{ LANG=localStorage.getItem('staylo_lang'); }catch(e){} if(!LANG || W.lang.list.indexOf(LANG)<0) LANG=W.lang.def;
-  theme(); extras(); render(); cleanLogo(function(){ render(); }); promo();
-  if(INFO && sb){ var t=new Date(); t.setDate(t.getDate()+1); var q=await sb.rpc('public_search',{p_property:INFO.property_id,p_in:ymd(t),p_nights:1,p_adults:1}); if(!q.error && q.data){ ROOMS=q.data.filter(function(x){return x.total!=null;}).sort(function(a,b){return a.total-b.total;}); render(); } }
+  theme(); extras(); render(); cleanLogo(function(){ render(); }); promo(); schema();
+  if(INFO && sb){ var t=new Date(); t.setDate(t.getDate()+1); var q=await sb.rpc('public_search',{p_property:INFO.property_id,p_in:ymd(t),p_nights:1,p_adults:1}); if(!q.error && q.data){ ROOMS=q.data.filter(function(x){return x.total!=null;}).sort(function(a,b){return a.total-b.total;}); render(); schema(); } }
 }
 window.addEventListener('hashchange', function(){ if(W) render(); });
 init();
