@@ -43,15 +43,43 @@ async function admin() {
 const safeProp = (p) => Object.fromEntries(Object.entries(p || {}).filter(([k, v]) =>
   v != null && typeof v !== "object" && /name|address|city|street|phone|whatsapp|email|website|check|time|currency|description|about|landmark/i.test(k) && !/key|secret|token|pass|id$/i.test(k)));
 
+// Can this guest stay longer? Same room/bed first, then any room of the same type. Price from the booking engine.
+const ymdM = (d) => new Date(d).toLocaleDateString("en-CA", { timeZone: TZ });
+async function extension(sb, bk, rows) {
+  const last = rows.filter((r) => r.unit_id).sort((a, b) => String(b.check_out).localeCompare(String(a.check_out)))[0];
+  if (!last) return null;
+  const start = new Date(last.check_out).getTime(), d0 = ymdM(start);
+  if (start < Date.now() - 6 * 3600e3) return { info: { possible: false, why: "this stay has already ended" } };
+  const { data: clash } = await sb.from("booking_rooms").select("check_in,booking_id,active,bookings!inner(status)")
+    .eq("unit_id", last.unit_id).neq("booking_id", bk.id).lt("check_in", new Date(start + 8 * 864e5).toISOString()).gt("check_out", new Date(start).toISOString());
+  const busy = (clash || []).filter((x) => x.active !== false && !["cancelled", "no_show"].includes(x.bookings?.status)).map((x) => new Date(x.check_in).getTime());
+  const next = busy.length ? Math.min(...busy) : start + 8 * 864e5;
+  const sameNights = Math.max(0, Math.min(7, Math.floor((next - start + 3 * 3600e3) / 864e5)));
+  let price = null, typeFree = false;
+  try {
+    const { data: q } = await sb.rpc("public_quote", { p_property: bk.property_id, p_in: d0, p_nights: 1, p_adults: last.adults || 1, p_code: null, p_email: bk.guests?.email || null, p_mobile: true });
+    const room = (q?.rooms || []).find((x) => x.room_type_id === last.room_type_id);
+    if (room) { typeFree = true; const t = (room.plans || []).map((x) => Number(x.total)).filter((x) => x > 0); price = t.length ? Math.min(...t) : Number(room.from) || null; }
+  } catch (_) {}
+  return {
+    room_type_id: last.room_type_id, adults: last.adults || 1, from: d0, max: Math.max(sameNights, typeFree ? 7 : 0),
+    info: {
+      possible: sameNights > 0 || typeFree, starts: when(start), same_room_or_bed: last.units?.name, room_type: last.room_types?.name,
+      same_bed_free_for_nights: sameNights, other_bed_same_type_free_tonight: typeFree && sameNights === 0,
+      price_per_night_php_from: price,
+    },
+  };
+}
+
 async function guestContext(sb, code, email) {
   const { data: stay, error } = await sb.rpc("guest_stay", { p_code: code, p_email: email });
   if (error) throw new Error(error.message);
   if (!stay) return null;
-  const { data: bk } = await sb.from("bookings").select("id,property_id,booking_no,status,total,paid").eq("booking_no", stay.booking_no).limit(1).maybeSingle();
-  let rooms = [], prop = {}, kb = "", alertTo = "";
+  const { data: bk } = await sb.from("bookings").select("id,property_id,booking_no,status,total,paid,guests(first_name,last_name,email,phone)").eq("booking_no", stay.booking_no).limit(1).maybeSingle();
+  let rooms = [], prop = {}, kb = "", alertTo = "", ext = null;
   if (bk) {
     const [br, p, ps] = await Promise.all([
-      sb.from("booking_rooms").select("check_in,check_out,adults,active,room_types(name),rate_plans(name),units(name)").eq("booking_id", bk.id),
+      sb.from("booking_rooms").select("check_in,check_out,adults,active,unit_id,room_type_id,room_types(name),rate_plans(name),units(name)").eq("booking_id", bk.id),
       sb.from("properties").select("*").eq("id", bk.property_id).maybeSingle(),
       sb.from("property_settings").select("settings").eq("property_id", bk.property_id).maybeSingle(),
     ]);
@@ -60,6 +88,7 @@ async function guestContext(sb, code, email) {
       check_in: when(r.check_in), check_out: when(r.check_out),
     }));
     prop = safeProp(p.data);
+    ext = await extension(sb, bk, (br.data || []).filter((r) => r.active !== false));
     kb = String(ps.data?.settings?.ai_kb || "").slice(0, 6000);
     alertTo = String(ps.data?.settings?.ai_alert_email || p.data?.email || "").trim();
   }
@@ -70,13 +99,15 @@ async function guestContext(sb, code, email) {
   });
   const total = Number(bk?.total || 0), paid = Number(bk?.paid || 0);
   return {
-    bookingId: bk?.id, propertyId: bk?.property_id, alertTo,
+    bookingId: bk?.id, propertyId: bk?.property_id, alertTo, ext,
+    guest: bk?.guests || {},
     data: {
       now_in_manila: when(now),
       guest_first_name: stay.first_name, booking_no: stay.booking_no, booking_status: stay.status,
       property: { name: stay.property?.name, ...prop },
       rooms, door_keys: keys,
       wifi_codes: (stay.wifi || []).map((w) => ({ network: w.ssid, code: w.code, valid_for_minutes: w.minutes })),
+      extension: ext ? ext.info : { possible: false, why: "no room found on this booking" },
       payment: bk ? { total_php: total, paid_php: paid, balance_php: Math.max(0, total - paid) } : null,
     },
     kb,
@@ -96,6 +127,12 @@ FACTS
 - Give a PIN only if it is in door_keys with a pin. If the pin is null, tell the guest the exact time it turns on (pin_turns_on).
 - You can see only this one guest's booking. Never discuss other guests, other rooms' codes, or anything private about the business.
 - Door won't open: walk them through it (wake the keypad, PIN then #, wait 2 seconds between tries, check the right door, try the key card on the page, check the time the PIN turns on). Only if it still fails, it is a real problem for the team.
+
+EXTENDING THE STAY (self-service, no staff)
+- Use "extension" in the booking JSON. It is checked live right now.
+- When the guest wants to stay longer: say you checked, give the result and the price per night (if known), and ask how many nights if they did not say.
+- If possible and you know the number of nights (within same_bed_free_for_nights, or 1 night when only another bed of the same type is free): tell them a button will open the booking page with everything filled in; they choose the rate, check details and pay, and the new door code comes by email and SMS. Then put the tag [[EXTEND n]] (n = nights, a number) on the very last line.
+- If same_bed_free_for_nights is smaller than what they asked, offer that number. If nothing is free, say sorry, it is fully booked, and do not add the tag.
 
 WHEN A PERSON MUST ACT
 Some things you cannot do yourself: refunds, changing or cancelling a booking, a late check-out or early check-in decision, a lock or room that is broken after troubleshooting, safety or medical emergencies, lost items, complaints. For those: reassure the guest, say you have passed it to the team and they will follow up, and give the emergency number 911 for real emergencies. Then put the tag [[TEAM]] on the very last line, followed by a one-line summary for the owner. The guest will not see that line.
@@ -160,7 +197,9 @@ Deno.serve(async (req) => {
     if (!r.ok) return bad("AI busy: " + (j?.error?.message || r.status), 502);
     let text = (j.content || []).filter((c) => c.type === "text").map((c) => c.text).join("\n").trim();
     if (!text) return bad("AI gave no text (stop: " + (j.stop_reason || "?") + ", parts: " + (j.content || []).map((c) => c.type).join("+") + ")", 502);
-    let team = null;
+    let team = null, extN = 0;
+    const em = text.match(/\[\[EXTEND\s+(\d+)\]\]/i);
+    if (em) { extN = Math.min(Number(em[1]) || 0, ctx.ext?.max || 0); text = text.replace(em[0], "").trim(); }
     const at = text.indexOf("[[TEAM]]");
     if (at >= 0) { team = text.slice(at + 8).trim().slice(0, 300) || "Guest needs help"; text = text.slice(0, at).trim(); }
     text = text.replace(/\*\*(.+?)\*\*/g, "$1").replace(/^#+\s*/gm, "").replace(/TTLock/gi, "smart lock");
@@ -172,7 +211,9 @@ Deno.serve(async (req) => {
     });
     if (team) await alertOwner(ctx, turns[turns.length - 1].content, team).catch(() => {});
     if (!text) text = "I've passed this to our team and they'll get back to you shortly.";
-    return ok({ text, team: !!team });
+    const g = ctx.guest || {};
+    const ext = extN > 0 && ctx.ext ? { d: ctx.ext.from, n: extN, a: ctx.ext.adults, rt: ctx.ext.room_type_id, ext: ctx.data.booking_no, f: g.first_name || "", l: g.last_name || "", e: g.email || "", p: g.phone || "" } : null;
+    return ok({ text, team: !!team, ext });
   } catch (e) {
     return bad(String(e.message || e), 500);
   }

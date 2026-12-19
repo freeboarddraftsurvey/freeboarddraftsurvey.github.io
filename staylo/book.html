@@ -161,9 +161,11 @@ async function init(){
   var u=new URLSearchParams(location.search);
   if(u.get('done')){ M.innerHTML=head()+'<div class="okb"><b>Thank you!</b><br>Your payment is being confirmed. We will email your booking details shortly. Booking #'+esc(u.get('done'))+'</div>'; return; }
   var t=new Date(); t.setDate(t.getDate()+1); Q={d:u.get('d')||ymd(new Date()), n:+(u.get('n')||1), a:+(u.get('a')||2)}; if(u.get('promo')) ST.promo=String(u.get('promo')).trim().toUpperCase().slice(0,40); if(Q.d<ymd(new Date())) Q.d=ymd(new Date());
-  if(u.get('d')) run(); else render();
+  // extend a stay from the guest key: ?ext=BOOKING&rt=ROOMTYPE&f=&l=&e=&p= picks the same room type and fills the guest
+  if(u.get('ext')){ ST.ext=String(u.get('ext')).replace(/[^A-Za-z0-9-]/g,'').slice(0,30); ST.pre={f:u.get('f')||'',l:u.get('l')||'',e:u.get('e')||'',p:u.get('p')||''}; if(ST.pre.e) ST.email=ST.pre.e; }
+  if(u.get('d')){ await run(); var rt=u.get('rt'); if(rt){ var i=ROWS.findIndex(function(x){return x.room_type_id===rt;}); if(i>=0){ ST.room=ROWS[i]; ST.plan=null; ST.step=1; render(); } } } else render();
 }
-function head(){ var h=(W&&W.sec&&W.sec.booking&&W.sec.booking.seo&&W.sec.booking.seo.h)||'Rooms and Reservations'; return '<div class="crumb"><a href="site.html">Home</a> – Booking</div><h1>'+esc(h)+'</h1>'; }
+function head(){ var xb=ST.ext?'<div class="okb" style="margin:10px 0"><b>Extending booking #'+esc(ST.ext)+'</b><br>We keep you in the same room or bed when it is free. Pick a rate, check your details and pay.</div>':''; var h=(W&&W.sec&&W.sec.booking&&W.sec.booking.seo&&W.sec.booking.seo.h)||'Rooms and Reservations'; return '<div class="crumb"><a href="site.html">Home</a> – Booking</div><h1>'+esc(h)+'</h1>'+xb; }
 function co(){ var d=pd(Q.d); d.setDate(d.getDate()+Q.n); return ymd(d); }
 function wd(s){ return pd(s).toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'}); }
 function searchBox(full){
@@ -309,6 +311,7 @@ function wireStep(){ var q=function(s){return document.querySelectorAll(s);}, on
   on('[data-tr]',function(b){ ST.tr=b.dataset.tr; ST.trv=null; render(); }); on('[data-trv]',function(b){ ST.trv=+b.dataset.trv; render(); }); on('[data-trx]',function(){ ST.tr=null; ST.trv=null; render(); });
   var td=document.getElementById('tr_d'); if(td) td.onchange=function(){ ST.trd=td.value; };
   on('[data-pay]',function(b){ ST.pay=+b.dataset.pay; Array.prototype.forEach.call(q('[data-pay]'),function(x){ x.classList.toggle('on',x===b); }); foot(); });
+  if(ST.pre) ['f','l','e','p'].forEach(function(k){ var el=document.getElementById(k); if(el&&!el.value&&ST.pre[k]) el.value=ST.pre[k]; });
   var em=document.getElementById('e'); if(em) em.onchange=async function(){ var v=em.value.trim(); if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v)||v===ST.email||OLD) return; ST.email=v; var r=await quote(v); if(r.error||!r.rooms) return; LOY=r.loyalty||null; var rr=r.rooms.find(function(x){return x.room_type_id===ST.room.room_type_id;}); if(rr){ rr.plans.forEach(function(p){p.total=+p.total;p.base=+p.base;}); rr.total=+rr.from; ST.room=rr; ST.plan=rr.plans.find(function(p){return p.id===ST.plan.id;})||ST.plan; } document.getElementById('loy').innerHTML=loyHTML(); Array.prototype.forEach.call(q('[data-pay]'),function(el){ var p=curPays()[+el.dataset.pay]; if(p) el.querySelector('.mut').textContent=payLine(p); }); foot(); };
   on('[data-for]',function(b){ Array.prototype.forEach.call(q('[data-for]'),function(x){ x.classList.toggle('on',x===b); }); ST.forOther=b.dataset.for==='other'; }); }
 async function submit(){
@@ -317,7 +320,7 @@ async function submit(){
   if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(g('e'))){ er.innerHTML='<div class="err">Please check your email address.</div>'; return; }
   if(!document.getElementById('cn2').checked){ er.innerHTML='<div class="err">Please give your consent to personal data processing.</div>'; return; }
   var pays=curPays(), pm=pays[ST.pay]||pays[0], ex=extras();
-  var notes=['Arrival time: '+g('ti')].concat(ex.length?['Extras: '+ex.map(function(x){return x.n+' '+peso(x.v);}).join(', ')]:[]).concat(ST.trd?['Transfer time: '+ST.trd]:[]).concat(ST.forOther?['Booked for someone else']:[]).concat(document.getElementById('cn1').checked?['Accepts news']:[]).concat(g('nt')?['Request: '+g('nt')]:[]).join(' | ');
+  var notes=['Arrival time: '+g('ti')].concat(ex.length?['Extras: '+ex.map(function(x){return x.n+' '+peso(x.v);}).join(', ')]:[]).concat(ST.trd?['Transfer time: '+ST.trd]:[]).concat(ST.forOther?['Booked for someone else']:[]).concat(document.getElementById('cn1').checked?['Accepts news']:[]).concat(g('nt')?['Request: '+g('nt')]:[]).concat(ST.ext?['EXTEND #'+ST.ext]:[]).join(' | ');
   b.disabled=true; b.textContent='Booking…'; var r;
   if(!OLD) r=await sb.rpc('public_book2',{p_property:P.property_id,p_room_type:ST.room.room_type_id,p_plan:ST.plan.id,p_in:Q.d,p_nights:Q.n,p_adults:Q.a,p_first:g('f'),p_last:g('l'),p_email:g('e'),p_phone:g('p'),p_code:ST.promo||null,p_pay:pm.i,p_mobile:isMob(),p_notes:notes});
   else { r=await sb.rpc('public_book',{p_property:P.property_id,p_room_type:ST.room.room_type_id,p_in:Q.d,p_nights:Q.n,p_adults:Q.a,p_first:g('f'),p_last:g('l'),p_email:g('e'),p_phone:g('p'),p_notes:'Rate plan: '+ST.plan.name+' | Payment: '+pm.name+(ST.promo?' | Promo code: '+ST.promo:'')+' | '+notes}); if(r.data){ r.data.online=!!pm.online&&pm.prepay>0; r.data.prepay=pm.prepay?r.data.total:0; r.data.pay_name=pm.name; } }

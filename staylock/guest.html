@@ -637,7 +637,7 @@
   function gPlain(h){ var d = document.createElement('div'); d.innerHTML = String(h || '').replace(/<br\s*\/?>/gi, '\n').replace(/<a [^>]*>.*?<\/a>/gi, ''); return (d.textContent || '').trim(); }
   async function gAskAI(text){
     messages.push({ from: 'guest', text: text });
-    var t = { from: 'staff', text: '•••', typing: true }; messages.push(t); renderMessages();
+    var t = { from: 'staff', text: gIntent(text) === 'extend' ? 'Checking if your room is free… one moment' : '•••', typing: true }; messages.push(t); renderMessages();
     var hist = messages.filter(function(m){ return !m.typing; }).slice(-14).map(function(m){ return { role: m.from === 'guest' ? 'user' : 'assistant', content: m.from === 'guest' ? m.text : gPlain(m.html || m.text) }; }).filter(function(m){ return m.content; });
     var reply = null, why = '';
     if (!LIVE.code || !LIVE.email) why = 'not signed in';
@@ -647,19 +647,22 @@
       clearTimeout(to);
       var j = await r.json().catch(function(){ return {}; });
       if (!(r.ok && j.text)) why = (j.error || ('error ' + r.status));
-      if (r.ok && j.text) reply = gEsc(j.text).replace(/\n/g, '<br>') + (j.team ? '<div style="margin-top:8px;font-size:12px;color:#1E7A35;font-weight:600">✓ Our team has been told and will follow up.</div>' + gDeskBtns(text) : '');
+      if (r.ok && j.text) reply = gEsc(j.text).replace(/\n/g, '<br>') + (j.ext ? '<br><a class="mb" style="background:#1E7A35" href="../staylo/book.html?' + new URLSearchParams(j.ext).toString() + '">Book my extension →</a>' : '') + (j.team ? '<div style="margin-top:8px;font-size:12px;color:#1E7A35;font-weight:600">✓ Our team has been told and will follow up.</div>' + gDeskBtns(text) : '');
     } catch (e) { why = e.name === 'AbortError' ? 'took too long' : (e.message || 'no connection'); }
     messages.splice(messages.indexOf(t), 1);
     if (!reply) { var it = gIntent(text); reply = gReply(it, text) + '<div style="margin-top:8px;font-size:11px;color:#A3A6AB">Front desk offline: ' + gEsc(String(why).slice(0, 160)) + '</div>'; }
     messages.push({ from: 'staff', html: reply }); gMsgSave(); renderMessages();
   }
   function gAsk(intent, text){
+    if (intent === 'extend' && LIVE && LIVE.code && LIVE.email && navigator.onLine !== false) { gAskAI('I want to extend my stay. Is my room free?'); return; }
     messages.push({ from: 'guest', text: text });
     var t = { from: 'staff', text: '•••', typing: true }; messages.push(t); renderMessages();
     setTimeout(function(){ messages.splice(messages.indexOf(t), 1); messages.push({ from: 'staff', html: gReply(intent, text) }); gMsgSave(); renderMessages(); }, 650);
   }
   // an extend request goes to the front desk with one tap (WhatsApp / Messenger), already written
-  function gExtMsg(text){ if (!messages.length) gMsgLoad(); messages.push({ from: 'guest', text: text });
+  function gExtMsg(text){ if (!messages.length) gMsgLoad();
+    if (LIVE && LIVE.code && LIVE.email && navigator.onLine !== false) { gAskAI(text); return; }
+    messages.push({ from: 'guest', text: text });
     messages.push({ from: 'staff', html: '✅ Got it! To confirm, send this request to the front desk — it is already written for you:' + gDeskBtns(text) }); gMsgSave(); }
   // English, Tagalog and Bisaya keywords
   var INTENTS = [
@@ -1030,7 +1033,7 @@
     openGSheet('Extend your stay', '<div style="padding:30px 24px 28px;text-align:center">' +
       '<div style="width:64px;height:64px;border-radius:999px;background:#1FDB7E;display:flex;align-items:center;justify-content:center;margin:0 auto">' + GIC.ok + '</div>' +
       '<div style="font-size:38px;font-weight:700;color:#FFFFFF;margin:22px 0 14px">' + n + ' Night' + (n > 1 ? 's' : '') + '</div>' +
-      '<div style="font-size:16px;color:#C9CBCF;line-height:1.55">Our staff will check your room\'s availability and get back to you soon. If you have questions, message 8 Hostel.</div>' +
+      '<div style="font-size:16px;color:#C9CBCF;line-height:1.55">We are checking if your room is free right now. Open Messages to see the answer and book your extra nights.</div>' +
       '<button onclick="closeGSheet()" style="margin-top:26px;background:none;border:none;color:#FFFFFF;font-size:18px;font-weight:700;cursor:pointer">Done</button>' +
       '<button onclick="openChat()" style="display:block;width:100%;margin-top:16px;padding:17px;border-radius:999px;border:none;background:#FFFFFF;color:#111111;font-size:18px;font-weight:700;cursor:pointer">View Messages</button></div>');
   }
