@@ -971,6 +971,15 @@ function gAddHome(){
   gHomeTip(true);
 }
 function gIsIcon(){ return window.matchMedia('(display-mode: standalone)').matches || navigator.standalone; }
+// Only Chrome lets a page open the install window itself. Other Android browsers: open this page in Chrome, or use their own menu.
+function gOtherBrowser(){
+  var ua = navigator.userAgent, and = /Android/i.test(ua), edge = /EdgA\//.test(ua), sams = /SamsungBrowser/.test(ua), chrome = and && /Chrome\//.test(ua) && !edge && !sams && !/OPR\/|Firefox|wv\)/.test(ua);
+  var url = location.href.replace(/^https?:\/\//, ''), toChrome = 'intent://' + url + '#Intent;scheme=https;package=com.android.chrome;end';
+  var steps = edge ? 'In Edge: tap the menu <b>⋯</b> at the bottom, then <b>Add to phone</b>.'
+    : sams ? 'In Samsung Internet: tap the menu <b>≡</b>, then <b>Add page to</b> › <b>Home screen</b>.'
+    : 'Tap the browser menu <b>⋮</b> then <b>Add to Home screen</b> (or <b>Install app</b>).';
+  return (and && !chrome ? '<a class="primary-btn" href="' + toChrome + '" style="display:block;text-align:center;margin-top:14px;text-decoration:none">OPEN IN CHROME TO INSTALL</a><div style="color:#8A8D93;font-size:13px;margin-top:8px;text-align:center">In Chrome, tap <b>Put my key on my home screen</b> again and the install window opens.</div><div style="font-size:14px;line-height:1.6;margin-top:14px">Or stay here: ' + steps + '</div>'
+    : '<div style="font-size:15px;line-height:1.6;margin-top:10px">' + steps + '</div>'); }
 function gHomeTip(force){
   if (gIsIcon()) return; // already opened from the icon
   if (!force) { try { if (localStorage.getItem('staylock_hometip')) return; localStorage.setItem('staylock_hometip', '1'); } catch (e) {} }
@@ -979,7 +988,7 @@ function gHomeTip(force){
     '<div style="font-size:15px;line-height:1.55;padding-bottom:6px">With no internet, the link in your email cannot open. A <b>My Key</b> icon on your home screen opens your key and PIN any time — even offline.</div>'
     + (gInstall ? '<button class="primary-btn" style="margin-top:14px" onclick="gInstall.prompt();closeGSheet()">ADD MY KEY ICON</button>'
        : ios ? '<div style="font-size:15px;line-height:1.6;margin-top:10px">Tap <b>Share</b> <span style="font-size:18px">⬆︎</span> then <b>Add to Home Screen</b>.<br><span style="color:#8A8D93;font-size:13px">On iPhone/iPad use Safari for this. Open the icon once with internet so it keeps your key.</span></div>'
-       : '<div style="font-size:15px;line-height:1.6;margin-top:10px">Tap the browser menu <b>⋮</b> then <b>Add to Home screen</b> (or <b>Install app</b>).</div>')
+       : gOtherBrowser())
     + '<div style="color:#8A8D93;font-size:13px;margin-top:12px">Tip: your PIN is also in the key email, which your mail app keeps offline.</div>');
 }
 function gNote(t){
