@@ -59,6 +59,13 @@ body.t-cinema{--bg:#0a0a0b;--soft:#0a0a0b;--tx:#f5f5f5;--mut:#a1a1aa;--line:#fff
 .gbk{border:0;background:var(--p);color:#fff;border-radius:999px;padding:15px 24px;font:700 15px var(--font),system-ui;cursor:pointer;white-space:nowrap;box-shadow:0 10px 30px color-mix(in srgb,var(--p) 45%,transparent)}
 @media(max-width:760px){.gsb{grid-template-columns:1fr 1fr;border-radius:22px;padding:12px;gap:6px}.gf{padding:6px 8px}.gf:nth-child(3),.gf:nth-child(4){border-top:1px solid #ffffff14}.gbk{grid-column:1/-1;padding:14px}}
 
+
+/* match the website box: glass over a photo, compact */
+.gsb{position:relative;overflow:hidden;isolation:isolate;background:#0a0a0b}
+.gsb:before{content:'';position:absolute;inset:-20px;z-index:-2;background:var(--gbg,linear-gradient(135deg,var(--p),#111)) center/cover;filter:blur(14px) brightness(.55) saturate(1.2)}
+.gsb:after{content:'';position:absolute;inset:0;z-index:-1;background:#00000059;border-radius:inherit}
+@media(max-width:760px){.gsb{grid-template-columns:1.3fr 1.3fr .7fr .7fr!important;gap:2px 4px!important;padding:8px!important;border-radius:18px!important}.gf{padding:4px 6px!important;border-top:0!important}.gf span{font-size:9px!important;letter-spacing:.1em}.gf input,.gf select,.gf b{font-size:13px!important}.gf input::-webkit-calendar-picker-indicator{display:none}.gbk{grid-column:1/-1;padding:11px!important;font-size:14px!important;margin-top:4px}}
+
 /* v2: friendlier, cleaner booking flow */
 .tools2{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:14px 0 10px}.tools2 .sp{flex:1}.ln2{border:1px solid var(--line);background:#fff;color:#111;border-radius:999px;padding:8px 14px;font:600 13px var(--font),system-ui;cursor:pointer}.cur{font-size:12.5px;color:var(--mut)}
 .sbox2{background:#fff;border:1px solid #e6e6e8;border-radius:20px;box-shadow:0 14px 40px #0000000f;overflow:hidden}
@@ -120,7 +127,8 @@ function co(){ var d=pd(Q.d); d.setDate(d.getDate()+Q.n); return ymd(d); }
 function wd(s){ return pd(s).toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'}); }
 function searchBox(full){
   var tools='<div class="tools2"><button class="ln2" id="pr_b">🏷️ '+(ST.promo?'Code: <b>'+esc(ST.promo)+'</b>':'Promo code')+'</button><button class="ln2" id="lg_b">⭐ Member price</button><span class="sp"></span><span class="cur">🇬🇧 EN · PHP</span></div>';
-  return '<div class="bar2"><form class="gsb" onsubmit="return false"><label class="gf"><span>Check-in</span><input type="date" id="q_d" min="'+ymd(new Date())+'" value="'+Q.d+'"><em id="q_dl">'+wd(Q.d)+'</em></label><label class="gf"><span>Check-out</span><input type="date" id="q_o" value="'+co()+'"><em id="q_ol">'+wd(co())+'</em></label><div class="gf"><span>Nights</span><b id="q_nn">'+Q.n+'</b></div><label class="gf"><span>Guests</span><select id="q_a">'+[1,2,3,4,5,6].map(function(i){return '<option value="'+i+'"'+(i===Q.a?' selected':'')+'>'+i+'</option>';}).join('')+'</select></label><button class="gbk" id="q_go">'+(full?'Check availability':'Update search')+'</button></form>'+tools
+  var hm=(W&&W.sec&&W.sec.home)||{}, bgi=(hm.slides||[]).find(function(u){ return /^https?:/.test(u); }); if(!bgi){ var R=(BE&&BE.rph)||{}; for(var k in R){ if(R[k]&&R[k][0]){ bgi=R[k][0]; break; } } }
+  return '<div class="bar2"><form class="gsb" onsubmit="return false"'+(bgi?' style="--gbg:url(\''+esc(bgi)+'\')"':'')+'><label class="gf"><span>Check-in</span><input type="date" id="q_d" min="'+ymd(new Date())+'" value="'+Q.d+'"><em id="q_dl">'+wd(Q.d)+'</em></label><label class="gf"><span>Check-out</span><input type="date" id="q_o" value="'+co()+'"><em id="q_ol">'+wd(co())+'</em></label><div class="gf"><span>Nights</span><b id="q_nn">'+Q.n+'</b></div><label class="gf"><span>Guests</span><select id="q_a">'+[1,2,3,4,5,6].map(function(i){return '<option value="'+i+'"'+(i===Q.a?' selected':'')+'>'+i+'</option>';}).join('')+'</select></label><button class="gbk" id="q_go">'+(full?'Check availability':'Update search')+'</button></form>'+tools
     + '<div class="trust"><span>✓ Best price when you book direct</span><span>✓ Instant confirmation</span><span>✓ Keyless door code by email and SMS</span></div></div>'; }
 function wireSearch(){ var g=function(i){return document.getElementById(i);};
   g('q_go').onclick=function(){ var d=g('q_d').value, o=g('q_o').value; if(!d||!o||o<=d){ alert('Check-out must be after check-in.'); return; } Q={d:d,n:Math.round((pd(o)-pd(d))/864e5),a:+g('q_a').value}; ST.step=0; ST.room=null; run(); };
