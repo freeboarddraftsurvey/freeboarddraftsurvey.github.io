@@ -54,7 +54,7 @@ function show(msg){ document.getElementById('card').innerHTML = '<div class="don
   document.title = 'Your review — ' + I.property;
   document.getElementById('top').innerHTML = /^https:\/\//.test(I.logo||'') ? '<img src="'+esc(I.logo)+'" alt="'+esc(I.property)+'">' : '<div class="nm">'+esc(I.property)+'</div>';
   if(I.done){ show('Thank you — we already have your review!'); return; }
-  document.getElementById('card').innerHTML = '<h1>How was your stay'+(I.first_name ? ', '+esc(I.first_name) : '')+'?</h1><div class="mut">Your feedback helps us make '+esc(I.property)+' better. It takes 1 minute.</div>'
+  document.getElementById('card').innerHTML = '<h1>How was your stay'+(I.first_name ? ', '+esc(I.first_name) : '')+'?</h1>'+(DEMO?'<div class="err" style="margin:0 0 10px">TEST PREVIEW — nothing is saved.</div>':'')+'<div class="mut">Your feedback helps us make '+esc(I.property)+' better. It takes 1 minute.</div>'
     + '<div class="q"><b>Overall</b>'+starRow('stars')+'</div>'
     + '<div class="small">'+CATS.map(function(c){ return '<div class="q"><b>'+c[1]+'</b>'+starRow(c[0])+'</div>'; }).join('')+'</div>'
     + '<div class="q"><b>Tell us more (optional)</b><textarea id="cm" maxlength="2000" placeholder="What did you like? What can we do better?"></textarea></div>'
