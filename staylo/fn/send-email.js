@@ -127,7 +127,7 @@ function render(type, ctx) {
   const nights = br.check_in ? Math.max(1, Math.round((new Date(dayKey(br.check_out)).getTime() - new Date(dayKey(br.check_in)).getTime()) / 864e5)) : 1;
   const hrs = br.check_in ? Math.round((new Date(br.check_out).getTime() - new Date(br.check_in).getTime()) / 36e5 * 10) / 10 : 0, isShort = hrs > 0 && hrs < 24;
   const h2 = (t) => `<div style="color:${acc};font-size:18px;font-weight:700;margin:0 0 8px">${t}</div>`;
-  if (type === "confirm") {
+  if (type === "confirm" && (T.design || "pro") === "pro") {
     // deno-lint-ignore no-explicit-any
     const sec = (k) => (T.secs || []).find((s: any) => s.k === k) || { on: false };
     const m = sec("msg"), cl = sec("close"), pm = /Payment: ([^|]+)/.exec(b.notes || "");
