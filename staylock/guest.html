@@ -4,7 +4,6 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="manifest" href="guest.webmanifest">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@500;600;700;800&display=swap">
 <meta name="theme-color" content="#111111">
 <link rel="apple-touch-icon" href="guest-icon-192.png">
 <script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('guest-sw.js').catch(function(){});</script>
@@ -59,31 +58,6 @@
   .gkey-art{height:64px;margin:2px -4px 0;display:flex;justify-content:center;background:#F1F2F4;border-radius:10px}
   .gkey-art svg{height:100%;width:100%}
   .brand{font-family:'Space Grotesk',sans-serif;font-weight:700;color:#111111}
-  /* ===== 8 Hostel look: white page, black text, thin red line icons (matches the website) ===== */
-  #screen-stay{background:#FFFFFF!important;font-family:'Poppins','Inter',system-ui,sans-serif}
-  #screen-stay [style*="background:#1C1C1E"],#screen-stay [style*="background:#2C2C2E"],#screen-stay [style*="background:#2A2A2D"]{background:#FFFFFF!important}
-  #screen-stay [style*="color:#FFFFFF"]:not(button[aria-label="Messages"]){color:#111111!important}
-  #screen-stay [style*="color:#A3A6AB"],#screen-stay [style*="color:#8A8D93"]{color:#6B6B6B!important}
-  #screen-stay [style*="border-bottom:1px solid #2C2C2E"]{border-bottom-color:#EFEFF1!important}
-  #screen-stay [style*="border:1.3px solid #3A3A3C"],#screen-stay [style*="border:2px solid #3A3A3C"]{border-color:#E3E3E6!important}
-  #screen-stay svg[stroke="#FFFFFF"],#screen-stay svg[stroke="#A3A6AB"]{stroke:#C8102E}
-  #screen-stay svg [fill="#FFFFFF"],#screen-stay svg [fill="#A3A6AB"]{fill:#C8102E}
-  #screen-stay [style*="Space Grotesk"]{font-family:'Poppins',sans-serif!important;letter-spacing:-.02em}
-  #screen-stay .gkey{background:#FFFFFF!important;border:1px solid #ECECEE;box-shadow:0 8px 22px rgba(0,0,0,.06)}
-  #screen-stay .gkey-in{background:#FFFFFF!important}
-  #screen-stay .gkey.on .gkey-in,#screen-stay .gkey-in[style*="#3DDC6B"]{border-color:#C8102E!important}
-  .gkey-ic{height:64px;display:flex;align-items:center;justify-content:center;background:#FFF5F6;border-radius:12px;color:#C8102E}
-  .gkey-ic svg{width:34px;height:34px}
-  #home-icon-btn{border-color:#C8102E!important;color:#C8102E!important;background:#FFFFFF!important;border-radius:999px!important;display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap}
-  #home-icon-btn span{color:#6B6B6B!important;flex-basis:100%}
-  #screen-stay button[aria-label="Messages"]{background:#111111!important;border:1.5px solid #C8102E!important;box-shadow:0 10px 26px rgba(0,0,0,.25)!important}
-  #screen-stay button[aria-label="Messages"] svg{stroke:#C8102E}
-  #gsheet{background:#FFFFFF!important;color:#111111}
-  #gsheet-head{border-bottom-color:#EFEFF1!important}#gsheet-title{color:#111111!important}
-  #gsheet-head button{background:#F2F2F3!important;color:#111111!important}
-  #gsheet-body [style*="color:#FFFFFF"]{color:#111111!important}
-  #gsheet-body .primary-btn{background:#C8102E!important;color:#FFFFFF!important;border-radius:999px}
-
   .section-label{font-size:12px;font-weight:600;letter-spacing:.06em;color:#4A4D52;text-transform:uppercase}
   .field-label{font-size:14px;font-weight:600;color:#111111;margin-bottom:8px}
   .field-input{width:100%;padding:14px;border:1.5px solid #D5D7DA;border-radius:12px;font-size:15px;font-family:'Inter',sans-serif;color:#111111;outline:none;background:#F5F5F6}
@@ -262,7 +236,7 @@
         </div>
         <div id="stay-keys" style="display:flex;gap:12px;margin-top:16px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px"></div>
         <div id="stay-key-note" style="font-size:12.5px;color:#8A8D93;margin-top:10px">Tap a key to open that door.</div>
-        <button id="home-icon-btn" onclick="gAddHome()" style="display:none;width:100%;margin-top:12px;padding:12px;border-radius:12px;border:1.5px solid #3DDC6B;background:transparent;color:#3DDC6B;font-size:14px;font-weight:700;cursor:pointer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M12 7v7M9 11l3 3 3-3"/></svg>Add My Key to my home screen<span style="display:block;font-size:12px;font-weight:500;color:#8A8D93;margin-top:2px">Opens your key with no internet</span></button>
+        <button id="home-icon-btn" onclick="gHomeTip(true)" style="display:none;width:100%;margin-top:12px;padding:12px;border-radius:12px;border:1.5px solid #3DDC6B;background:transparent;color:#3DDC6B;font-size:14px;font-weight:700;cursor:pointer">📲 PUT MY KEY ON MY HOME SCREEN<span style="display:block;font-size:12px;font-weight:500;color:#8A8D93;margin-top:2px">Opens your key with no internet</span></button>
       </div>
       <div id="stay-wifi" style="display:none;padding:16px 20px 18px;border-bottom:1px solid #2C2C2E"></div>
       <div style="padding:20px 0 90px">
@@ -798,7 +772,7 @@
     document.getElementById('stay-keys').innerHTML = stayKeys.map(function(k, i){
       return '<div id="gkey-' + i + '" class="gkey" onclick="openGuestKey(' + i + ')" style="flex:0 0 auto;width:124px;padding:3px;border-radius:18px;background:#2C2C2E;cursor:pointer">' +
         '<div class="gkey-in" style="border-radius:15px;border:2.5px solid transparent;background:#2A2A2D;padding:9px 10px 12px;min-height:112px;box-sizing:border-box">' +
-        '<div class="gkey-ic">' + (k.common ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18"/><path d="M6 21V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v17"/><circle cx="14.5" cy="12.5" r=".9"/></svg>' : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/><circle cx="12" cy="16" r="1"/></svg>') + '</div>' + '<div style="font-size:11px;color:#8A8D93;margin-top:8px;text-transform:uppercase;letter-spacing:.06em">' + (k.common ? 'Common door' : 'Your room') + '</div>' +
+        '<div class="gkey-art">' + gArt(k.lockType, 'c' + i) + '</div>' + '<div style="font-size:11px;color:#8A8D93;margin-top:8px;text-transform:uppercase;letter-spacing:.06em">' + (k.common ? 'Common door' : 'Your room') + '</div>' +
         '<div style="font-size:14px;font-weight:700;color:#FFFFFF;margin-top:2px;line-height:1.25">' + k.name + '</div></div></div>';
     }).join('');
   }
@@ -989,13 +963,6 @@ function gSaveKey(stay){
    A home-screen icon opens the saved key straight away, offline too. */
 var gInstall = null;
 window.addEventListener('beforeinstallprompt', function(e){ e.preventDefault(); gInstall = e; });
-window.addEventListener('appinstalled', function(){ gInstall = null; var b = document.getElementById('home-icon-btn'); if (b) b.style.display = 'none'; gNote('✓ My Key is on your home screen'); });
-// one tap: the phone's own "Add to home screen" window; if the phone cannot show it, short steps instead
-function gAddHome(){
-  if (gIsIcon()) { gNote('✓ You opened My Key from your home screen'); return; }
-  if (gInstall) { var ev = gInstall; gInstall = null; ev.prompt(); if (ev.userChoice) ev.userChoice.then(function(r){ if (r && r.outcome === 'accepted') { var b = document.getElementById('home-icon-btn'); if (b) b.style.display = 'none'; } }); return; }
-  gHomeTip(true);
-}
 function gIsIcon(){ return window.matchMedia('(display-mode: standalone)').matches || navigator.standalone; }
 function gHomeTip(force){
   if (gIsIcon()) return; // already opened from the icon
@@ -1011,7 +978,7 @@ function gHomeTip(force){
 function gNote(t){
   var n = document.createElement('div');
   n.textContent = t;
-  n.style.cssText = 'position:fixed;left:16px;right:16px;bottom:86px;z-index:99;background:#111111;color:#fff;font-size:14px;font-weight:600;padding:12px 14px;border-radius:12px;text-align:center;box-shadow:0 6px 20px rgba(0,0,0,.25)';
+  n.style.cssText = 'position:fixed;left:16px;right:16px;bottom:86px;z-index:99;background:#1E7A35;color:#fff;font-size:14px;font-weight:600;padding:12px 14px;border-radius:12px;text-align:center;box-shadow:0 6px 20px rgba(0,0,0,.25)';
   document.body.appendChild(n); setTimeout(function(){ n.remove(); }, 4500);
 }
 function gLoadKey(){
