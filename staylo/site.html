@@ -223,6 +223,7 @@ async function init(){
   if(PREVIEW){ try{ W=JSON.parse(localStorage.getItem('staylo_ws_preview')); }catch(e){} }
   try{ sb=supabase.createClient(URL_,KEY); var r=await sb.rpc('public_info'); if(!r.error) INFO=r.data;
     if(!W && INFO){ var p=await sb.rpc('public_site',{p_property:INFO.property_id}); if(!p.error && p.data) W=p.data; } }catch(e){}
+  try{ if(W && INFO && sb){ var lp=await sb.rpc('public_room_photos',{p_property:INFO.property_id}); if(!lp.error && lp.data && lp.data.length){ var R={}, base=URL_+'/storage/v1/object/public/staylo-photos/'; lp.data.forEach(function(z){ var u=/^https?:/.test(z.storage_path)?z.storage_path:base+String(z.storage_path).split('/').map(encodeURIComponent).join('/'); (R[z.room_type_id]=R[z.room_type_id]||[]).push(u); }); W.be=W.be||{}; W.be.rph=Object.assign({}, W.be.rph||{}, R); } } }catch(e){}
   try{ if(W && INFO && sb){ var rv=await sb.rpc('public_reviews',{p_property:INFO.property_id}); if(!rv.error && rv.data && rv.data.n){ W.rev={ avg:rv.data.avg, n:rv.data.n, list:rv.data.list }; } } }catch(e){}
   if(!W){ document.getElementById('app').innerHTML='<div style="padding:80px 20px;text-align:center;font-family:system-ui"><h2>'+esc(INFO&&INFO.name||'Website')+'</h2><p>The website is not published yet.</p><a href="book.html">Book a room →</a></div>'; return; }
   W.lang=W.lang||{list:['English UK'],def:'English UK',tr:{}}; try{ LANG=localStorage.getItem('staylo_lang'); }catch(e){} if(!LANG || W.lang.list.indexOf(LANG)<0) LANG=W.lang.def;
