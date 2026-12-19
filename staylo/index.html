@@ -1031,6 +1031,19 @@ async function openRooms(){
   document.getElementById('rm_new').onclick = function(){ editRoom(null, []); };
   Array.prototype.forEach.call(sh.querySelectorAll('[data-id]'), function(c){ c.onclick = function(){ editRoom(r.data.find(function(x){ return x.id===c.dataset.id; }), u.data.filter(function(y){ return y.room_type_id===c.dataset.id; })); }; });
 }
+var AM_GROUPS = [
+  ['Room', ['Free WiFi','Air conditioning','Fan','Flat TV','Smart lock','Electronic lock','Personal locker','Privacy curtain','Reading light','Power outlet','USB charging','Window','No window','Wardrobe','Hangers','Mirror','Desk','Coffee table','Mini fridge','Non-smoking room']],
+  ['Bed', ['Single bed','Double bed','Bunk bed','Capsule pod','Fresh linens','Pillow','Blanket']],
+  ['Bathroom', ['Private bathroom','Shared bathroom','Hot shower','Bidet','Toilet','Towels','Bath towels','Toiletries','Soap bar','Shampoo','Slippers','Hair dryer']],
+  ['Services', ['Free drinking water','24h reception','Daily cleaning','Luggage storage','Coffee and tea','Self check-in','Parking']]];
+function amChecks(sel){ var all = [].concat.apply([], AM_GROUPS.map(function(g){ return g[1]; })), extra = sel.filter(function(a){ return all.indexOf(a)<0; });
+  var box = function(a){ var on = sel.indexOf(a)>=0; return '<label style="display:inline-flex;align-items:center;gap:6px;margin:3px 4px 3px 0;padding:6px 10px;border:1px solid '+(on?'#111':'#e2e8f0')+';border-radius:999px;font-size:13px;cursor:pointer;background:'+(on?'#111':'#fff')+';color:'+(on?'#fff':'#111')+'"><input type="checkbox" data-am="'+esc(a)+'" style="width:auto;margin:0;accent-color:#e3121b"'+(on?' checked':'')+'>'+esc(a)+'</label>'; };
+  return AM_GROUPS.map(function(g){ return '<div style="font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:#64748b;margin:10px 0 4px">'+g[0]+'</div><div>'+g[1].map(box).join('')+'</div>'; }).join('')
+    + (extra.length ? '<div style="font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:#64748b;margin:10px 0 4px">Your own</div><div>'+extra.map(box).join('')+'</div>' : ''); }
+function wireAmChecks(){ var g = document.getElementById('r_amg'); if(!g) return; var cur = function(){ return Array.prototype.filter.call(g.querySelectorAll('[data-am]'), function(c){ return c.checked; }).map(function(c){ return c.dataset.am; }); };
+  g.onchange = function(){ g.innerHTML = amChecks(cur()); };
+  var add = function(){ var i = document.getElementById('r_amx'), v = i.value.trim(); if(!v) return; var c = cur(); if(c.indexOf(v)<0) c.push(v); g.innerHTML = amChecks(c); i.value = ''; };
+  document.getElementById('r_amadd').onclick = add; document.getElementById('r_amx').onkeydown = function(e){ if(e.key==='Enter'){ e.preventDefault(); add(); } }; }
 function editRoom(rt, units){
   var isNew = !rt; rt = rt || { max_guests:2, active:true, sort_order:0, amenities:[] };
   var am = (rt.amenities||[]).join(', ');
@@ -1038,17 +1051,18 @@ function editRoom(rt, units){
     + '<div class="row"><div class="grow"><label>Name</label><input id="r_name" value="'+esc(rt.name||'')+'"></div><div style="width:110px"><label>Code</label><input id="r_code" value="'+esc(rt.code||'')+'"></div></div>'
     + '<div class="row"><div><label>Max guests</label><input id="r_mg" type="number" inputmode="numeric" value="'+rt.max_guests+'"></div><div><label>Order</label><input id="r_so" type="number" inputmode="numeric" value="'+(rt.sort_order||0)+'"></div></div>'
     + '<label>Description</label><textarea id="r_desc" rows="3">'+esc(rt.description||'')+'</textarea>'
-    + '<label>Amenities (separate with commas)</label><input id="r_am" value="'+esc(am)+'">'
+    + '<label>Amenities</label><div class="dim" style="font-size:12px;margin-bottom:6px">Tick to add, untick to remove. Shown with icons on the booking page.</div><div id="r_amg">'+amChecks(rt.amenities||[])+'</div><div class="row" style="gap:8px;margin-top:8px"><input id="r_amx" placeholder="Add your own, e.g. Rooftop access" style="flex:1"><button type="button" class="btn sec" id="r_amadd">+ Add</button></div>'
     + '<label class="row" style="color:var(--text);font-size:14px"><input type="checkbox" id="r_act" style="width:auto"'+(rt.active?' checked':'')+'> Active</label>'
     + '<div id="r_err"></div><div class="row" style="margin-top:14px"><button class="btn grow" id="r_save">Save</button><button class="btn sec" id="r_back">'+t('back')+'</button></div>'
     + (isNew ? '' : '<h3 style="margin-top:20px">Units</h3><div id="r_units">'+units.map(function(x){ return '<div class="kv"><span>'+esc(x.name)+(x.active?'':' <b>(inactive)</b>')+'</span><span><button class="btn sm sec" data-ren="'+x.id+'">Rename</button> <button class="btn sm sec" data-tog="'+x.id+'">'+(x.active?'Disable':'Enable')+'</button></span></div>'; }).join('')+'</div>'
       + '<div class="row" style="margin-top:8px"><input id="r_nu" class="grow" placeholder="New unit name, e.g. 820"><button class="btn sm" id="r_addu">Add unit</button></div>'));
+  wireAmChecks();
   document.getElementById('r_back').onclick = openRooms;
   document.getElementById('r_save').onclick = async function(){
     var btn = this, v = function(i){ return document.getElementById(i).value; }, er = document.getElementById('r_err');
     if(!v('r_name').trim() || !v('r_code').trim()){ er.innerHTML = '<div class="err">Name and code are required.</div>'; return; }
     var row = { name: v('r_name').trim(), code: v('r_code').trim(), max_guests: parseInt(v('r_mg'),10)||1, sort_order: parseInt(v('r_so'),10)||0,
-      description: v('r_desc').trim()||null, amenities: v('r_am').split(',').map(function(x){ return x.trim(); }).filter(Boolean), active: document.getElementById('r_act').checked };
+      description: v('r_desc').trim()||null, amenities: Array.prototype.filter.call(document.querySelectorAll('#r_amg [data-am]'), function(c){ return c.checked; }).map(function(c){ return c.dataset.am; }), active: document.getElementById('r_act').checked };
     btn.disabled = true; var r;
     if(isNew){ row.property_id = S.prop.id; r = await S.sb.from('room_types').insert(row); } else r = await S.sb.from('room_types').update(row).eq('id', rt.id);
     if(r.error){ er.innerHTML = '<div class="err">'+esc(errText(r.error))+'</div>'; btn.disabled = false; return; }
