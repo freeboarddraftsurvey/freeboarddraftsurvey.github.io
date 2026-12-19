@@ -79,6 +79,9 @@
   /* Messages */
   .bubble{max-width:78%;padding:10px 14px;border-radius:16px;font-size:14px;line-height:1.4;margin-bottom:8px}
   .bubble.guest{align-self:flex-end;background:#111111;color:#F5F5F6;border-bottom-right-radius:4px}
+  .bubble.typing{color:#8A8D93;letter-spacing:2px}
+  .bubble a.mb{display:inline-block;margin:8px 6px 0 0;padding:7px 12px;border-radius:999px;background:#111111;color:#FFFFFF;font-size:12.5px;font-weight:700;text-decoration:none;cursor:pointer}
+  .chip{flex:0 0 auto;padding:7px 12px;border-radius:999px;border:1.3px solid #D8D9DC;background:#FFFFFF;color:#111111;font-size:12.5px;font-weight:600;cursor:pointer;white-space:nowrap}
   .bubble.staff{align-self:flex-start;background:#F5F5F6;color:#111111;border-bottom-left-radius:4px}
 
   .star{cursor:pointer}
@@ -350,11 +353,12 @@
     <div style="padding:20px 20px 10px 20px;border-bottom:1px solid #E4E5E8;display:flex;align-items:center;gap:12px">
       <button onclick="showScreen('stay')" aria-label="Back" style="width:36px;height:36px;border:none;background:none;display:flex;align-items:center;justify-content:center;cursor:pointer;flex:0 0 auto"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg></button>
       <div><div class="brand" style="font-size:20px">8 Hostel</div>
-      <div style="font-size:13px;color:#4A4D52;margin-top:2px">Usually replies within the hour</div></div>
+      <div style="font-size:13px;color:#4A4D52;margin-top:2px"><span style="display:inline-block;width:7px;height:7px;border-radius:9px;background:#1E7A35;margin-right:5px"></span>Instant answers · front desk for the rest</div></div>
     </div>
     <div style="flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column" id="message-list"></div>
+    <div id="msg-chips" style="display:flex;gap:8px;overflow-x:auto;padding:8px 16px 2px;background:#FFFFFF;scrollbar-width:none"></div>
     <div style="display:flex;gap:8px;padding:10px 16px;background:#F5F5F6;border-top:1px solid #E4E5E8">
-      <input id="message-input" class="field-input" type="text" placeholder="Message the front desk…" style="flex:1" />
+      <input id="message-input" class="field-input" type="text" placeholder="Ask anything… Wi-Fi, PIN, check-out" style="flex:1" onkeydown="if(event.key==='Enter')sendMessage()" />
       <button onclick="sendMessage()" style="width:46px;height:46px;border-radius:12px;background:#111111;border:none;display:flex;align-items:center;justify-content:center;flex:0 0 auto">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#F5F5F6" stroke-width="2"><path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4 20-7z"/></svg>
       </button>
@@ -598,27 +602,94 @@
     });
   }
 
-  var messages = [
-    { from: 'staff', text: 'Welcome to 8 Hostel! Let us know if you need anything.' }
-  ];
+  // ---------- Guest messages: instant auto-replies, front desk for anything else ----------
+  var DESK = { phone: '+639954727918', msgr: '8Hostel' };
+  var messages = [];
+  function gMsgKey(){ return 'staylock_msgs_' + (LIVE && LIVE.code ? LIVE.code : 'demo'); }
+  function gMsgLoad(){ try { var x = JSON.parse(localStorage.getItem(gMsgKey()) || 'null'); if (x && x.length) { messages = x; return; } } catch (e) {}
+    var n = (LIVE && LIVE.stay && LIVE.stay.guest && LIVE.stay.guest.first_name) || '';
+    messages = [{ from: 'staff', html: 'Hi' + (n ? ' ' + gEsc(n) : '') + '! 👋 Welcome to <b>' + gEsc(reservation.property || '8 Hostel') + '</b>. I answer right away — tap a topic below or type your question. For anything else I will pass you to the front desk.' }]; }
+  function gMsgSave(){ try { localStorage.setItem(gMsgKey(), JSON.stringify(messages.slice(-60))); } catch (e) {} }
+  var CHIPS = [['📶 Wi-Fi', 'wifi'], ['🔑 My PIN', 'pin'], ['🕑 Check-in', 'checkin'], ['🧳 Check-out', 'checkout'], ['➕ Extend stay', 'extend'], ['📍 Directions', 'where'], ['📋 House rules', 'rules'], ['🙋 Front desk', 'human']];
+  function renderChips(){ var c = document.getElementById('msg-chips'); if (!c) return;
+    c.innerHTML = CHIPS.map(function(x){ return '<button class="chip" onclick="gAsk(\'' + x[1] + '\',\'' + x[0].replace(/^\S+\s/, '') + '\')">' + x[0] + '</button>'; }).join(''); }
   function renderMessages(){
+    if (!messages.length) gMsgLoad();
     var el = document.getElementById('message-list');
     el.innerHTML = '';
     messages.forEach(function(m){
       var b = document.createElement('div');
-      b.className = 'bubble ' + m.from;
-      b.textContent = m.text;
+      b.className = 'bubble ' + m.from + (m.typing ? ' typing' : '');
+      if (m.html && m.from === 'staff') b.innerHTML = m.html; else b.textContent = m.text;
       el.appendChild(b);
     });
+    renderChips();
     el.scrollTop = el.scrollHeight;
   }
   function sendMessage(){
     var input = document.getElementById('message-input');
     var text = input.value.trim();
     if (!text) return;
-    messages.push({ from: 'guest', text: text });
     input.value = '';
-    renderMessages();
+    gAsk(gIntent(text), text);
+  }
+  function gAsk(intent, text){
+    messages.push({ from: 'guest', text: text });
+    var t = { from: 'staff', text: '•••', typing: true }; messages.push(t); renderMessages();
+    setTimeout(function(){ messages.splice(messages.indexOf(t), 1); messages.push({ from: 'staff', html: gReply(intent, text) }); gMsgSave(); renderMessages(); }, 650);
+  }
+  // an extend request goes to the front desk with one tap (WhatsApp / Messenger), already written
+  function gExtMsg(text){ if (!messages.length) gMsgLoad(); messages.push({ from: 'guest', text: text });
+    messages.push({ from: 'staff', html: '✅ Got it! To confirm, send this request to the front desk — it is already written for you:' + gDeskBtns(text) }); gMsgSave(); }
+  // English, Tagalog and Bisaya keywords
+  var INTENTS = [
+    ['thanks', /\b(thank|thanks|ty|salamat|daghang salamat)\b/i],
+    ['wifi', /wi-?fi|internet|password|passwd|net\b|signal|connect/i],
+    ['pin', /\bpin\b|code|key|susi|door|pinto|lock|open|bukas|abri|ablih|can'?t (get )?in|di (ma|maka)/i],
+    ['extend', /extend|longer|another night|dagdag|dugang|add (a )?night/i],
+    ['late', /late check.?out|late out|later check|extend.*hour/i],
+    ['early', /early check.?in|arrive early|sayo|maaga/i],
+    ['checkout', /check.?out|checkout|leave|alis|gawas|mobiya/i],
+    ['checkin', /check.?in|checkin|arrive|arrival|abot|dating|what time/i],
+    ['where', /where|address|location|direction|map|asa|saan|nasaan|grab|taxi|jeep|lrt/i],
+    ['rules', /rule|smok|vape|visitor|bisita|noise|quiet|bawal|house rule/i],
+    ['cancel', /cancel|refund|kanselar/i],
+    ['pay', /pay|payment|bayad|receipt|resibo|balance|gcash|card/i],
+    ['hello', /^(hi|hello|hey|good (morning|afternoon|evening)|maayong|magandang|kumusta|musta)\b/i],
+    ['human', /staff|human|person|reception|front desk|call|tawag|manager|help|tabang|tulong|urgent|emergency|problem|problema|broken|guba|sira/i]
+  ];
+  function gIntent(t){ for (var i = 0; i < INTENTS.length; i++) if (INTENTS[i][1].test(t)) return INTENTS[i][0]; return 'other'; }
+  function gDeskBtns(text){
+    var ref = (LIVE && LIVE.code) ? ' (booking ' + LIVE.code + ')' : '';
+    var msg = encodeURIComponent('Hi 8 Hostel' + ref + ': ' + (text || 'I need help with my stay.'));
+    return '<br><a class="mb" href="https://wa.me/' + DESK.phone.replace(/\D/g, '') + '?text=' + msg + '" target="_blank" rel="noopener">WhatsApp</a>'
+      + '<a class="mb" href="https://m.me/' + DESK.msgr + '" target="_blank" rel="noopener">Messenger</a>'
+      + '<a class="mb" href="tel:' + DESK.phone + '">Call</a>';
+  }
+  function gReply(intent, text){
+    var st = (LIVE && LIVE.stay) || {}, w = st.wifi || [], keys = stayKeys && stayKeys.length ? stayKeys : [];
+    switch (intent) {
+      case 'hello': return 'Hello! 😊 How can I help? Tap a topic below, or type things like <i>Wi-Fi</i>, <i>PIN</i> or <i>check-out</i>.';
+      case 'thanks': return 'You are welcome! Enjoy your stay at 8 Hostel. 🙏';
+      case 'wifi':
+        if (w.length) return '📶 Join <b>' + gEsc(w[0].ssid) + '</b>. A page opens — type your code:<br>' + w.map(function(x, i){ return (w.length > 1 ? 'Code ' + (i + 1) + ': ' : '') + '<b style="font-family:monospace;font-size:16px;letter-spacing:2px">' + gEsc(x.code) + '</b> (' + gWifiLen(x.minutes) + ')'; }).join('<br>') + '<br><span style="color:#8A8D93;font-size:12px">1 device per code. Time starts when you log in.</span>';
+        return '📶 Wi-Fi name: <b>8Hostel WIFI</b><br>Password: <b style="font-family:monospace;font-size:16px;letter-spacing:2px">852193</b><br><span style="color:#8A8D93;font-size:12px">Not connecting? Tap Front desk below.</span>';
+      case 'pin':
+        var ready = keys.filter(function(k){ return k.pin && k.pin !== '····'; });
+        if (ready.length) return '🔑 Your PINs:<br>' + ready.map(function(k){ return gEsc(k.name) + ': <b style="font-family:monospace;font-size:16px;letter-spacing:2px">' + gEsc(k.pin) + '#</b>'; }).join('<br>') + '<br><br><b>Main door:</b> tap the keypad to light it up, type PIN then <b>#</b>.<br><b>Room:</b> tap the lock, type PIN, press the ✓ in the middle.<br><span style="color:#8A8D93;font-size:12px">Still not opening? Tap Front desk below.</span>';
+        return '🔑 Your PIN turns on at <b>12 noon</b> on your check-in day (check-in is 2 PM). It will show here and in your key email. ' + (reservation.validUntilLabel ? '<br><span style="color:#8A8D93;font-size:12px">' + gEsc(reservation.validUntilLabel) + '</span>' : '') + '<br>Need it now? Contact the front desk:' + gDeskBtns(text);
+      case 'checkin': return '🕑 Check-in is <b>2:00 PM</b>. Your PIN turns on at 12 noon on your check-in day, so you can go straight to your room — no need to see staff.' + (reservation.checkInLabel ? '<br><span style="color:#8A8D93;font-size:12px">Your stay: ' + gEsc(reservation.checkInLabel) + '</span>' : '');
+      case 'early': return '⏰ Check-in is 2:00 PM. Early check-in depends on the room being ready — ask the front desk:' + gDeskBtns(text);
+      case 'checkout': return '🧳 Check-out is <b>12:00 PM</b>' + (reservation.checkoutLabel ? ' (yours: <b>' + gEsc(reservation.checkoutLabel) + '</b>)' : '') + '. Just leave — your PIN stops working by itself. Please take all your things. Want more time? Tap <b>Extend stay</b>.';
+      case 'late': return '⏰ Late check-out depends on the next booking. Ask the front desk:' + gDeskBtns(text);
+      case 'extend': setTimeout(function(){ try { showExtend(); } catch (e) {} }, 1400); return '➕ Opening <b>Extend my stay</b> for you… pick the nights and send the request.';
+      case 'where': return '📍 <b>8 Hostel</b>, Isabelle de Hidalgo Condominium, Quiapo, Manila.<br><a class="mb" href="https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent('Isabelle de Hidalgo Condominium, Quiapo, Manila') + '" target="_blank" rel="noopener">Open in Maps</a>';
+      case 'rules': return '📋 Quick house rules:<br>• No smoking<br>• No visitors<br>• Keep noise low<br>• Shoes in the locker area<br>• Don\'t leave things unattended<br><a class="mb" onclick="openTextSheet(\'rules\')">All house rules</a>';
+      case 'cancel': return '↩️ Free cancellation until 3 days before arrival. Within 3 days the first night is charged; no-shows are charged 100%. To cancel, contact the front desk:' + gDeskBtns(text);
+      case 'pay': return '💳 For payments, balance or a receipt, the front desk will help you:' + gDeskBtns(text);
+      case 'human': return '🙋 Sure — the front desk will help you. Choose how to reach them:' + gDeskBtns(text);
+      default: return 'I am not sure about that one 🙂 The front desk can answer — your question is already written in for you:' + gDeskBtns(text);
+    }
   }
 
   function showExtend(){
@@ -648,7 +719,7 @@
 
   function requestExtension(){
     var newDateLabel = document.getElementById('extend-new-date').textContent;
-    messages.push({ from: 'guest', text: 'Hi! Could I extend my stay by ' + extendNights + ' night(s)? New checkout would be ' + newDateLabel + '.' });
+    gExtMsg('Hi! Could I extend my stay by ' + extendNights + ' night(s)? New checkout would be ' + newDateLabel + '.');
     renderMessages();
     extensionPending = true;
     document.getElementById('extend-pending-banner').style.display = 'flex';
@@ -935,7 +1006,7 @@
   }
   function sendExtend(){
     var n = extendPick, from = reservation.checkoutDay, to = from + n;
-    messages.push({ from: 'guest', text: 'Please extend my stay for ' + n + ' more night' + (n > 1 ? 's' : '') + ', from ' + fmtDay(from) + ' till ' + fmtDay(to) + '.' });
+    gExtMsg('Please extend my stay for ' + n + ' more night' + (n > 1 ? 's' : '') + ', from ' + fmtDay(from) + ' till ' + fmtDay(to) + '.');
     openGSheet('Extend your stay', '<div style="padding:30px 24px 28px;text-align:center">' +
       '<div style="width:64px;height:64px;border-radius:999px;background:#1FDB7E;display:flex;align-items:center;justify-content:center;margin:0 auto">' + GIC.ok + '</div>' +
       '<div style="font-size:38px;font-weight:700;color:#FFFFFF;margin:22px 0 14px">' + n + ' Night' + (n > 1 ? 's' : '') + '</div>' +
