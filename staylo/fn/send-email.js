@@ -36,12 +36,19 @@ const DEF = {
     { k: "survey", on: true }, { k: "cmt", on: true, f: [["text", "", "We highly appreciate your feedback.\nHope to see you soon."]] },
     { k: "close", on: true, f: [["text", "", "Best regards,\n#PropertyName#"]] }] },
 };
+DEF.key = { subj: "Your door key — #PropertyName# · Booking No. #BookingNumber#", color: "#111111", secs: [
+  { k: "msg", on: true, f: [["open", "", "Hi #FirstName#,"], ["text", "", "Your booking at #PropertyName# is confirmed. Here are your door codes."]] },
+  { k: "keys", on: true }, { k: "wifi", on: true }, { k: "link", on: true },
+  { k: "howto", on: true, f: [["text", "", "How to open: touch the keypad to wake the lock, type your code, then press #.\nKeep your code private. It stops working at check-out time."]] },
+  { k: "close", on: true, f: [["text", "", "See you soon,\n#PropertyName#"]] }] };
 const DARK = ["#111111", "#a07a2c", "#3aa335", "#4a4a4a", "#b0201c", "#d68a00"];
+const RED = "#b0201c";
 
 function render(type, ctx) {
   const all = (ctx.st.ae_tpl || {})[type] || {};
   const T = all["English UK"] || Object.values(all)[0] || DEF[type];
-  const c = T.color || "#EFEFF1", acc = DARK.includes(c) ? c : "#b0201c";
+  const c = T.color || "#EFEFF1", acc = DARK.includes(c) ? c : "#b0201c", onDark = DARK.includes(c);
+  const x0 = ctx.x || {};
   const b = ctx.b, g = ctx.g || {}, br = ctx.br || {};
   const days = br.check_in ? Math.max(0, Math.round((new Date(dayKey(br.check_in)).getTime() - new Date(dayKey(Date.now())).getTime()) / 864e5)) : 0;
   const fill = (s) => String(s || "").replace(/#FirstName#/g, g.first_name || "Guest").replace(/#LastName#/g, g.last_name || "").replace(/#MiddleName#/g, "")
@@ -71,17 +78,28 @@ function render(type, ctx) {
     } else if (s.k === "canc" && b.id) {
       const cp = ctx.cp;
       x = h2("Cancellation terms") + `<div style="font-size:13px;line-height:1.6">${cp ? esc(cp.name) + ". " + (cp.free_until_hours_before != null ? `Free cancellation until ${cp.free_until_hours_before} hours before check-in. ` : "") + nl(cp.description || "") : ""}<br>To change or cancel, contact us${phone ? " by phone " + esc(phone) : ""}${mail ? " or email " + esc(mail) : ""}.</div>`;
+    } else if (s.k === "keys" && (x0.keys || []).length) {
+      x = h2("Your door codes")
+        + (x0.early ? `<div style="background:#FBE9E7;color:${RED};border-radius:8px;padding:10px 12px;font-size:13px;margin-bottom:10px"><b>Note:</b> your code is ready, but it only opens the door from your check-in time: <b>${esc(x0.from)}</b>.</div>` : "")
+        + x0.keys.map((k) => `<table style="width:100%;border-collapse:collapse;margin-top:8px"><tr><td style="padding:12px 14px;background:#F4F4F5;border-radius:10px 0 0 10px;font-size:14px"><b>${esc(k.door)}</b>${k.common ? `<div style="font-size:11px;color:${RED};letter-spacing:1px">SHARED DOOR</div>` : ""}</td><td style="padding:12px 16px;background:#111111;color:#ffffff;border-radius:0 10px 10px 0;text-align:right;white-space:nowrap;font:700 22px/1 monospace;letter-spacing:3px">${esc(k.pin)}<span style="color:${RED}">#</span></td></tr></table>`).join("")
+        + `<div style="font-size:13px;color:#555;margin-top:10px">Works from <b>${esc(x0.from)}</b> until <b>${esc(x0.to)}</b></div>`;
+    } else if (s.k === "wifi" && (x0.wifi || []).length) {
+      x = h2("Free Wi-Fi") + `<div style="font-size:14px;line-height:1.5;margin-bottom:6px">Join <b>${esc(x0.wifi[0].ssid)}</b>. A page opens — type the code.${x0.wifi.length > 1 ? " When a code ends, use the next one." : ""}</div>`
+        + x0.wifi.map((w, i) => `<table style="width:100%;border-collapse:collapse;margin-top:6px"><tr><td style="padding:10px 14px;border:1px solid #E4E5E8;border-radius:10px 0 0 10px;font-size:13px;color:#555">${x0.wifi.length > 1 ? `Code ${i + 1} · ` : ""}${esc(w.label)}</td><td style="padding:10px 14px;border:1px solid #E4E5E8;border-left:0;border-radius:0 10px 10px 0;text-align:right;font:700 20px/1 monospace;letter-spacing:2px">${esc(w.code)}</td></tr></table>`).join("")
+        + `<div style="font-size:12px;color:#777;margin-top:6px">Time starts when you first log in · 1 device per code</div>`;
+    } else if (s.k === "link" && x0.link) {
+      x = `<a href="${esc(x0.link)}" style="display:block;text-align:center;background:${RED};color:#ffffff;text-decoration:none;padding:14px;border-radius:999px;font-weight:700;font-size:15px">Open my key</a>`;
     } else if (s.k === "survey") {
       const link = ctx.site ? ctx.site + "#/reviews" : "";
       x = link ? `<a href="${esc(link)}" style="display:inline-block;background:${acc};color:#fff;text-decoration:none;padding:10px 18px;border-radius:8px;font-size:14px">Leave your feedback</a>` : "";
     } else if (s.f) x = `<div style="font-size:14px;line-height:1.6${s.k === "close" ? ";font-weight:600" : ""}">${nl(fill(s.f[0][2]))}</div>`;
     if (x) body += `<div style="border-top:1px solid #eee;padding:14px 0">${x}</div>`;
   }
-  const logo = ws.logo && /^https?:/.test(ws.logo) ? `<img src="${esc(ws.logo)}" alt="" style="max-height:56px">` : `<b style="font-size:24px;color:${acc}">${esc(ctx.p.name)}</b>`;
+  const logo = ws.logo && /^https?:/.test(ws.logo) ? `<img src="${esc(ws.logo)}" alt="" style="max-height:56px">` : `<b style="font-size:24px;color:${onDark ? "#ffffff" : acc}">${esc(ctx.p.name)}</b>`;
   const html = `<!doctype html><html><body style="margin:0;background:${c};font-family:Arial,Helvetica,sans-serif;color:#222"><div style="max-width:600px;margin:0 auto;padding:16px">`
-    + `<table style="width:100%"><tr><td>${logo}</td><td style="text-align:right;font-size:11px;color:#555">${esc(ctx.p.name)}<br>${esc(addr)}</td></tr></table>`
+    + `<table style="width:100%"><tr><td>${logo}</td><td style="text-align:right;font-size:11px;color:${onDark ? "#cccccc" : "#555"}">${esc(ctx.p.name)}<br>${esc(addr)}</td></tr></table>`
     + `<div style="background:#fff;padding:6px 20px;margin-top:12px;border-radius:6px">${body}</div>`
-    + `<div style="font-size:11px;color:#777;text-align:center;padding:12px">${esc(ctx.p.name)}${phone ? " · " + esc(phone) : ""}${mail ? " · " + esc(mail) : ""}</div></div></body></html>`;
+    + `<div style="font-size:11px;color:${onDark ? "#bbbbbb" : "#777"};text-align:center;padding:12px">${esc(ctx.p.name)}${phone ? " · " + esc(phone) : ""}${mail ? " · " + esc(mail) : ""}</div></div></body></html>`;
   return { subject: fill(T.subj || DEF[type].subj), html };
 }
 
@@ -148,6 +166,25 @@ async function sendFor(sb, bookingId, type, force) {
   return { sent: to };
 }
 
+// door key email (from staylock-sync), rendered with YOUR "Door key & Wi-Fi" template
+const cleanX = (x) => ({
+  keys: (Array.isArray(x?.keys) ? x.keys : []).slice(0, 10).map((k) => ({ door: String(k?.door || "Door").slice(0, 80), pin: String(k?.pin || "").slice(0, 16), common: !!k?.common })),
+  wifi: (Array.isArray(x?.wifi) ? x.wifi : []).slice(0, 6).map((w) => ({ ssid: String(w?.ssid || "Wi-Fi").slice(0, 60), code: String(w?.code || "").slice(0, 24), label: String(w?.label || "").slice(0, 20) })),
+  from: String(x?.from || "").slice(0, 60), to: String(x?.to || "").slice(0, 60), early: !!x?.early,
+  link: /^https:\/\/freeboarddraftsurvey\.github\.io\//.test(String(x?.link || "")) ? String(x.link).slice(0, 300) : "",
+});
+async function sendKey(sb, bookingId, extra) {
+  const ctx = await context(sb, bookingId);
+  const to = ctx.g?.email; if (!to) throw new Error("This guest has no email");
+  ctx.x = cleanX(extra);
+  if (!ctx.x.keys.length) throw new Error("No door codes");
+  const { subject, html } = render("key", ctx);
+  await brevo(to, [ctx.g.first_name, ctx.g.last_name].filter(Boolean).join(" "), subject, html, ctx.p.name, ctx.st.pmain?.email_guest, copies(ctx.st, "key"));
+  const sent = ctx.b.emails_sent || {}; sent.key = new Date().toISOString();
+  await sb.from("bookings").update({ emails_sent: sent }).eq("id", bookingId);
+  return { sent: to };
+}
+
 // find a working server key (legacy service_role key, new sb_secret key, or STAYLO_SERVICE_KEY secret)
 let ADMIN = null;
 async function admin() {
@@ -170,7 +207,7 @@ Deno.serve(async (req) => {
     const sbA = await admin();
     let sb = sbA;
     const body = await req.json().catch(() => ({}));
-    const type = ["confirm", "welcome", "feedback"].includes(body.type) ? body.type : "confirm";
+    const type = ["confirm", "welcome", "feedback", "key"].includes(body.type) ? body.type : "confirm";
 
     // daily job
     if (body.cron) {
@@ -204,6 +241,7 @@ Deno.serve(async (req) => {
       if (!sb) return bad("Server key not available");
       const { data: sec } = await sb.from("staylock_private").select("v").eq("k", "cron_secret").maybeSingle();
       if (!sec?.v || sec.v !== syncSec) return bad("forbidden", 403);
+      if (type === "key") return ok(await sendKey(sb, body.booking_id, body.extra));
       return ok(await sendFor(sb, body.booking_id, type, !!body.force));
     }
 
@@ -220,6 +258,7 @@ Deno.serve(async (req) => {
           const { data: psl } = await u.from("property_settings").select("settings").eq("property_id", p.id); const ps = { settings: pickSettings(psl) };
           const now = Date.now(), ci = new Date(now + 3 * 864e5).toISOString(), co = new Date(now + 4 * 864e5).toISOString();
           const ctx = { b: { id: "x", booking_no: 1001, total: 999, paid: 0, notes: "Payment: Pay at the hostel" }, p, g: { first_name: "Juan", last_name: "Dela Cruz" }, br: { check_in: ci, check_out: co, adults: 2 }, rt: { name: "Budget Double Room" }, rp: { name: "Standard rate" }, cp: null, st: ps?.settings || {}, site: "https://freeboarddraftsurvey.github.io/staylo/site.html" };
+          if (type === "key") ctx.x = cleanX({ keys: [{ door: "Main door", pin: "123456", common: true }, { door: "Room 802", pin: "123456" }], wifi: [{ ssid: "Guest WiFi", code: "654321", label: "1 day" }], from: fmtD(ci) + " " + fmtT(ci), to: fmtD(co) + " " + fmtT(co), link: "https://freeboarddraftsurvey.github.io/staylock/guest.html" });
           const { subject, html } = render(type, ctx);
           await brevo(body.test_to, "", "[TEST] " + subject, html, p.name, null, []);
           return ok({ sent: body.test_to });
@@ -229,6 +268,7 @@ Deno.serve(async (req) => {
       }
     }
     if (!body.booking_id) return bad("booking_id missing");
+    if (staff && type === "key") return bad("Use Smart locks › Door keys › Send key for the door key email");
     if (staff) return ok(await sendFor(sb, body.booking_id, type, true));
 
     // public call from the booking page: only the confirmation, only for a fresh website booking, only once

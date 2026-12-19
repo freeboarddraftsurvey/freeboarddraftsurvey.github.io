@@ -158,7 +158,26 @@ ${wifiHtml}
 <p style="margin:14px 0 0;font-size:12px;color:#8A8D93;line-height:1.5">Keep this code private. It stops working at check-out time.</p>
 </div></div></div>`;
   let sentTo = "";
-  if (g.email && apiKey && from) {
+  // 1st choice: YOUR "Door key & Wi-Fi" template from Staylo > Automated emails (send-email function)
+  if (g.email) {
+    try {
+      const { data: sec } = await sb.from("staylock_private").select("v").eq("k", "cron_secret").maybeSingle();
+      if (sec?.v) {
+        const extra = {
+          // deno-lint-ignore no-explicit-any
+          keys: list.map((k: any) => ({ door: k.doors?.name || "Door", pin: k.pin, common: k.doors?.kind === "common" })),
+          wifi: wifi.map((w) => ({ ssid: w.ssid, code: w.code, label: wifiLen(w.minutes) })),
+          from: fmtW(from0), to: fmtW(to0), early: new Date(from0).getTime() > Date.now() + 5 * 60 * 1000, link,
+        };
+        const rr = await fetch(`${Deno.env.get("SUPABASE_URL")}/functions/v1/send-email`, {
+          method: "POST", headers: { "Content-Type": "application/json", "x-sync-secret": sec.v },
+          body: JSON.stringify({ booking_id: bk.id, type: "key", extra }) });
+        const jj = await rr.json().catch(() => ({}));
+        if (rr.ok && jj.sent) sentTo = g.email; else console.error("template key email failed:", rr.status, jj.error || "");
+      }
+    } catch (e) { console.error("template key email:", e); }
+  }
+  if (g.email && !sentTo && apiKey && from) {   // fallback: the built-in key email
     const r = await fetch("https://api.brevo.com/v3/smtp/email", {
       method: "POST", headers: { "api-key": apiKey, "Content-Type": "application/json", accept: "application/json" },
       body: JSON.stringify({ sender: { email: from, name: pname }, to: [{ email: g.email, name: `${g.first_name || ""} ${g.last_name || ""}`.trim() || g.email }],
