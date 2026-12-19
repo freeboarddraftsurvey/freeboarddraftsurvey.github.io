@@ -64,9 +64,18 @@ begin
   return json_build_object('ok', true, 'email', s.email, 'first_name', nm, 'nights', nights, 'level', cur, 'next', nxt,
     'bookings', coalesce((select json_agg(z order by z->>'check_in' desc) from (
       select json_build_object('booking_no', b.booking_no, 'status', b.status, 'total', b.total, 'paid', b.paid,
-        'check_in', min(br.check_in), 'check_out', max(br.check_out), 'room', min(rt.name)) as z
-      from bookings b join guests g on g.id = b.guest_id join booking_rooms br on br.booking_id = b.id left join room_types rt on rt.id = br.room_type_id
-      where b.property_id = s.property_id and lower(trim(g.email)) = s.email group by b.id order by min(br.check_in) desc limit 20) q), '[]'));
+        'check_in', min(br.check_in), 'check_out', max(br.check_out), 'room', min(rt.name), 'plan', min(rp.name), 'adults', max(br.adults),
+        'units', string_agg(distinct u.name, ', '),
+        'payment', substring(b.notes from 'Payment: ([^|]+)'),
+        'keys', case when max(br.check_out) > now() and b.status not in ('cancelled','no_show') then (
+            select json_agg(json_build_object('door', d.name, 'pin', ga.pin, 'from', ga.valid_from, 'to', ga.valid_to, 'ready', ga.status = 'active'))
+            from guest_access ga left join doors d on d.id = ga.door_id where ga.booking_id = b.id and ga.status in ('active','pending')) end,
+        'wifi', case when max(br.check_out) > now() and b.status not in ('cancelled','no_show') then (
+            select json_agg(json_build_object('code', w.code, 'ssid', coalesce(ws.ssid, 'Guest WiFi'), 'minutes', w.minutes))
+            from wifi_codes w left join wifi_sites ws on ws.property_id = w.property_id and ws.site = w.site where w.booking_id = b.id and w.status = 'given') end) as z
+      from bookings b join guests g on g.id = b.guest_id join booking_rooms br on br.booking_id = b.id
+      left join room_types rt on rt.id = br.room_type_id left join rate_plans rp on rp.id = br.rate_plan_id left join units u on u.id = br.unit_id
+      where b.property_id = s.property_id and lower(trim(g.email)) = s.email and coalesce(br.active, true) group by b.id order by min(br.check_in) desc limit 20) q), '[]'));
 end $$;
 
 create or replace function guest_logout(p_token text) returns void language sql security definer set search_path = public as $$ delete from guest_sessions where token = p_token; $$;
