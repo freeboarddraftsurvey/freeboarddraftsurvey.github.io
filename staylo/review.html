@@ -36,7 +36,7 @@
 <script>
 var URL_ = 'https://lerjwmbhxqnmzfqndqwq.supabase.co', KEY = 'sb_publishable_66Ftw7Bsu58mQR0I0npN1g_lPArAoKF';
 var sb = supabase.createClient(URL_, KEY);
-var bid = new URLSearchParams(location.search).get('b') || '';
+var QS = new URLSearchParams(location.search), bid = QS.get('b') || '', DEMO = QS.get('demo') === '1';
 var CATS = [['clean','Cleanliness'],['staff','Staff'],['location','Location'],['comfort','Comfort'],['value','Value for money']];
 var WORD = ['', 'Poor', 'Fair', 'Good', 'Very good', 'Excellent'];
 var V = { stars:0, scores:{} };
@@ -45,10 +45,12 @@ function starRow(key){ var h = '<div class="stars" data-k="'+key+'">'; for(var i
 function paint(key, v){ var row = document.querySelector('.stars[data-k="'+key+'"]'); Array.prototype.forEach.call(row.children, function(b){ b.classList.toggle('on', +b.dataset.v <= v); }); document.getElementById('l_'+key).textContent = v ? WORD[v] : ''; }
 function show(msg){ document.getElementById('card').innerHTML = '<div class="done"><div class="big">🙏</div><h1>'+msg+'</h1></div>'; }
 (async function(){
-  if(!/^[0-9a-f-]{36}$/i.test(bid)){ show('This review link is not valid.'); return; }
+  var I;
+  if(DEMO){ var pi = await sb.rpc('public_info'); I = { property:(pi.data&&pi.data.name)||'Our hostel', first_name:'Juan', logo:'https://freeboarddraftsurvey.github.io/staylo/assets/8hostel-logo-email.png', done:false }; }
+  else { if(!/^[0-9a-f-]{36}$/i.test(bid)){ show('This review link is not valid.'); return; }
   var r = await sb.rpc('review_info', { p_booking: bid });
   if(r.error || !r.data){ show('This review link is not valid.'); return; }
-  var I = r.data;
+  I = r.data; }
   document.title = 'Your review — ' + I.property;
   document.getElementById('top').innerHTML = /^https:\/\//.test(I.logo||'') ? '<img src="'+esc(I.logo)+'" alt="'+esc(I.property)+'">' : '<div class="nm">'+esc(I.property)+'</div>';
   if(I.done){ show('Thank you — we already have your review!'); return; }
@@ -60,6 +62,7 @@ function show(msg){ document.getElementById('card').innerHTML = '<div class="don
   Array.prototype.forEach.call(document.querySelectorAll('.stars'), function(row){ row.onclick = function(e){ var b = e.target.closest('button'); if(!b) return; var k = row.dataset.k, v = +b.dataset.v;
     if(k==='stars') V.stars = v; else V.scores[k] = v; paint(k, v); document.getElementById('go').disabled = !V.stars; }; });
   document.getElementById('go').onclick = async function(){ var b = this; b.disabled = true; b.textContent = 'Sending…';
+    if(DEMO){ show('Test only — in a real Feedback email this sends the review.'); return; }
     var s = await sb.rpc('review_submit', { p_booking: bid, p_stars: V.stars, p_scores: V.scores, p_comment: document.getElementById('cm').value });
     if(s.error){ b.disabled = false; b.textContent = 'Send my review'; document.getElementById('er').innerHTML = '<div class="err">'+esc(s.error.message||'Could not send. Please try again.')+'</div>'; return; }
     show('Thank you for your review!'); };
