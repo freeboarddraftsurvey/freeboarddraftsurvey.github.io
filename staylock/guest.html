@@ -639,16 +639,18 @@
     messages.push({ from: 'guest', text: text });
     var t = { from: 'staff', text: '•••', typing: true }; messages.push(t); renderMessages();
     var hist = messages.filter(function(m){ return !m.typing; }).slice(-14).map(function(m){ return { role: m.from === 'guest' ? 'user' : 'assistant', content: m.from === 'guest' ? m.text : gPlain(m.html || m.text) }; }).filter(function(m){ return m.content; });
-    var reply = null;
-    try {
+    var reply = null, why = '';
+    if (!LIVE.code || !LIVE.email) why = 'not signed in';
+    else try {
       var ctl = new AbortController(), to = setTimeout(function(){ ctl.abort(); }, 25000);
       var r = await fetch(SUPABASE_URL + '/functions/v1/guest-ai', { method: 'POST', signal: ctl.signal, headers: { 'Content-Type': 'application/json', apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY }, body: JSON.stringify({ code: LIVE.code, email: LIVE.email, messages: hist }) });
       clearTimeout(to);
       var j = await r.json().catch(function(){ return {}; });
+      if (!(r.ok && j.text)) why = (j.error || ('error ' + r.status));
       if (r.ok && j.text) reply = gEsc(j.text).replace(/\n/g, '<br>') + (j.team ? '<div style="margin-top:8px;font-size:12px;color:#1E7A35;font-weight:600">✓ Our team has been told and will follow up.</div>' + gDeskBtns(text) : '');
-    } catch (e) {}
+    } catch (e) { why = e.name === 'AbortError' ? 'took too long' : (e.message || 'no connection'); }
     messages.splice(messages.indexOf(t), 1);
-    if (!reply) { var it = gIntent(text); reply = gReply(it, text); }
+    if (!reply) { var it = gIntent(text); reply = gReply(it, text) + '<div style="margin-top:8px;font-size:11px;color:#A3A6AB">Front desk offline: ' + gEsc(String(why).slice(0, 160)) + '</div>'; }
     messages.push({ from: 'staff', html: reply }); gMsgSave(); renderMessages();
   }
   function gAsk(intent, text){
