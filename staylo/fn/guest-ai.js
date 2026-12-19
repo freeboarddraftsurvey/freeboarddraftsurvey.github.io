@@ -154,11 +154,12 @@ Deno.serve(async (req) => {
     const r = await fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",
       headers: { "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json" },
-      body: JSON.stringify({ model: MODEL, max_tokens: 500, system: SYSTEM(ctx), messages: turns }),
+      body: JSON.stringify({ model: MODEL, max_tokens: 1500, system: SYSTEM(ctx), messages: turns }),
     });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) return bad("AI busy: " + (j?.error?.message || r.status), 502);
     let text = (j.content || []).filter((c) => c.type === "text").map((c) => c.text).join("\n").trim();
+    if (!text) return bad("AI gave no text (stop: " + (j.stop_reason || "?") + ", parts: " + (j.content || []).map((c) => c.type).join("+") + ")", 502);
     let team = null;
     const at = text.indexOf("[[TEAM]]");
     if (at >= 0) { team = text.slice(at + 8).trim().slice(0, 300) || "Guest needs help"; text = text.slice(0, at).trim(); }
@@ -170,6 +171,7 @@ Deno.serve(async (req) => {
       tokens: (j.usage?.input_tokens || 0) + (j.usage?.output_tokens || 0),
     });
     if (team) await alertOwner(ctx, turns[turns.length - 1].content, team).catch(() => {});
+    if (!text) text = "I've passed this to our team and they'll get back to you shortly.";
     return ok({ text, team: !!team });
   } catch (e) {
     return bad(String(e.message || e), 500);
