@@ -3008,57 +3008,90 @@ async function renderRounding(){
   $('rd_s1').onclick = go; $('rd_s2').onclick = go;
 }
 
-// ---------- API connections (like Exely) ----------
-var API_LIST = [['read','Read Reservation API — booking details'],['content','Content API — property details'],['pms','PMS API — information about bookings, guest profiles, finances, and analytics for integration with Staylo PMS.'],['search','Search API — search for accommodation options and extra services','To use Search API, search results must be used for bookings. If this requirement is not met, API may be disabled. For more details, please contact customer support.'],['analytics','PMS Analytics API allows you to retrieve daily statistics from Staylo PMS'],['integ','PMS Integration API allows you to retrieve room availability, availability blocks, and bookings without guests\' details from external PMS','To use PMS Integration API, you must have an active integration with a PMS that can send booking data to Staylo.']];
-S.apc = { edit:undefined, d:null, tab:'api', show:false };
-function apRand(n){ var a = new Uint8Array(n), s = ''; (window.crypto||{}).getRandomValues ? crypto.getRandomValues(a) : a.forEach(function(_,i){ a[i] = Math.floor(Math.random()*256); }); a.forEach(function(b){ s += b.toString(16).padStart(2,'0'); }); return s.slice(0,n); }
+// ---------- API connections: easy page (real API = edge function staylo-api; keys in settings.api_conns, secret kept only as a fingerprint) ----------
+var API_SC = [['content','Property info','Name, contacts, room types, rate plans, extra services'],['search','Prices & availability','Free rooms and prices for dates (like the booking page)'],['book','Create bookings','Make a booking for a guest (the guest gets the confirmation email)'],['read','Read bookings','Booking details, guest contacts, dates, payments'],['analytics','Statistics','Daily occupancy, arrivals, revenue']];
+var API_EV = [['booking.created','New booking'],['booking.changed','Booking changed (dates, room, status)'],['booking.cancelled','Booking cancelled']];
+var API_LEG = { pms:'read', integ:'read' };
+S.apc = {};
+function apRand(n){ var a = new Uint8Array(n), s = ''; crypto.getRandomValues(a); a.forEach(function(b){ s += b.toString(16).padStart(2,'0'); }); return s.slice(0,n); }
 function apDt(iso){ var d = new Date(iso); return pad(d.getDate())+'/'+pad(d.getMonth()+1)+'/'+d.getFullYear()+', '+pad(d.getHours())+':'+pad(d.getMinutes()); }
+async function apHash(t){ var b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)); return Array.from(new Uint8Array(b)).map(function(x){ return x.toString(16).padStart(2,'0'); }).join(''); }
+function apCopy(t){ (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function(){ toast('Copied'); }, function(){ toast('Copy not available'); }); }
 async function renderApiConns(){
-  var m = document.getElementById('main'), P = S.apc, $ = function(id){ return document.getElementById(id); }; await loadTagList();
-  var L = (S.psettings||{}).api_conns || [{ id:'a1', on:true, name:'Claude 8Hostel', created:'2026-11-21T21:19:00+08:00', updated:'2026-11-21T21:19:00+08:00', cid:'api_connection_'+apRand(4)+'a_'+apRand(10), secret:apRand(36), apis:['read','content','analytics'], hooks:false, hookUrl:'' }];
+  var m = document.getElementById('main'), $ = function(id){ return document.getElementById(id); }; await loadTagList();
+  var L = ((S.psettings||{}).api_conns || []).map(function(c){ return Object.assign({}, c, { apis:(c.apis||[]).map(function(a){ return API_LEG[a]||a; }).filter(function(a,i,arr){ return arr.indexOf(a)===i; }) }); });
+  var base = SUPABASE_URL+'/functions/v1/staylo-api';
+  var lg = L.length ? await S.sb.from('api_log').select('conn_id,kind,what,status,info,at').eq('property_id', S.prop.id).order('at', { ascending:false }).limit(300) : { data:[] };
+  var logs = lg.error ? null : (lg.data||[]);
   var save = async function(list){ var r = await savePS({ api_conns:list }); if(r && r.error){ toast(errText(r.error)); return false; } return true; };
-  var sw = function(on, id){ return '<span id="'+id+'" data-on="'+(on?1:0)+'" style="display:inline-block;width:42px;height:22px;border-radius:4px;background:'+(on?'#5cb85c':'#d0d0d4')+';position:relative;cursor:pointer;vertical-align:middle"><i style="position:absolute;top:2px;'+(on?'right':'left')+':2px;width:18px;height:18px;background:#fff;border-radius:3px"></i></span>'; };
-  var card = function(inner, h){ return '<div style="background:#fff;border:1px solid #e2e8f0;padding:16px 22px;margin-bottom:18px">'+(h?'<h3 style="font-weight:400;font-size:20px;margin:0 0 16px;padding-bottom:12px;border-bottom:1px solid #e2e8f0">'+h+'</h3>':'')+inner+'</div>'; };
-  var info = function(h){ return '<div class="infobox" style="margin:10px 0">'+h+'</div>'; };
-  if(P.edit===undefined){
-    m.innerHTML = '<div style="padding:16px 18px"><h2 style="font-weight:400;font-size:28px;margin:6px 0 14px">API connections</h2><div style="font-size:14px"><b>Create a connection to external apps in your account:</b><ul style="margin:4px 0 8px 18px;padding:0"><li>Provide your partners with access to bookings and property information.</li><li>Use the data for reporting or automation purposes.</li></ul></div>'
-      + '<button class="btn sm" id="ap_new" style="border-radius:18px;margin:10px 0 16px">+ Create a connection</button><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;min-width:520px;background:#fff"><tr style="background:#dcdce0;font-size:13px"><th style="padding:10px;font-weight:400;text-align:left">On/Off</th><th style="padding:10px;font-weight:400;text-align:left">Name</th><th style="padding:10px;font-weight:400;text-align:left">Created</th><th style="padding:10px;font-weight:400;text-align:left">Last updated</th><th style="padding:10px;font-weight:400">API</th><th style="padding:10px;font-weight:400">Webhooks</th><th style="padding:10px;font-weight:400">Action</th></tr>'
-      + (L.length ? L.map(function(c){ return '<tr style="border-bottom:1px solid #e2e8f0;font-size:13px"><td style="padding:10px">'+sw(c.on,'sw_'+c.id).replace('<span ','<span data-t="'+c.id+'" ')+'</td><td style="padding:10px"><a class="lnk" data-e="'+c.id+'" style="text-decoration:underline">'+esc(c.name)+'</a></td><td style="padding:10px">'+apDt(c.created)+'</td><td style="padding:10px">'+apDt(c.updated)+'</td><td style="padding:10px;text-align:center"><span style="background:#f0ad2c;color:#fff;border-radius:4px;padding:2px 7px">'+c.apis.length+'</span></td><td style="padding:10px;text-align:center">'+(c.hooks?'Yes':'—')+'</td><td style="padding:10px;text-align:center"><button class="ibtn ring" data-a="'+c.id+'" style="border:0;background:none;cursor:pointer">'+ic('menu',22)+'</button></td></tr>'; }).join('') : '<tr><td colspan="7" class="dim" style="padding:16px">No connections yet.</td></tr>')+'</table></div></div>';
-    $('ap_new').onclick = function(){ P.edit = null; P.d = null; P.tab = 'api'; renderApiConns(); };
-    Array.prototype.forEach.call(m.querySelectorAll('[data-t]'), function(s){ s.onclick = async function(){ if(await save(L.map(function(c){ return c.id===s.dataset.t ? Object.assign({}, c, { on:!c.on, updated:new Date().toISOString() }) : c; }))) renderApiConns(); }; });
-    Array.prototype.forEach.call(m.querySelectorAll('[data-e]'), function(a){ a.onclick = function(){ P.edit = a.dataset.e; P.d = null; P.tab = 'api'; renderApiConns(); }; });
-    Array.prototype.forEach.call(m.querySelectorAll('[data-a]'), function(b){ b.onclick = function(){ var c = L.find(function(x){ return x.id===b.dataset.a; });
-      popMenu(b, [['edit','Edit'],['tog',c.on?'Disable':'Enable'],['del','Delete']], null, false, async function(v){ if(v==='edit'){ P.edit = c.id; P.d = null; P.tab = 'api'; renderApiConns(); return; }
-        if(v==='del'){ if(!confirm('Delete this connection? Apps using it will lose access.')) return; if(await save(L.filter(function(x){ return x.id!==c.id; }))) renderApiConns(); return; }
-        if(await save(L.map(function(x){ return x.id===c.id ? Object.assign({}, x, { on:!x.on, updated:new Date().toISOString() }) : x; }))) renderApiConns(); }); }; });
-    return;
-  }
-  var n = P.edit===null, o = n ? null : L.find(function(x){ return x.id===P.edit; }); if(!n && !o){ P.edit = undefined; return renderApiConns(); }
-  var D = P.d || (P.d = n ? { id:'a'+Date.now(), on:true, name:'', created:new Date().toISOString(), cid:'api_connection_'+apRand(4)+'a_'+apRand(10), secret:apRand(36), apis:[], hooks:false, hookUrl:'' } : JSON.parse(JSON.stringify(o)));
-  var tabs = '<div class="rtabs" style="margin-top:6px"><button data-t="api" class="'+(P.tab==='api'?'on':'')+'">Public APIs</button><button data-t="hook" class="'+(P.tab==='hook'?'on':'')+'">Webhooks</button></div>';
-  var apiBody = info('Learn more about how to use APIs.')+info('Responsibilities for using the "API connections" section and Staylo\'s involvement in processing guest data are described in the following documents:<ul style="margin:4px 0 0 18px;padding:0"><li>Legal information</li></ul>')
-    + API_LIST.map(function(a){ return '<label style="display:flex;gap:10px;align-items:flex-start;margin:14px 0 4px;font-size:14px"><input type="checkbox" data-api="'+a[0]+'" style="width:auto;margin-top:3px"'+(D.apis.indexOf(a[0])>=0?' checked':'')+'><span>'+esc(a[1])+(a[2]?'<div class="dim" style="font-size:11px;margin-top:4px">'+esc(a[2])+'</div>':'')+'</span></label>'; }).join('');
-  var hookBody = info('Learn more about how to use webhooks.')+'<div class="frow"><label>Use webhooks</label><div><label style="display:flex;gap:6px"><input type="radio" name="ap_h" value="1" style="width:auto"'+(D.hooks?' checked':'')+'>Yes</label><label style="display:flex;gap:6px;margin-top:6px"><input type="radio" name="ap_h" value="0" style="width:auto"'+(!D.hooks?' checked':'')+'>No</label></div></div>'+(D.hooks ? '<div class="frow"><label>Webhook URL</label><div><input id="ap_hu" value="'+esc(D.hookUrl||'')+'" placeholder="https://example.com/webhook" style="width:100%"></div></div>' : '');
-  m.innerHTML = '<div style="padding:16px 18px"><div class="row" style="align-items:center;gap:12px;margin-bottom:6px"><a id="ap_bk" style="cursor:pointer;font-size:20px;color:#111111">←</a><button class="btn sm" id="ap_s1">Save</button></div><h2 style="font-weight:400;font-size:28px;margin:6px 0 14px">'+esc(D.name||'New connection')+'</h2>'
-    + card('<div style="margin-bottom:12px">'+sw(D.on,'ap_on')+' <span style="margin-left:10px;font-size:14px">'+(D.on?'Enabled':'Disabled')+'</span></div>'+(n?'':'<div style="background:#f7f7fb;padding:10px 14px;font-size:14px;line-height:2"><div style="display:flex"><span style="flex:0 0 40%">Created:</span><b>'+apDt(D.created)+'</b></div><div style="display:flex"><span style="flex:0 0 40%">Last updated:</span><b>'+apDt(D.updated||D.created)+'</b></div></div>')+'<div class="frow"><label>Connection name</label><div><input id="ap_n" value="'+esc(D.name)+'" style="width:100%;max-width:280px"></div></div>')
-    + card(info('Copy the data and provide it to a developer.')+'<div style="background:#fff7e0;border:1px solid #f1dfa8;padding:12px 14px;font-size:13px;margin:10px 0;color:#444"><span style="color:#d49a00">⚠</span> When you provide access keys via Connectivity Hub, you authorize the designated partner to retrieve and process personal data associated with your account. This may include, but is not limited to, client names, contact information, booking history, and stated preferences. Ensure that any partner you grant access to complies with applicable data protection standards and aligns with your organization\'s privacy expectations. You may revoke access at any time by sending an email.</div>'
-      + '<div class="frow"><label>client_id</label><div><input readonly value="'+esc(D.cid)+'" style="width:100%"><button class="ibtn ring" id="ap_c1" style="margin-top:6px">'+ic('copy',16)+'</button></div></div>'
-      + '<div class="frow"><label>client_secret</label><div><div style="position:relative"><input readonly id="ap_sv" type="'+(P.show?'text':'password')+'" value="'+esc(D.secret)+'" style="width:100%"><a id="ap_eye" style="position:absolute;right:10px;top:8px;cursor:pointer;font-size:13px">'+(P.show?'Hide':'Show')+'</a></div><button class="ibtn ring" id="ap_c2" style="margin-top:6px">'+ic('copy',16)+'</button> <button class="ibtn ring" id="ap_rg" style="margin-top:6px" title="Generate a new secret">↻</button></div></div>','Data for API connection')
-    + tabs + card(P.tab==='api' ? apiBody : hookBody) + '<div id="ap_err"></div><button class="btn sm" id="ap_s2">Save</button></div>';
-  var sync = function(){ if($('ap_n')) D.name = $('ap_n').value; if($('ap_hu')) D.hookUrl = $('ap_hu').value; };
-  $('ap_bk').onclick = function(){ P.edit = undefined; P.d = null; renderApiConns(); };
-  $('ap_on').onclick = function(){ sync(); D.on = !D.on; renderApiConns(); };
-  var cp = function(t){ (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function(){ toast('Copied'); }, function(){ toast('Copy not available'); }); };
-  $('ap_c1').onclick = function(){ cp(D.cid); }; $('ap_c2').onclick = function(){ cp(D.secret); };
-  $('ap_eye').onclick = function(){ sync(); P.show = !P.show; renderApiConns(); };
-  $('ap_rg').onclick = function(){ if(!confirm('Generate a new client_secret? The old one will stop working.')) return; sync(); D.secret = apRand(36); renderApiConns(); };
-  Array.prototype.forEach.call(m.querySelectorAll('.rtabs button'), function(b){ b.onclick = function(){ sync(); P.tab = b.dataset.t; renderApiConns(); }; });
-  Array.prototype.forEach.call(m.querySelectorAll('[data-api]'), function(c){ c.onchange = function(){ var k = c.dataset.api, i = D.apis.indexOf(k); if(c.checked && i<0) D.apis.push(k); if(!c.checked && i>=0) D.apis.splice(i,1); }; });
-  Array.prototype.forEach.call(m.querySelectorAll('[name=ap_h]'), function(r){ r.onchange = function(){ sync(); D.hooks = r.value==='1'; renderApiConns(); }; });
-  var go = async function(){ sync(); if(!D.name.trim()){ $('ap_err').innerHTML = '<div class="err">Enter the connection name.</div>'; return; }
-    var row = Object.assign({}, D, { name:D.name.trim(), updated:new Date().toISOString() });
-    if(await save(n ? L.concat([row]) : L.map(function(x){ return x.id===row.id ? row : x; }))){ toast('Saved'); P.edit = undefined; P.d = null; renderApiConns(); } };
-  $('ap_s1').onclick = go; $('ap_s2').onclick = go;
+  var pill = function(on){ return '<span style="background:'+(on?'#e8f6ec;color:#1E7A35':'#eee;color:#666')+';border-radius:999px;padding:4px 10px;font-size:12px;font-weight:700">'+(on?'Working':'Off')+'</span>'; };
+  var used = function(c){ if(!logs) return 'Run staylo_api.sql to see activity'; var x = logs.filter(function(l){ return l.conn_id===c.id; }); if(!x.length) return 'Not used yet';
+    var day = Date.now()-864e5, n = x.filter(function(l){ return l.kind==='call' && Date.parse(l.at)>day; }).length; return 'Last used '+apDt(x[0].at)+(n?' · '+n+' calls today':''); };
+  var code = function(t){ return '<code style="background:#f4f4f6;border-radius:6px;padding:2px 6px;font-size:12px;word-break:break-all">'+esc(t)+'</code>'; };
+  m.innerHTML = '<div style="padding:16px 18px;max-width:760px"><h2 style="font-weight:400;font-size:28px;margin:6px 0 14px">API connections</h2>'
+    + '<div style="background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:14px 16px;margin-bottom:14px"><b style="font-size:15px">How it works</b><div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px;font-size:13px">'
+    + [['1','Add a connection','e.g. “n8n AI agent”'],['2','Copy the 2 keys','into your app (n8n HTTP Request headers)'],['3','Choose what it may do','and add a webhook to get bookings instantly']].map(function(x){ return '<div style="flex:1;min-width:150px;display:flex;gap:8px"><span style="flex:none;width:24px;height:24px;border-radius:50%;background:#111;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:12px">'+x[0]+'</span><div><b>'+x[1]+'</b><div class="dim">'+x[2]+'</div></div></div>'; }).join('')+'</div></div>'
+    + '<button class="btn" id="ap_add" style="margin-bottom:12px">+ Add connection</button>'
+    + (L.length ? '<div style="display:flex;flex-direction:column;gap:10px">'+L.map(function(c){
+        return '<div style="background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:12px 14px;display:flex;gap:12px;align-items:center;flex-wrap:wrap"><div style="flex:1;min-width:200px"><b style="font-size:15px">'+esc(c.name)+'</b>'
+          + '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">'+(c.apis.length ? API_SC.filter(function(s){ return c.apis.indexOf(s[0])>=0; }).map(function(s){ return '<span style="background:#f1f1f4;border-radius:6px;padding:2px 8px;font-size:12px">'+s[1]+'</span>'; }).join('') : '<span class="dim" style="font-size:12px">Nothing allowed yet</span>')+'</div>'
+          + '<div class="dim" style="font-size:12px;margin-top:6px">'+(c.hooks && c.hookUrl ? 'Webhook → '+esc((c.hookUrl.match(/^https?:\/\/([^/]+)/)||[])[1]||c.hookUrl)+' · ' : '')+esc(used(c))+'</div>'
+          + (!c.secretHash ? '<div style="color:#7a4a00;font-size:12px;margin-top:4px">Old key: open and tap “New secret”, then Save.</div>' : '')+'</div>'
+          + pill(c.on!==false)+'<button class="btn sm" data-ape="'+c.id+'">Edit</button></div>'; }).join('')+'</div>'
+      : '<div class="dim">No connections yet. Tap “Add connection”.</div>')
+    + '<details style="background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:12px 14px;margin-top:14px"><summary style="cursor:pointer;font-weight:700">For your developer / n8n</summary><div style="font-size:13px;line-height:1.7;margin-top:8px">'
+    + '<div>Address: '+code(base)+' <button class="btn sm" id="ap_cb" style="padding:2px 10px">Copy</button></div>'
+    + '<div>Headers on every call: '+code('x-client-id')+' and '+code('x-client-secret')+'</div>'
+    + '<div style="margin-top:6px">'+[['GET /','Test the keys'],['GET /property','Property info'],['GET /availability?check_in=2026-12-24&nights=2&adults=1','Prices & availability'],['POST /bookings','Create bookings: room_type_id, rate_plan_id, check_in, nights, adults, first_name, last_name, email, phone'],['GET /bookings?from=2026-12-01&to=2026-12-31','Read bookings (by check-in)'],['GET /bookings/1234','One booking'],['GET /stats?from=2026-12-01&to=2026-12-31','Statistics']].map(function(x){ return '<div>'+code(x[0])+' <span class="dim">'+esc(x[1])+'</span></div>'; }).join('')+'</div>'
+    + '<div style="margin-top:6px">Webhooks are POSTed with header '+code('x-staylo-signature')+' = sha256 HMAC of the body with the signing key.</div></div></details></div>';
+  $('ap_cb').onclick = function(){ apCopy(base); };
+  var edit = function(o){ var n = !o, D = n ? { id:'a'+Date.now(), on:true, name:'', created:new Date().toISOString(), cid:'api_connection_'+apRand(4)+'a_'+apRand(10), apis:['content','search','read'], hooks:false, hookUrl:'', hookKey:'whsec_'+apRand(32), events:API_EV.map(function(e){ return e[0]; }) } : JSON.parse(JSON.stringify(o));
+    if(!D.hookKey) D.hookKey = 'whsec_'+apRand(32); if(!D.events) D.events = API_EV.map(function(e){ return e[0]; });
+    var fresh = n ? apRand(40) : null;
+    var mine = (logs||[]).filter(function(l){ return l.conn_id===D.id; }).slice(0,8);
+    var sec = function(){ return fresh ? '<div style="background:#fff7e0;border:1px solid #f1dfa8;border-radius:10px;padding:10px 12px;font-size:13px;margin-top:6px"><b>Copy it now.</b> After Save, Staylo keeps only a fingerprint and cannot show it again.<div style="display:flex;gap:8px;margin-top:8px"><input readonly value="'+esc(fresh)+'" style="flex:1;min-width:0"><button class="btn sm" id="ap_cs">Copy</button></div></div>'
+      : '<div style="display:flex;gap:8px;align-items:center"><input readonly value="'+(D.secretHint?'••••••••'+esc(D.secretHint):'(old key)')+'" style="flex:1;min-width:0"><button class="btn sm" id="ap_rg" style="background:#fff;color:#111;border:1px solid #ddd">New secret</button></div>'; };
+    openSheet('<h3>'+(n?'Add connection':'Edit connection')+'</h3>'
+      + '<label>Name</label><input id="ap_n" value="'+esc(D.name)+'" placeholder="e.g. n8n AI agent">'
+      + '<label style="display:flex;gap:10px;align-items:center;margin-top:12px;font-weight:600"><input type="checkbox" id="ap_on" style="width:20px;height:20px;accent-color:#111"'+(D.on!==false?' checked':'')+'> Working</label>'
+      + '<label style="margin-top:12px">What can it do?</label>'+API_SC.map(function(s){ return '<label style="display:flex;gap:10px;align-items:flex-start;padding:6px 0;font-weight:400"><input type="checkbox" data-aps="'+s[0]+'" style="width:20px;height:20px;accent-color:#111;flex:none"'+(D.apis.indexOf(s[0])>=0?' checked':'')+'><span><b>'+s[1]+'</b><div class="dim" style="font-size:12px">'+s[2]+'</div></span></label>'; }).join('')
+      + '<label style="margin-top:12px">Client ID</label><div style="display:flex;gap:8px"><input readonly value="'+esc(D.cid)+'" style="flex:1;min-width:0"><button class="btn sm" id="ap_ci">Copy</button></div>'
+      + '<label style="margin-top:10px">Client secret</label><div id="ap_sw">'+sec()+'</div>'
+      + '<label style="display:flex;gap:10px;align-items:center;margin-top:16px;font-weight:600"><input type="checkbox" id="ap_h" style="width:20px;height:20px;accent-color:#111"'+(D.hooks?' checked':'')+'> Send bookings to my webhook</label>'
+      + '<div id="ap_hw" style="'+(D.hooks?'':'display:none')+'"><input id="ap_hu" value="'+esc(D.hookUrl||'')+'" placeholder="https://your-n8n/webhook/…" style="margin-top:6px">'
+      + API_EV.map(function(e){ return '<label style="display:flex;gap:10px;align-items:center;padding:4px 0;font-weight:400"><input type="checkbox" data-ape2="'+e[0]+'" style="width:18px;height:18px;accent-color:#111"'+(D.events.indexOf(e[0])>=0?' checked':'')+'> '+e[1]+'</label>'; }).join('')
+      + '<label style="margin-top:6px">Signing key <span class="dim" style="font-weight:400">(optional check in your app)</span></label><div style="display:flex;gap:8px"><input readonly value="'+esc(D.hookKey)+'" style="flex:1;min-width:0"><button class="btn sm" id="ap_ck">Copy</button></div>'
+      + (n ? '' : '<button class="btn sm" id="ap_t" style="margin-top:10px;background:#fff;color:#111;border:1px solid #ddd">Send test webhook</button> <span id="ap_tr" class="dim" style="font-size:12px"></span>')+'</div>'
+      + (mine.length ? '<label style="margin-top:16px">Recent activity</label><div style="font-size:12px">'+mine.map(function(l){ var ok = l.status>=200 && l.status<300; return '<div style="padding:3px 0;border-bottom:1px solid #f0f0f0"><span style="color:'+(ok?'#1E7A35':'#b00020')+';font-weight:700">'+(l.status||'×')+'</span> '+esc(l.what||'')+' <span class="dim">'+apDt(l.at)+'</span>'+(l.info&&!ok?'<div class="dim">'+esc(l.info)+'</div>':'')+'</div>'; }).join('')+'</div>' : '')
+      + '<div id="ap_er"></div><div style="display:flex;gap:10px;justify-content:space-between;margin-top:16px;flex-wrap:wrap">'+(n?'<span></span>':'<button class="btn sm" id="ap_del" style="background:#fff;color:#b00020;border:1px solid #f3c2c2">Delete</button>')+'<div style="display:flex;gap:10px"><button class="btn sm" id="ap_x" style="background:#fff;color:#111;border:1px solid #ddd">Cancel</button><button class="btn sm" id="ap_ok">Save</button></div></div>');
+    var wire = function(){ if($('ap_cs')) $('ap_cs').onclick = function(){ apCopy(fresh); };
+      if($('ap_rg')) $('ap_rg').onclick = function(){ if(!confirm('Make a new secret? The old one stops working when you Save.')) return; fresh = apRand(40); $('ap_sw').innerHTML = sec(); wire(); }; };
+    wire();
+    $('ap_ci').onclick = function(){ apCopy(D.cid); }; $('ap_ck').onclick = function(){ apCopy(D.hookKey); };
+    $('ap_h').onchange = function(){ $('ap_hw').style.display = this.checked ? '' : 'none'; };
+    $('ap_x').onclick = closeSheet;
+    var read = function(){ return { name:$('ap_n').value.trim(), on:$('ap_on').checked, hooks:$('ap_h').checked, hookUrl:$('ap_hu').value.trim(),
+      apis:Array.prototype.filter.call(document.querySelectorAll('[data-aps]'), function(c){ return c.checked; }).map(function(c){ return c.dataset.aps; }),
+      events:Array.prototype.filter.call(document.querySelectorAll('[data-ape2]'), function(c){ return c.checked; }).map(function(c){ return c.dataset.ape2; }) }; };
+    if($('ap_del')) $('ap_del').onclick = async function(){ if(!confirm('Delete "'+D.name+'"? Apps using it stop working.')) return; if(await save(L.filter(function(x){ return x.id!==D.id; }))){ closeSheet(); toast('Deleted'); renderApiConns(); } };
+    if($('ap_t')) $('ap_t').onclick = async function(){ var t = this; if(read().hookUrl!==(o.hookUrl||'')){ $('ap_tr').textContent = 'Save first, then test.'; return; } t.disabled = true; $('ap_tr').textContent = 'Sending…';
+      try { var ss = await S.sb.auth.getSession(), tok = ss.data && ss.data.session && ss.data.session.access_token;
+        var r = await fetch(base+'/test-hook', { method:'POST', headers:{ 'Content-Type':'application/json', apikey:SUPABASE_KEY, Authorization:'Bearer '+(tok||SUPABASE_KEY) }, body:JSON.stringify({ property_id:S.prop.id, conn_id:D.id }) });
+        var j = await r.json().catch(function(){ return {}; }); $('ap_tr').textContent = j.ok ? 'Sent ✓ (your app answered '+j.status+')' : 'Not sent: '+(j.error || ('your app answered '+j.status)); }
+      catch(e){ $('ap_tr').textContent = 'Not sent: is the edge function “staylo-api” deployed?'; }
+      t.disabled = false; };
+    $('ap_ok').onclick = async function(){ var v = read(), er = $('ap_er'); er.innerHTML = '';
+      if(!v.name){ er.innerHTML = '<div class="err">Enter a name.</div>'; return; }
+      if(v.hooks && !/^https:\/\/[^\s]+\.[^\s]+/.test(v.hookUrl)){ er.innerHTML = '<div class="err">The webhook URL must start with https://</div>'; return; }
+      if(v.hooks && !v.events.length){ er.innerHTML = '<div class="err">Tick at least one webhook event.</div>'; return; }
+      var row = Object.assign({}, D, v, { updated:new Date().toISOString() });
+      if(fresh){ row.secretHash = await apHash(fresh); row.secretHint = fresh.slice(-4); }
+      delete row.secret;
+      if(!row.secretHash){ er.innerHTML = '<div class="err">This is an old key. Tap “New secret” first.</div>'; return; }
+      if(await save(n ? L.concat([row]) : L.map(function(x){ return x.id===row.id ? row : x; }))){ closeSheet(); toast('Saved'); renderApiConns(); } };
+  };
+  $('ap_add').onclick = function(){ edit(null); };
+  Array.prototype.forEach.call(m.querySelectorAll('[data-ape]'), function(b){ b.onclick = function(){ edit(L.find(function(z){ return z.id===b.dataset.ape; })); }; });
 }
 
 
