@@ -131,7 +131,7 @@ body.t-cinema:not(.lt) .sbox2,body.t-cinema:not(.lt) .mini2{background:#141416;b
 .prog{display:none}
 
 @media(min-width:760px){body.t-cinema .rp{flex:0 0 46%}body.t-cinema .card:has([data-info]){display:grid;grid-template-columns:44% 1fr;align-items:stretch}body.t-cinema .card:has([data-info])>.ph{aspect-ratio:auto;min-height:280px;height:100%}body.t-cinema .card:has([data-info])>.bd{display:flex;flex-direction:column;justify-content:center;padding:26px 30px}}
-.old{text-decoration:line-through;color:var(--mut);font-size:15px;font-weight:400;margin-right:6px}.disc{display:inline-block;background:#111;color:#fff;font-size:12px;font-weight:700;padding:3px 9px;border-radius:999px;margin:4px 6px 4px 0}.okn{background:#ecfdf5;border:1px solid #a7f3d0;color:#065f46;border-radius:10px;padding:10px 12px;margin:10px 0;font-size:14px}
+.dtag{display:inline-flex;gap:4px;align-items:center;margin-top:6px;background:#e8f6ec;color:#166534;border:1px solid #bbf7d0;border-radius:999px;padding:4px 10px;font:inherit;font-size:13px;font-weight:700;cursor:pointer}.old{text-decoration:line-through;color:var(--mut);font-size:15px;font-weight:400;margin-right:6px}.disc{display:inline-block;background:#111;color:#fff;font-size:12px;font-weight:700;padding:3px 9px;border-radius:999px;margin:4px 6px 4px 0}.okn{background:#ecfdf5;border:1px solid #a7f3d0;color:#065f46;border-radius:10px;padding:10px 12px;margin:10px 0;font-size:14px}
 </style></head><body>
 <div class="top"><div class="in"><a class="b" id="brand" href="site.html">8 Hostel</a><a class="back" href="site.html">← Website</a></div></div>
 <div class="wrap" id="m"><div class="pw">Loading…</div></div>
@@ -257,7 +257,7 @@ function roomsStep(){
   ROWS.forEach(function(x,i){ var badge=(bl.length?bl.indexOf(x.room_type_id)>=0:i===0)?SV('trophy')+'Bestseller':(x.free<=2?x.free+' room'+(x.free>1?'s':'')+' left':'');
     var b0=best(x), nph=photos(x.name,x.room_type_id).length, fc=(x.plans||[]).some(function(p){ return p.cancel&&p.cancel.free_h!=null; });
     out+='<div class="card rc">'+slider(x.name,badge,x.room_type_id).replace('<div class="ph" data-sl>','<div class="ph" data-sl>'+(nph>1?'<span class="pc">'+SV('camera')+nph+'</span>':''))+'<div class="bd"><div class="nm2"><h3>'+esc(x.name)+'</h3><button class="circ" data-info="'+i+'" aria-label="Room details">i</button></div><div class="chips"><span>'+SV('users')+'Up to '+x.max_guests+' guest'+(x.max_guests>1?'s':'')+'</span>'+(fc?'<span class="g">'+SV('check')+'Free cancellation</span>':'')+'</div>'+(function(){ var a=roomAm(x); return a.length?'<div class="ami">'+a.slice(0,5).map(function(t){ return '<span title="'+esc(t)+'">'+amIcon(t)+'</span>'; }).join('')+(a.length>5?'<span class="more" data-info="'+i+'">+'+(a.length-5)+'</span>':'')+'</div>':''; })()+(x.free<=2?'<div class="hot">'+SV('flame')+(x.free===1?'Last room left at this price!':'Only '+x.free+' rooms left. Book now!')+'</div>':x.free<=4?'<div class="hot warm">Popular. Only '+x.free+' left</div>':'')
-      +'<div class="pr2"><div><div class="mut sm">'+(x.plans.length>1?'From':'Price')+' · '+Q.n+' night'+(Q.n>1?'s':'')+', '+Q.a+' guest'+(Q.a>1?'s':'')+'</div><div class="big">'+(b0.pct>0&&b0.base>b0.total?'<s>'+peso(b0.base)+'</s>':'')+peso(b0.total)+'</div>'+(Q.n>1?'<div class="mut sm">'+peso(Math.round(b0.total/Q.n))+' per night</div>':'')+'</div><button class="sel2" data-room="'+i+'">Choose room</button></div></div></div>';
+      +'<div class="pr2"><div><div class="mut sm">'+(x.plans.length>1?'From':'Price')+' · '+Q.n+' night'+(Q.n>1?'s':'')+', '+Q.a+' guest'+(Q.a>1?'s':'')+'</div><div class="big">'+(b0.pct>0&&b0.base>b0.total?'<s>'+peso(Math.round(b0.base))+'</s>':'')+peso(b0.total)+'</div>'+dscBtn(b0)+(Q.n>1?'<div class="mut sm">'+peso(Math.round(b0.total/Q.n))+' per night</div>':'')+'</div><button class="sel2" data-room="'+i+'">Choose room</button></div></div></div>';
     if(i===1 && rv.n && cf.rev!==false){ var f=(rv.list||[])[0]; out+='<div class="card"><div class="bd"><div class="rv"><div class="sc">'+rv.avg+'<small>/10</small></div><div><b>'+(rv.avg>=9?'Superb':rv.avg>=8?'Excellent':rv.avg>=7?'Very good':'Good')+'</b><div class="mut">'+rv.n+' reviews</div></div></div>'+(f?'<p><b>'+f.r+'/10 '+esc(f.g)+'</b> <span class="mut">'+esc(f.d)+'</span><br>'+esc(String(f.txt||'').slice(0,140))+(String(f.txt||'').length>140?'…':'')+'</p>':'')+'<a class="sel sec" style="display:block;text-align:center;text-decoration:none" href="site.html#/reviews">SEE ALL '+rv.n+' REVIEWS</a></div></div>'; } });
   var gone=((BE&&BE.rts)||[]).filter(function(r){ return !ROWS.some(function(x){ return x.room_type_id===r.id || String(x.name).toLowerCase()===String(r.name).toLowerCase(); }); });
   gone.forEach(function(r){ var L=photos(r.name, r.id); out+='<div class="card rc so"><div class="ph">'+(L[0]?'<img src="'+L[0]+'" alt="">':'')+'<span class="sob">SOLD OUT</span></div><div class="bd"><div class="nm2"><h3>'+esc(r.name)+'</h3></div><div class="mut sm">Fully booked for '+dd(Q.d)+' – '+dd(co())+'. Try other dates or choose another room.</div></div></div>'; });
@@ -267,6 +267,18 @@ function miniRoom(){ var x=ST.room, L=photos(x.name, x.room_type_id); return '<d
 function best(x){ return x.plans.reduce(function(a,p){ return !a||p.total<a.total?p:a; },null)||{total:x.total,base:x.total,pct:0}; }
 function priceHTML(p){ return (p.pct>0&&p.base>p.total?'<span class="old">'+peso(p.base)+'</span>':'')+peso(p.total); }
 function discTags(p){ var o=''; if(p.promo&&p.promo_pct>0) o+='<span class="disc">−'+(+p.promo_pct)+'% '+esc(p.promo)+'</span>'; if(p.loyalty_pct>0) o+='<span class="disc">−'+(+p.loyalty_pct)+'% Member</span>'; return o; }
+// discount button: tap to see why the price is lower
+function dscBtn(p){ if(!(p&&p.pct>0&&p.base>p.total)) return ''; var parts=[]; if(p.promo&&p.promo_pct>0) parts.push(p.promo); if(p.loyalty_pct>0) parts.push((LOY&&LOY.name)||'Member');
+  return '<button type="button" class="dtag" data-dsp="'+esc([p.base,p.total,p.promo||'',p.promo_pct||0,p.loyalty_pct||0].join('|'))+'">−'+(+p.pct)+'% '+esc(parts.join(' + ')||'Discount')+' <b>ⓘ</b></button>'; }
+document.addEventListener('click',function(e){ var b=e.target.closest&&e.target.closest('[data-dsp]'); if(!b) return; e.stopPropagation(); var v=b.dataset.dsp.split('|'), base=+v[0], tot=+v[1], pn=v[2], pp=+v[3], lp=+v[4];
+  var row=function(l,r,st){ return '<div style="display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);'+(st||'')+'"><span>'+l+'</span><span>'+r+'</span></div>'; };
+  modal('<div class="mh"><h3>Your discount</h3><button class="circ" data-x aria-label="Close">✕</button></div>'
+    +row('Price before discount','<s>'+peso(Math.round(base))+'</s>')
+    +(pp>0?row('🏷 '+esc(pn||'Promotion'),'−'+pp+'%'):'')
+    +(lp>0?row('⭐ '+esc((LOY&&LOY.name)||'Member')+' price','−'+lp+'%'):'')
+    +row('<b>You pay</b>','<b>'+peso(tot)+'</b>','border:0;font-size:17px')
+    +'<div class="okn" style="margin-top:8px">You save '+peso(Math.round(base-tot))+' by booking here directly.</div>'
+    +(pp>0&&lp>0?'<p class="mut sm" style="margin-top:8px">The deal and your member discount are added together.</p>':'')); },true);
 function polText(p){ var c=p&&p.cancel; if(!c) return 'Please contact the hostel for the cancellation terms of this rate.'; return (c.name?c.name+'. ':'')+(c.free_h!=null?'Free cancellation until '+c.free_h+' hours before check-in. ':'Non-refundable. ')+(c.desc||''); }
 function payText(p){ return (p.pays||[]).map(function(x){ return x.name+(x.prepay?' — prepay '+(+x.prepay)+'%':' — pay at the hostel'); }).join('\n'); }
 function planStep(){ var gifts=BE.svc.filter(function(s){return !s.price;}).map(function(s){return s.name;});
@@ -274,7 +286,7 @@ function planStep(){ var gifts=BE.svc.filter(function(s){return !s.price;}).map(
   return miniRoom()+'<div class="rps2">'+ST.room.plans.map(function(p,i){ var pre=(p.pays||[]).some(function(x){return x.prepay>0;}), free=(p.pays||[]).some(function(x){return !x.prepay;}), fc=p.cancel&&p.cancel.free_h!=null;
     var tag=p===cheap&&ST.room.plans.length>1?'<span class="tg">Best price</span>':fc?'<span class="tg g">Flexible</span>':'';
     var pct=p.base>p.total?Math.round((1-p.total/p.base)*100):0;
-    return '<div class="card rp2"><div class="bd"><div class="rph"><h3>'+esc(p.name)+'</h3>'+tag+'</div>'+discTags(p)
+    return '<div class="card rp2"><div class="bd"><div class="rph"><h3>'+esc(p.name)+'</h3>'+tag+'</div>'+(p.pct>0?dscBtn(p):discTags(p))
       +'<ul class="inc2"><li class="'+(fc?'ok':'no')+'"><i>'+(fc?'✓':'!')+'</i><a href="#" data-pol="'+i+'">'+(fc?'Free cancellation until '+p.cancel.free_h+' h before check-in':'Non-refundable')+'</a></li>'
       +'<li class="'+(pre?'':'ok')+'"><i>'+(pre?'₱':'✓')+'</i><a href="#" data-pre="'+i+'">'+(free&&pre?'Pay now or at the hostel':pre?'Prepayment required':'No prepayment — pay at the hostel')+'</a></li>'
       +'<li><i>🍽</i><span>Meals not included</span></li>'+(gifts.length?'<li class="ok"><i>🎁</i><span>'+esc(gifts.slice(0,3).join(' · '))+(gifts.length>3?' + more':'')+'</span></li>':'')+'</ul>'
