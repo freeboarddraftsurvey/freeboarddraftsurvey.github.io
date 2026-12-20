@@ -13,6 +13,7 @@
 --  7. Smart pricing (Staylo › Smart pricing): each night's price goes up or down by the season %
 --     and by how full the hostel is that night (occupancy %). Booking page and booking use the same price.
 --  8. Rounding policy: the total is rounded (e.g. to whole pesos) by the rate plan's rule, or the default rule.
+-- 11. Availability page: a room type closed online for a night is not sold on the website / API for stays with that night.
 -- 10. Booking for tonight after the check-in time: rooms are counted from NOW, so a room freed by an
 --     early check-out (and cleaned) can be sold again at once.
 --  9. Keep last rooms for walk-ins (Room management › Availability rules): when only N rooms of a type are
@@ -133,6 +134,8 @@ begin
   for rt in select * from room_types r where r.property_id = p_property and r.active and r.max_guests >= p_adults order by r.sort_order, r.code loop
     select count(*)::int into free from available_units(rt.id, t_in, t_out);
     free := free - keep_walkin(st, rt.id, p_in, p_nights, (now() at time zone pr.timezone)::date);
+    if exists (select 1 from generate_series(p_in, p_in + p_nights - 1, interval '1 day') d
+               where coalesce((st->'avail_closed'->(rt.id::text)->>(d::date::text))::boolean, false)) then continue; end if;  -- closed online (Availability page)
     if free < 1 then continue; end if;
     plans := '[]';
     for pl in select rp.* from rate_plans rp join rate_plan_room_types x on x.rate_plan_id = rp.id and x.room_type_id = rt.id

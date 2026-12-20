@@ -1633,7 +1633,7 @@ async function renderAvailOld(){
 }
 // ---------- availability block (like Exely) ----------
 S.ab = { tab:'a', from:null, to:null };
-async function renderAvailBlock(){
+async function renderAvailBlockOld(){
   var m = document.getElementById('main'), P = S.ab; await loadTagList();
   var t0 = startOfDay(new Date()); if(!P.from){ P.from = ymd(t0); P.to = ymd(addDays(t0,30)); }
   var rules = avRules(), cal = (S.psettings||{}).avail_cal||{}, closed = (S.psettings||{}).avail_closed||{}, $ = function(id){ return document.getElementById(id); };
@@ -1661,6 +1661,53 @@ async function renderAvailBlock(){
   if(P.tab==='c'){ // calendar tab: online availability per day (all room types)
     var cells = days.map(function(k){ var tot = rts.reduce(function(a,rt){ return a+calc(rt,k).on; },0), dt = parseLocal(k,'00:00'); return '<div style="background:#fff;border:1px solid #e2e8f0;padding:6px;min-width:70px;text-align:center"><div class="dim" style="font-size:11px">'+dt.getDate()+' '+MS[dt.getMonth()]+'</div><b style="font-size:18px">'+tot+'</b></div>'; }).join('');
     m.querySelector('div[style*="overflow-x:auto"]').outerHTML = '<div style="display:flex;flex-wrap:wrap;gap:6px">'+cells+'</div>'; }
+}
+// Easy page: Availability — free rooms per day, tap a day to close/open online selling (settings.avail_closed, applied in public_quote)
+async function renderAvailBlock(){
+  var m = document.getElementById('main'), P = S.ab, $ = function(id){ return document.getElementById(id); }; await loadTagList();
+  var t0 = startOfDay(new Date()); if(!P.start) P.start = ymd(t0);
+  var f = parseLocal(P.start,'00:00'), N = 14, e = addDays(f, N-1);
+  m.innerHTML = '<div class="dim" style="padding:20px">'+t('loading')+'</div>';
+  var r = await S.sb.from('booking_rooms').select('check_in,check_out,active,room_type_id,bookings(status)').eq('property_id', S.prop.id).lt('check_in', addDays(e,1).toISOString()).gt('check_out', f.toISOString()).limit(5000);
+  if(r.error){ m.innerHTML = '<div class="err" style="margin:16px">'+esc(errText(r.error))+'</div>'; return; }
+  var closed = JSON.parse(JSON.stringify((S.psettings||{}).avail_closed||{})), K = (S.psettings||{}).avail_keep||{};
+  var days = []; for(var i=0;i<N;i++) days.push(addDays(f,i));
+  var total = {}; S.units.forEach(function(u){ if(u.active!==false && u.status!=='out_of_order') total[u.room_type_id] = (total[u.room_type_id]||0)+1; });
+  var live = (r.data||[]).filter(function(b){ var s = b.bookings && b.bookings.status; return b.active!==false && s!=='cancelled' && s!=='no_show'; });
+  var used = function(rt, d){ var a = d.getTime()+18*36e5, b = d.getTime()+30*36e5; if(Date.now()>a && Date.now()<b) a = Date.now(); return live.filter(function(x){ return x.room_type_id===rt && new Date(x.check_in).getTime()<b && new Date(x.check_out).getTime()>a; }).length; };
+  var keepN = function(rt, d){ if(!K.on) return 0; var dw = d.getDay()||7; if((K.days||[]).length && K.days.indexOf(dw)<0) return 0; if(K.within!=='' && K.within!=null && (d - t0)/864e5 > +K.within) return 0; return (K.rooms||{})[rt]||0; };
+  var rts = (S.rts||[]).filter(function(x){ return x.active!==false; }), WD = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'], MS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  var cellOf = function(rt, d){ var k = ymd(d), tot = total[rt.id]||0, bk = used(rt.id, d), free = Math.max(0, tot-bk), cl = !!(closed[rt.id]&&closed[rt.id][k]), on = cl ? 0 : Math.max(0, free-keepN(rt.id, d)); return { k:k, tot:tot, bk:bk, free:free, cl:cl, on:on, over:bk>tot }; };
+  var cell = function(rt, d){ var c = cellOf(rt, d), bg = c.cl ? '#f1f5f9' : c.over ? '#fee2e2' : c.free===0 ? '#fff7ed' : '#fff', col = c.cl ? '#64748b' : c.free===0 ? '#c2410c' : '#111';
+    return '<button type="button" data-ac="'+rt.id+'|'+c.k+'" style="flex:none;width:58px;border:1.5px solid '+(c.cl?'#cbd5e1':c.free===0?'#fed7aa':'#e2e8f0')+';background:'+bg+';border-radius:10px;padding:6px 2px;font:inherit;cursor:pointer;text-align:center">'
+      + '<div style="font-size:10px;color:#64748b">'+WD[d.getDay()]+'</div><div style="font-size:11px;font-weight:600">'+d.getDate()+' '+MS[d.getMonth()]+'</div>'
+      + '<div style="font-size:20px;font-weight:800;color:'+col+';line-height:1.3">'+(c.cl?'✕':c.free)+'</div><div style="font-size:10px;color:'+col+'">'+(c.cl?'closed':c.over?'overbooked':c.free===0?'full':'free')+'</div></button>'; };
+  var card = function(t, sub, inner){ return '<div style="background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:14px 16px;margin-bottom:14px"><b style="font-size:15px">'+t+'</b>'+(sub?'<div class="dim" style="font-size:12px;margin-top:2px">'+sub+'</div>':'')+'<div style="margin-top:10px">'+inner+'</div></div>'; };
+  m.innerHTML = '<div style="padding:16px 18px;max-width:900px"><h2 style="font-weight:400;font-size:28px;margin:6px 0 14px">Availability</h2>'
+    + '<div style="background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:14px 16px;margin-bottom:14px"><b style="font-size:15px">How it works</b><div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px;font-size:13px">'
+    + [['1','See free rooms','for each room type, each night'],['2','Tap a day','to close or open online selling'],['3','Closed = sold out online','website + API; front desk and QR still sell']].map(function(x){ return '<div style="flex:1;min-width:150px;display:flex;gap:8px"><span style="flex:none;width:24px;height:24px;border-radius:50%;background:#111;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:12px">'+x[0]+'</span><div><b>'+x[1]+'</b><div class="dim">'+x[2]+'</div></div></div>'; }).join('')+'</div></div>'
+    + '<div class="row" style="align-items:center;gap:8px;margin-bottom:14px;flex-wrap:wrap"><button class="btn sm" id="ab_p" style="background:#fff;color:#111;border:1px solid #ddd">‹ 2 weeks</button><input type="date" id="ab_d" value="'+P.start+'" style="width:auto"><button class="btn sm" id="ab_n" style="background:#fff;color:#111;border:1px solid #ddd">2 weeks ›</button><button class="btn sm" id="ab_t" style="background:#fff;color:#111;border:1px solid #ddd">Today</button><span class="grow"></span><button class="btn sm" id="ab_b">Close / open dates</button></div>'
+    + (rts.length ? rts.map(function(rt){ return card(esc(rt.name), (total[rt.id]||0)+' room'+((total[rt.id]||0)===1?'':'s')+(keepN(rt.id,t0)?' · keeps '+keepN(rt.id,t0)+' for walk-ins today':''), '<div style="display:flex;gap:6px;overflow-x:auto;padding-bottom:4px">'+days.map(function(d){ return cell(rt, d); }).join('')+'</div>'); }).join('') : '<div class="dim">No room types yet.</div>')
+    + '<div class="dim" style="font-size:12px">Orange = full · Grey ✕ = closed online · Red = overbooked. Needs staylo_booking_v3 (latest) run in Supabase.</div></div>';
+  var save = async function(){ var rr = await savePS({ avail_closed:closed }); if(rr && rr.error){ toast(errText(rr.error)); return false; } return true; };
+  $('ab_p').onclick = function(){ P.start = ymd(addDays(f,-14)); renderAvailBlock(); }; $('ab_n').onclick = function(){ P.start = ymd(addDays(f,14)); renderAvailBlock(); };
+  $('ab_t').onclick = function(){ P.start = ymd(t0); renderAvailBlock(); }; $('ab_d').onchange = function(){ if(this.value){ P.start = this.value; renderAvailBlock(); } };
+  Array.prototype.forEach.call(m.querySelectorAll('[data-ac]'), function(b){ b.onclick = function(){ var p = b.dataset.ac.split('|'), rt = rts.find(function(x){ return x.id===p[0]; }), d = parseLocal(p[1],'00:00'), c = cellOf(rt, d);
+    openSheet('<h3>'+esc(rt.name)+'</h3><div class="dim" style="margin-bottom:12px">'+WD[d.getDay()]+', '+d.getDate()+' '+MS[d.getMonth()]+' '+d.getFullYear()+'</div>'
+      + '<div style="display:flex;gap:8px;margin-bottom:14px">'+[[c.free,'Free'],[c.bk,'Booked'],[c.on,'Sold online']].map(function(x){ return '<div style="flex:1;background:#f8fafc;border-radius:10px;padding:10px;text-align:center"><div style="font-size:22px;font-weight:800">'+x[0]+'</div><div class="dim" style="font-size:12px">'+x[1]+'</div></div>'; }).join('')+'</div>'
+      + (c.cl ? '<button class="btn" id="ac_go" style="width:100%;background:#16a34a;border-color:#16a34a">Open online selling</button>' : '<button class="btn" id="ac_go" style="width:100%;background:#dc2626;border-color:#dc2626">Close online selling</button>')
+      + '<div class="dim" style="font-size:12px;margin-top:8px">Front desk and the short-stay QR page are not affected.</div><button class="btn" id="ac_x" style="width:100%;margin-top:10px;background:#fff;color:#111;border:1px solid #ddd">Cancel</button>');
+    $('ac_x').onclick = closeSheet;
+    $('ac_go').onclick = async function(){ closed[rt.id] = closed[rt.id]||{}; if(c.cl) delete closed[rt.id][c.k]; else closed[rt.id][c.k] = true; if(await save()){ closeSheet(); toast(c.cl?'Opened':'Closed online'); renderAvailBlock(); } }; }; });
+  $('ab_b').onclick = function(){ openSheet('<h3>Close / open dates</h3><label>From</label><input type="date" id="bb_f" value="'+P.start+'"><label style="margin-top:8px">To</label><input type="date" id="bb_t" value="'+P.start+'"><label style="margin-top:10px">Room types</label>'
+      + rts.map(function(rt){ return '<label style="display:flex;gap:10px;align-items:center;padding:4px 0;font-weight:400"><input type="checkbox" data-bb="'+rt.id+'" checked style="width:20px;height:20px;accent-color:#111"> '+esc(rt.name)+'</label>'; }).join('')
+      + '<div id="bb_er"></div><div style="display:flex;gap:8px;margin-top:14px"><button class="btn" id="bb_c" style="flex:1;background:#dc2626;border-color:#dc2626">Close online</button><button class="btn" id="bb_o" style="flex:1;background:#16a34a;border-color:#16a34a">Open</button></div><button class="btn" id="bb_x" style="width:100%;margin-top:10px;background:#fff;color:#111;border:1px solid #ddd">Cancel</button>');
+    $('bb_x').onclick = closeSheet;
+    var go = async function(close){ var a = $('bb_f').value, z = $('bb_t').value || a, ids = Array.prototype.filter.call(document.querySelectorAll('[data-bb]'), function(c){ return c.checked; }).map(function(c){ return c.dataset.bb; });
+      if(!a || z<a){ $('bb_er').innerHTML = '<div class="err">Check the dates.</div>'; return; } if(!ids.length){ $('bb_er').innerHTML = '<div class="err">Tick a room type.</div>'; return; }
+      for(var d = parseLocal(a,'00:00'), n = 0; ymd(d)<=z && n<400; d = addDays(d,1), n++) ids.forEach(function(id){ closed[id] = closed[id]||{}; if(close) closed[id][ymd(d)] = true; else delete closed[id][ymd(d)]; });
+      if(await save()){ closeSheet(); toast(close?'Closed online':'Opened'); renderAvailBlock(); } };
+    $('bb_c').onclick = function(){ go(true); }; $('bb_o').onclick = function(){ go(false); }; };
 }
 
 // ---------- rate plans page (like Exely) ----------
