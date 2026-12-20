@@ -2009,6 +2009,14 @@ async function renderPropMain(){
       + '<details open style="margin-top:12px"><summary class="lnk" style="cursor:pointer">Send reports to email</summary>'+info('Send daily reports on bookings and upcoming arrivals to keep track of bookings and get ready for guests\' arrivals.')+rep('ra','Daily reports on upcoming arrivals','Bookings with the arrival date',0,st.rep_arr)+rep('rb','Daily reports on bookings','Bookings generated for the selected period',0,st.rep_bk)+'</details>')
     + card('Guest confirmation settings', info('You can attach a welcome email, terms of stay, or another document to your booking confirmation. The maximum file size is 5 MB. Supported document format: PDF.')+'<button class="btn sm sec" id="pn_pdf">Attach a PDF</button>')
     + '<div id="pn_err"></div><button class="btn sm" id="pn_save2">Save</button></div>';
+  // simple view: the 5 things a hostel needs on top; the rest folded under "More settings" (same fields, same Save)
+  (function(){ var wrap = m.firstChild, keep = ['Name and logo','Check-in and check-out','Property address','Phone','Email'], more = document.createElement('details');
+    more.innerHTML = '<summary class="lnk" style="cursor:pointer;margin:4px 0 14px;display:inline-block">More settings (privacy, late booking, minimum price, days off, child age, PDF)</summary>';
+    Array.prototype.slice.call(wrap.children).forEach(function(c){ var h = c.querySelector && c.querySelector('h3'); if(!h) return; c.style.borderRadius = '12px';
+      var t = h.textContent.trim(); if(keep.indexOf(t)<0) more.appendChild(c); });
+    var h2 = wrap.querySelector('h2'); if(h2){ h2.style.margin = '6px 0 4px'; h2.insertAdjacentHTML('afterend', '<div class="dim" style="font-size:13px;margin-bottom:14px">Your hostel’s name, times, address and contacts. Guests see these on the booking page, in emails and on the key page.</div>'); }
+    var sv2 = $('pn_save2'); wrap.insertBefore(more, $('pn_err')); if(sv2) sv2.className = 'btn';
+    var top = $('pn_save'); if(top) top.parentNode.style.display = 'none'; })();
   var collect = function(){ var v = function(i){ return $(i).value; };
     st.type = v('pn_type'); st.retention = v('pn_ret'); st.late = document.querySelector('input[name=pn_late]:checked').value; st.late_h = parseInt(v('pn_lateh'),10)||0; st.minprice = $('pn_minp').checked;
     st.daysoff = Array.prototype.map.call(document.querySelectorAll('.pn_day:checked'), function(c){ return c.value; });
