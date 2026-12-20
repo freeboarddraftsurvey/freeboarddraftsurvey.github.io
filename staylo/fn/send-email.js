@@ -43,6 +43,9 @@ DEF.key = { subj: "Your door key — #PropertyName# · Booking No. #BookingNumbe
   { k: "keys", on: true }, { k: "wifi", on: true }, { k: "link", on: true },
   { k: "howto", on: true, f: [["text", "", "How to open: touch the keypad to wake the lock, type your code, then press #.\nKeep your code private. It stops working at check-out time."]] },
   { k: "close", on: true, f: [["text", "", "See you soon,\n#PropertyName#"]] }] };
+DEF.incg = { subj: "Complete your booking at #PropertyName#", color: "#fdd2cc", secs: [
+  { k: "msg", on: true, f: [["open", "", "Dear #FirstName#,"], ["text", "", "You started a booking at #PropertyName# but did not complete it. Your room may still be available."]] },
+  { k: "bk", on: true }, { k: "close", on: true, f: [["text", "", "Best regards,\n#PropertyName#"]] }] };
 const DARK = ["#111111", "#a07a2c", "#3aa335", "#4a4a4a", "#b0201c", "#d68a00"];
 const RED = "#b0201c";
 
@@ -272,6 +275,32 @@ async function sendFor(sb, bookingId, type, force) {
   return { sent: to };
 }
 
+// incomplete booking reminder: one email per lead, with a "Finish my booking" button and an optional promo code
+async function sendLead(sb, pr, lead, r) {
+  const st = pr.settings || {}, { data: p } = await sb.from("properties").select("name").eq("id", pr.property_id).maybeSingle();
+  const all = (st.ae_tpl || {}).incg || {}, T = all["English UK"] || Object.values(all)[0] || DEF.incg;
+  const pname = p?.name || "", code = String(r.code || "").trim().toUpperCase();
+  const promo = code ? (st.promos || []).find((x) => x.type === "promo" && String(x.code || "").toUpperCase() === code && x.active !== false) : null;
+  const fill = (x) => String(x || "").replace(/#FirstName#/g, lead.first_name || "there").replace(/#LastName#/g, lead.last_name || "").replace(/#MiddleName#/g, "").replace(/#PropertyName#/g, pname).replace(/#BookingNumber#/g, "").replace(/#DaysBeforeArrival#/g, "");
+  const out = new Date(new Date(lead.check_in + "T00:00:00Z").getTime() + lead.nights * 864e5).toISOString().slice(0, 10);
+  const d = (k) => new Date(k + "T00:00:00Z").toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+  const q = new URLSearchParams({ d: lead.check_in, n: String(lead.nights), a: String(lead.adults), e: lead.email });
+  if (lead.room_type_id) q.set("rt", lead.room_type_id); if (lead.first_name) q.set("f", lead.first_name); if (lead.last_name) q.set("l", lead.last_name); if (promo) q.set("promo", code);
+  const link = "https://freeboarddraftsurvey.github.io/staylo/book.html?" + q.toString();
+  let body = "";
+  for (const sec of T.secs || []) {
+    if (sec.on === false) continue;
+    if (sec.k === "bk") body += `<div style="border-top:1px solid #eee;padding:14px 0"><div style="font-size:13px;color:#777">Your selection</div><div style="font-size:16px;font-weight:700;margin-top:4px">${esc(lead.room_name || "Your room")}</div><div style="font-size:14px;margin-top:4px">${esc(d(lead.check_in))} → ${esc(d(out))} · ${lead.nights} night${lead.nights > 1 ? "s" : ""} · ${lead.adults} guest${lead.adults > 1 ? "s" : ""}</div>${lead.total ? `<div style="font-size:14px;margin-top:4px">Price you saw: <b>₱${Number(lead.total).toLocaleString("en-PH")}</b></div>` : ""}</div>`
+      + (promo ? `<div style="border:2px dashed ${RED};border-radius:10px;padding:14px;text-align:center;margin:6px 0 10px"><div style="font-size:13px;color:#555">A little thank-you for coming back</div><div style="font-size:24px;font-weight:800;letter-spacing:2px;color:${RED};margin:6px 0">${esc(code)}</div><div style="font-size:14px"><b>${Number(promo.amount) || 0}% off</b> — already added when you use the button below</div></div>` : "")
+      + `<a href="${esc(link)}" style="display:block;text-align:center;background:${RED};color:#ffffff;text-decoration:none;padding:14px;border-radius:999px;font-weight:700;font-size:16px;margin:8px 0 4px">Finish my booking</a><div style="font-size:12px;color:#777;text-align:center">Rooms are not held until you book.</div>`;
+    else if (sec.f) body += `<div style="border-top:1px solid #eee;padding:14px 0;font-size:14px;line-height:1.6">${sec.f.map((f) => esc(fill(f[2])).replace(/\n/g, "<br>")).join("<br>")}</div>`;
+  }
+  const html = `<!doctype html><html><body style="margin:0;background:${T.color || "#fdd2cc"};font-family:Arial,Helvetica,sans-serif;color:#222"><div style="max-width:600px;margin:0 auto;padding:16px"><b style="font-size:22px;color:${RED}">${esc(pname)}</b><div style="background:#fff;padding:6px 20px;margin-top:12px;border-radius:6px">${body}</div><div style="font-size:11px;color:#777;text-align:center;padding:12px">You get this one-time reminder because you started a booking at ${esc(pname)}.</div></div></body></html>`;
+  await brevo(lead.email, [lead.first_name, lead.last_name].filter(Boolean).join(" "), fill(T.subj || DEF.incg.subj), html, pname, st.pmain?.email_guest, copies(st, "incg"));
+  await sb.from("booking_leads").update({ sent_at: new Date().toISOString() }).eq("id", lead.id);
+  return { lead: lead.email };
+}
+
 // door key email (from staylock-sync), rendered with YOUR "Door key & Wi-Fi" template
 const cleanX = (x) => ({
   keys: (Array.isArray(x?.keys) ? x.keys : []).slice(0, 10).map((k) => ({ door: String(k?.door || "Door").slice(0, 80), pin: String(k?.pin || "").slice(0, 16), common: !!k?.common })),
@@ -376,6 +405,13 @@ Deno.serve(async (req) => {
       for (const pr of props || []) {
         const st = pr.settings || {}, pm = st.pmain || {};
         for (const k of ["arr", "bk"] as const) { const R = pm[k === "arr" ? "rep_arr" : "rep_bk"]; if (R && R.on && Number(String(R.at || "07:00").slice(0, 2)) === hr) { try { out.push(await ownerReport(sb, pr, k)); } catch (e) { out.push({ error: String(e.message || e) }); } } }
+        // incomplete booking reminders (every hour)
+        const ri = rowFor(st, "incg");
+        if (ri && ri.on !== false) {
+          const wait = Math.max(1, Number(ri.n || 1)), before = new Date(Date.now() - wait * 36e5).toISOString(), since = new Date(Date.now() - 3 * 864e5).toISOString();
+          const { data: leads } = await sb.from("booking_leads").select("*").eq("property_id", pr.property_id).eq("booked", false).is("sent_at", null).lt("updated_at", before).gt("updated_at", since).gte("check_in", dayKey(Date.now())).limit(50);
+          for (const ld of leads || []) { try { out.push(await sendLead(sb, pr, ld, ri)); } catch (e) { out.push({ error: String(e.message || e) }); } }
+        }
         if (hr !== 9 && !body.force_daily) continue;
         for (const t of ["welcome", "feedback"]) {
           const r = rowFor(st, t); if (!r) continue;
