@@ -2043,7 +2043,56 @@ async function renderPropMain(){
 // ---------- payment methods (like Exely) ----------
 S.pay = { edit:undefined };
 var PAY_LANGS = ['Albanian (Shqip)','American English','Arabic (العربية)','Armenian (Հայերեն)','Azerbaijani (Azərbaycan)','British English','Bulgarian (Български)','Chinese (中文)','Czech (Čeština)','Estonian (Eesti)','Filipino (Filipino)','Finnish (Suomi)','French (Français)','Georgian (ქართული)','German (Deutsch)','Greek (Ελληνικά)','Hebrew (עברית)','Hindi (हिन्दी)','Hungarian (Magyar)','Indonesian (Indonesia)','Italian (Italiano)','Japanese (日本語)','Kazakh (Қазақ тілі)','Khmer (ខ្មែរ)','Korean (한국어)','Latvian (Latviešu)','Lithuanian (Lietuvių)','Macedonian (Македонски)','Malay (Melayu)','Montenegro (Crnogorski)','Nepali (नेपाली)','Polish (Polski)','Portuguese (Português)','Romanian (Română)','Russian (Русский)','Serbian (Српски)','Sinhala (සිංහල)','Spanish (Español)','Swedish (Svenska)','Thai (ไทย)','Turkish (Türkçe)','Ukrainian (Українська)','Uzbek (Oʻzbek)','Vietnamese (Tiếng Việt)'];
+// Easy page: payment methods as cards; the guest messages (Comments) are edited here too.
 async function renderPayMethods(){
+  if(S.pay && S.pay.edit!==undefined) return renderPayMethodsOld();
+  var m = document.getElementById('main'), $ = function(id){ return document.getElementById(id); }; await loadTagList();
+  var rp = await S.sb.from('rate_plans').select('id,name,active').order('name'); var plans = (rp.data||[]).filter(function(x){ return x.active!==false; });
+  var ps = S.psettings||{}, list = (ps.paymethods||[]).slice(), cm = JSON.parse(JSON.stringify(ps.comments||{})); cm.pay = cm.pay||{};
+  var online = function(x){ return /xendit|e-payment|paypal|card/i.test(x.name); };
+  var plansOf = function(x){ return (x.rps||[]).length ? (x.rps||[]).map(function(id){ var pl = plans.find(function(z){ return z.id===id; }); return pl ? pl.name : null; }).filter(Boolean) : null; };
+  var save = async function(patch){ var r = await savePS(patch); if(r && r.error){ toast(errText(r.error)); return false; } return true; };
+  m.innerHTML = '<div style="padding:16px 18px;max-width:760px"><h2 style="font-weight:400;font-size:28px;margin:6px 0 14px">Payment methods</h2>'
+    + '<div style="background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:14px 16px;margin-bottom:14px"><b style="font-size:15px">How it works</b><div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px;font-size:13px">'
+    + [['1','Add how guests can pay','e.g. Pay at the hostel, GCash'],['2','Say how much they pay now','0% = pay on arrival, 100% = pay in full'],['3','Guests pick one','on the booking page; your note shows there and in the email']].map(function(x){ return '<div style="flex:1;min-width:150px;display:flex;gap:8px"><span style="flex:none;width:24px;height:24px;border-radius:50%;background:#111;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:12px">'+x[0]+'</span><div><b>'+x[1]+'</b><div class="dim">'+x[2]+'</div></div></div>'; }).join('')+'</div></div>'
+    + '<button class="btn" id="pm_new" style="margin-bottom:12px">+ Add payment method</button>'
+    + (list.length ? '<div style="display:flex;flex-direction:column;gap:10px">'+list.map(function(x,i){ var pl = plansOf(x), note = (cm.pay[x.id]||{}).desc;
+        return '<div style="background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:12px 14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><div style="display:flex;flex-direction:column;gap:4px"><button class="ibtn ring" data-pu="'+i+'"'+(i?'':' disabled')+' title="Move up">'+ic('up',13)+'</button><button class="ibtn ring" data-pd="'+i+'"'+(i<list.length-1?'':' disabled')+' title="Move down">'+ic('down',13)+'</button></div>'
+          + '<div style="flex:1;min-width:190px"><b style="font-size:15px">'+esc(x.name)+'</b><div style="font-size:13px;margin-top:3px">'+(x.prepay>0 ? 'Guest pays <b>'+x.prepay+'%</b> when booking' : 'No payment when booking, pays at the hostel')+'</div>'
+          + '<div class="dim" style="font-size:12px;margin-top:3px">'+(pl ? 'For: '+esc(pl.join(', ')) : 'For: rate plans with no method of their own')+'</div>'
+          + (note ? '<div class="dim" style="font-size:12px;margin-top:3px;font-style:italic">“'+esc(note.length>90?note.slice(0,90)+'…':note)+'”</div>' : '')
+          + (online(x) ? '<div style="background:#fff4e5;color:#7a4a00;border-radius:8px;padding:5px 9px;font-size:12px;margin-top:6px">Online payment is not connected yet (Xendit later). Guests who pick it pay at the hostel for now.</div>' : '')+'</div>'
+          + '<button class="btn sm" data-pe="'+x.id+'">Edit</button></div>'; }).join('')+'</div>'
+      : '<div class="dim">No payment methods yet. Guests will see “Pay at the hostel”.</div>') + '</div>';
+  var move = async function(i,j){ var L = list.slice(), t2 = L[i]; L[i] = L[j]; L[j] = t2; if(await save({ paymethods:L })) renderPayMethods(); };
+  Array.prototype.forEach.call(m.querySelectorAll('[data-pu]'), function(b){ b.onclick = function(){ var i = +b.dataset.pu; move(i, i-1); }; });
+  Array.prototype.forEach.call(m.querySelectorAll('[data-pd]'), function(b){ b.onclick = function(){ var i = +b.dataset.pd; move(i, i+1); }; });
+  var edit = function(x){ var o = Object.assign({ name:'', prepay:0, rps:[], langs:'all', cmp:'always', n:0, unit:'hours', cancel:true }, x||{}), c = cm.pay[o.id]||{};
+    openSheet('<h3>'+(x?'Edit payment method':'Add payment method')+'</h3><label>Name guests see</label><input id="pf_n" value="'+esc(o.name)+'" placeholder="e.g. Pay at the hostel (cash or GCash)">'
+      + '<label style="margin-top:12px">Guest pays when booking</label><div class="row" style="gap:8px;align-items:center;flex-wrap:wrap">'+[0,50,100].map(function(v){ return '<button type="button" class="btn sm'+(Number(o.prepay)===v?'':' sec')+'" data-pp="'+v+'">'+(v?v+'%':'Nothing')+'</button>'; }).join('')+'<input id="pf_p" type="number" min="0" max="100" value="'+esc(o.prepay)+'" style="width:80px"> %</div>'
+      + '<label style="margin-top:12px">For which rate plans</label><label style="display:flex;gap:10px;align-items:center;padding:5px 0;font-weight:600"><input type="checkbox" id="pf_all" style="width:20px;height:20px;accent-color:#111"'+(!(o.rps||[]).length?' checked':'')+'> All rate plans (that have no method of their own)</label><div id="pf_list"'+(!(o.rps||[]).length?' style="display:none"':'')+'>'
+      + plans.map(function(p){ return '<label style="display:flex;gap:10px;align-items:center;padding:5px 0;font-weight:400"><input type="checkbox" data-prp="'+p.id+'" style="width:20px;height:20px;accent-color:#111"'+((o.rps||[]).indexOf(p.id)>=0?' checked':'')+'> '+esc(p.name)+'</label>'; }).join('')+'</div>'
+      + '<label style="margin-top:12px">Note on the booking page (optional)</label><textarea id="pf_d" rows="2" style="width:100%" placeholder="e.g. Pay in cash or GCash when you arrive.">'+esc(c.desc||'')+'</textarea>'
+      + '<label style="margin-top:10px">Note in the confirmation email (optional)</label><textarea id="pf_c" rows="2" style="width:100%" placeholder="e.g. Please bring a valid ID at check-in.">'+esc(c.close||'')+'</textarea>'
+      + '<div id="pf_er"></div><div class="row" style="margin-top:16px;gap:10px;justify-content:space-between;flex-wrap:wrap">'+(x?'<button class="btn sm" id="pf_del" style="background:#fff;color:#b00020;border:1px solid #f3c2c2">Delete</button>':'<span></span>')+'<div class="row" style="gap:10px"><button class="btn sm" id="pf_x" style="background:#fff;color:#111;border:1px solid #ddd">Cancel</button><button class="btn sm" id="pf_ok">Save</button></div></div>');
+    Array.prototype.forEach.call(document.querySelectorAll('[data-pp]'), function(b){ b.onclick = function(){ $('pf_p').value = b.dataset.pp; Array.prototype.forEach.call(document.querySelectorAll('[data-pp]'), function(z){ z.className = 'btn sm'+(z===b?'':' sec'); }); }; });
+    $('pf_all').onchange = function(){ $('pf_list').style.display = this.checked ? 'none' : ''; };
+    $('pf_x').onclick = closeSheet;
+    if($('pf_del')) $('pf_del').onclick = async function(){ if(!confirm('Delete "'+o.name+'"? Guests can no longer pick it.')) return; delete cm.pay[o.id];
+      if(await save({ paymethods:list.filter(function(y){ return y.id!==o.id; }), comments:cm })){ closeSheet(); toast('Deleted'); renderPayMethods(); } };
+    $('pf_ok').onclick = async function(){ var nm = $('pf_n').value.trim(), er = $('pf_er'); if(!nm){ er.innerHTML = '<div class="err">Enter the name.</div>'; return; }
+      var pp = Math.min(100, Math.max(0, parseFloat($('pf_p').value)||0));
+      var rps = $('pf_all').checked ? [] : Array.prototype.filter.call(document.querySelectorAll('[data-prp]'), function(cb){ return cb.checked; }).map(function(cb){ return cb.dataset.prp; });
+      if(!$('pf_all').checked && !rps.length){ er.innerHTML = '<div class="err">Tick at least one rate plan, or “All rate plans”.</div>'; return; }
+      var y = Object.assign({}, o, { id:o.id||('pm'+Date.now()), name:nm, prepay:pp, rps:rps });
+      cm.pay[y.id] = Object.assign({}, cm.pay[y.id]||{}, { desc:$('pf_d').value.trim(), close:$('pf_c').value.trim() });
+      var L = x ? list.map(function(z){ return z.id===y.id ? y : z; }) : list.concat([y]);
+      if(await save({ paymethods:L, comments:cm })){ closeSheet(); toast('Saved. Publish the website so the booking page shows it.'); renderPayMethods(); } };
+  };
+  $('pm_new').onclick = function(){ edit(null); };
+  Array.prototype.forEach.call(m.querySelectorAll('[data-pe]'), function(b){ b.onclick = function(){ edit(list.find(function(z){ return z.id===b.dataset.pe; })); }; });
+}
+async function renderPayMethodsOld(){
   var m = document.getElementById('main'), P = S.pay, $ = function(id){ return document.getElementById(id); }; await loadTagList();
   var rp = await S.sb.from('rate_plans').select('id,name,active').order('name'); var plans = Array.isArray(rp.data) ? rp.data : [];
   var pid = function(names){ return names.map(function(n){ var p = plans.find(function(x){ return x.name===n; }); return p && p.id; }).filter(Boolean); };
