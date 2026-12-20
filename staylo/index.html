@@ -2048,15 +2048,15 @@ function ciSide(kind, mainT, cfg){
   return c;
 }
 // Easy page: one rule for all rates. Options are stored as the same time bands as before (ci_rules), so nothing old breaks.
-function ciOpts(kind, c){ return ((c&&c.bands)||[]).filter(function(b){ return b.avail!==false; }).map(function(b){ return { t:ciStr(kind==='early'?b.from:b.to), type:b.type==='fixed'?'fixed':b.type==='none'?'free':'percent', val:Number(b.val)||0 }; }); }
-function ciBands(kind, opts, mainT){ var m0 = ciMin(mainT), L = opts.map(function(o){ return { m:ciMin(o.t), type:o.type==='free'?'none':o.type, val:Number(o.val)||0 }; }), out = [];
+function ciOpts(kind, c){ return ((c&&c.bands)||[]).filter(function(b){ return b.avail!==false; }).map(function(b){ return { t:ciStr(kind==='early'?b.from:b.to), type:b.type==='fixed'?'fixed':b.type==='none'?'free':'percent', val:Number(b.val)||0, rt:b.rt||{} }; }); }
+function ciBands(kind, opts, mainT){ var m0 = ciMin(mainT), L = opts.map(function(o){ return { m:ciMin(o.t), type:o.type==='free'?'none':o.type, val:Number(o.val)||0, rt:o.rt||{} }; }), out = [];
   if(kind==='early'){ L = L.filter(function(o){ return o.m < m0; }).sort(function(x,y){ return x.m-y.m; });
     if(!L.length) return [{ from:0, to:m0-1, type:'none', val:0, avail:false }];
     if(L[0].m>0) out.push({ from:0, to:L[0].m-1, type:'none', val:0, avail:false });
-    L.forEach(function(o,i){ out.push({ from:o.m, to:(i+1<L.length?L[i+1].m:m0)-1, type:o.type, val:o.val, avail:true }); }); }
+    L.forEach(function(o,i){ out.push({ from:o.m, to:(i+1<L.length?L[i+1].m:m0)-1, type:o.type, val:o.val, rt:o.rt, avail:true }); }); }
   else { L = L.filter(function(o){ return o.m > m0; }).sort(function(x,y){ return x.m-y.m; });
     if(!L.length) return [{ from:m0+1, to:1439, type:'none', val:0, avail:false }];
-    L.forEach(function(o,i){ out.push({ from:(i?L[i-1].m:m0)+1, to:o.m, type:o.type, val:o.val, avail:true }); });
+    L.forEach(function(o,i){ out.push({ from:(i?L[i-1].m:m0)+1, to:o.m, type:o.type, val:o.val, rt:o.rt, avail:true }); });
     if(L[L.length-1].m<1439) out.push({ from:L[L.length-1].m+1, to:1439, type:'none', val:0, avail:false }); }
   return out; }
 async function renderCheckinRules(){
@@ -2067,8 +2067,7 @@ async function renderCheckinRules(){
   var D = S.cirD || (S.cirD = { early:{ on:(s0.early||{}).allow!==false && ciOpts('early', s0.early).length>0, o:ciOpts('early', s0.early) }, late:{ on:(s0.late||{}).allow!==false && ciOpts('late', s0.late).length>0, o:ciOpts('late', s0.late) } });
   if(!D.early.o.length) D.early.o = [{ t:'10:00', type:'percent', val:50 }];
   if(!D.late.o.length) D.late.o = [{ t:'15:00', type:'percent', val:50 }];
-  var night = 0; try{ var rr = await S.sb.from('daily_rates').select('price_1').gte('rate_date', ymd(new Date())).not('price_1','is',null).order('rate_date').limit(1); night = rr.data && rr.data[0] ? Number(rr.data[0].price_1) : 0; }catch(e){}
-  var money = function(o){ return o.type==='free' ? 'Free' : o.type==='fixed' ? '₱'+Number(o.val||0).toLocaleString() : (o.val||0)+'% of one night'+(night?' (about ₱'+Math.round(night*(o.val||0)/100).toLocaleString()+')':''); };
+  var RT = S.rts||[], NP = {}; try{ var rr = await S.sb.from('daily_rates').select('room_type_id,price_1').gte('rate_date', ymd(new Date())).not('price_1','is',null).order('rate_date').limit(500); (rr.data||[]).forEach(function(x){ if(NP[x.room_type_id]==null) NP[x.room_type_id] = Number(x.price_1); }); }catch(e){}
   var side = function(K){ var c = D[K], early = K==='early', std = early ? mainIn : mainOut;
     return '<div style="background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:14px 16px;margin-bottom:14px">'
       + '<div style="display:flex;align-items:center;gap:10px"><div style="flex:1"><b style="font-size:16px">'+(early?'Early check-in':'Late check-out')+'</b><div class="dim" style="font-size:12px">Standard '+(early?'check-in':'check-out')+' '+esc(std)+' (from Main settings)</div></div>'
@@ -2076,18 +2075,21 @@ async function renderCheckinRules(){
       + '<div style="'+(c.on?'':'opacity:.45;pointer-events:none')+'">'+c.o.map(function(o,i){ return '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px;padding-top:10px;border-top:1px solid #f0f0f2">'
           + '<span style="width:62px;font-size:13px">'+(early?'From':'Until')+'</span><input type="time" data-k="'+K+'" data-i="'+i+'" data-f="t" value="'+esc(o.t)+'" style="width:auto">'
           + '<select data-k="'+K+'" data-i="'+i+'" data-f="type" style="width:auto"><option value="percent"'+(o.type==='percent'?' selected':'')+'>% of one night</option><option value="fixed"'+(o.type==='fixed'?' selected':'')+'>Fixed ₱</option><option value="free"'+(o.type==='free'?' selected':'')+'>Free</option></select>'
-          + (o.type==='free'?'':'<input type="number" min="0" step="any" data-k="'+K+'" data-i="'+i+'" data-f="val" value="'+esc(o.val)+'" style="width:90px">')
-          + '<span class="dim" style="font-size:12px;flex:1;min-width:120px">→ '+esc(money(o))+'</span>'+(c.o.length>1?'<button class="ibtn ring" data-rm="'+K+'|'+i+'">'+ic('trash',14)+'</button>':'')+'</div>'; }).join('')
+          + '<span style="flex:1"></span>'+(c.o.length>1?'<button class="ibtn ring" data-rm="'+K+'|'+i+'">'+ic('trash',14)+'</button>':'')
+          + (o.type==='free'?'<div class="dim" style="width:100%;font-size:12px">Free for all room types</div>':'<div style="width:100%;display:grid;grid-template-columns:1fr auto auto;gap:6px 10px;align-items:center;background:#fafafa;border-radius:10px;padding:8px 10px">'
+            + RT.map(function(t){ var v = o.rt && o.rt[t.id]!=null ? o.rt[t.id] : o.val, est = o.type==='percent' && NP[t.id] ? '≈ ₱'+Math.round(NP[t.id]*v/100).toLocaleString() : '';
+                return '<span style="font-size:13px">'+esc(t.name)+'</span><span style="display:flex;align-items:center;gap:4px">'+(o.type==='fixed'?'₱':'')+'<input type="number" min="0" step="any" data-k="'+K+'" data-i="'+i+'" data-rt="'+t.id+'" value="'+esc(v)+'" style="width:84px;padding:6px 8px">'+(o.type==='percent'?'%':'')+'</span><span class="dim" style="font-size:12px;min-width:62px">'+est+'</span>'; }).join('')+'</div>')+'</div>'; }).join('')
       + '<a class="lnk" data-add="'+K+'" style="display:inline-block;margin-top:10px">+ Add another time</a></div></div>'; };
   m.innerHTML = '<div style="padding:16px 18px;max-width:760px"><h2 style="font-weight:400;font-size:28px;margin:6px 0 14px">Early check-in & late check-out</h2>'
     + '<div style="background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:14px 16px;margin-bottom:14px"><b style="font-size:15px">How it works</b><div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px;font-size:13px">'
     + [['1','Set times and prices','e.g. from 10:00 = 50% of one night'],['2','Guest picks it','when booking on your booking page'],['3','Done by itself','price added, door code opens earlier or works later']].map(function(x){ return '<div style="flex:1;min-width:150px;display:flex;gap:8px"><span style="flex:none;width:24px;height:24px;border-radius:50%;background:#111;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:12px">'+x[0]+'</span><div><b>'+x[1]+'</b><div class="dim">'+x[2]+'</div></div></div>'; }).join('')+'</div></div>'
-    + side('early') + side('late')
+    + '<div class="dim" style="font-size:12px;margin:-4px 0 12px">Set the price for each room type. “% of one night” uses the night price of the room the guest books.</div>' + side('early') + side('late')
     + '<div class="dim" style="font-size:12px;margin-bottom:10px">Only offered when the room is free at that time. Change the standard times in Property settings › Main settings.</div><div id="cr_err"></div><button class="btn" id="cr_save">Save</button></div>';
-  var read = function(){ Array.prototype.forEach.call(m.querySelectorAll('[data-f]'), function(el){ var o = D[el.dataset.k].o[+el.dataset.i]; o[el.dataset.f] = el.dataset.f==='val' ? (parseFloat(el.value)||0) : el.value; }); D.early.on = $('early_on').checked; D.late.on = $('late_on').checked; };
+  var read = function(){ Array.prototype.forEach.call(m.querySelectorAll('[data-f]'), function(el){ var o = D[el.dataset.k].o[+el.dataset.i]; o[el.dataset.f] = el.dataset.f==='val' ? (parseFloat(el.value)||0) : el.value; });
+    Array.prototype.forEach.call(m.querySelectorAll('[data-rt]'), function(el){ var o = D[el.dataset.k].o[+el.dataset.i]; o.rt = o.rt||{}; o.rt[el.dataset.rt] = parseFloat(el.value)||0; o.val = o.rt[(RT[0]||{}).id]!=null ? o.rt[RT[0].id] : o.val; }); D.early.on = $('early_on').checked; D.late.on = $('late_on').checked; };
   Array.prototype.forEach.call(m.querySelectorAll('select[data-f],#early_on,#late_on'), function(el){ el.onchange = function(){ read(); renderCheckinRules(); }; });
-  Array.prototype.forEach.call(m.querySelectorAll('input[data-f=val]'), function(el){ el.onchange = function(){ read(); renderCheckinRules(); }; });
-  Array.prototype.forEach.call(m.querySelectorAll('[data-add]'), function(a){ a.onclick = function(){ read(); var L = D[a.dataset.add].o, last = L[L.length-1]; L.push({ t:last?last.t:'10:00', type:'percent', val:last?last.val:50 }); renderCheckinRules(); }; });
+  Array.prototype.forEach.call(m.querySelectorAll('input[data-rt]'), function(el){ el.oninput = read; });
+  Array.prototype.forEach.call(m.querySelectorAll('[data-add]'), function(a){ a.onclick = function(){ read(); var L = D[a.dataset.add].o, last = L[L.length-1]; L.push({ t:last?last.t:'10:00', type:last?last.type:'percent', val:last?last.val:50, rt:last&&last.rt?JSON.parse(JSON.stringify(last.rt)):{} }); renderCheckinRules(); }; });
   Array.prototype.forEach.call(m.querySelectorAll('[data-rm]'), function(b){ b.onclick = function(){ read(); var k = b.dataset.rm.split('|'); D[k[0]].o.splice(+k[1],1); renderCheckinRules(); }; });
   $('cr_save').onclick = async function(){ read(); var er = $('cr_err'), bad = '';
     D.early.o.forEach(function(o){ if(ciMin(o.t) >= ciMin(mainIn)) bad = 'Early check-in times must be before '+mainIn+'.'; });

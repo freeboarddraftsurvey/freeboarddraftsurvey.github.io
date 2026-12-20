@@ -8,6 +8,7 @@
 --  4. A returning guest (same email) is linked to the existing guest record, no duplicate.
 --  5. Early check-in / late check-out picked on the booking page: price added, and the booking
 --     (and the door code) starts earlier / ends later. Only if the room is free at that time.
+--     The price can be different for each room type.
 
 -- how many times a promo code was used
 create or replace function public.promo_used(p_property uuid, p_code text)
@@ -198,7 +199,7 @@ begin
     select b into eb from jsonb_array_elements(coalesce(rul->'early'->'bands', '[]')) b
       where (b->>'from')::int <= emin and (b->>'to')::int >= emin and coalesce((b->>'avail')::boolean, true) limit 1;
     if eb is null or not coalesce((rul->'early'->>'allow')::boolean, true) then raise exception 'Early check-in at % is not offered. Please choose the standard time.', p_extras->>'early'; end if;
-    e_amt := case eb->>'type' when 'percent' then round(night * (eb->>'val')::numeric / 100, 2) when 'fixed' then (eb->>'val')::numeric else 0 end;
+    e_amt := case eb->>'type' when 'percent' then round(night * coalesce((eb->'rt'->>(p_room_type::text))::numeric, (eb->>'val')::numeric) / 100, 2) when 'fixed' then coalesce((eb->'rt'->>(p_room_type::text))::numeric, (eb->>'val')::numeric) else 0 end;
     t_in := (p_in + make_interval(mins => emin)) at time zone pr.timezone;
   end if;
   if coalesce(p_extras->>'late', '') ~ '^\d{1,2}:\d{2}$' then
@@ -206,7 +207,7 @@ begin
     select b into lb from jsonb_array_elements(coalesce(rul->'late'->'bands', '[]')) b
       where (b->>'from')::int <= lmin and (b->>'to')::int >= lmin and coalesce((b->>'avail')::boolean, true) limit 1;
     if lb is null or not coalesce((rul->'late'->>'allow')::boolean, true) then raise exception 'Late check-out until % is not offered. Please choose the standard time.', p_extras->>'late'; end if;
-    l_amt := case lb->>'type' when 'percent' then round(night * (lb->>'val')::numeric / 100, 2) when 'fixed' then (lb->>'val')::numeric else 0 end;
+    l_amt := case lb->>'type' when 'percent' then round(night * coalesce((lb->'rt'->>(p_room_type::text))::numeric, (lb->>'val')::numeric) / 100, 2) when 'fixed' then coalesce((lb->'rt'->>(p_room_type::text))::numeric, (lb->>'val')::numeric) else 0 end;
     t_out := ((p_in + p_nights) + make_interval(mins => lmin)) at time zone pr.timezone;
   end if;
 

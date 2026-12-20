@@ -287,7 +287,7 @@ function svcStep(){ var g={}, o=miniRoom(); BE.svc.forEach(function(s){ (g[s.gro
   if(!BE.svc.length && !BE.tr.length) o+='<div class="card"><div class="bd mut">No extra services. Tap Continue.</div></div>';
   return o; }
 // early check-in / late check-out (from Staylo › Early check-in & late check-out, sent by Publish)
-function ciCost(o){ var n=ST.plan?ST.plan.total/Math.max(1,Q.n):0; return o.type==='free'?0:o.type==='fixed'?(+o.val||0):Math.round(n*(+o.val||0))/100*1; }
+function ciCost(o){ var n=ST.plan?ST.plan.total/Math.max(1,Q.n):0, rid=ST.room&&ST.room.room_type_id, v=o.rt&&rid&&o.rt[rid]!=null?+o.rt[rid]:(+o.val||0); return o.type==='free'?0:o.type==='fixed'?v:Math.round(n*v)/100; }
 function ciCostR(o){ return Math.round(ciCost(o)*100)/100; }
 function ciPick(){ var X=BE.ci_x; if(!X||(!(X.early||[]).length&&!(X.late||[]).length)) return '';
   var sel=function(id,L,std,lab,cur){ return '<div class="fld"><label class="mut">'+lab+'</label><select id="'+id+'"><option value="">Standard '+esc(std)+' · free</option>'+L.map(function(o){ var c=ciCostR(o); return '<option value="'+esc(o.t)+'"'+(cur===o.t?' selected':'')+'>'+(id==='ce'?'Early from ':'Late until ')+esc(o.t)+' · '+(c?'+'+peso(c):'free')+'</option>'; }).join('')+'</select></div>'; };
