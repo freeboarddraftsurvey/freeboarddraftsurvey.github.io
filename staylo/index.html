@@ -6478,11 +6478,24 @@ function rtx(id){ return (((S.psettings||{}).rtx)||{})[id] || {}; }
 async function renderRoomTypes(){
   var m = document.getElementById('main'); await loadTagList();
   m.innerHTML = '<div class="dim" style="padding:20px">'+t('loading')+'</div>';
-  var q = await Promise.all([ S.sb.from('room_types').select('*').order('sort_order').order('code'), S.sb.from('room_type_photos').select('room_type_id'), S.sb.from('rate_plans').select('id,name,active,kind,rate_plan_room_types(room_type_id)') ]);
+  var q = await Promise.all([ S.sb.from('room_types').select('*').order('sort_order').order('code'), S.sb.from('room_type_photos').select('room_type_id,storage_path,sort_order').order('sort_order'), S.sb.from('rate_plans').select('id,name,active,kind,rate_plan_room_types(room_type_id)') ]);
   if(q[0].error){ m.innerHTML = '<div class="err" style="margin:16px">'+esc(errText(q[0].error))+'</div>'; return; }
-  var rows = q[0].data, ph = {}, rp = {}; (Array.isArray(q[1].data)?q[1].data:[]).forEach(function(p){ ph[p.room_type_id] = (ph[p.room_type_id]||0)+1; });
+  var rows = q[0].data, ph = {}, rp = {}, th = {}; (Array.isArray(q[1].data)?q[1].data:[]).forEach(function(p){ ph[p.room_type_id] = (ph[p.room_type_id]||0)+1; if(!th[p.room_type_id] && p.storage_path) th[p.room_type_id] = phUrl(p.storage_path); });
   (Array.isArray(q[2].data)?q[2].data:[]).forEach(function(p){ (p.rate_plan_room_types||[]).forEach(function(x){ (rp[x.room_type_id] = rp[x.room_type_id]||[]).push(p.name); }); });
-  m.innerHTML = '<div style="padding:16px 18px"><h2 style="font-weight:400;font-size:30px;margin:0 0 16px">Room types</h2><button class="btn sm" id="rt_add">'+ic('plus',14)+' Add room type</button><div style="overflow-x:auto;margin-top:16px"><table class="rt" style="min-width:760px"><thead><tr><th>On/off</th><th>Rooms</th><th>Room codes</th><th style="text-align:center">Rate plans</th><th style="text-align:center">Photos</th><th>Guests</th><th>Extra guests</th><th style="text-align:right">Action</th></tr></thead><tbody>'
+  var nU = function(id){ return (S.units||[]).filter(function(u){ return u.room_type_id===id && u.active!==false; }).length; };
+  m.innerHTML = '<div style="padding:16px 18px;max-width:820px"><h2 style="font-weight:400;font-size:28px;margin:6px 0 14px">Room types</h2>'
+    + '<div style="background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:14px 16px;margin-bottom:14px"><b style="font-size:15px">How it works</b><div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px;font-size:13px">'
+    + [['1','Add a room type','e.g. Capsule pod, Budget double'],['2','Add photos and guests','what the guest sees on the booking page'],['3','Add the rooms','in Room inventory (e.g. Pod 1, Pod 2) — then set prices']].map(function(x){ return '<div style="flex:1;min-width:150px;display:flex;gap:8px"><span style="flex:none;width:24px;height:24px;border-radius:50%;background:#111;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:12px">'+x[0]+'</span><div><b>'+x[1]+'</b><div class="dim">'+x[2]+'</div></div></div>'; }).join('')+'</div></div>'
+    + '<button class="btn" id="rt_add" style="margin-bottom:12px">+ Add room type</button>'
+    + '<div style="display:flex;flex-direction:column;gap:10px">'+(rows.length?rows.map(function(x){ var pl = rp[x.id]||[], n = nU(x.id), np = ph[x.id]||0, on = x.active!==false;
+        var warn = []; if(!np) warn.push('no photos'); if(!n) warn.push('no rooms'); if(!pl.length) warn.push('no rate plan');
+        return '<div style="background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:10px;display:flex;gap:12px;align-items:center;flex-wrap:wrap'+(on?'':';opacity:.6')+'">'
+          + '<div style="width:84px;height:64px;border-radius:8px;flex:none;background:#f1f5f9 center/cover no-repeat'+(th[x.id]?' url(\''+th[x.id]+'\')':'')+';display:flex;align-items:center;justify-content:center;color:#94a3b8;font-size:12px">'+(th[x.id]?'':'No photo')+'</div>'
+          + '<div style="flex:1;min-width:170px"><b style="font-size:15px">'+esc(x.name)+'</b> <span class="dim" style="font-size:12px">'+esc(x.code||'')+'</span>'
+          + '<div class="dim" style="font-size:12px;margin-top:3px">👤 '+(x.max_guests||1)+' guest'+((x.max_guests||1)>1?'s':'')+' · 🚪 '+n+' room'+(n===1?'':'s')+' · 📷 '+np+' · 💲 '+pl.length+' rate plan'+(pl.length===1?'':'s')+'</div>'
+          + (warn.length&&on?'<div style="font-size:12px;color:#b45309;margin-top:3px">⚠ '+warn.join(', ')+'</div>':'')+'</div>'
+          + '<label style="display:flex;gap:6px;align-items:center;font-size:12px;margin:0;cursor:pointer"><input type="checkbox" data-on="'+x.id+'" style="width:20px;height:20px;accent-color:#111"'+(on?' checked':'')+'> Selling</label>'
+          + '<button class="btn sm" data-e="'+x.id+'">Edit</button><button class="ibtn ring" data-a="'+x.id+'">'+ic('menu',14)+'</button></div>'; }).join(''):'<div class="dim">No room types yet.</div>')+'</div></div>';
     + rows.map(function(x){ var xx = rtx(x.id), pl = rp[x.id]||[]; return '<tr><td><label style="margin:0;cursor:pointer"><input type="checkbox" data-on="'+x.id+'" style="width:auto"'+(x.active!==false?' checked':'')+'></label></td><td><a class="lnk" data-e="'+x.id+'">'+esc(x.name)+'</a></td><td>'+esc(x.code)+'</td><td style="text-align:center"><span class="chp" style="background:#111111;color:#fff;border-color:#111111" title="'+esc(pl.join(', '))+'">'+pl.length+'</span></td><td style="text-align:center"><span class="chp" style="background:#94a3b8;color:#fff;border-color:#94a3b8" title="'+(ph[x.id]||0)+' photos are bound to the room">'+(ph[x.id]||0)+'</span></td><td>'+x.max_guests+'</td><td>'+(xx.extra?xx.extra:'—')+'</td><td style="text-align:right"><button class="ibtn ring" data-a="'+x.id+'">'+ic('list',15)+'</button></td></tr>'; }).join('')+'</tbody></table></div></div>';
   var byId = function(id){ return rows.find(function(x){ return x.id===id; }); };
   document.getElementById('rt_add').onclick = function(){ openRoomType(null); };
@@ -6499,6 +6512,16 @@ async function renderRoomTypes(){
     $('ra_d').onclick = async function(){ close(); if(!confirm('Delete this room type? Its rooms and rate plan links will be affected.')) return; var r = await S.sb.from('room_types').delete().eq('id', x.id); if(r.error){ toast(errText(r.error)); return; } toast('Deleted'); await reloadSetup(); renderRoomTypes(); };
     $('ra_u').onclick = function(){ close(); var u = location.origin+location.pathname.replace(/[^/]*$/,'')+'book.html?room='+x.id; (navigator.clipboard?navigator.clipboard.writeText(u):Promise.reject()).then(function(){ toast('URL copied'); }, function(){ prompt('URL to the room type', u); }); }; }; });
 }
+// simpler room type edit page: the main things first, the rest under "More settings"
+function rtSimplify(){ var m = document.getElementById('main'); if(!m) return; var cards = {};
+  Array.prototype.forEach.call(m.querySelectorAll('h3'), function(h){ var c = h.parentNode; if(c && c.parentNode) cards[h.textContent.trim()] = c; });
+  var host = cards['Main settings'] && cards['Main settings'].parentNode; if(!host || host.querySelector('#rt_more')) return;
+  Object.keys(cards).forEach(function(k){ cards[k].style.borderRadius = '12px'; });
+  var main = ['Main settings','Occupancy','Room photos','Room description','Room amenities'], more = ['Room preferences','Priority of room amenities','Pet accommodation'];
+  var anchor = cards['Main settings']; main.forEach(function(k){ if(cards[k] && cards[k]!==anchor){ anchor.parentNode.insertBefore(cards[k], anchor.nextSibling); anchor = cards[k]; } });
+  var d = document.createElement('details'); d.id = 'rt_more'; d.style.cssText = 'margin-bottom:18px'; d.innerHTML = '<summary style="cursor:pointer;font-weight:700;padding:12px 0">More settings (preferences, icons, pets)</summary>';
+  more.forEach(function(k){ if(cards[k]) d.appendChild(cards[k]); }); anchor.parentNode.insertBefore(d, anchor.nextSibling);
+  Array.prototype.forEach.call(m.querySelectorAll('label'), function(l){ if(l.textContent.trim()==='Rooms') l.textContent = 'Name'; else if(l.textContent.trim()==='Room codes') l.textContent = 'Short code'; }); }
 async function openRoomType(x){
   var m = document.getElementById('main'), isNew = !x; x = x || { accommodation_type:'room', max_guests:1 };
   var X = JSON.parse(JSON.stringify(rtx(x.id||'-'))); X.am = X.am||{}; X.pref = X.pref||{}; X.prio = X.prio||[];
@@ -6559,6 +6582,7 @@ async function openRoomType(x){
   };
   draw();
 }
+(function(){ var _o = openRoomType; openRoomType = async function(x){ var r = await _o(x); try{ rtSimplify(); }catch(e){} return r; }; })();
 
 // ---------- housekeeping ----------
 var HK_STAT = [['dirty','Dirty','#fee2e2'],['clean','Clean','#dcfce7'],['inspected','Inspected','#EFEFF1'],['out_of_order','Out of order','#e2e8f0']];
