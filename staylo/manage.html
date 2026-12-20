@@ -48,14 +48,14 @@ function msg(e){ var t = (e && (e.message||e.details)) || String(e||''); return 
 function sheet(h){ var bg = document.createElement('div'); bg.className = 'bg'; bg.innerHTML = '<div class="sh"><button class="x" aria-label="Close">✕</button>'+h+'</div>'; document.body.appendChild(bg); bg.onclick = function(e){ if(e.target===bg) bg.remove(); }; bg.querySelector('.x').onclick = function(){ bg.remove(); }; return bg; }
 
 function login(err){
-  M.innerHTML = '<div class="card"><h1>Manage my booking</h1><div class="mut sm" style="margin-bottom:12px">Find these in your booking confirmation email.</div>'+(err?'<div class="err">'+esc(err)+'</div>':'')
-    + '<label>Booking number</label><input id="ln" value="'+esc(NO)+'" inputmode="numeric"><label>Access code</label><input id="lc" value="'+esc(CODE)+'" style="text-transform:uppercase"><button class="btn" id="lg">Open my booking</button></div>';
+  M.innerHTML = '<div class="card"><h1>Manage my booking</h1><div class="mut sm" style="margin-bottom:12px">Tap a link in your confirmation email, or type your booking number and the email you booked with.</div>'+(err?'<div class="err">'+esc(err)+'</div>':'')
+    + '<label>Booking number</label><input id="ln" value="'+esc(NO)+'" inputmode="numeric"><label>Email you booked with</label><input id="lc" type="email" value="'+esc(/@/.test(CODE)?CODE:'')+'"><button class="btn" id="lg">Open my booking</button></div>';
   document.getElementById('lg').onclick = function(){ NO = document.getElementById('ln').value.trim(); CODE = document.getElementById('lc').value.trim(); history.replaceState(null,'','?b='+encodeURIComponent(NO)+'&c='+encodeURIComponent(CODE)); load(); };
 }
 async function load(){
   if(!NO || !CODE) return login();
   var r = await sb.rpc('manage_get', { p_no:NO, p_code:CODE });
-  if(r.error) return login(msg(r.error)); if(!r.data) return login('We could not find this booking. Check the number and the access code.');
+  if(r.error) return login(msg(r.error)); if(!r.data) return login('We could not find this booking. Check the booking number and the email.');
   B = r.data; draw();
   var a = u.get('a'), F = { dates:openDates, room:openRoom, contact:openContact, cancel:openCancel }; u.delete('a'); if(a && F[a] && B.status!=='cancelled' && (B.can_change || a==='contact' || a==='cancel')) F[a]();
 }

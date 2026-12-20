@@ -315,7 +315,7 @@ function manageHtml(b: any, acc: string) {
   const u = (a: string) => `${MANAGE}?b=${encodeURIComponent(b.booking_no)}&c=${encodeURIComponent(b.access_code)}&a=${a}`;
   const L = [["dates", "Change dates"], ["room", "Change room"], ["contact", "Change contact details"], ["cancel", "Cancel booking"]];
   return `<div style="font-size:13px;line-height:1.6;margin-top:10px">Unless it goes against your rate terms, you can:<br>${L.map((x) => `<a href="${u(x[0])}" style="color:${acc}">${x[1]}</a>`).join("<br>")}</div>`
-    + `<table style="font-size:13px;margin-top:10px"><tr><td style="padding:2px 14px 2px 0">Booking number</td><td><b>${esc(b.booking_no)}</b></td></tr><tr><td style="padding:2px 14px 2px 0">Access code</td><td><b>${esc(b.access_code)}</b></td></tr></table>`;
+    + `<div style="font-size:12px;color:#777;margin-top:6px">Booking number <b>${esc(b.booking_no)}</b>. Your door code comes in a separate email.</div>`;
 }
 
 // ---------- emails to YOU (owner) ----------

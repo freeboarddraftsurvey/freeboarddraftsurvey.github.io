@@ -1,5 +1,5 @@
 -- Staylo "Manage my booking" (links in the confirmation email): change dates, change room,
--- change contact details, cancel. Guest proves who they are with booking number + access code.
+-- change contact details, cancel. The email link carries a hidden access code; typed in, the guest uses booking number + booking email.
 -- Run once in Supabase > SQL Editor. Safe to run again.
 -- Rules: only new/confirmed bookings, before check-in, one room per booking.
 --        If the new price is higher the guest pays the difference at the hostel.
@@ -13,8 +13,10 @@ alter table bookings alter column access_code set default upper(substr(md5(rando
 -- the booking, if number + code match
 create or replace function public.manage_find(p_no text, p_code text)
 returns bookings language sql stable security definer set search_path = public as $$
-  select b.* from bookings b
-  where b.booking_no::text = trim(coalesce(p_no, '')) and upper(b.access_code) = upper(trim(coalesce(p_code, ''))) and coalesce(p_code, '') <> ''
+  -- the link in the email carries the hidden access code; a guest typing it in uses the booking email instead
+  select b.* from bookings b left join guests g on g.id = b.guest_id
+  where b.booking_no::text = trim(coalesce(p_no, '')) and coalesce(trim(p_code), '') <> ''
+    and (upper(b.access_code) = upper(trim(p_code)) or (position('@' in p_code) > 0 and lower(g.email) = lower(trim(p_code))))
   limit 1
 $$;
 revoke execute on function public.manage_find(text, text) from public, anon, authenticated;
