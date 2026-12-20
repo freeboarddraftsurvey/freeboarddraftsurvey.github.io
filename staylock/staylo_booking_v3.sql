@@ -10,6 +10,31 @@
 --     (and the door code) starts earlier / ends later. Only if the room is free at that time.
 --     The price can be different for each room type.
 --  6. Extra services follow their charge type: per night, per guest, per guest per night, per stay, per item.
+--  7. Smart pricing (Staylo › Smart pricing): each night's price goes up or down by the season %
+--     and by how full the hostel is that night (occupancy %). Booking page and booking use the same price.
+
+-- % change for one night: season + occupancy level
+create or replace function public.smart_pct(p_property uuid, p_day date)
+returns numeric language plpgsql stable security definer set search_path = public as $$
+declare sm jsonb; pct numeric := 0; occ numeric; cap int; used int; b jsonb; s jsonb; t0 timestamptz;
+begin
+  select settings->'pa_set'->'smart' into sm from property_settings where property_id = p_property;
+  if sm is null or not coalesce((sm->>'on')::boolean, false) then return 0; end if;
+  for s in select * from jsonb_array_elements(coalesce(sm->'seasons', '[]')) loop
+    if nullif(s->>'from', '') is not null and nullif(s->>'to', '') is not null and p_day between (s->>'from')::date and (s->>'to')::date then pct := pct + coalesce((s->>'pct')::numeric, 0); end if;
+  end loop;
+  if jsonb_array_length(coalesce(sm->'bands', '[]')) > 0 then
+    select count(*) into cap from units where property_id = p_property and active;
+    t0 := (p_day + time '20:00') at time zone 'Asia/Manila';   -- who sleeps here that night
+    select count(*) into used from booking_rooms br join bookings bk on bk.id = br.booking_id
+      where bk.property_id = p_property and coalesce(br.active, true) and bk.status not in ('cancelled', 'no_show') and br.check_in <= t0 and br.check_out > t0;
+    occ := case when cap > 0 then used * 100.0 / cap else 0 end;
+    select x into b from jsonb_array_elements(sm->'bands') x where occ <= coalesce((x->>'to')::numeric, 100) order by (x->>'to')::numeric limit 1;
+    pct := pct + coalesce((b->>'pct')::numeric, 0);
+  end if;
+  return greatest(-50, least(100, pct));
+end $$;
+grant execute on function public.smart_pct(uuid, date) to anon, authenticated;
 
 -- how many times a promo code was used
 create or replace function public.promo_used(p_property uuid, p_code text)
@@ -51,13 +76,18 @@ declare
   code text := upper(trim(coalesce(p_code,''))); lpct numeric := 0; lname text; done numeric := 0;
   rt record; pl record; pm jsonb; g jsonb; free int; base numeric; cnt int; src uuid; ok boolean;
   best numeric; bname text; pct numeric; total numeric; pays jsonb; plans jsonb; rooms jsonb := '[]'; pol record;
-  cstate text; cok boolean; inpc boolean;
+  cstate text; cok boolean; inpc boolean; smart jsonb := '{}'; dd date;
 begin
   if p_nights < 1 or p_nights > 60 or p_in < current_date or p_adults < 1 then return jsonb_build_object('rooms','[]'::jsonb); end if;
   select * into pr from properties where id = p_property; if not found then return jsonb_build_object('rooms','[]'::jsonb); end if;
   select settings into st from property_settings where property_id = p_property; st := coalesce(st, '{}');
   t_in := (p_in + pr.default_check_in) at time zone pr.timezone;
   t_out := ((p_in + p_nights) + pr.default_check_out) at time zone pr.timezone;
+
+  -- smart pricing: % per night
+  for dd in select generate_series(p_in, p_in + p_nights - 1, interval '1 day')::date loop
+    smart := smart || jsonb_build_object(dd::text, smart_pct(p_property, dd));
+  end loop;
 
   -- promo code check (Promo codes page)
   cstate := promo_state(p_property, st, code, p_in, p_nights);
@@ -102,7 +132,8 @@ begin
         then continue; end if;
       end if;
       -- price for every night, not closed
-      select sum(case when p_adults >= 2 then coalesce(e.price_2, e.price_1) else e.price_1 end), count(*) filter (where not coalesce(e.closed,false) and e.price_1 is not null)
+      select round(sum((case when p_adults >= 2 then coalesce(e.price_2, e.price_1) else e.price_1 end) * (1 + coalesce((smart->>(e.rate_date::text))::numeric, 0) / 100)), 2),
+             count(*) filter (where not coalesce(e.closed,false) and e.price_1 is not null)
         into base, cnt from effective_rates e
         where e.rate_plan_id = pl.id and e.room_type_id = rt.id and e.rate_date >= p_in and e.rate_date < p_in + p_nights;
       if base is null or cnt <> p_nights then continue; end if;
@@ -234,7 +265,7 @@ begin
   insert into booking_rooms(booking_id, property_id, room_type_id, unit_id, rate_plan_id, check_in, check_out, adults, price)
   values (b, p_property, p_room_type, u, p_plan, t_in, t_out, p_adults, total) returning id into br;
   insert into booking_room_prices(booking_room_id, price_date, amount)
-  select br, e.rate_date, round((case when p_adults >= 2 then coalesce(e.price_2, e.price_1) else e.price_1 end) * total / nullif(base,0), 2)
+  select br, e.rate_date, round((case when p_adults >= 2 then coalesce(e.price_2, e.price_1) else e.price_1 end) * (1 + smart_pct(p_property, e.rate_date) / 100) * total / nullif(base,0), 2)
   from effective_rates e where e.rate_plan_id = p_plan and e.room_type_id = p_room_type and e.rate_date >= p_in and e.rate_date < p_in + p_nights;
 
   -- extra services: price from the services table
