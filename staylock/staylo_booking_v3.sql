@@ -13,6 +13,8 @@
 --  7. Smart pricing (Staylo › Smart pricing): each night's price goes up or down by the season %
 --     and by how full the hostel is that night (occupancy %). Booking page and booking use the same price.
 --  8. Rounding policy: the total is rounded (e.g. to whole pesos) by the rate plan's rule, or the default rule.
+-- 10. Booking for tonight after the check-in time: rooms are counted from NOW, so a room freed by an
+--     early check-out (and cleaned) can be sold again at once.
 --  9. Keep last rooms for walk-ins (Room management › Availability rules): when only N rooms of a type are
 --     free, the website booking page and the API show it as sold out. Front desk and the short-stay QR page still sell them.
 
@@ -98,6 +100,7 @@ begin
   select settings into st from property_settings where property_id = p_property; st := coalesce(st, '{}');
   t_in := (p_in + pr.default_check_in) at time zone pr.timezone;
   t_out := ((p_in + p_nights) + pr.default_check_out) at time zone pr.timezone;
+  if t_in < now() then t_in := now(); end if;  -- booking tonight after check-in time: count from now (early check-outs free the room)
 
   -- smart pricing: % per night
   for dd in select generate_series(p_in, p_in + p_nights - 1, interval '1 day')::date loop
@@ -266,6 +269,7 @@ begin
     t_out := ((p_in + p_nights) + make_interval(mins => lmin)) at time zone pr.timezone;
   end if;
 
+  if t_in < now() then t_in := now(); end if;  -- same-day booking after check-in time starts now
   select id into u from available_units(p_room_type, t_in, t_out) order by name limit 1;
   if u is null then
     if emin is not null or lmin is not null then raise exception 'Sorry, the room is not free for the early check-in / late check-out time. Please choose the standard time.'; end if;

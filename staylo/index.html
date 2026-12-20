@@ -621,7 +621,7 @@ async function loadCal(){
     if(gp.title!==null){
     h += '<div class="cal-grp cal-row" style="display:flex"><div class="lbl" data-rt="'+gp.id+'" data-open="'+(open?1:0)+'"><b>'+ic(open?'up':'down',14)+' '+esc(gp.title)+'</b></div>';
     days.forEach(function(d){
-      var a = d.getTime()+18*36e5, b = d.getTime()+DAY+6*36e5, busy = 0;
+      var b = d.getTime()+DAY+6*36e5, a = d.getTime()+18*36e5, busy = 0; if(Date.now()>a && Date.now()<b) a = Date.now();
       us.forEach(function(u){ if((byUnit[u.id]||[]).some(function(x){ return new Date(x.check_in).getTime()<b && new Date(x.check_out).getTime()>a; })) busy++; });
       var free = us.length - busy; h += '<div class="gc'+(free===0?' z':'')+'">'+free+'</div>';
     });
