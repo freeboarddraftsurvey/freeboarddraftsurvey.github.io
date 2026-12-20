@@ -4594,7 +4594,7 @@ async function renderRbBookings(){ await loadTagList(); var m = document.getElem
   Array.prototype.forEach.call(m.querySelectorAll('[data-cf]'), function(a){ a.onclick = function(){ acConf(L.find(function(x){ return x.id===a.dataset.cf; })); }; });
   Array.prototype.forEach.call(m.querySelectorAll('[data-mod]'), function(b){ b.onclick = function(){ modify(L.find(function(x){ return x.id===b.dataset.mod; })); }; });
   Array.prototype.forEach.call(m.querySelectorAll('[data-rm]'), function(b){ b.onclick = function(){ var x = L.find(function(z){ return z.id===b.dataset.rm; });
-    popMenu(b, [['c','View hotel confirmation'],['e','Resend a confirmation to email'],['m','Modify booking']], null, false, function(v){ if(v==='c') acConf(x); else if(v==='m') modify(x); else toast('Emails are not connected yet (connection phase).'); }); }; });
+    popMenu(b, [['c','View hotel confirmation'],['e','Resend a confirmation to email'],['m','Modify booking']], null, false, function(v){ if(v==='c') acConf(x); else if(v==='m') modify(x); else if(confirm('Send the booking confirmation again to the guest\'s email?')) stEmail({ booking_id:x.id, type:'confirm' }).then(function(r){ toast(r && r.skipped ? 'Not sent: '+r.skipped : 'Confirmation sent'); }).catch(function(e){ toast(e.message||String(e)); }); }); }; });
 }
 AN_TABS.rb_list = renderRbBookings;
 // ---------- Price monitor (layout like Exely; competitor prices entered manually until a rate-shopping API is connected) ----------

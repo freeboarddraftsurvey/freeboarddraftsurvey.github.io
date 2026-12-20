@@ -1,8 +1,9 @@
--- Daily automatic emails: Welcome (before arrival) and Feedback (after check-out).
--- Runs every day at 9:00 AM Manila time (01:00 UTC). Uses the same secret as the door locks.
+-- Automatic emails, every hour at :05 (Manila time decides what is sent):
+--   9:00  Welcome (before arrival) and Feedback (after check-out) emails to guests
+--   your report times (Main settings › Email › Send reports): Arrivals and New bookings reports to you
 -- Supabase > SQL Editor > paste ALL > Run. Safe to run again.
 select cron.unschedule('staylo-emails') where exists (select 1 from cron.job where jobname = 'staylo-emails');
-select cron.schedule('staylo-emails', '0 1 * * *', $job$
+select cron.schedule('staylo-emails', '5 * * * *', $job$
   select net.http_post(
     url     := 'https://lerjwmbhxqnmzfqndqwq.supabase.co/functions/v1/send-email',
     body    := jsonb_build_object('cron', true),

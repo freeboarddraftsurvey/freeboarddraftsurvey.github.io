@@ -6,7 +6,9 @@
 //  { booking_id, type:"confirm" }                       from the booking page, right after a booking (only once, only new bookings)
 //  { booking_id, type:"confirm"|"welcome"|"feedback" }  from Staylo PMS (staff login required)
 //  { test_to, type }                                    test email from Staylo PMS (staff login required)
-//  { cron:true }  + header x-cron-secret                daily job: welcome emails before arrival, feedback emails after check-out
+//  { cron:true }  + header x-cron-secret                hourly job: at 9:00 welcome + feedback emails; at your report times the daily reports
+//                                                       (Main settings › Email › Send reports): arrivals and new bookings
+//  new website booking → you also get a "New booking" email at the notification emails (Main settings › Email)
 //  { booking_id, type } + header x-sync-secret           from staylock-sync (short stay / custom stay): uses YOUR templates and tick boxes
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
@@ -303,6 +305,44 @@ async function admin() {
   return null;
 }
 
+// ---------- emails to YOU (owner) ----------
+const ownerTo = (st) => { const L = ((st.pmain || {}).emails || []).filter((e) => /@/.test(e || "")); return L.length ? L : [Deno.env.get("MAIL_FROM")].filter(Boolean); };
+async function brevoMany(toList, subject, html, fromName) {
+  const key = Deno.env.get("BREVO_API_KEY"), from = Deno.env.get("MAIL_FROM"); if (!key || !from || !toList.length) return;
+  await fetch("https://api.brevo.com/v3/smtp/email", { method: "POST", headers: { "api-key": key, "Content-Type": "application/json", accept: "application/json" },
+    body: JSON.stringify({ sender: { name: fromName || "Staylo", email: from }, to: toList.map((e) => ({ email: e })), subject, htmlContent: html }) });
+}
+const ownerShell = (title, inner) => `<!doctype html><html><body style="margin:0;background:#f4f4f5;font-family:Arial,Helvetica,sans-serif;color:#111"><div style="max-width:620px;margin:0 auto;padding:16px"><div style="background:#fff;border-radius:10px;padding:20px"><div style="font-size:12px;color:#c8102e;font-weight:700;letter-spacing:.08em">STAYLO</div><h2 style="margin:6px 0 14px">${esc(title)}</h2>${inner}</div><div style="font-size:11px;color:#888;text-align:center;padding:10px">Sent by Staylo · change it in Main settings › Email</div></div></body></html>`;
+// deno-lint-ignore no-explicit-any
+async function ownerNewBooking(sb: any, bookingId: string) {
+  const ctx = await context(sb, bookingId), b = ctx.b, br = ctx.br || {}, g = ctx.g || {};
+  const rows = [["Guest", `${g.first_name || ""} ${g.last_name || ""}`.trim()], ["Phone / email", [g.phone, g.email].filter(Boolean).join(" · ")], ["Room", ctx.rt?.name || ""], ["Rate", ctx.rp?.name || ""],
+    ["Check-in", br.check_in ? fmtD(br.check_in) + " " + fmtT(br.check_in) : ""], ["Check-out", br.check_out ? fmtD(br.check_out) + " " + fmtT(br.check_out) : ""], ["Guests", String(br.adults || 1)],
+    ["Total", peso(b.total)], ["Paid", peso(b.paid)], ["Notes", b.notes || ""]].filter((r) => r[1]);
+  const html = ownerShell(`New booking #${b.booking_no}`, `<table style="width:100%;border-collapse:collapse;font-size:14px">${rows.map((r) => `<tr><td style="padding:6px 0;color:#666;width:120px;vertical-align:top">${esc(r[0])}</td><td style="padding:6px 0">${esc(r[1])}</td></tr>`).join("")}</table>`);
+  await brevoMany(ownerTo(ctx.st), `New booking #${b.booking_no} · ${g.first_name || "Guest"} · ${br.check_in ? fmtD(br.check_in) : ""}`, html, ctx.p.name);
+}
+// a day like "today 00:00" in Manila → ISO
+const dayAt = (word: string, hhmm: string) => { const off = { yesterday: -1, today: 0, tomorrow: 1, dayafter: 2 }[word] ?? 0; const d = dayKey(new Date(Date.now() + off * 864e5)); return new Date(`${d}T${(hhmm || "00:00").slice(0, 5)}:00+08:00`).toISOString(); };
+// deno-lint-ignore no-explicit-any
+async function ownerReport(sb: any, pr: any, kind: "arr" | "bk") {
+  const st = pr.settings || {}, R = (st.pmain || {})[kind === "arr" ? "rep_arr" : "rep_bk"]; if (!R || !R.on) return null;
+  const from = dayAt(R.f_d, R.f_t), to = dayAt(R.t_d, R.t_t);
+  const q = sb.from("booking_rooms").select("check_in,check_out,adults,active,units(name),room_types(name),bookings!inner(id,booking_no,status,source,total,paid,booked_at,property_id,guests(first_name,last_name,phone))").eq("bookings.property_id", pr.property_id);
+  const { data } = kind === "arr" ? await q.gte("check_in", from).lt("check_in", to).order("check_in") : await q.gte("bookings.booked_at", from).lt("bookings.booked_at", to);
+  // deno-lint-ignore no-explicit-any
+  const rows = (data || []).filter((x: any) => x.active !== false && (kind === "bk" || !["cancelled", "no_show"].includes(x.bookings.status)));
+  if (!rows.length && !R.none) return { kind, skipped: "nothing" };
+  const { data: p } = await sb.from("properties").select("name").eq("id", pr.property_id).maybeSingle();
+  // deno-lint-ignore no-explicit-any
+  const tr = rows.map((x: any) => { const b = x.bookings, g = b.guests || {}, bal = Number(b.total || 0) - Number(b.paid || 0);
+    return `<tr><td style="padding:7px 6px;border-bottom:1px solid #eee">#${esc(b.booking_no)}<br><span style="color:#888;font-size:12px">${esc(b.source || "")}${b.status === "cancelled" ? " · CANCELLED" : ""}</span></td><td style="padding:7px 6px;border-bottom:1px solid #eee">${esc(`${g.first_name || ""} ${g.last_name || ""}`.trim())}<br><span style="color:#888;font-size:12px">${esc(g.phone || "")}</span></td><td style="padding:7px 6px;border-bottom:1px solid #eee">${esc(x.units?.name || x.room_types?.name || "")}<br><span style="color:#888;font-size:12px">${fmtD(x.check_in)} → ${fmtD(x.check_out)}</span></td><td style="padding:7px 6px;border-bottom:1px solid #eee;text-align:right">${peso(b.total)}${bal > 0 ? `<br><span style="color:#c8102e;font-size:12px">due ${peso(bal)}</span>` : ""}</td></tr>`; }).join("");
+  const title = kind === "arr" ? `Arrivals · ${fmtD(from)}${dayKey(new Date(to)) !== dayKey(new Date(new Date(from).getTime() + 864e5)) ? " – " + fmtD(new Date(new Date(to).getTime() - 1).toISOString()) : ""}` : `New bookings · ${fmtD(from)}`;
+  const html = ownerShell(title, rows.length ? `<div style="font-size:14px;margin-bottom:10px"><b>${rows.length}</b> booking${rows.length > 1 ? "s" : ""}</div><table style="width:100%;border-collapse:collapse;font-size:13px">${tr}</table>` : `<div style="color:#666">No ${kind === "arr" ? "arrivals" : "new bookings"}.</div>`);
+  await brevoMany(ownerTo(st), `${p?.name || "Staylo"}: ${title} (${rows.length})`, html, p?.name);
+  return { kind, sent: rows.length };
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   try {
@@ -318,9 +358,12 @@ Deno.serve(async (req) => {
       if (!okCron && req.headers.get("x-sync-secret")) { const { data: sec } = await sb.from("staylock_private").select("v").eq("k", "cron_secret").maybeSingle(); okCron = !!sec?.v && sec.v === req.headers.get("x-sync-secret"); }
       if (!okCron) return bad("forbidden", 403);
       const out = [];
+      const hr = Number(new Date().toLocaleString("en-US", { timeZone: "Asia/Manila", hour: "numeric", hour12: false })) % 24;
       const { data: props } = await sb.from("property_settings").select("property_id,settings");
       for (const pr of props || []) {
-        const st = pr.settings || {};
+        const st = pr.settings || {}, pm = st.pmain || {};
+        for (const k of ["arr", "bk"] as const) { const R = pm[k === "arr" ? "rep_arr" : "rep_bk"]; if (R && R.on && Number(String(R.at || "07:00").slice(0, 2)) === hr) { try { out.push(await ownerReport(sb, pr, k)); } catch (e) { out.push({ error: String(e.message || e) }); } } }
+        if (hr !== 9 && !body.force_daily) continue;
         for (const t of ["welcome", "feedback"]) {
           const r = rowFor(st, t); if (!r) continue;
           const n = Math.max(0, Number(r.n ?? (t === "welcome" ? 3 : 1)));
@@ -393,7 +436,9 @@ Deno.serve(async (req) => {
     if (!sb) return bad("Server key not available");
     const { data: b } = await sb.from("bookings").select("id,source,booked_at,emails_sent").eq("id", body.booking_id).maybeSingle();
     if (!b || b.source !== "official_site" || Date.now() - new Date(b.booked_at).getTime() > 15 * 60 * 1000) return bad("forbidden", 403);
-    return ok(await sendFor(sb, b.id, "confirm", false));
+    const res = await sendFor(sb, b.id, "confirm", false);
+    if (!(b.emails_sent || {}).owner) { try { await ownerNewBooking(sb, b.id); await sb.from("bookings").update({ emails_sent: Object.assign({}, b.emails_sent || {}, (await sb.from("bookings").select("emails_sent").eq("id", b.id).single()).data?.emails_sent || {}, { owner: new Date().toISOString() }) }).eq("id", b.id); } catch (e) { console.log("owner alert failed", e); } }
+    return ok(res);
   } catch (e) {
     return bad(String(e.message || e));
   }
