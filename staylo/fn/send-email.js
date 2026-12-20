@@ -85,6 +85,7 @@ function proConfirm(d) {
   o += '<table style="width:100%;border-collapse:collapse;margin:14px 0 0"><tr><td style="width:70px;height:3px;background:' + R + ';font-size:0;line-height:0">&nbsp;</td><td style="height:3px;background:' + K + ';font-size:0;line-height:0">&nbsp;</td></tr></table>';
   // message
   if (d.showMsg) o += '<div style="font-size:18px;font-weight:bold;margin:22px 0 6px">' + N(d.msgOpen) + '</div><div style="font-size:14px;line-height:1.6;color:#333333">' + N(d.msgText) + "</div>";
+  if (d.cmOpen) o += '<div style="font-size:13px;line-height:1.6;color:#333333;margin-top:10px">' + N(d.cmOpen) + "</div>";
   o += '<div style="margin:16px 0 0"><span style="display:inline-block;border:1.5px solid ' + R + ';color:' + R + ';font-size:12px;font-weight:bold;letter-spacing:1.5px;padding:5px 12px;border-radius:999px">&#10003; ' + E(d.status || "CONFIRMED") + "</span></div>";
   // stay
   if (d.showBk) {
@@ -94,10 +95,11 @@ function proConfirm(d) {
       + '<tr><td style="padding:7px 0;color:' + G + '">Total</td><td style="padding:7px 0;text-align:right;font-weight:bold">' + E(d.total) + "</td></tr>"
       + '<tr><td style="padding:7px 0;color:' + G + ';border-bottom:1px solid #eeeeee">Paid</td><td style="padding:7px 0;text-align:right;border-bottom:1px solid #eeeeee">' + E(d.paid) + "</td></tr>"
       + '<tr><td style="padding:12px 0 12px 12px;border-left:3px solid ' + R + ';font-weight:bold;font-size:15px">' + (d.paidFull ? "Paid in full" : "Balance due") + '</td><td style="padding:12px 0;text-align:right;font-weight:bold;font-size:20px;color:' + (d.paidFull ? K : R) + '">' + E(d.bal) + "</td></tr></table>";
-    if (d.showPay) o += '<div style="font-size:13px;color:#333333;margin-top:6px">' + ic("\u20B1") + (d.paidFull ? "Thank you, your stay is fully paid." : "Payment method: <b>" + E(d.payMethod) + "</b>. The balance is paid at check-in (cash, GCash or card).") + "</div>";
+    if (d.showPay) o += '<div style="font-size:13px;color:#333333;margin-top:6px">' + ic("\u20B1") + (d.paidFull ? "Thank you, your stay is fully paid." : "Payment method: <b>" + E(d.payMethod) + "</b>. The balance is paid at check-in (cash, GCash or card).") + "</div>"
+      + (d.payNote && !d.paidFull ? '<div style="font-size:12px;color:#555555;margin-top:4px;line-height:1.5">' + N(d.payNote) + "</div>" : "");
   }
   // cancellation
-  if (d.showCanc && (d.cancLines || []).length) {
+  if (d.showCanc && ((d.cancLines || []).length || d.cancDesc)) {
     o += h("Cancellation policy") + '<div style="border:1px solid ' + L + ';padding:12px 14px;font-size:13px;line-height:1.7">' + (d.cancTitle ? '<div style="font-weight:bold;margin-bottom:4px">' + ic("\u2691") + E(d.cancTitle) + "</div>" : "")
       + d.cancLines.map(function (l) { return "&bull; " + E(l); }).join("<br>") + (d.cancDesc ? '<div style="color:' + G + ';margin-top:6px">' + N(d.cancDesc) + "</div>" : "") + "</div>";
   }
@@ -106,6 +108,7 @@ function proConfirm(d) {
     + (d.phone ? '<tr><td style="padding:4px 0">' + ic("\u260E") + E(d.phone) + "</td></tr>" : "")
     + (d.mail ? '<tr><td style="padding:4px 0">' + ic("\u2709") + '<a href="mailto:' + E(d.mail) + '" style="color:' + K + '">' + E(d.mail) + "</a></td></tr>" : "")
     + (d.addr ? '<tr><td style="padding:4px 0">' + ic("\u2316") + E(d.addr) + "</td></tr>" : "") + "</table>";
+  if (d.cmClose) o += '<div style="font-size:13px;line-height:1.6;color:#333333;margin-top:18px">' + N(d.cmClose) + "</div>";
   if (d.showClose) o += '<div style="font-size:14px;line-height:1.6;font-weight:bold;margin-top:22px">' + N(d.close) + "</div>";
   o += '<div style="border-top:1px solid ' + L + ';margin-top:26px;padding-top:12px;color:' + G + ';font-size:11px;text-align:center">' + E(d.name) + (d.addr ? " &middot; " + E(d.addr) : "") + "<br>Please keep this confirmation and show it at check-in.</div></div></body></html>";
   return o;
@@ -132,6 +135,10 @@ function render(type, ctx) {
     // deno-lint-ignore no-explicit-any
     const sec = (k) => (T.secs || []).find((s: any) => s.k === k) || { on: false };
     const m = sec("msg"), cl = sec("close"), pm = /Payment: ([^|]+)/.exec(b.notes || "");
+    // texts from Staylo › Comments (opening, closing, and the note of the payment method)
+    // deno-lint-ignore no-explicit-any
+    const cmFor = (st: any, payName: string) => { const c = st.comments || {}, id = ((st.paymethods || []).find((x: any) => x.name === payName) || {}).id, pc = (c.pay || {})[id] || {};
+      return { cmOpen: c.open || "", cmClose: [pc.close, c.close].filter(Boolean).join("\n\n") }; };
     const due = Number(b.total || 0) - Number(b.paid || 0);
     const logoUrl0 = /^https:\/\//.test(ctx.st.ae_logo || "") ? ctx.st.ae_logo : (ws.logo && /^https?:/.test(ws.logo) ? ws.logo : "");
     const html = proConfirm({
@@ -144,7 +151,8 @@ function render(type, ctx) {
       booked: b.created_at ? fmtD(b.created_at) : "",
       total: peso(b.total), paid: peso(b.paid), bal: peso(Math.max(0, due)), paidFull: due <= 0 && Number(b.total) > 0,
       showPay: sec("pay").on !== false, payMethod: pm ? pm[1].trim() : "Pay at the hostel",
-      showCanc: sec("canc").on !== false, cancTitle: ctx.cp?.name || "", cancLines: cancelLines(ctx.cp, ctx.st), cancDesc: ctx.cp?.description || "",
+      showCanc: sec("canc").on !== false, cancTitle: ctx.cp?.name || "", cancLines: ctx.cp?.description ? [] : cancelLines(ctx.cp, ctx.st), cancDesc: ctx.cp?.description || "",
+      ...cmFor(ctx.st, pm ? pm[1].trim() : ""),
       showClose: cl.on !== false, close: fill(cl.f?.[0]?.[2] || ""),
     });
     return { subject: fill(T.subj || DEF[type].subj), html };
@@ -169,7 +177,7 @@ function render(type, ctx) {
         : `<div style="font-size:14px">Payment method: <b>${esc(pm ? pm[1].trim() : "Pay at the hostel")}</b>${due > 0 ? ". The balance is paid at check-in (cash, GCash or card)." : "."}</div>`;
     } else if (s.k === "canc" && b.id) {
       const cp = ctx.cp, lines = cancelLines(cp, ctx.st);
-      x = h2("Cancellation terms") + `<div style="font-size:13px;line-height:1.6">${cp ? `<b>${esc(cp.name)}</b><br>` : ""}${lines.map((l) => "• " + esc(l)).join("<br>")}${cp?.description ? `<br>${nl(cp.description)}` : ""}<br><span style="color:#777">To change or cancel, contact us${phone ? " by phone " + esc(phone) : ""}${mail ? " or email " + esc(mail) : ""}.</span></div>`;
+      x = h2("Cancellation terms") + `<div style="font-size:13px;line-height:1.6">${cp ? `<b>${esc(cp.name)}</b><br>` : ""}${cp?.description ? nl(cp.description) : lines.map((l) => "• " + esc(l)).join("<br>")}<br><span style="color:#777">To change or cancel, contact us${phone ? " by phone " + esc(phone) : ""}${mail ? " or email " + esc(mail) : ""}.</span></div>`;
     } else if (s.k === "keys" && (x0.keys || []).length) {
       x = h2("Your door codes")
         + (x0.early ? `<div style="background:#FBE9E7;color:${RED};border-radius:8px;padding:10px 12px;font-size:13px;margin-bottom:10px"><b>Note:</b> your code is ready, but it only opens the door from your check-in time: <b>${esc(x0.from)}</b>.</div>` : "")
