@@ -9,6 +9,7 @@
 --  5. Early check-in / late check-out picked on the booking page: price added, and the booking
 --     (and the door code) starts earlier / ends later. Only if the room is free at that time.
 --     The price can be different for each room type.
+--  6. Extra services follow their charge type: per night, per guest, per guest per night, per stay, per item.
 
 -- how many times a promo code was used
 create or replace function public.promo_used(p_property uuid, p_code text)
@@ -165,7 +166,7 @@ create or replace function public.public_book2(p_property uuid, p_room_type uuid
 AS $function$
 declare pr properties; st jsonb; q jsonb; rm jsonb; pl jsonb; py jsonb; u uuid; g uuid; b uuid; br uuid; bno bigint;
   t_in timestamptz; t_out timestamptz; total numeric; base numeric; prepay numeric; due numeric;
-  sv record; it jsonb; qn int; ext numeric := 0; v_tot numeric;
+  sv record; it jsonb; qn int; mul int; ext numeric := 0; v_tot numeric;
   rid uuid; rul jsonb; eb jsonb; lb jsonb; emin int; lmin int; e_amt numeric := 0; l_amt numeric := 0; night numeric; tr jsonb; fee jsonb; veh jsonb; tp numeric; cstate text;
 begin
   if coalesce(trim(p_first),'') = '' or coalesce(trim(p_email),'') = '' or coalesce(trim(p_phone),'') = '' then
@@ -242,9 +243,11 @@ begin
     if qn < 1 then continue; end if;
     select id, name, price into sv from services where id::text = it->>'id' and property_id = p_property and active;
     if sv.id is null or coalesce(sv.price, 0) <= 0 then continue; end if;
+    mul := case coalesce(st->'svc_meta'->(sv.id::text)->>'charge', '')
+             when 'room_night' then p_nights when 'guest_night' then p_nights * p_adults when 'guest' then p_adults else 1 end;
     insert into booking_services(booking_id, property_id, service_id, description, quantity, amount)
-    values (b, p_property, sv.id, sv.name, qn, round(sv.price * qn, 2));
-    ext := ext + round(sv.price * qn, 2);
+    values (b, p_property, sv.id, sv.name, qn * mul, round(sv.price * qn * mul, 2));
+    ext := ext + round(sv.price * qn * mul, 2);
   end loop;
   -- transfer: price from Settings > Transfers
   if p_extras ? 'tr' then
