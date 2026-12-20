@@ -2064,7 +2064,8 @@ async function renderCheckinRules(){
   var r = await S.sb.from('checkin_rules').select('*').order('name'); if(r.error){ m.innerHTML = '<div class="err" style="margin:16px">'+esc(errText(r.error))+'</div>'; return; }
   var rows = r.data||[], ps = S.psettings||{}, store = ps.ci_rules || {}, mainIn = String(S.prop.default_check_in||'14:00').slice(0,5), mainOut = String(S.prop.default_check_out||'12:00').slice(0,5);
   var rule = rows.find(function(x){ return x.id===ps.ci_main; }) || rows.find(function(x){ return /main/i.test(x.name); }) || rows[0] || null, s0 = rule ? (store[rule.id]||{}) : {};
-  var D = S.cirD || (S.cirD = { early:{ on:(s0.early||{}).allow!==false && ciOpts('early', s0.early).length>0, o:ciOpts('early', s0.early) }, late:{ on:(s0.late||{}).allow!==false && ciOpts('late', s0.late).length>0, o:ciOpts('late', s0.late) } });
+  var fresh = !rule || !store[rule.id];
+  var D = S.cirD || (S.cirD = { early:{ on:fresh || ((s0.early||{}).allow!==false && ciOpts('early', s0.early).length>0), o:ciOpts('early', s0.early) }, late:{ on:fresh || ((s0.late||{}).allow!==false && ciOpts('late', s0.late).length>0), o:ciOpts('late', s0.late) } });
   if(!D.early.o.length) D.early.o = [{ t:'10:00', type:'percent', val:50 }];
   if(!D.late.o.length) D.late.o = [{ t:'15:00', type:'percent', val:50 }];
   var RT = S.rts||[], NP = {}; try{ var rr = await S.sb.from('daily_rates').select('room_type_id,price_1').gte('rate_date', ymd(new Date())).not('price_1','is',null).order('rate_date').limit(500); (rr.data||[]).forEach(function(x){ if(NP[x.room_type_id]==null) NP[x.room_type_id] = Number(x.price_1); }); }catch(e){}
