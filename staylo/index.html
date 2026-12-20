@@ -432,6 +432,10 @@ function popMenu(btn, opts, sel, multi, onPick, clearFn){
   var h = clearFn ? '<span class="clr" id="pm_clr">× Clear all</span>' : '';
   h += opts.map(function(o,i){ var on = multi ? sel.indexOf(o[0])>=0 : sel===o[0]; return '<label><input type="'+(multi?'checkbox':'radio')+'" data-i="'+i+'"'+(on?' checked':'')+'>'+esc(o[1])+'</label>'; }).join('');
   pop.innerHTML = h; document.body.appendChild(bg); document.body.appendChild(pop);
+  // keep the list on the screen (phone and desktop): scroll inside, open upward when there is no room below
+  var vw = window.innerWidth, vh = window.innerHeight, w = Math.min(340, vw-12); pop.style.width = w+'px'; pop.style.left = Math.max(6, Math.min(r.left, vw-w-6))+'px'; pop.style.overflowY = 'auto'; pop.style.zIndex = '10001'; bg.style.zIndex = '10000';
+  var below = vh - r.bottom - 10, above = r.top - 10, ph = pop.scrollHeight;
+  if(ph > below && above > below){ var hh = Math.min(ph, above); pop.style.maxHeight = hh+'px'; pop.style.top = Math.max(6, r.top - hh - 4)+'px'; } else { pop.style.maxHeight = Math.max(160, below)+'px'; }
   Array.prototype.forEach.call(pop.querySelectorAll('input'), function(inp){ inp.onchange = function(){ var o = opts[+inp.dataset.i]; if(multi){ var cur = Array.prototype.map.call(pop.querySelectorAll('input:checked'), function(x){ return opts[+x.dataset.i][0]; }); onPick(cur); } else { close(); onPick(o[0]); } }; });
   var c = pop.querySelector('#pm_clr'); if(c) c.onclick = function(){ Array.prototype.forEach.call(pop.querySelectorAll('input'), function(x){ x.checked = false; }); clearFn(); };
 }
@@ -1674,7 +1678,7 @@ async function renderRatePlans(){
           + (p.stay_type==='hourly' ? '' : '<div>'+ic('lock',13)+' '+(cp ? esc(cp.name) : '<span style="color:#b26a00">No cancellation policy</span>')+'</div>')+'</div>'
           + (warn.length && p.active ? '<div style="background:#fff4e5;color:#7a4a00;border-radius:8px;padding:6px 10px;font-size:12px;margin-top:8px">Fix: '+warn.join(', ')+'</div>' : '')+'</div>'
           + '<span style="background:'+(p.active?'#e8f6ec;color:#1E7A35':'#f1f1f3;color:#666')+';border-radius:999px;padding:4px 10px;font-size:12px;font-weight:700">'+(p.active?'Selling':'Closed')+'</span></div>'
-          + '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="btn sm" data-rpe="'+p.id+'">Edit</button>'+(p.kind==='derived'?'':'<button class="btn sm sec" data-rpp="'+p.id+'">Prices</button>')+'<button class="btn sm sec" data-rpa="'+p.id+'">'+(p.active?'Stop selling':'Start selling')+'</button><a class="lnk" data-rpm="'+p.id+'" style="align-self:center;font-size:13px">More settings</a></div></div>'; }).join('')+'</div>'
+          + '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="btn sm" data-rpe="'+p.id+'">Edit</button>'+(p.kind==='derived'?'':'<button class="btn sm sec" data-rpp="'+p.id+'">Prices</button>')+'<button class="btn sm sec" data-rpa="'+p.id+'">'+(p.active?'Stop selling':'Start selling')+'</button></div></div>'; }).join('')+'</div>'
       : '<div class="dim">No rate plans yet. Tap “New rate plan”.</div>') + '</div>';
   $('rp_new').onclick = function(){ openSheet('<h3>New rate plan</h3><div class="dim" style="margin-bottom:12px">What kind?</div>'
       + '<button class="btn sec" id="nw_b" style="display:block;width:100%;text-align:left;padding:12px;margin-bottom:8px"><b>Own prices</b><div class="dim" style="font-size:12.5px;font-weight:400">You type a price for each day. Usually your main “Standard” rate.</div></button>'
@@ -2887,7 +2891,7 @@ async function renderPriceGrid(hostId, p){
   if(G.id!==p.id){ G.id = p.id; G.sel = []; G.anchor = null; G.rt = null; }
   if(!G.years) G.years = [cy, cy+1];
   var rtIds = (p.rate_plan_room_types||[]).map(function(x){ return x.room_type_id; }), rts = S.rts.filter(function(r){ return rtIds.indexOf(r.id)>=0; });
-  if(!rts.length){ host.innerHTML = '<div class="note">This rate plan has no room types. Choose them in General settings.</div>'; return; }
+  if(!rts.length){ host.innerHTML = '<div class="note">This rate plan has no room types. Go back to Rate plans and tap Edit to choose them.</div>'; return; }
   if(!G.rt || !rts.some(function(r){ return r.id===G.rt; })) G.rt = rts[0].id;
   var vis = ((S.psettings||{}).rp_tabs || ['closed','minlos','minadv','maxadv']);
   if(G.field!=='price' && vis.indexOf(G.field)<0) G.field = 'price';
@@ -2998,10 +3002,12 @@ async function renderPlanPage(id, tab){
   var tabs = [['gen','General settings'],['prices','Prices and restrictions'],['disp','Rate plan display on the website <span class="chp" style="color:#c2410c;border-color:#c2410c;font-size:9px;padding:1px 5px">BOOKING ENGINE</span>'],['svc','Extra services']];
   var card = function(h, inner){ return '<div style="background:#fff;border:1px solid #e2e8f0;padding:6px 22px 18px;margin-bottom:18px">'+(h?'<h3 style="font-weight:400;font-size:20px;margin:14px 0;padding-bottom:12px;border-bottom:1px solid #e2e8f0">'+h+'</h3>':'')+inner+'</div>'; };
   var fr = function(l, c){ return '<div class="frow"><label>'+l+'</label><div>'+c+'</div></div>'; };
-  var head = '<div class="row" style="align-items:center;margin-bottom:6px"><button class="btn sm sec" id="pp_back">← Rate plans</button><span class="grow"></span><button class="btn sm" id="pp_save">Save</button></div>'
+  var simple = !P.adv; if(simple) P.tab = 'prices';
+  var head = (simple ? '<div class="row" style="align-items:center;margin-bottom:6px"><button class="btn sm sec" id="pp_back">← Rate plans</button></div><h2 style="font-weight:400;font-size:26px;margin:8px 0 4px">Prices · '+esc(p.name)+'</h2><div class="dim" style="font-size:13px;margin-bottom:14px">'+(p.active?'<b style="color:#1E7A35">Selling</b>':'<b>Closed</b>')+' · Tap two dates in the grid, or use <b>Bulk update</b> to set many days at once.</div><div style="display:none">' : '')
+    + '<div class="row" style="align-items:center;margin-bottom:6px">'+(simple?'':'<button class="btn sm sec" id="pp_back">← Rate plans</button>')+'<span class="grow"></span><button class="btn sm" id="pp_save">Save</button></div>'
     + '<h2 style="font-weight:400;font-size:28px;margin:8px 0 14px">Rate plan "'+esc(p.name)+'"</h2>'
     + '<div class="row" style="flex-wrap:wrap;gap:8px;align-items:center;background:#eaf5ea;border:1px solid #d5e8d5;padding:10px 14px;margin-bottom:16px"><label style="display:flex;gap:8px;align-items:center;margin:0"><input type="checkbox" id="pp_act" style="width:auto"'+(p.active?' checked':'')+'> '+(p.active?'Active rate plan':'Rate plan is disabled')+'</label><span class="grow"></span><button class="btn sm" id="pp_chk">'+ic('eye',14)+' Check rate plan</button><button class="btn sm sec" id="pp_ext">Extend special offer</button><button class="btn sm sec" id="pp_co">Close/Open sales</button></div>'
-    + '<div class="rtabs" style="display:grid;grid-template-columns:repeat(4,1fr);gap:0">'+tabs.map(function(x){ return '<button data-t="'+x[0]+'"'+(P.tab===x[0]?' class="on"':'')+' style="height:64px;padding:6px 4px;display:flex;align-items:center;justify-content:center;text-align:center;line-height:1.2;font-size:13px;flex-wrap:wrap;gap:3px;overflow:hidden">'+x[1]+'</button>'; }).join('')+'</div>';
+    + '<div class="rtabs" style="display:grid;grid-template-columns:repeat(4,1fr);gap:0">'+tabs.map(function(x){ return '<button data-t="'+x[0]+'"'+(P.tab===x[0]?' class="on"':'')+' style="height:64px;padding:6px 4px;display:flex;align-items:center;justify-content:center;text-align:center;line-height:1.2;font-size:13px;flex-wrap:wrap;gap:3px;overflow:hidden">'+x[1]+'</button>'; }).join('')+'</div>'+(simple?'</div>':'');
   var body = '';
   var opt = function(arr, cur, first){ return (first?'<option value="">'+first+'</option>':'')+arr.map(function(x){ return '<option value="'+x[0]+'"'+(x[0]===cur?' selected':'')+'>'+esc(x[1])+'</option>'; }).join(''); };
   var cbx = function(cls, val, label, on){ return '<label style="display:flex;gap:8px;margin:8px 0;align-items:flex-start"><input type="checkbox" class="'+cls+'" value="'+esc(val)+'" style="width:auto;margin-top:3px"'+(on?' checked':'')+'>'+esc(label)+'</label>'; };
@@ -3037,9 +3043,11 @@ async function renderPlanPage(id, tab){
       + '<div style="overflow-x:auto;margin-top:12px"><table class="rt"><thead><tr><th>Name</th><th>Type</th><th>Room types</th><th>Included or for extra cost</th><th>Charge type</th><th>Status</th><th>Action</th></tr></thead><tbody>'
       + (mine.length ? mine.map(function(x){ var mm = svm[x.id]||{}; return '<tr><td><u>'+esc(x.name)+'</u></td><td>'+esc(mm.type==='meal'?'Meal plan':'General')+'</td><td><span class="chp" style="background:#111111;color:#fff;border-color:#111111">'+S.rts.length+'</span></td><td>'+(x.price>0?'For extra cost: '+x.price+' PHP':'Included in the rate plan')+'</td><td>'+esc(x.per||'')+'</td><td><span class="chp" style="color:#15803d;border-color:#15803d">'+(x.active?'Active':'Inactive')+'</span></td><td><button class="ibtn ring" data-sx="'+x.id+'">'+ic('trash',15)+'</button></td></tr>'; }).join('') : '<tr><td colspan="7" class="dim">No services added.</td></tr>')+'</tbody></table></div>');
   }
-  m.innerHTML = '<div style="padding:16px 18px">'+head+body+(P.tab==='gen'||P.tab==='disp'?'<button class="btn sm" id="pp_save2" style="margin-top:6px">Save</button>':'')+'<div id="pp_err"></div></div>';
+  m.innerHTML = '<div style="padding:16px 18px">'+head+body+(P.tab==='gen'||P.tab==='disp'?'<button class="btn sm" id="pp_save2" style="margin-top:6px">Save</button>':'')+'<div id="pp_err"></div>'
+    + '<div style="margin-top:18px;font-size:12px"><a class="lnk" id="pp_adv">'+(simple?'Advanced settings (website display, extra services, rounding…)':'← Back to the simple view')+'</a></div></div>';
+  $('pp_adv').onclick = function(){ P.adv = !P.adv; P.d = null; if(!P.adv) P.tab = 'prices'; else P.tab = 'gen'; renderPlanPage(); };
   Array.prototype.forEach.call(m.querySelectorAll('.rtabs [data-t]'), function(b){ b.onclick = function(){ sync(); P.tab = b.dataset.t; renderPlanPage(); }; });
-  $('pp_back').onclick = function(){ P.d = null; S.tab = 'rplans'; renderTab(); };
+  $('pp_back').onclick = function(){ P.d = null; P.adv = false; S.tab = 'rplans'; renderTab(); };
   $('pp_chk').onclick = function(){ var iss = []; if(!(p.sales_channels||[]).length) iss.push('No point of sale'); if(!(p.rate_plan_room_types||[]).length) iss.push('No room types'); if(!p.active) iss.push('Sales closed'); toast(iss.length ? p.name+': '+iss.join(', ') : p.name+': OK'); };
   var needFn = function(f){ return function(){ if(!S.rpFn){ toast('Open the Rate plans list first'); return; } f(); }; };
   var ensureFn = async function(){ if(!S.rpFn){ var keep = S.rpAgain, hold = document.createElement('div'); var real = document.getElementById('main'); await renderRatePlansOld(); S.rpAgain = keep; R.host = null; } };
