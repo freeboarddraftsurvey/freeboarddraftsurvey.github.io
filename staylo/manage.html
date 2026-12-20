@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Manage my booking</title>
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;800&display=swap">
+<style>
+:root{--red:#E11D2E;--tx:#111;--mut:#6b6f76;--ln:#e6e6e9;--bg:#f6f6f7}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.5 Poppins,system-ui,Arial,sans-serif}
+.top{background:#fff;border-bottom:1px solid var(--ln);padding:14px 18px;display:flex;align-items:center;gap:10px}
+.top b{font-size:18px}.top a{margin-left:auto;color:var(--tx);text-decoration:none;border:1.5px solid var(--ln);border-radius:999px;padding:6px 14px;font-size:13px}
+.wrap{max-width:560px;margin:0 auto;padding:16px}
+.card{background:#fff;border:1px solid var(--ln);border-radius:16px;padding:16px;margin-bottom:14px}
+h1{font-size:24px;margin:6px 0 2px}h2{font-size:17px;margin:0 0 10px}
+.mut{color:var(--mut)}.sm{font-size:13px}
+.row{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid #f1f1f3}.row:last-child{border:0}
+.act{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.btn{display:block;width:100%;border:0;border-radius:999px;padding:13px 16px;font:600 15px Poppins,Arial;background:var(--red);color:#fff;cursor:pointer;text-align:center}
+.btn.sec{background:#fff;color:var(--tx);border:1.5px solid var(--ln)}.btn.dk{background:#111}.btn:disabled{opacity:.5}
+.tile{background:#fff;border:1.5px solid var(--ln);border-radius:14px;padding:14px;text-align:left;font:600 14px Poppins,Arial;color:var(--tx);cursor:pointer}
+.tile span{display:block;font-size:22px;margin-bottom:4px}.tile.red{color:var(--red)}
+input,select{width:100%;padding:11px 12px;border:1.5px solid var(--ln);border-radius:12px;font:15px Poppins,Arial;background:#fff;margin:4px 0 10px}
+label{font-size:13px;color:var(--mut)}
+.opt{border:1.5px solid var(--ln);border-radius:12px;padding:12px;margin-bottom:8px;cursor:pointer;display:flex;justify-content:space-between;gap:10px;align-items:center}
+.opt.on{border-color:var(--red);background:#fff5f6}
+.note{background:#fff4e5;color:#7a4a00;border-radius:12px;padding:10px 12px;font-size:13px;margin:10px 0}
+.ok{background:#e8f6ec;color:#1E7A35;border-radius:12px;padding:10px 12px;font-size:14px;margin:10px 0}
+.err{background:#fde8e8;color:#b00020;border-radius:12px;padding:10px 12px;font-size:14px;margin:10px 0}
+.bg{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center;z-index:50}
+.sh{background:#fff;width:100%;max-width:560px;border-radius:20px 20px 0 0;padding:18px 16px 22px;max-height:calc(100dvh - 40px);overflow:auto}
+@media(min-width:700px){.bg{align-items:center}.sh{border-radius:20px}}
+.x{float:right;border:0;background:#f1f1f3;border-radius:50%;width:34px;height:34px;font-size:16px;cursor:pointer}
+</style></head>
+<body>
+<div class="top"><b id="pn">8 Hostel</b><a href="site.html">Website</a></div>
+<div class="wrap" id="m"><div class="card mut">Loading…</div></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+var sb = supabase.createClient('https://lerjwmbhxqnmzfqndqwq.supabase.co', 'sb_publishable_66Ftw7Bsu58mQR0I0npN1g_lPArAoKF');
+var u = new URLSearchParams(location.search), NO = (u.get('b')||'').trim(), CODE = (u.get('c')||'').trim(), B = null;
+var M = document.getElementById('m');
+function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+function peso(n){ return '₱' + Number(n||0).toLocaleString('en-PH', { maximumFractionDigits:2 }); }
+function dd(d){ return new Date(d).toLocaleDateString('en-GB', { timeZone:'Asia/Manila', weekday:'short', day:'numeric', month:'short', year:'numeric' }); }
+function tt(d){ return new Date(d).toLocaleTimeString('en-GB', { timeZone:'Asia/Manila', hour:'2-digit', minute:'2-digit' }); }
+function ymd(d){ return new Date(d).toLocaleDateString('en-CA', { timeZone:'Asia/Manila' }); }
+function msg(e){ var t = (e && (e.message||e.details)) || String(e||''); return t.replace(/^.*?ERROR:\s*/,''); }
+function sheet(h){ var bg = document.createElement('div'); bg.className = 'bg'; bg.innerHTML = '<div class="sh"><button class="x" aria-label="Close">✕</button>'+h+'</div>'; document.body.appendChild(bg); bg.onclick = function(e){ if(e.target===bg) bg.remove(); }; bg.querySelector('.x').onclick = function(){ bg.remove(); }; return bg; }
+
+function login(err){
+  M.innerHTML = '<div class="card"><h1>Manage my booking</h1><div class="mut sm" style="margin-bottom:12px">Find these in your booking confirmation email.</div>'+(err?'<div class="err">'+esc(err)+'</div>':'')
+    + '<label>Booking number</label><input id="ln" value="'+esc(NO)+'" inputmode="numeric"><label>Access code</label><input id="lc" value="'+esc(CODE)+'" style="text-transform:uppercase"><button class="btn" id="lg">Open my booking</button></div>';
+  document.getElementById('lg').onclick = function(){ NO = document.getElementById('ln').value.trim(); CODE = document.getElementById('lc').value.trim(); history.replaceState(null,'','?b='+encodeURIComponent(NO)+'&c='+encodeURIComponent(CODE)); load(); };
+}
+async function load(){
+  if(!NO || !CODE) return login();
+  var r = await sb.rpc('manage_get', { p_no:NO, p_code:CODE });
+  if(r.error) return login(msg(r.error)); if(!r.data) return login('We could not find this booking. Check the number and the access code.');
+  B = r.data; draw();
+  var a = u.get('a'), F = { dates:openDates, room:openRoom, contact:openContact, cancel:openCancel }; u.delete('a'); if(a && F[a] && B.status!=='cancelled' && (B.can_change || a==='contact' || a==='cancel')) F[a]();
+}
+function draw(){
+  var bal = Number(B.total||0) - Number(B.paid||0), cx = B.status==='cancelled';
+  M.innerHTML = '<div class="card"><div class="mut sm">Booking #'+esc(B.booking_no)+'</div><h1>'+esc(B.room||'Your stay')+'</h1>'
+    + (cx ? '<div class="err">This booking is cancelled.</div>' : '')
+    + '<div class="row"><span class="mut">Check-in</span><b>'+dd(B.check_in)+' · '+tt(B.check_in)+'</b></div><div class="row"><span class="mut">Check-out</span><b>'+dd(B.check_out)+' · '+tt(B.check_out)+'</b></div>'
+    + '<div class="row"><span class="mut">Nights · guests</span><b>'+B.nights+' · '+B.adults+'</b></div>'+(B.plan?'<div class="row"><span class="mut">Rate</span><b>'+esc(B.plan)+'</b></div>':'')
+    + '<div class="row"><span class="mut">Total</span><b>'+peso(B.total)+'</b></div><div class="row"><span class="mut">Paid</span><b>'+peso(B.paid)+'</b></div>'+(bal>0&&!cx?'<div class="row"><span class="mut">To pay at the hostel</span><b style="color:var(--red)">'+peso(bal)+'</b></div>':'')
+    + '<div class="row"><span class="mut">Guest</span><b>'+esc([B.guest.first,B.guest.last].filter(Boolean).join(' '))+'</b></div></div>'
+    + (cx ? '' : (B.can_change ? '' : '<div class="note">'+esc(B.why||'This booking can’t be changed online.')+'</div>')
+      + '<div class="act"><button class="tile" id="a_d"'+(B.can_change?'':' disabled')+'><span>📅</span>Change dates</button><button class="tile" id="a_r"'+(B.can_change?'':' disabled')+'><span>🛏</span>Change room</button>'
+      + '<button class="tile" id="a_c"><span>👤</span>Change contact details</button><button class="tile red" id="a_x"><span>✕</span>Cancel booking</button></div>'
+      + '<div class="card sm mut" style="margin-top:14px"><b style="color:var(--tx)">Cancellation policy</b><br>'+esc((B.cancel||{}).text||'Free cancellation.')+'</div>');
+  if(cx) return;
+  document.getElementById('a_d').onclick = openDates; document.getElementById('a_r').onclick = openRoom; document.getElementById('a_c').onclick = openContact; document.getElementById('a_x').onclick = openCancel;
+}
+// pick a new option and confirm
+function confirmBox(box, o, din, n){ box.querySelector('#cf').innerHTML = o ? (o.pay_more>0 ? '<div class="note">The new price is <b>'+peso(o.new_price)+'</b>. You will pay <b>'+peso(o.pay_more)+' more</b> at the hostel.</div>' : '<div class="ok">Same price, nothing more to pay.'+(o.new_price<B.room_price?' (Your price stays '+peso(B.room_price)+'.)':'')+'</div>')+'<button class="btn" id="go">Confirm change</button>' : '';
+  if(!o) return; box.querySelector('#go').onclick = async function(){ this.disabled = true; var r = await sb.rpc('manage_change', { p_no:NO, p_code:CODE, p_in:din, p_nights:n, p_room_type:o.room_type_id });
+    if(r.error){ this.disabled = false; box.querySelector('#cf').insertAdjacentHTML('afterbegin','<div class="err">'+esc(msg(r.error))+'</div>'); return; }
+    box.remove(); await load(); M.insertAdjacentHTML('afterbegin','<div class="ok">✓ Your booking is changed'+(r.data.pay_more>0?'. Please pay '+peso(r.data.pay_more)+' more at the hostel':'')+'. Your door code follows the new dates by itself.</div>'); window.scrollTo(0,0); }; }
+function openDates(){
+  var box = sheet('<h2>Change dates</h2><div class="mut sm" style="margin-bottom:8px">Same room type, new dates.</div><label>New check-in</label><input type="date" id="di" min="'+ymd(Date.now())+'" value="'+ymd(B.check_in)+'"><label>Nights</label><input type="number" id="dn" min="1" max="30" value="'+B.nights+'"><button class="btn dk" id="ck">Check price</button><div id="cf"></div>');
+  box.querySelector('#ck').onclick = async function(){ var din = box.querySelector('#di').value, n = parseInt(box.querySelector('#dn').value,10)||1, cf = box.querySelector('#cf'); cf.innerHTML = '<div class="mut sm">Checking…</div>';
+    var r = await sb.rpc('manage_quote', { p_no:NO, p_code:CODE, p_in:din, p_nights:n }); if(r.error){ cf.innerHTML = '<div class="err">'+esc(msg(r.error))+'</div>'; return; }
+    var o = (r.data.rooms||[]).find(function(x){ return x.room_type_id===B.room_type_id; });
+    if(!o){ cf.innerHTML = '<div class="err">Sorry, your room type is full on those dates. Try other dates, or Change room.</div>'; return; } confirmBox(box, o, din, n); };
+}
+async function openRoom(){
+  var din = ymd(B.check_in), n = B.nights, box = sheet('<h2>Change room</h2><div class="mut sm" style="margin-bottom:10px">Same dates: '+dd(B.check_in)+' → '+dd(B.check_out)+'</div><div id="ls" class="mut sm">Checking free rooms…</div><div id="cf"></div>');
+  var r = await sb.rpc('manage_quote', { p_no:NO, p_code:CODE, p_in:din, p_nights:n }), ls = box.querySelector('#ls');
+  if(r.error){ ls.innerHTML = '<div class="err">'+esc(msg(r.error))+'</div>'; return; }
+  var L = (r.data.rooms||[]).filter(function(x){ return !x.current; });
+  if(!L.length){ ls.innerHTML = '<div class="note">No other room type is free for your dates.</div>'; return; }
+  ls.innerHTML = L.map(function(x,i){ return '<div class="opt" data-i="'+i+'"><div><b>'+esc(x.name)+'</b><div class="mut sm">'+esc(x.plan||'')+'</div></div><b style="white-space:nowrap">'+(x.pay_more>0?'+'+peso(x.pay_more):'Same price')+'</b></div>'; }).join('');
+  Array.prototype.forEach.call(ls.querySelectorAll('.opt'), function(el){ el.onclick = function(){ Array.prototype.forEach.call(ls.querySelectorAll('.opt'), function(z){ z.classList.toggle('on', z===el); }); confirmBox(box, L[+el.dataset.i], din, n); }; });
+}
+function openContact(){
+  var g = B.guest||{}, box = sheet('<h2>Change contact details</h2><label>First name</label><input id="cfn" value="'+esc(g.first)+'"><label>Last name</label><input id="cln" value="'+esc(g.last)+'"><label>Email</label><input id="cem" type="email" value="'+esc(g.email)+'"><label>Phone</label><input id="cph" type="tel" value="'+esc(g.phone)+'"><div id="ce"></div><button class="btn" id="cs">Save</button>');
+  box.querySelector('#cs').onclick = async function(){ var r = await sb.rpc('manage_contact', { p_no:NO, p_code:CODE, p_first:box.querySelector('#cfn').value, p_last:box.querySelector('#cln').value, p_email:box.querySelector('#cem').value, p_phone:box.querySelector('#cph').value });
+    if(r.error){ box.querySelector('#ce').innerHTML = '<div class="err">'+esc(msg(r.error))+'</div>'; return; } box.remove(); await load(); M.insertAdjacentHTML('afterbegin','<div class="ok">✓ Contact details saved.</div>'); };
+}
+function openCancel(){
+  var c = B.cancel||{}, fee = Number(c.fee||0), paid = Number(B.paid||0);
+  var box = sheet('<h2>Cancel booking</h2><div class="card" style="margin:0 0 10px"><b>'+esc(c.name||'Cancellation policy')+'</b><div class="sm" style="margin-top:4px">'+esc(c.text||'Free cancellation.')+'</div></div>'
+    + (fee>0 ? '<div class="note">If you cancel now, the cancellation fee is <b>'+peso(fee)+'</b>.'+(paid>fee?' We refund '+peso(paid-fee)+'.':'')+(paid<=fee?' No refund.':'')+'</div>' : '<div class="ok">Free cancellation: no fee.'+(paid>0?' We refund '+peso(paid)+'.':'')+'</div>')
+    + '<div id="xe"></div><button class="btn" id="xs">Yes, cancel my booking</button><button class="btn sec" id="xk" style="margin-top:8px">Keep my booking</button>');
+  box.querySelector('#xk').onclick = function(){ box.remove(); };
+  box.querySelector('#xs').onclick = async function(){ this.disabled = true; var r = await sb.rpc('manage_cancel', { p_no:NO, p_code:CODE }); if(r.error){ this.disabled = false; box.querySelector('#xe').innerHTML = '<div class="err">'+esc(msg(r.error))+'</div>'; return; }
+    box.remove(); await load(); M.insertAdjacentHTML('afterbegin','<div class="ok">Your booking is cancelled. Your door code no longer works.'+(r.data.fee>0?' Cancellation fee: '+peso(r.data.fee)+'.':'')+' We will contact you about any refund.</div>'); };
+}
+load();
+</script>
+</body></html>

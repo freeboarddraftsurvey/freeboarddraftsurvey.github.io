@@ -110,6 +110,7 @@ function proConfirm(d) {
     + (d.phone ? '<tr><td style="padding:4px 0">' + ic("\u260E") + E(d.phone) + "</td></tr>" : "")
     + (d.mail ? '<tr><td style="padding:4px 0">' + ic("\u2709") + '<a href="mailto:' + E(d.mail) + '" style="color:' + K + '">' + E(d.mail) + "</a></td></tr>" : "")
     + (d.addr ? '<tr><td style="padding:4px 0">' + ic("\u2316") + E(d.addr) + "</td></tr>" : "") + "</table>";
+  if (d.manage) o += d.manage;
   if (d.cmClose) o += '<div style="font-size:13px;line-height:1.6;color:#333333;margin-top:18px">' + N(d.cmClose) + "</div>";
   if (d.showClose) o += '<div style="font-size:14px;line-height:1.6;font-weight:bold;margin-top:22px">' + N(d.close) + "</div>";
   o += '<div style="border-top:1px solid ' + L + ';margin-top:26px;padding-top:12px;color:' + G + ';font-size:11px;text-align:center">' + E(d.name) + (d.addr ? " &middot; " + E(d.addr) : "") + "<br>Please keep this confirmation and show it at check-in.</div></div></body></html>";
@@ -155,6 +156,7 @@ function render(type, ctx) {
       showPay: sec("pay").on !== false, payMethod: pm ? pm[1].trim() : "Pay at the hostel",
       showCanc: sec("canc").on !== false, cancTitle: ctx.cp?.name || "", cancLines: ctx.cp?.description ? [] : cancelLines(ctx.cp, ctx.st), cancDesc: ctx.cp?.description || "",
       ...cmFor(ctx.st, pm ? pm[1].trim() : ""),
+      manage: b.status !== "cancelled" ? manageHtml(b, "#c8102e") : "",
       showClose: cl.on !== false, close: fill(cl.f?.[0]?.[2] || ""),
     });
     return { subject: fill(T.subj || DEF[type].subj), html };
@@ -179,7 +181,7 @@ function render(type, ctx) {
         : `<div style="font-size:14px">Payment method: <b>${esc(pm ? pm[1].trim() : "Pay at the hostel")}</b>${due > 0 ? ". The balance is paid at check-in (cash, GCash or card)." : "."}</div>`;
     } else if (s.k === "canc" && b.id) {
       const cp = ctx.cp, lines = cancelLines(cp, ctx.st);
-      x = h2("Cancellation terms") + `<div style="font-size:13px;line-height:1.6">${cp ? `<b>${esc(cp.name)}</b><br>` : ""}${cp?.description ? nl(cp.description) : lines.map((l) => "• " + esc(l)).join("<br>")}<br><span style="color:#777">To change or cancel, contact us${phone ? " by phone " + esc(phone) : ""}${mail ? " or email " + esc(mail) : ""}.</span></div>`;
+      x = h2("Cancellation terms") + `<div style="font-size:13px;line-height:1.6">${cp ? `<b>${esc(cp.name)}</b><br>` : ""}${cp?.description ? nl(cp.description) : lines.map((l) => "• " + esc(l)).join("<br>")}<br><span style="color:#777">To change or cancel, contact us${phone ? " by phone " + esc(phone) : ""}${mail ? " or email " + esc(mail) : ""}.</span>${b.status !== "cancelled" ? manageHtml(b, acc) : ""}</div>`;
     } else if (s.k === "keys" && (x0.keys || []).length) {
       x = h2("Your door codes")
         + (x0.early ? `<div style="background:#FBE9E7;color:${RED};border-radius:8px;padding:10px 12px;font-size:13px;margin-bottom:10px"><b>Note:</b> your code is ready, but it only opens the door from your check-in time: <b>${esc(x0.from)}</b>.</div>` : "")
@@ -303,6 +305,17 @@ async function admin() {
     if (!error && data && data.length) { ADMIN = c; return c; }
   }
   return null;
+}
+
+// "Manage my booking" links (staylo/manage.html, checked with booking number + access code)
+const MANAGE = "https://freeboarddraftsurvey.github.io/staylo/manage.html";
+// deno-lint-ignore no-explicit-any
+function manageHtml(b: any, acc: string) {
+  if (!b || !b.access_code || !b.booking_no) return "";
+  const u = (a: string) => `${MANAGE}?b=${encodeURIComponent(b.booking_no)}&c=${encodeURIComponent(b.access_code)}&a=${a}`;
+  const L = [["dates", "Change dates"], ["room", "Change room"], ["contact", "Change contact details"], ["cancel", "Cancel booking"]];
+  return `<div style="font-size:13px;line-height:1.6;margin-top:10px">Unless it goes against your rate terms, you can:<br>${L.map((x) => `<a href="${u(x[0])}" style="color:${acc}">${x[1]}</a>`).join("<br>")}</div>`
+    + `<table style="font-size:13px;margin-top:10px"><tr><td style="padding:2px 14px 2px 0">Booking number</td><td><b>${esc(b.booking_no)}</b></td></tr><tr><td style="padding:2px 14px 2px 0">Access code</td><td><b>${esc(b.access_code)}</b></td></tr></table>`;
 }
 
 // ---------- emails to YOU (owner) ----------
