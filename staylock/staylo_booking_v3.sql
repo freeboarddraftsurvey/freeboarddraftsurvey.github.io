@@ -12,6 +12,7 @@
 --  6. Extra services follow their charge type: per night, per guest, per guest per night, per stay, per item.
 --  7. Smart pricing (Staylo › Smart pricing): each night's price goes up or down by the season %
 --     and by how full the hostel is that night (occupancy %). Booking page and booking use the same price.
+--  8. Rounding policy: the total is rounded (e.g. to whole pesos) by the rate plan's rule, or the default rule.
 
 -- % change for one night: season + occupancy level
 create or replace function public.smart_pct(p_property uuid, p_day date)
@@ -76,7 +77,7 @@ declare
   code text := upper(trim(coalesce(p_code,''))); lpct numeric := 0; lname text; done numeric := 0;
   rt record; pl record; pm jsonb; g jsonb; free int; base numeric; cnt int; src uuid; ok boolean;
   best numeric; bname text; pct numeric; total numeric; pays jsonb; plans jsonb; rooms jsonb := '[]'; pol record;
-  cstate text; cok boolean; inpc boolean; smart jsonb := '{}'; dd date;
+  cstate text; cok boolean; inpc boolean; smart jsonb := '{}'; dd date; rr jsonb;
 begin
   if p_nights < 1 or p_nights > 60 or p_in < current_date or p_adults < 1 then return jsonb_build_object('rooms','[]'::jsonb); end if;
   select * into pr from properties where id = p_property; if not found then return jsonb_build_object('rooms','[]'::jsonb); end if;
@@ -161,6 +162,13 @@ begin
       end loop;
       pct := least(best + lpct, 90);
       total := round(ceil(base * (1 - pct/100) * 100) / 100, 2);
+      -- rounding policy (rate plan's own rule, else the default = first rule)
+      rr := coalesce((select x from jsonb_array_elements(coalesce(st->'round_rules', '[]')) x where x->>'id' = st->'rp_meta'->(pl.id::text)->>'rounding' limit 1), st->'round_rules'->0);
+      if rr is not null and coalesce((rr->>'step')::numeric, 0) > 0 then
+        total := case rr->>'rule' when 'up' then ceil(total / (rr->>'step')::numeric) * (rr->>'step')::numeric
+                                  when 'down' then floor(total / (rr->>'step')::numeric) * (rr->>'step')::numeric
+                                  else round(total / (rr->>'step')::numeric) * (rr->>'step')::numeric end;
+      end if;
       -- payment methods linked to this plan (else methods without plans, else pay at hostel)
       select coalesce(jsonb_agg(jsonb_build_object('i', o.ord - 1, 'name', o.v->>'name', 'prepay', coalesce((o.v->>'prepay')::numeric,0),
                'online', (o.v->>'name') ilike '%xendit%' or (o.v->>'name') ilike '%e-payment%') order by o.ord), '[]')

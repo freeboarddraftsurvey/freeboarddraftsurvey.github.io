@@ -349,7 +349,7 @@ function buildMenu(){
     { id:'an', ic:'target', l:'Analytics', items:[['Revenue',null,'','h','rev'],['Occupancy',tab('an_occl'),'an_occl',1,'rev'],['Booking window and cancellations',tab('an_wc'),'an_wc',1,'rev'],['Points of sale',null,'','h','pos'],['Channel performance',tab('an_chan'),'an_chan',1,'pos'],['Online distribution',tab('an_dist'),'an_dist',1,'pos'],['Website performance',null,'','h','web'],['Audience',tab('an_aud'),'an_aud',1,'web'],['Acquisition',tab('an_acq'),'an_acq',1,'web'],['Demand calendar',tab('an_dem'),'an_dem',1,'web'],['Guest management',null,'','h','gm'],['Loyalty program',tab('an_loy'),'an_loy',1,'gm'],['Reports from Staylo PMS',tab('an_rep'),'an_rep']] },
     { id:'rep', ic:'chat', l:'Reputation manager', items:[['Sources',function(){ S.rm.src=null; S.tab='rm_src'; renderTab(); },'rm_src'],['Reviews',tab('rm_rev'),'rm_rev'],['Settings',tab('rm_set'),'rm_set']] },
     { id:'web', ic:'desk', l:'Website builder', items:[['Template',tab('ws_tpl'),'ws_tpl'],['Content management',tab('ws_cm'),'ws_cm'],['SEO and Google',tab('ws_seo'),'ws_seo'],['Multilingual',tab('ws_lang'),'ws_lang'],['Webmaster tools',tab('ws_wm'),'ws_wm'],['Domain settings',tab('ws_dom'),'ws_dom'],['Services',function(){ S.ws.svt='chat'; S.tab='ws_svc'; renderTab(); },'ws_svc']] },
-    { id:'pa', ic:'trend', l:'Price assist', items:[['Smart pricing',tab('pa_cal'),'pa_cal'],['Settings',null,'','h','pas'],['General settings',tab('pa_gen'),'pa_gen',1,'pas'],['Recommendations',function(){ S.pa.rd=null; S.tab='pa_rec'; renderTab(); },'pa_rec',1,'pas'],['Hotel performance report',tab('pa_rep'),'pa_rep'],['Activity log',tab('pa_log'),'pa_log'],['Events',tab('pa_ev'),'pa_ev']] },
+    { id:'pa', ic:'trend', l:'Price assist', items:[['Smart pricing',tab('pa_cal'),'pa_cal'],['Hotel performance report',tab('pa_rep'),'pa_rep']] },
     { id:'ae', ic:'mail', l:'Automated emails', items:[['Email templates',function(){ S.ae.t=null; S.tab='ae_list'; renderTab(); },'ae_list'],['Surveys',tab('ae_surv'),'ae_surv']] },
     { id:'acc', ic:'folder', l:'Accounting', items:[['Profit & loss',tab('pl'),'pl'],['Expenses',tab('expenses'),'expenses'],['Booking reconciliation',function(){ S.ac.mo=null; S.tab='ac_rec'; renderTab(); },'ac_rec']] },
     { id:'rpt', ic:'chart', l:'Reports', items:[['Bookings',tab('rb_list'),'rb_list']] },
@@ -4242,7 +4242,7 @@ async function renderSmartPricing(){ await loadTagList(); var m = document.getEl
   var pctFor = function(k){ var p = 0; (sm.seasons||[]).forEach(function(x){ if(x.from && x.to && k>=x.from && k<=x.to) p += Number(x.pct)||0; }); var o = occ[k]||0, b = (sm.bands||[]).slice().sort(function(a,b2){ return a.to-b2.to; }).find(function(x){ return o<=x.to; }); return Math.max(-50, Math.min(100, p + (b ? Number(b.pct)||0 : 0))); };
   var sg = function(v){ v = Number(v)||0; return (v>0?'+':'')+v+'%'; }, col = function(v){ return v>0 ? '#b00020' : v<0 ? '#1E7A35' : '#666'; };
   var card = function(t2, hint, inner){ return '<div style="background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:14px 16px;margin-bottom:14px"><b style="font-size:15px">'+t2+'</b>'+(hint?'<div class="dim" style="font-size:12px;margin:2px 0 10px">'+hint+'</div>':'')+inner+'</div>'; };
-  var bandsS = (sm.bands||[]).slice().sort(function(a,b2){ return a.to-b2.to; }), prev = 0;
+  var bandsS = (sm.bands||[]).slice().sort(function(a,b2){ return a.to-b2.to; }), prev = 0, RR = ((S.psettings||{}).round_rules || [{ id:'r1', step:0.01, rule:'near' },{ id:'r2', step:1, rule:'up' }]).slice(), rdStep = S.smRd || (RR[0] ? Number(RR[0].step) : 0.01);
   m.innerHTML = '<div style="padding:16px 18px;max-width:760px"><h2 style="font-weight:400;font-size:28px;margin:6px 0 14px">Smart pricing</h2>'
     + '<div style="background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:14px 16px;margin-bottom:14px"><b style="font-size:15px">How it works</b><div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px;font-size:13px">'
     + [['1','Busy nights cost more','set the % for how full the hostel is'],['2','Add seasons','e.g. Christmas +20%, rainy season −10%'],['3','Automatic','the booking page price changes by itself, every night']].map(function(x){ return '<div style="flex:1;min-width:150px;display:flex;gap:8px"><span style="flex:none;width:24px;height:24px;border-radius:50%;background:#111;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:12px">'+x[0]+'</span><div><b>'+x[1]+'</b><div class="dim">'+x[2]+'</div></div></div>'; }).join('')+'</div></div>'
@@ -4253,10 +4253,11 @@ async function renderSmartPricing(){ await loadTagList(); var m = document.getEl
         + '<div style="display:grid;grid-template-columns:1.3fr .6fr 1.3fr .7fr;gap:6px;padding:6px 0;border-bottom:1px solid #e2e8f0;color:#888;font-size:12px"><span>Night</span><span>Full</span><span>Season</span><span style="text-align:right">Change</span></div>'
         + Array.apply(null, Array(14)).map(function(_, i){ var d = addDays(t0, i), k = ymd(d), se = (sm.seasons||[]).filter(function(x){ return x.from && x.to && k>=x.from && k<=x.to; }).map(function(x){ return x.name||'Season'; }).join(', '), p = sm.on ? pctFor(k) : 0;
           return '<div style="display:grid;grid-template-columns:1.3fr .6fr 1.3fr .7fr;gap:6px;padding:7px 0;border-bottom:1px solid #f3f3f5"><span>'+d.toLocaleDateString('en-GB',{ weekday:'short', day:'numeric', month:'short' })+'</span><span>'+(occ[k]||0)+'%</span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(se||'—')+'</span><span style="text-align:right;font-weight:700;color:'+col(p)+'">'+(sm.on?sg(p):'off')+'</span></div>'; }).join('')+'</div>')
+    + card('Round prices','No more prices like ₱664.05 on the booking page.', '<select id="sm_rd" style="max-width:320px">'+[['0.01','Don’t round (₱664.05)'],['1','Whole pesos (₱664)'],['5','To ₱5 (₱665)'],['10','To ₱10 (₱660)']].map(function(o){ return '<option value="'+o[0]+'"'+(String(rdStep)===o[0]?' selected':'')+'>'+o[1]+'</option>'; }).join('')+'</select>')
     + '<div class="dim" style="font-size:12px;margin-bottom:10px">Works on the online booking page for nightly rates. Front desk prices and short stays stay as you set them.</div><div id="sm_er"></div><button class="btn" id="sm_sv">Save</button></div>';
   var read = function(){ sm.on = $('sm_on').checked; bandsS.forEach(function(b,i){ b.to = Math.max(1, Math.min(100, parseInt(m.querySelector('[data-bt="'+i+'"]').value,10)||100)); b.pct = parseFloat(m.querySelector('[data-bp="'+i+'"]').value)||0; }); sm.bands = bandsS;
     (sm.seasons||[]).forEach(function(x,i){ x.name = m.querySelector('[data-sn="'+i+'"]').value.trim(); x.from = m.querySelector('[data-sf="'+i+'"]').value; x.to = m.querySelector('[data-st="'+i+'"]').value; x.pct = parseFloat(m.querySelector('[data-sp="'+i+'"]').value)||0; }); };
-  var again = function(){ read(); renderSmartPricing(); };
+  var again = function(){ read(); S.smRd = $('sm_rd').value; renderSmartPricing(); };
   $('sm_on').onchange = again;
   Array.prototype.forEach.call(m.querySelectorAll('[data-bt],[data-bp],[data-sf],[data-st],[data-sp]'), function(el){ el.onchange = again; });
   $('sm_ba').onclick = function(){ read(); bandsS.push({ to:100, pct:0 }); renderSmartPricing(); };
@@ -4266,8 +4267,9 @@ async function renderSmartPricing(){ await loadTagList(); var m = document.getEl
   $('sm_sv').onclick = async function(){ read(); var er = $('sm_er');
     if(!bandsS.some(function(b){ return b.to>=100; })){ er.innerHTML = '<div class="err">One busy level must go up to 100% full.</div>'; return; }
     if((sm.seasons||[]).some(function(x){ return !x.from || !x.to || x.to < x.from; })){ er.innerHTML = '<div class="err">Check the season dates (start before end).</div>'; return; }
-    var r = await savePS({ pa_set:Object.assign({}, (S.psettings||{}).pa_set||{}, { smart:sm }) }); if(r && r.error){ er.innerHTML = '<div class="err">'+esc(errText(r.error))+'</div>'; return; }
-    S.smD = null; toast(sm.on ? 'Saved. The booking page uses smart prices now.' : 'Saved (smart pricing is off).'); renderSmartPricing(); };
+    var st = Number($('sm_rd').value)||0.01; RR[0] = Object.assign({}, RR[0]||{ id:'r1' }, { step:st, rule:'near' });
+    var r = await savePS({ pa_set:Object.assign({}, (S.psettings||{}).pa_set||{}, { smart:sm }), round_rules:RR }); if(r && r.error){ er.innerHTML = '<div class="err">'+esc(errText(r.error))+'</div>'; return; }
+    S.smD = null; S.smRd = null; toast(sm.on ? 'Saved. The booking page uses smart prices now.' : 'Saved (smart pricing is off).'); renderSmartPricing(); };
 }
 
 // --- Price management ---
@@ -4356,6 +4358,9 @@ async function renderPaReport(){ await loadTagList(); var m = document.getElemen
     + cmCard('Statistics on dynamic pricing', anInfo('Number of room nights sold at different rate levels with dynamic pricing (from the Price management calendar).')+'<div style="overflow-x:auto"><table class="rt" style="min-width:520px"><thead><tr><th>Indicator</th><th>By lower levels</th><th>By zero level</th><th>By high level</th><th>Total</th></tr></thead><tbody><tr><td>Room nights sold, pcs.</td><td>'+st.lo+'</td><td>'+st.z+'</td><td>'+st.hi+'</td><td>'+(st.lo+st.z+st.hi)+' from '+A.av+'</td></tr></tbody></table></div>')+'<div class="dim" style="font-size:12px">Capacity is based on '+cap+' units in Room types.</div></div>';
   document.getElementById('hr_m').onclick = function(){ popMenu(this, mo, S.pa.hm, false, function(v){ S.pa.hm = v; renderPaReport(); }); };
   document.getElementById('hr_p').onclick = function(){ popMenu(this, plans, S.pa.hp||'', false, function(v){ S.pa.hp = v; renderPaReport(); }); };
+  // simple view: the old dynamic-pricing levels table belongs to the replaced Price assist calendar
+  Array.prototype.forEach.call(m.querySelectorAll('h3'), function(h){ if(/Statistics on dynamic pricing/.test(h.textContent)){ var c = h.closest('div[style*="border"]'); if(c) c.remove(); } });
+  Array.prototype.forEach.call(m.querySelectorAll('div[style*="border:1px solid #e2e8f0"]'), function(c){ c.style.borderRadius = '12px'; });
 }
 
 // --- Activity log ---
