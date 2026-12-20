@@ -2570,8 +2570,8 @@ async function renderPromoCodes(){
   var uid = function(){ return 'x'+Date.now().toString(36)+Math.random().toString(36).slice(2,6); };
   var warn = function(h){ return '<div style="background:#fff7e0;border:1px solid #f1dfa8;padding:10px 14px;font-size:13px;margin:10px 0;color:#444"><span style="color:#d49a00">⚠</span> '+h+'</div>'; };
   var pill = function(id, t){ return '<button class="btn sm" id="'+id+'" style="border-radius:18px;margin:0 8px 8px 0">'+t+'</button>'; };
-  var tabs = [['easy','Easy setup'],['list','List of promo codes'],['groups','Groups of promo codes'],['rp','Rate plans and special offers']];
-  var head = '<div style="padding:16px 18px"><h2 style="font-weight:400;font-size:28px;margin:6px 0 14px">Promo codes</h2><div class="rtabs">'+tabs.map(function(t){ return '<button data-t="'+t[0]+'" class="'+(P.tab===t[0]?'on':'')+'">'+t[1]+'</button>'; }).join('')+'</div>';
+  var tabs = [['easy','Promo codes']]; P.tab = 'easy';
+  var head = '<div style="padding:16px 18px"><h2 style="font-weight:400;font-size:28px;margin:6px 0 14px">Promo codes</h2>'+(tabs.length>1?'<div class="rtabs">'+tabs.map(function(t){ return '<button data-t="'+t[0]+'" class="'+(P.tab===t[0]?'on':'')+'">'+t[1]+'</button>'; }).join('')+'</div>':'');
   var body = '';
   var th = 'background:#9a9aa0;color:#fff;text-align:left;padding:8px 10px;font-weight:400', td = 'padding:7px 10px;background:#EFEFF1;border-bottom:1px solid #fff;font-size:13px';
   var filt = [];
@@ -2588,7 +2588,7 @@ async function renderPromoCodes(){
             + '<span style="background:'+st[0]+';color:'+st[1]+';border-radius:999px;padding:4px 10px;font-size:12px;font-weight:700">'+st[2]+'</span>'
             + '<button class="btn sm" data-pee="'+c.id+'">'+(d?'Edit':'Set discount')+'</button><a class="lnk" target="_blank" href="book.html?promo='+encodeURIComponent(c.code)+'">Test</a></div>'; }).join('')+'</div>'
         : '<div class="dim">No promo codes yet. Tap “Add promo code”.</div>')
-      + '<div class="dim" style="font-size:12px;margin-top:14px">Advanced (groups, codes that unlock a hidden rate plan) is in the other tabs. Most hostels only need this page.</div>';
+      ;
   } else if(P.tab==='list'){
     var f = P.f;
     filt = C.filter(function(c){ var gs = gOf(c); return (!f.q || c.code.toLowerCase().indexOf(f.q.toLowerCase())>=0) && (!f.g || (f.g==='none' ? !gs.length : gs.some(function(g){ return g.id===f.g; }))) && (f.st==='' || (f.st==='active')===(c.on!==false)) && (!f.stay || (f.stay==='v')===!!(c.stay&&c.stay.from)); });
