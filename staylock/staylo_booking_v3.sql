@@ -13,6 +13,20 @@
 --  7. Smart pricing (Staylo › Smart pricing): each night's price goes up or down by the season %
 --     and by how full the hostel is that night (occupancy %). Booking page and booking use the same price.
 --  8. Rounding policy: the total is rounded (e.g. to whole pesos) by the rate plan's rule, or the default rule.
+--  9. Keep last rooms for walk-ins (Room management › Availability rules): when only N rooms of a type are
+--     free, the website booking page and the API show it as sold out. Front desk and the short-stay QR page still sell them.
+
+-- how many rooms of this type to keep for walk-ins for this stay (0 = none)
+create or replace function public.keep_walkin(st jsonb, p_rt uuid, p_in date, p_nights int, p_today date)
+returns int language sql immutable as $$
+  select case
+    when not coalesce((st->'avail_keep'->>'on')::boolean, false) then 0
+    when nullif(st->'avail_keep'->>'within', '') is not null and p_in > p_today + (st->'avail_keep'->>'within')::int then 0
+    when jsonb_array_length(coalesce(st->'avail_keep'->'days', '[]')) > 0
+         and not exists (select 1 from generate_series(p_in, p_in + greatest(p_nights, 1) - 1, interval '1 day') d
+                         where (st->'avail_keep'->'days') @> to_jsonb(extract(isodow from d)::int)) then 0
+    else greatest(0, coalesce((st->'avail_keep'->'rooms'->>(p_rt::text))::int, 0)) end
+$$;
 
 -- % change for one night: season + occupancy level
 create or replace function public.smart_pct(p_property uuid, p_day date)
@@ -115,6 +129,7 @@ begin
 
   for rt in select * from room_types r where r.property_id = p_property and r.active and r.max_guests >= p_adults order by r.sort_order, r.code loop
     select count(*)::int into free from available_units(rt.id, t_in, t_out);
+    free := free - keep_walkin(st, rt.id, p_in, p_nights, (now() at time zone pr.timezone)::date);
     if free < 1 then continue; end if;
     plans := '[]';
     for pl in select rp.* from rate_plans rp join rate_plan_room_types x on x.rate_plan_id = rp.id and x.room_type_id = rt.id
