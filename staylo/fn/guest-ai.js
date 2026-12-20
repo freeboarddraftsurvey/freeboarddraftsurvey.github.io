@@ -90,6 +90,9 @@ async function guestContext(sb, code, email) {
     prop = safeProp(p.data);
     ext = await extension(sb, bk, (br.data || []).filter((r) => r.active !== false));
     kb = String(ps.data?.settings?.ai_kb || "").slice(0, 6000);
+    const am = ps.data?.settings?.amen || {}; // Description & amenities page
+    const amList = Object.entries(am.vals || {}).filter(([, v]) => v && v !== "no").map(([k, v]) => k + (v === "paid" ? " (paid)" : v === "free" ? " (free)" : "")).concat(am.custom || []);
+    if (am.desc || amList.length || am.petnote) kb += "\nPROPERTY: " + (am.desc || "") + (amList.length ? "\nAMENITIES: " + amList.join(", ") : "") + (am.petnote ? "\nPETS: " + am.petnote : "");
     alertTo = String(ps.data?.settings?.ai_alert_email || p.data?.email || "").trim();
   }
   const now = Date.now();
