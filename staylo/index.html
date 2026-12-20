@@ -5995,7 +5995,7 @@ async function openCheckin(brId){ var sh = openSheet('<div class="dim">'+t('load
   var b = r.data, bk = b.bookings, g = {}; if(bk.guest_id){ var gq = await S.sb.from('guests').select('*').eq('id', bk.guest_id).maybeSingle(); g = gq.data||{}; }
   var bal = Number(bk.total||0) - Number(bk.paid||0), u = unitById(b.unit_id), rt = rtById(b.room_type_id), idUrl = await privUrl(g.id_photo_path).catch(function(){ return ''; }), newId = null;
   var f = function(id, l, v, type, extra){ return '<div style="flex:1;min-width:150px"><label>'+l+'</label><input id="'+id+'" type="'+(type||'text')+'" value="'+esc(v||'')+'"'+(extra||'')+'></div>'; };
-  sh.innerHTML = '<h3 style="margin:0">Check-in · '+esc(guestName(bk))+'</h3><div class="dim" style="margin-bottom:8px">#'+esc(bk.booking_no)+' · '+esc(u?u.name:'No room yet')+' · '+esc(rt?rt.name:'')+' · '+esc(fmtDT(b.check_in))+' → '+esc(fmtDT(b.check_out))+'</div>'
+  sh.innerHTML = '<h3 style="margin:0">Check-in'+(bk.guests && (bk.guests.first_name||bk.guests.last_name) ? ' · '+esc(guestName(bk)) : '')+'</h3><div class="dim" style="margin-bottom:8px">#'+esc(bk.booking_no)+' · '+esc(u?u.name:'No room yet')+' · '+esc(rt?rt.name:'')+' · '+esc(fmtDT(b.check_in))+' → '+esc(fmtDT(b.check_out))+'</div>'
     + (bal>0 ? '<div class="infobox" style="border-color:#fecaca;background:#fef2f2;display:flex;align-items:center;gap:10px"><span style="flex:1">Balance to collect: <b>'+peso(bal)+'</b></span><button class="btn sm" id="ci_pay">Add payment</button></div>' : '<div class="infobox" style="border-color:#bbf7d0;background:#f0fdf4">✓ Fully paid</div>')
     + '<div class="row" style="gap:10px;flex-wrap:wrap">'+f('ci_fn','First name',g.first_name)+f('ci_ln','Last name',g.last_name)+'</div>'
     + '<div class="row" style="gap:10px;flex-wrap:wrap"><div style="flex:1;min-width:150px"><label>Nationality</label><input id="ci_nat" list="ci_natl" value="'+esc(g.nationality||'')+'"><datalist id="ci_natl">'+CI_NAT.map(function(n){ return '<option value="'+n+'">'; }).join('')+'</datalist></div>'+f('ci_dob','Birth date',g.date_of_birth,'date')+'</div>'
@@ -6012,17 +6012,22 @@ async function openCheckin(brId){ var sh = openSheet('<div class="dim">'+t('load
   if($('ci_pay')) $('ci_pay').onclick = function(){ payForm2(bk, bal, function(){ openCheckin(brId); }); };
   $('ci_ph').onclick = function(){ var i = document.createElement('input'); i.type = 'file'; i.accept = 'image/*'; i.capture = 'environment'; i.onchange = async function(){ if(!i.files[0]) return; $('ci_phv').innerHTML = '<span class="dim">Uploading…</span>'; try{ var bl = await phBlob(i.files[0], 1600); newId = await privUpload(bl, S.prop.id+'/ids/'+(bk.guest_id||bk.id)+'-'+Date.now()+'.jpg'); $('ci_phv').innerHTML = '<span style="color:#16a34a">✓ ID photo saved</span>'; }catch(e){ $('ci_phv').innerHTML = '<span class="err" style="display:inline-block">'+esc(errText(e))+'</span>'; } }; i.click(); };
   $('ci_go').onclick = async function(){ var btn = this, v = function(i){ return $(i).value.trim(); }, er = function(m){ $('ci_er').innerHTML = '<div class="err">'+esc(m)+'</div>'; };
-    if(!v('ci_fn')) return er('Enter the first name.'); if(!v('ci_idt') || !v('ci_idn')) { if(!confirm('No ID type / number. Check in anyway?')) return; }
+    if(!v('ci_fn')) return er('Enter the first name.');
+    if((!v('ci_idt') || !v('ci_idn')) && !btn.dataset.noid){ btn.dataset.noid = '1'; btn.textContent = '✓ Check in without ID'; $('ci_er').innerHTML = '<div style="background:#fffbeb;border:1px solid #fde68a;border-radius:10px;padding:10px 12px;font-size:14px">⚠ No ID type / number yet. Fill them in, or tap <b>Check in without ID</b>.</div>'; return; }
     btn.disabled = true; btn.textContent = 'Saving…';
     try{ var go = { first_name:v('ci_fn'), last_name:v('ci_ln')||null, nationality:v('ci_nat')||null, date_of_birth:v('ci_dob')||null, id_type:v('ci_idt')||null, id_number:v('ci_idn')||null, phone:v('ci_ph2')||null, email:v('ci_em')||null, address:v('ci_ad')||null };
       if(newId) go.id_photo_path = newId;
       var gr; if(bk.guest_id) gr = await S.sb.from('guests').update(go).eq('id', bk.guest_id); else { go.property_id = S.prop.id; gr = await S.sb.from('guests').insert(go).select('id').single(); if(!gr.error) await S.sb.from('bookings').update({ guest_id:gr.data.id }).eq('id', bk.id); }
-      if(gr.error){ if(/column/i.test(gr.error.message||'')){ var basic = { first_name:go.first_name, last_name:go.last_name, phone:go.phone, email:go.email, date_of_birth:go.date_of_birth }; gr = bk.guest_id ? await S.sb.from('guests').update(basic).eq('id', bk.guest_id) : gr; toast('Run staylo_checkin.sql to save ID details'); } if(gr.error) throw gr.error; }
+      var gWarn = '';
+      if(gr.error && /column/i.test(gr.error.message||'')){ var basic = { first_name:go.first_name, last_name:go.last_name, phone:go.phone, email:go.email };
+        if(bk.guest_id) gr = await S.sb.from('guests').update(basic).eq('id', bk.guest_id); else { basic.property_id = S.prop.id; gr = await S.sb.from('guests').insert(basic).select('id').single(); if(!gr.error) await S.sb.from('bookings').update({ guest_id:gr.data.id }).eq('id', bk.id); }
+        gWarn = 'ID details not saved — run staylo_checkin_fix.sql once.'; }
+      if(gr.error) gWarn = 'Guest details not saved: '+errText(gr.error);
       var sigPath = null; if(pad.used()){ try{ sigPath = await privUpload(await pad.blob(), S.prop.id+'/sign/'+bk.id+'.png', 'image/png'); }catch(e){ toast(errText(e)); } }
       var bu = { status:'checked_in', checked_in_at:new Date().toISOString(), checked_in_by:S.staff.id, purpose:v('ci_pu') }; if(sigPath) bu.reg_signature_path = sigPath;
       var ur = await S.sb.from('bookings').update(bu).eq('id', bk.id); setTimeout(function(){ lkSync(true); }, 1500); if(ur.error && /column/i.test(ur.error.message||'')) ur = await S.sb.from('bookings').update({ status:'checked_in' }).eq('id', bk.id); if(ur.error) throw ur.error;
       var ng = parseInt(v('ci_gn'), 10); if(ng>0 && ng!==b.adults) await S.sb.from('booking_rooms').update({ adults:ng }).eq('id', b.id);
-      var pr = $('ci_pr').checked; closeSheet(); toast('Checked in ✓'); renderTab(); if(pr) printRegCard(b.id);
+      var pr = $('ci_pr').checked; closeSheet(); toast(gWarn ? 'Checked in ✓ · '+gWarn : 'Checked in ✓'); renderTab(); if(pr) printRegCard(b.id);
     }catch(e){ btn.disabled = false; btn.textContent = '✓ Check in'; er(errText(e)); } };
 }
 async function printRegCard(brId){ var w = window.open('', '_blank'); if(w) w.document.write('<p style="font-family:sans-serif">Loading…</p>');
