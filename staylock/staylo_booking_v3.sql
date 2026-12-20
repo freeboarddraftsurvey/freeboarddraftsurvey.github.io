@@ -13,6 +13,7 @@
 --  7. Smart pricing (Staylo › Smart pricing): each night's price goes up or down by the season %
 --     and by how full the hostel is that night (occupancy %). Booking page and booking use the same price.
 --  8. Rounding policy: the total is rounded (e.g. to whole pesos) by the rate plan's rule, or the default rule.
+-- 12. Promotions: Early bird (book N+ days ahead), Last minute (within N days), Long stay (N+ nights) work on the booking page.
 -- 11. Availability page: a room type closed online for a night is not sold on the website / API for stays with that night.
 -- 10. Booking for tonight after the check-in time: rooms are counted from NOW, so a room freed by an
 --     early check-out (and cleaned) can be sold again at once.
@@ -172,7 +173,10 @@ begin
       best := 0; bname := null;
       for pm in select * from jsonb_array_elements(coalesce(st->'promos','[]')) loop
         if coalesce((pm->>'active')::boolean, true) = false then continue; end if;
-        if not ((pm->>'type' = 'date') or (pm->>'type' = 'promo' and code <> '' and upper(coalesce(pm->>'code','')) = code and (cok or not inpc)) or (pm->>'type' = 'mobile' and p_mobile)) then continue; end if;
+        if not ((pm->>'type' = 'date') or (pm->>'type' = 'promo' and code <> '' and upper(coalesce(pm->>'code','')) = code and (cok or not inpc)) or (pm->>'type' = 'mobile' and p_mobile)
+                or (pm->>'type' = 'early' and p_in - current_date >= coalesce(nullif(pm->>'days','')::int, 30))
+                or (pm->>'type' = 'last' and p_in - current_date <= coalesce(nullif(pm->>'days','')::int, 3))
+                or (pm->>'type' = 'long' and p_nights >= coalesce(nullif(pm->>'nights','')::int, 7))) then continue; end if;
         if nullif(pm->>'stay_from','') is not null and p_in < (pm->>'stay_from')::date then continue; end if;
         if nullif(pm->>'stay_to','') is not null and p_in > (pm->>'stay_to')::date then continue; end if;
         if nullif(pm->>'disp_from','') is not null and current_date < (pm->>'disp_from')::date then continue; end if;
