@@ -6,6 +6,8 @@
 --  3. Extra services and transfers chosen on the booking page are added to the booking
 --     (folio lines + booking total). Prices come from Staylo, never from the browser.
 --  4. A returning guest (same email) is linked to the existing guest record, no duplicate.
+--  5. Early check-in / late check-out picked on the booking page: price added, and the booking
+--     (and the door code) starts earlier / ends later. Only if the room is free at that time.
 
 -- how many times a promo code was used
 create or replace function public.promo_used(p_property uuid, p_code text)
@@ -162,7 +164,8 @@ create or replace function public.public_book2(p_property uuid, p_room_type uuid
 AS $function$
 declare pr properties; st jsonb; q jsonb; rm jsonb; pl jsonb; py jsonb; u uuid; g uuid; b uuid; br uuid; bno bigint;
   t_in timestamptz; t_out timestamptz; total numeric; base numeric; prepay numeric; due numeric;
-  sv record; it jsonb; qn int; ext numeric := 0; v_tot numeric; tr jsonb; fee jsonb; veh jsonb; tp numeric; cstate text;
+  sv record; it jsonb; qn int; ext numeric := 0; v_tot numeric;
+  rid uuid; rul jsonb; eb jsonb; lb jsonb; emin int; lmin int; e_amt numeric := 0; l_amt numeric := 0; night numeric; tr jsonb; fee jsonb; veh jsonb; tp numeric; cstate text;
 begin
   if coalesce(trim(p_first),'') = '' or coalesce(trim(p_email),'') = '' or coalesce(trim(p_phone),'') = '' then
     raise exception 'Please fill in name, email and phone';
@@ -184,8 +187,34 @@ begin
   total := (pl->>'total')::numeric; base := (pl->>'base')::numeric; prepay := coalesce((py->>'prepay')::numeric, 0);
   t_in := (p_in + pr.default_check_in) at time zone pr.timezone;
   t_out := ((p_in + p_nights) + pr.default_check_out) at time zone pr.timezone;
+
+  -- early check-in / late check-out: the rule of this rate plan, else the main rule
+  night := (pl->>'total')::numeric / greatest(p_nights, 1);
+  select checkin_rule_id into rid from rate_plans where id = p_plan;
+  rul := st->'ci_rules'->(coalesce(rid::text, st->>'ci_main', ''));
+  if rul is null and rid is not null then rul := st->'ci_rules'->(st->>'ci_main'); end if;
+  if coalesce(p_extras->>'early', '') ~ '^\d{1,2}:\d{2}$' then
+    emin := split_part(p_extras->>'early', ':', 1)::int * 60 + split_part(p_extras->>'early', ':', 2)::int;
+    select b into eb from jsonb_array_elements(coalesce(rul->'early'->'bands', '[]')) b
+      where (b->>'from')::int <= emin and (b->>'to')::int >= emin and coalesce((b->>'avail')::boolean, true) limit 1;
+    if eb is null or not coalesce((rul->'early'->>'allow')::boolean, true) then raise exception 'Early check-in at % is not offered. Please choose the standard time.', p_extras->>'early'; end if;
+    e_amt := case eb->>'type' when 'percent' then round(night * (eb->>'val')::numeric / 100, 2) when 'fixed' then (eb->>'val')::numeric else 0 end;
+    t_in := (p_in + make_interval(mins => emin)) at time zone pr.timezone;
+  end if;
+  if coalesce(p_extras->>'late', '') ~ '^\d{1,2}:\d{2}$' then
+    lmin := split_part(p_extras->>'late', ':', 1)::int * 60 + split_part(p_extras->>'late', ':', 2)::int;
+    select b into lb from jsonb_array_elements(coalesce(rul->'late'->'bands', '[]')) b
+      where (b->>'from')::int <= lmin and (b->>'to')::int >= lmin and coalesce((b->>'avail')::boolean, true) limit 1;
+    if lb is null or not coalesce((rul->'late'->>'allow')::boolean, true) then raise exception 'Late check-out until % is not offered. Please choose the standard time.', p_extras->>'late'; end if;
+    l_amt := case lb->>'type' when 'percent' then round(night * (lb->>'val')::numeric / 100, 2) when 'fixed' then (lb->>'val')::numeric else 0 end;
+    t_out := ((p_in + p_nights) + make_interval(mins => lmin)) at time zone pr.timezone;
+  end if;
+
   select id into u from available_units(p_room_type, t_in, t_out) order by name limit 1;
-  if u is null then raise exception 'Sorry, this room is no longer available'; end if;
+  if u is null then
+    if emin is not null or lmin is not null then raise exception 'Sorry, the room is not free for the early check-in / late check-out time. Please choose the standard time.'; end if;
+    raise exception 'Sorry, this room is no longer available';
+  end if;
 
   -- returning guest (same email) → same guest record
   select id into g from guests where property_id = p_property and lower(email) = lower(trim(p_email)) order by created_at desc nulls last limit 1;
@@ -231,6 +260,14 @@ begin
         end if;
       end if;
     end if;
+  end if;
+  if emin is not null then
+    insert into booking_services(booking_id, property_id, service_id, description, quantity, amount) values (b, p_property, null, 'Early check-in from ' || (p_extras->>'early'), 1, e_amt);
+    ext := ext + e_amt;
+  end if;
+  if lmin is not null then
+    insert into booking_services(booking_id, property_id, service_id, description, quantity, amount) values (b, p_property, null, 'Late check-out until ' || (p_extras->>'late'), 1, l_amt);
+    ext := ext + l_amt;
   end if;
   total := total + ext;
   due := case when prepay > 0 then round(ceil(total * prepay) / 100, 2) else null end;
