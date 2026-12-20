@@ -2536,7 +2536,7 @@ async function renderTranslations(){
 }
 
 // ---------- promo codes (like Exely) ----------
-S.pcd = { tab:'list', f:{ q:'', g:'', st:'active', stay:'' }, sel:{}, gsel:{} };
+S.pcd = { tab:'easy', f:{ q:'', g:'', st:'active', stay:'' }, sel:{}, gsel:{} };
 function pcData(){
   var ps = S.psettings||{};
   var G = ps.pc_groups || [{ id:'g1', name:'8Hostel Promo', on:true, all:true, codes:['c1','c2','c3','c4'] },{ id:'g2', name:'Incomplete Booking', on:true, all:true, codes:['c4'] },{ id:'g3', name:'Leave website Promo Code', on:true, all:true, codes:['c5'] },{ id:'g4', name:'Referral', on:true, all:true, codes:['c6'] }];
@@ -2570,12 +2570,26 @@ async function renderPromoCodes(){
   var uid = function(){ return 'x'+Date.now().toString(36)+Math.random().toString(36).slice(2,6); };
   var warn = function(h){ return '<div style="background:#fff7e0;border:1px solid #f1dfa8;padding:10px 14px;font-size:13px;margin:10px 0;color:#444"><span style="color:#d49a00">⚠</span> '+h+'</div>'; };
   var pill = function(id, t){ return '<button class="btn sm" id="'+id+'" style="border-radius:18px;margin:0 8px 8px 0">'+t+'</button>'; };
-  var tabs = [['list','List of promo codes'],['groups','Groups of promo codes'],['rp','Rate plans and special offers']];
+  var tabs = [['easy','Easy setup'],['list','List of promo codes'],['groups','Groups of promo codes'],['rp','Rate plans and special offers']];
   var head = '<div style="padding:16px 18px"><h2 style="font-weight:400;font-size:28px;margin:6px 0 14px">Promo codes</h2><div class="rtabs">'+tabs.map(function(t){ return '<button data-t="'+t[0]+'" class="'+(P.tab===t[0]?'on':'')+'">'+t[1]+'</button>'; }).join('')+'</div>';
   var body = '';
   var th = 'background:#9a9aa0;color:#fff;text-align:left;padding:8px 10px;font-weight:400', td = 'padding:7px 10px;background:#EFEFF1;border-bottom:1px solid #fff;font-size:13px';
   var filt = [];
-  if(P.tab==='list'){
+  var PR = ((S.psettings||{}).promos||[]).slice(), discOf = function(code){ return PR.find(function(x){ return x.type==='promo' && String(x.code||'').toUpperCase()===String(code).toUpperCase(); }); };
+  if(P.tab==='easy'){
+    var fd = function(x){ return new Date(x+'T00:00:00').toLocaleDateString('en-GB',{ day:'numeric', month:'short', year:'numeric' }); }, dts = function(st){ return st && st.from ? fd(st.from)+' – '+(st.to?fd(st.to):'no end') : 'Any dates'; };
+    body = '<div style="background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:14px 16px;margin-bottom:14px"><b style="font-size:15px">How it works</b><div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px;font-size:13px">'
+      + [['1','Add a code','e.g. WELCOME10 with 10% off'],['2','Share it','on Facebook, the website pop-up or a message'],['3','Guest types it','on the booking page → the price drops by itself']].map(function(x){ return '<div style="flex:1;min-width:150px;display:flex;gap:8px"><span style="flex:none;width:24px;height:24px;border-radius:50%;background:#111;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:12px">'+x[0]+'</span><div><b>'+x[1]+'</b><div class="dim">'+x[2]+'</div></div></div>'; }).join('')+'</div></div>'
+      + '<button class="btn" id="pe_add" style="margin-bottom:12px">+ Add promo code</button>'
+      + (C.length ? '<div style="display:flex;flex-direction:column;gap:10px">'+C.map(function(c){ var d = discOf(c.code), on = c.on!==false && (!d || d.active!==false), lim = c.lim!=null ? c.lim : null, left = lim!=null ? Math.max(0, lim-(c.used||0)) : null;
+          var st = !d ? ['#fff4e5','#b26a00','No discount yet'] : !on ? ['#f1f1f3','#666','Off'] : (left===0 ? ['#fde8e8','#b00020','Used up'] : ['#e8f6ec','#1E7A35','Working']);
+          return '<div style="background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:12px 14px;display:flex;gap:12px;align-items:center;flex-wrap:wrap"><div style="flex:1;min-width:180px"><div style="font:700 17px ui-monospace,monospace;letter-spacing:1px">'+esc(c.code)+'</div>'
+            + '<div class="dim" style="font-size:12px;margin-top:3px">'+(d?'<b style="color:#111">'+esc(d.amount)+'% off</b> · ':'')+'Stays: '+esc(dts(c.stay))+' · Used '+(c.used||0)+(lim!=null?' of '+lim:'')+'</div></div>'
+            + '<span style="background:'+st[0]+';color:'+st[1]+';border-radius:999px;padding:4px 10px;font-size:12px;font-weight:700">'+st[2]+'</span>'
+            + '<button class="btn sm" data-pee="'+c.id+'">'+(d?'Edit':'Set discount')+'</button><a class="lnk" target="_blank" href="book.html?promo='+encodeURIComponent(c.code)+'">Test</a></div>'; }).join('')+'</div>'
+        : '<div class="dim">No promo codes yet. Tap “Add promo code”.</div>')
+      + '<div class="dim" style="font-size:12px;margin-top:14px">Advanced (groups, codes that unlock a hidden rate plan) is in the other tabs. Most hostels only need this page.</div>';
+  } else if(P.tab==='list'){
     var f = P.f;
     filt = C.filter(function(c){ var gs = gOf(c); return (!f.q || c.code.toLowerCase().indexOf(f.q.toLowerCase())>=0) && (!f.g || (f.g==='none' ? !gs.length : gs.some(function(g){ return g.id===f.g; }))) && (f.st==='' || (f.st==='active')===(c.on!==false)) && (!f.stay || (f.stay==='v')===!!(c.stay&&c.stay.from)); });
     body = warn('A promo code is a combination of letters and numbers. With the help of promo codes, you can limit access to a specific rate plan or a special offer. A guest must enter the correct promo code into a special field in the Booking Engine to get a discount.')
@@ -2623,7 +2637,34 @@ async function renderPromoCodes(){
     var G2 = G.map(function(g){ return selG.indexOf(g.id)>=0 ? Object.assign({}, g, { codes:g.codes.concat(nc.map(function(c){ return c.id; })) }) : g; });
     if(await save({ pc_codes:C.concat(nc), pc_groups:G2 })){ closeSheet(); toast(nc.length+' promo code(s) added'); }
   };
-  if(P.tab==='list'){
+  if(P.tab==='easy'){
+    var easySheet = function(c){ var d = c ? discOf(c.code) : null, o = c || { code:'', on:true, lim:null, stay:null }, st = o.stay||{};
+      var sh = openSheet('<h3>'+(c?'Promo code '+esc(c.code):'Add promo code')+'</h3>'
+        + '<label>Code</label><div class="row" style="gap:8px"><input id="ez_c" value="'+esc(o.code)+'" placeholder="e.g. WELCOME10" style="text-transform:uppercase;letter-spacing:1px;font-weight:700;flex:1"'+(c?' disabled':'')+'>'+(c?'':'<button class="btn sm" id="ez_g" type="button">Make one</button>')+'</div>'
+        + '<label style="margin-top:10px">Discount</label><div class="row" style="gap:8px;align-items:center"><input id="ez_p" type="number" min="1" max="90" value="'+esc(d?d.amount:10)+'" style="width:100px"> <b>% off the room price</b></div>'
+        + '<label style="margin-top:10px">For stays (optional)</label><div class="row" style="gap:8px;align-items:center;flex-wrap:wrap"><input type="date" id="ez_f" value="'+esc(st.from||'')+'" style="width:auto"> to <input type="date" id="ez_t" value="'+esc(st.to||'')+'" style="width:auto"></div><div class="dim" style="font-size:12px">Leave empty = any dates.</div>'
+        + '<label style="margin-top:10px">How many bookings can use it (optional)</label><input id="ez_l" type="number" min="1" value="'+(o.lim!=null?o.lim:'')+'" placeholder="No limit" style="width:140px">'
+        + '<label style="display:flex;gap:8px;align-items:center;margin-top:12px"><input type="checkbox" id="ez_on" style="width:auto"'+(o.on!==false&&(!d||d.active!==false)?' checked':'')+'> Working (guests can use it)</label>'
+        + '<div id="ez_er"></div><div style="display:flex;gap:10px;justify-content:space-between;margin-top:16px;flex-wrap:wrap">'+(c?'<button class="btn sm" id="ez_del" style="background:#fff;color:#b00020;border:1px solid #f3c2c2">Delete</button>':'<span></span>')+'<div style="display:flex;gap:10px"><button class="btn sm" id="ez_x" style="background:#fff;color:#111;border:1px solid #ddd">Cancel</button><button class="btn sm" id="ez_ok">Save</button></div></div>');
+      if($('ez_g')) $('ez_g').onclick = function(){ $('ez_c').value = '8H'+Math.random().toString(36).slice(2,7).toUpperCase(); };
+      $('ez_x').onclick = closeSheet;
+      if($('ez_del')) $('ez_del').onclick = async function(){ if(!confirm('Delete promo code '+c.code+'? Guests can no longer use it.')) return;
+        if(await save({ pc_codes:C.filter(function(x){ return x.id!==c.id; }), pc_groups:G.map(function(g){ return Object.assign({}, g, { codes:g.codes.filter(function(i){ return i!==c.id; }) }); }), promos:PR.filter(function(x){ return x!==d; }) })){ closeSheet(); toast('Deleted'); } };
+      $('ez_ok').onclick = async function(){ var code = $('ez_c').value.trim().toUpperCase().replace(/\s+/g,''), pct = Number($('ez_p').value), f = $('ez_f').value, t = $('ez_t').value, l = parseInt($('ez_l').value,10), on = $('ez_on').checked, er = $('ez_er');
+        if(!/^[A-Z0-9_-]{3,30}$/.test(code)){ er.innerHTML = '<div class="err">Code: 3 to 30 letters or numbers, no spaces.</div>'; return; }
+        if(!(pct>=1 && pct<=90)){ er.innerHTML = '<div class="err">Discount must be 1 to 90%.</div>'; return; }
+        if(t && !f){ er.innerHTML = '<div class="err">Choose the first date too.</div>'; return; } if(f && t && t<f){ er.innerHTML = '<div class="err">The end date is before the start date.</div>'; return; }
+        if(!c && C.some(function(x){ return String(x.code).toUpperCase()===code; })){ er.innerHTML = '<div class="err">This code already exists.</div>'; return; }
+        var stay = f ? { from:f, to:t||null } : null, lim = l>0 ? l : null;
+        var C2 = c ? C.map(function(x){ return x.id===c.id ? Object.assign({}, x, { on:on, lim:lim, stay:stay }) : x; }) : C.concat([{ id:uid(), code:code, on:on, lim:lim, stay:stay, used:0 }]);
+        var p0 = d || { id:'pm'+Date.now(), type:'promo', rounding:'0.01', disp_from:null, disp_to:null, plans:[], rts:[], countries:'' };
+        var p1 = Object.assign({}, p0, { name:'Promo code '+(c?c.code:code), code:c?c.code:code, amount:pct, stay_from:f||null, stay_to:t||null, active:on });
+        var PR2 = d ? PR.map(function(x){ return x===d ? p1 : x; }) : PR.concat([p1]);
+        if(await save({ pc_codes:C2, promos:PR2 })){ closeSheet(); toast('Saved. Guests can use '+(c?c.code:code)+' on the booking page.'); } };
+    };
+    $('pe_add').onclick = function(){ easySheet(null); };
+    Array.prototype.forEach.call(m.querySelectorAll('[data-pee]'), function(b){ b.onclick = function(){ easySheet(C.find(function(x){ return x.id===b.dataset.pee; })); }; });
+  } else if(P.tab==='list'){
     $('pf_go').onclick = function(){ P.f = { q:$('pf_q').value, g:$('pf_g').value, st:$('pf_s').value, stay:$('pf_p').value }; go(); };
     $('pc_all').onchange = function(){ var v = this.checked; filt.forEach(function(c){ P.sel[c.id] = v; }); go(); };
     Array.prototype.forEach.call(m.querySelectorAll('[data-s]'), function(c){ c.onchange = function(){ P.sel[c.dataset.s] = c.checked; }; });
