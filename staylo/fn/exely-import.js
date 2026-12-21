@@ -224,12 +224,19 @@ async function sync(sb, p, cfg, firstNos = []) {
     if (!b || !b.number) continue;
     await apply(sb, p, cfg, own, b, mod, R);
   }
-  if (R.added || R.updated || R.cancelled) { try { await sb.rpc("staylock_send_waiting"); } catch (_) {} } // keys out now, not in 2 minutes
+  if (R.added || R.updated || R.cancelled) await sendKeysNow(sb); // keys to the locks + email/SMS now, not at the next 2-minute run
   const last = { at: startedAt.toISOString(), added: R.added, updated: R.updated, cancelled: R.cancelled, checked: R.checked, noroom: R.noroom, unmapped: [...R.unmapped], more: R.more, error: null };
   await sb.from("exely_sync_state").upsert({ property_id: p, since: newSince, last, updated_at: new Date().toISOString() });
   return last;
 }
 
+async function sendKeysNow(sb) {
+  try {
+    const { data: sec } = await sb.from("staylock_private").select("v").eq("k", "cron_secret").maybeSingle();
+    if (!sec) return;
+    await fetch(Deno.env.get("SUPABASE_URL") + "/functions/v1/staylock-sync", { method: "POST", headers: { "Content-Type": "application/json", "x-sync-secret": sec.v }, body: JSON.stringify({ action: "sync", cron: true }) });
+  } catch (_) {}
+}
 async function cfgOf(sb, p) {
   const { data } = await sb.from("property_settings").select("settings").eq("property_id", p).maybeSingle();
   return ((data && data.settings) || {}).ex_sync || {};
