@@ -217,7 +217,7 @@ function schema(){ var c=S('contacts'), nm=(INFO&&INFO.name)||'', url=location.o
   if(ph) j.telephone='+'+digits(ph); if(c.lat&&c.lng) j.geo={ '@type':'GeoCoordinates', latitude:+c.lat, longitude:+c.lng };
   var so=['fb','ig','tt','yt','x'].map(function(k){ return c[k]; }).filter(function(u){ return /^https?:/.test(u||''); }); if(so.length) j.sameAs=so;
   if(W.rev && W.rev.n && W.rev.avg) j.aggregateRating={ '@type':'AggregateRating', ratingValue:W.rev.avg, bestRating:10, reviewCount:W.rev.n };
-  if(ROOMS.length) j.makesOffer=ROOMS.slice(0,6).map(function(x){ return { '@type':'Offer', name:x.name, price:x.total, priceCurrency:'PHP', url:location.origin+location.pathname.replace(/site\.html$/,'book.html') }; });
+  if(ROOMS.length) j.makesOffer=ROOMS.slice(0,6).map(function(x){ return { '@type':'Offer', name:x.name, price:x.total, priceCurrency:'PHP', url:location.origin+location.pathname.replace(/[^\/]*$/,'book.html') }; });
   var e=document.getElementById('ldj'); if(!e){ e=document.createElement('script'); e.type='application/ld+json'; e.id='ldj'; document.head.appendChild(e); } e.textContent=JSON.stringify(j); }
 function addScript(src, inline){ var s=document.createElement('script'); if(src){ s.src=src; s.async=true; } if(inline) s.text=inline; document.head.appendChild(s); }
 function extras(){ var M=W.wm||{}, V=W.svc||{};
