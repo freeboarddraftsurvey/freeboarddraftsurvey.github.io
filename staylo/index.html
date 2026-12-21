@@ -52,7 +52,7 @@ input,select,textarea{width:100%;padding:10px;border:1px solid var(--line);borde
 .track{position:relative;height:42px;width:calc(var(--dw) * var(--nd));border-bottom:1px solid var(--line);background-image:linear-gradient(to right,var(--line) 1px,transparent 1px);background-size:var(--dw) 100%}
 .grp{background:#EFEFF1;font-size:12px;font-weight:700;color:#475569;padding:5px 8px;position:sticky;left:0;z-index:4}
 .bar{position:absolute;top:4px;height:34px;border-radius:7px;color:#fff;font-size:11px;padding:3px 6px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;border:0;text-align:left;line-height:1.2;min-width:16px}
-@media(max-width:899px){.fdc2{flex-wrap:nowrap!important;overflow-x:auto}.fdc2 .btn,.fdc2 .chip{padding:8px 11px;font-size:14px;white-space:nowrap}.fdc2 input{min-width:0!important}.fdc2 .seg button{padding:7px 10px;font-size:13px}.fdc2 .ibtn{flex:none}}.bar{box-shadow:0 1px 2px #0002;font-weight:600;cursor:pointer;touch-action:pan-x pan-y;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}.bar.lift{transform:translateY(-3px) scale(1.04);box-shadow:0 0 0 3px #111,0 10px 22px #0005;z-index:7}.cal-grp .lbl b{font-size:12px;letter-spacing:.2px}.nowline{position:absolute;top:0;bottom:0;width:2px;background:var(--bad);z-index:3;pointer-events:none}
+@media(max-width:899px){.fdc2{flex-wrap:nowrap!important;overflow-x:auto}.fdc2 .btn,.fdc2 .chip{padding:8px 11px;font-size:14px;white-space:nowrap}.fdc2 input{min-width:0!important}.fdc2 .seg button{padding:7px 10px;font-size:13px}.fdc2 .ibtn{flex:none}}.cal-cap{height:24px;background:#f1f3f6;border-bottom:1px solid var(--line);cursor:pointer}.cal-cap span{position:sticky;left:0;z-index:4;background:#f1f3f6;display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 8px;font-size:12px;font-weight:700;white-space:nowrap;color:var(--text)}.cal-cap i{font-style:normal;color:var(--mute);font-weight:400}.bar{box-shadow:0 1px 2px #0002;font-weight:600;cursor:pointer;touch-action:pan-x pan-y;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}.bar.lift{transform:translateY(-3px) scale(1.04);box-shadow:0 0 0 3px #111,0 10px 22px #0005;z-index:7}.cal-grp .lbl b{font-size:12px;letter-spacing:.2px}.nowline{position:absolute;top:0;bottom:0;width:2px;background:var(--bad);z-index:3;pointer-events:none}
 .dim{color:var(--mute);font-size:13px}
 .kv{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px dashed var(--line);font-size:14px}
 .kv:last-child{border:0}
@@ -583,7 +583,7 @@ async function loadStats(){
 // ---------- Front desk: Hours view (one day, hour by hour) for short stays ----------
 async function loadHours(){
   var wrap = document.getElementById('calwrap'); if(!wrap) return;
-  var day = startOfDay(S.start), f = new Date(day.getTime()+6*36e5), e = new Date(f.getTime()+24*36e5), hw = isDesk() ? 56 : 46, lw = isDesk() ? 150 : 96, nh = 24;
+  var day = startOfDay(S.start), f = new Date(day.getTime()+6*36e5), e = new Date(f.getTime()+24*36e5), hw = isDesk() ? 56 : 46, lw = isDesk() ? 120 : 74, nh = 24;
   document.getElementById('rng').textContent = day.toLocaleDateString('en-PH',{ weekday:'long', day:'numeric', month:'long' })+' · 6 AM → 6 AM';
   var r = await S.sb.from('booking_rooms').select('id,unit_id,room_type_id,rate_plan_id,adults,price,check_in,check_out,booking_id,bookings(id,booking_no,status,source,paid,total,guests(first_name,last_name))')
     .eq('property_id', S.prop.id).eq('active', true).lt('check_in', e.toISOString()).gt('check_out', f.toISOString());
@@ -596,11 +596,11 @@ async function loadHours(){
   var chip = function(t2, v, c){ return '<span style="display:inline-flex;gap:6px;align-items:center;background:'+c+';border-radius:999px;padding:5px 12px;font-size:13px;margin:0 6px 6px 0"><b>'+v+'</b> '+t2+'</span>'; };
   var tm = function(d){ return new Date(d).toLocaleTimeString('en-PH',{ hour:'numeric', minute:'2-digit' }); };
   var sum = document.getElementById('hrsum'); if(sum) sum.innerHTML = '<div style="padding:4px 14px 6px">'+chip('short stays', shorts.length, '#fff3c4')+Object.keys(cnt).sort(function(a,b){ return parseInt(a)-parseInt(b); }).map(function(k){ return chip(k, cnt[k], '#f1f5f9'); }).join('')+chip('overnight', L.length-shorts.length, '#e8f6ec')+'</div>';
-  var h = '<div class="cal" id="cal" style="height:auto;overflow:visible"><div class="cal-in" style="--dw:'+hw+'px;--nd:'+nh+';--lw:'+lw+'px"><div class="cal-head"><div class="lbl" style="width:'+lw+'px;min-width:'+lw+'px"><b>Rooms</b></div>';
+  var h = '<div class="cal" id="cal" style="height:auto;overflow:visible"><div class="cal-in" style="--dw:'+hw+'px;--nd:'+nh+';--lw:'+lw+'px"><div class="cal-head"><div class="lbl" style="width:'+lw+'px;min-width:'+lw+'px"><b>Room</b></div>';
   for(var i=0;i<nh;i++){ var hd = new Date(f.getTime()+i*36e5), hr = hd.getHours(); h += '<div class="dayh'+(hr>=22||hr<6?' we':'')+'"><b>'+(hr%12||12)+'</b>'+(hr<12?'am':'pm')+'</div>'; }
   h += '</div>';
   S.rts.forEach(function(rt){ var us = S.units.filter(function(u){ return u.room_type_id===rt.id && u.active!==false; }).sort(function(a,b){ return String(a.name).localeCompare(String(b.name),undefined,{numeric:true}); }); if(!us.length) return;
-    h += '<div class="cal-grp cal-row"><div class="lbl" style="width:'+lw+'px;min-width:'+lw+'px"><b>'+esc(rt.code||rt.name)+'</b></div><div style="flex:1;background:#f8fafc;border-bottom:1px solid var(--line)"></div></div>';
+    h += '<div class="cal-cap"><span>'+esc(rt.name||rt.code)+' <i>· '+us.length+'</i></span></div>';
     us.forEach(function(u){ h += '<div class="cal-row"><div class="lbl" data-hku="'+u.id+'" style="width:'+lw+'px;min-width:'+lw+'px;cursor:pointer"><span class="un">'+esc(u.name)+(u.status==='dirty'?' <span style="background:#dc2626;color:#fff;border-radius:6px;padding:1px 5px;font-size:10px">🧹</span>':'')+'</span></div><div class="track" data-unit="'+u.id+'" data-hours="1">';
       (byU[u.id]||[]).forEach(function(b){ var a = Math.max(new Date(b.check_in).getTime(), f.getTime()), z = Math.min(new Date(b.check_out).getTime(), e.getTime()), d2 = dur(b), sh = d2<20, bk = b.bookings||{};
         h += '<button class="bar '+barCls(b, Date.now())+'" data-br="'+b.id+'" style="left:'+((a-f.getTime())/36e5*hw)+'px;width:'+Math.max(30,(z-a)/36e5*hw-2)+'px'+(sh?';outline:2px dashed #111;outline-offset:-2px':'')+'">'+(sh?'⏱'+Math.round(d2)+'h ':'')+esc(guestName(bk))+' · '+tm(b.check_in)+'–'+tm(b.check_out)+'</button>'; });
@@ -641,7 +641,7 @@ async function loadCal(){
   if(S.view==='hours') return loadHours();
   var hs0 = document.getElementById('hrsum'); if(hs0) hs0.innerHTML = '';
   var wrap = document.getElementById('calwrap'); if(!wrap) return;
-  var nd = S.view==='month' ? 31 : 14, dw = S.view==='month' ? (isDesk()?32:29) : 64, lw = isDesk() ? 230 : 210;
+  var nd = S.view==='month' ? 31 : 14, dw = S.view==='month' ? (isDesk()?32:29) : (isDesk()?64:52), lw = isDesk() ? 120 : 74;
   var end = addDays(S.start, nd);
   document.getElementById('rng').textContent = S.start.toLocaleDateString('en-PH',{month:'long',year:'numeric'});
   var q = S.sb.from('booking_rooms').select('id,unit_id,room_type_id,rate_plan_id,adults,check_in,check_out,price,booking_id,bookings(id,booking_no,status,source,paid,total,tags,guests(first_name,last_name))')
@@ -663,7 +663,7 @@ async function loadCal(){
   var shown = {}; rows.forEach(function(b){ shown[b.id] = 1; });
   var today = startOfDay(new Date()).getTime(), st = {}; S.units.forEach(function(u){ st[u.id] = u.status; });
   var days = []; for(var i=0;i<nd;i++) days.push(addDays(S.start,i));
-  var h = '<div class="cal" id="cal" style="height:auto;overflow:visible"><div class="cal-in" style="--dw:'+dw+'px;--nd:'+nd+';--lw:'+lw+'px"><div class="cal-head"><div class="lbl"><b>Room types</b></div>';
+  var h = '<div class="cal" id="cal" style="height:auto;overflow:visible"><div class="cal-in" style="--dw:'+dw+'px;--nd:'+nd+';--lw:'+lw+'px"><div class="cal-head"><div class="lbl"><b>Room</b></div>';
   days.forEach(function(d){ var cls = (d.getTime()===today?' today':'') + ((d.getDay()===0||d.getDay()===6)?' we':'');
     h += '<div class="dayh'+cls+'"><b>'+d.getDate()+'</b>'+d.toLocaleDateString('en-PH',{weekday:'short'}).slice(0,2)+'</div>'; });
   h += '</div>';
@@ -680,7 +680,8 @@ async function loadCal(){
     var us = gp.units; if(!us.length) return;
     var open = gp.title===null ? true : (S.coll[gp.id]===undefined ? !V.collapsed : !S.coll[gp.id]);
     if(gp.title!==null){
-    h += '<div class="cal-grp cal-row" style="display:flex"><div class="lbl" data-rt="'+gp.id+'" data-open="'+(open?1:0)+'"><b>'+ic(open?'up':'down',14)+' '+esc(gp.title)+'</b></div>';
+    h += '<div class="cal-cap" data-rt="'+gp.id+'" data-open="'+(open?1:0)+'"><span>'+ic(open?'up':'down',13)+' '+esc(gp.title)+' <i>· '+us.length+'</i></span></div>';
+    h += '<div class="cal-grp cal-row" style="display:flex"><div class="lbl" data-rt="'+gp.id+'" data-open="'+(open?1:0)+'" style="font-size:11px;color:var(--mute)">free</div>';
     days.forEach(function(d){
       var b = d.getTime()+DAY+6*36e5, a = d.getTime()+18*36e5, busy = 0; if(Date.now()>a && Date.now()<b) a = Date.now();
       us.forEach(function(u){ if((byUnit[u.id]||[]).some(function(x){ return new Date(x.check_in).getTime()<b && new Date(x.check_out).getTime()>a; })) busy++; });
@@ -690,7 +691,7 @@ async function loadCal(){
     if(!open) return;
     us.forEach(function(u){
       var sico = st[u.id]==='dirty' ? '<span style="background:#dc2626;color:#fff;border-radius:6px;padding:1px 6px;font-size:11px;font-weight:700;white-space:nowrap">🧹 Clean</span>' : statIcon(st[u.id]);
-      h += '<div class="cal-row"><div class="lbl" data-hku="'+u.id+'" style="cursor:pointer">'+(isDesk()?'':'<span class="loc">'+esc(S.locs[u.location_id]||'')+'</span>')+'<span class="un">'+esc(u.name)+' '+sico+'</span></div><div class="track" data-unit="'+u.id+'">';
+      h += '<div class="cal-row"><div class="lbl" data-hku="'+u.id+'" title="'+esc(S.locs[u.location_id]||'')+'" style="cursor:pointer;justify-content:flex-start"><span class="un" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text);font-weight:600">'+esc(u.name)+'</span>'+(st[u.id]==='dirty'?' <span style="background:#dc2626;color:#fff;border-radius:5px;padding:0 4px;font-size:10px">🧹</span>':'')+'</div><div class="track" data-unit="'+u.id+'">';
       (byUnit[u.id]||[]).forEach(function(b){
         if(!shown[b.id]) return;
         var ci = Math.max(new Date(b.check_in).getTime(), S.start.getTime()), co = Math.min(new Date(b.check_out).getTime(), end.getTime());
