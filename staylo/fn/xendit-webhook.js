@@ -50,5 +50,16 @@ Deno.serve(async (req) => {
     if (b.status === "new") patch.status = "confirmed";
     await sb.from("bookings").update(patch).eq("id", inv.booking_id);
   }
+  // paid → confirmation email now shows "paid", and the door key goes out right away (email + SMS)
+  try {
+    const { data: sec } = await sb.from("staylock_private").select("v").eq("k", "cron_secret").maybeSingle();
+    if (sec && sec.v) {
+      const H = { "Content-Type": "application/json", "x-sync-secret": sec.v }, F = Deno.env.get("SUPABASE_URL") + "/functions/v1/";
+      await Promise.all([
+        fetch(F + "send-email", { method: "POST", headers: H, body: JSON.stringify({ booking_id: inv.booking_id, type: "confirm", force: true }) }),
+        fetch(F + "staylock-sync", { method: "POST", headers: H, body: JSON.stringify({ action: "sync", cron: true }) }),
+      ]);
+    }
+  } catch (_) {}
   return out({ ok: true });
 });
