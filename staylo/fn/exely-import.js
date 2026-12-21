@@ -81,16 +81,18 @@ function source(b) {
 }
 const money = (x) => { const n = Number(x); return isFinite(n) ? Math.round(n * 100) / 100 : 0; };
 
-// pick a free room of this type that is not one of the Staylo-only rooms
+// pick a free room of this type that is not one of the Staylo-only rooms.
+// Checks every row of those rooms (active or not) on its saved "stay", the same thing the database checks.
+const rng = (x) => { const m = String(x || "").match(/"?([0-9][^",)\]]*)"?\s*,\s*"?([0-9][^",)\]]*)"?/); return m ? [Date.parse(m[1].replace(" ", "T").replace(/([+-]\d\d)$/, "$1:00")), Date.parse(m[2].replace(" ", "T").replace(/([+-]\d\d)$/, "$1:00"))] : null; };
 async function pickUnit(sb, p, rt, own, a, b, skipRow) {
   const { data: us } = await sb.from("units").select("id,name,status").eq("property_id", p).eq("room_type_id", rt).eq("active", true).order("name");
   const cand = (us || []).filter((u) => u.status !== "out_of_order" && own.indexOf(u.id) < 0);
   if (!cand.length) return null;
-  const { data: busy } = await sb.from("booking_rooms").select("id,unit_id,check_in,check_out").eq("property_id", p).eq("active", true)
-    .in("unit_id", cand.map((u) => u.id)).lt("check_in", new Date(b + 3600e3).toISOString()).gt("check_out", new Date(a - 3600e3).toISOString());
-  const rows = (busy || []).filter((x) => x.id !== skipRow);
+  const win = "[" + new Date(a - 3600e3).toISOString() + "," + new Date(b + 3600e3).toISOString() + ")";
+  const { data: busy } = await sb.from("booking_rooms").select("id,unit_id,active,stay,check_in,check_out").in("unit_id", cand.map((u) => u.id)).filter("stay", "ov", win);
+  const rows = (busy || []).filter((x) => x.id !== skipRow).map((x) => { const r = rng(x.stay) || [Date.parse(x.check_in), Date.parse(x.check_out)]; return { unit_id: x.unit_id, s: r[0], e: r[1], active: x.active !== false }; });
   for (const gap of [3600e3, 0]) {
-    const u = cand.find((c) => !rows.some((x) => x.unit_id === c.id && Date.parse(x.check_in) < b + gap && a - gap < Date.parse(x.check_out)));
+    const u = cand.find((c) => !rows.some((x) => x.unit_id === c.id && x.s < b + (x.active ? gap : 0) && a - (x.active ? gap : 0) < x.e));
     if (u) return u.id;
   }
   return null;
@@ -142,7 +144,9 @@ async function apply(sb, p, cfg, own, b, modified, R) {
         const { data: clash } = await sb.from("booking_rooms").select("id").eq("unit_id", uid).eq("active", true).neq("id", r.id).lt("check_in", new Date(s.b).toISOString()).gt("check_out", new Date(s.a).toISOString()).limit(1);
         if (clash && clash.length) uid = await pickUnit(sb, p, s.rt, own, s.a, s.b, r.id);
       }
-      await sb.from("booking_rooms").update({ room_type_id: s.rt, unit_id: uid, check_in: new Date(s.a).toISOString(), check_out: new Date(s.b).toISOString(), adults: s.adults }).eq("id", r.id);
+      const upd = { room_type_id: s.rt, unit_id: uid, check_in: new Date(s.a).toISOString(), check_out: new Date(s.b).toISOString(), adults: s.adults };
+      let ur = await sb.from("booking_rooms").update(upd).eq("id", r.id);
+      if (ur.error && ur.error.code === "23P01") { upd.unit_id = null; R.noroom++; ur = await sb.from("booking_rooms").update(upd).eq("id", r.id); }
       changed = true;
     }
     const patch = { ex_modified: modified, total, paid: Math.min(prepaid, total) };
@@ -166,7 +170,11 @@ async function apply(sb, p, cfg, own, b, modified, R) {
     if (!uid) R.noroom++;
     rows.push({ booking_id: ins.data.id, property_id: p, room_type_id: s.rt, unit_id: uid, check_in: new Date(s.a).toISOString(), check_out: new Date(s.b).toISOString(), adults: s.adults, price: s.price, active: true });
   }
-  const ri = await sb.from("booking_rooms").insert(rows);
+  let ri = await sb.from("booking_rooms").insert(rows);
+  if (ri.error && ri.error.code === "23P01") { // room taken after all: save without a room, staff picks one
+    rows.forEach((r) => { if (r.unit_id) { r.unit_id = null; R.noroom++; } });
+    ri = await sb.from("booking_rooms").insert(rows);
+  }
   if (ri.error) { await sb.from("bookings").delete().eq("id", ins.data.id); throw new Error("Saving rooms for " + no + ": " + ri.error.message); }
   R.added++;
 }
