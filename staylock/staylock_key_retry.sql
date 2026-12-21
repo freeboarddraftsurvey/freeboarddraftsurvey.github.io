@@ -1,6 +1,12 @@
 -- Door keys that failed (for example "gateway is busy") are tried again every 2 minutes
 -- until they reach the lock; then the key email + SMS go out by themselves.
 -- Supabase > SQL Editor > paste ALL > Run. Safe to run again.
+
+-- only one run sends a key at a time (no double jobs on one gateway)
+alter table guest_access add column if not exists sync_lock timestamptz;
+grant select, update on guest_access to service_role;
+notify pgrst, 'reload schema';
+
 create or replace function staylock_send_waiting() returns void
 language plpgsql security definer set search_path = public, extensions as $$
 declare sec text;

@@ -648,6 +648,13 @@ Deno.serve(async (req) => {
       const lock = (r as any).doors?.locks;
       const lockId = lock?.ttlock_lock_id;
       const live = r.status !== "deleted";
+      // only one run works on a key at a time (the booking page, payment, the 2-minute job and the PMS can all start a run)
+      if (lockId) {
+        const free = new Date(Date.now() - 3 * 60000).toISOString();
+        const { data: got, error: ge } = await sb.from("guest_access").update({ sync_lock: new Date().toISOString() }).eq("id", r.id).eq("needs_sync", true)
+          .or("sync_lock.is.null,sync_lock.lt." + free).select("id");
+        if (!ge && (!got || !got.length)) continue; // another run has it
+      }
       try {
         if (!lockId) {
           if (live) { await sb.from("guest_access").update({ last_error: "Door has no lock linked yet" }).eq("id", r.id); waiting++; }
@@ -682,6 +689,8 @@ Deno.serve(async (req) => {
       } catch (e) {
         failed++;
         await sb.from("guest_access").update({ status: live ? "failed" : r.status, last_error: String((e as Error).message ?? e).slice(0, 300) }).eq("id", r.id);
+      } finally {
+        if (lockId) { try { await sb.from("guest_access").update({ sync_lock: null }).eq("id", r.id); } catch (_) {} }
       }
     }
     let mailed = 0;
