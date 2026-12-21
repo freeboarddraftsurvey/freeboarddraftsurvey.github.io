@@ -623,6 +623,13 @@ Deno.serve(async (req) => {
       }
     }
 
+    // ---------- removed keys on doors without a lock: nothing to delete at a lock ----------
+    {
+      const { data: gone } = await sb.from("guest_access").select("id,doors!inner(lock_id)").in("property_id", propIds)
+        .eq("needs_sync", true).eq("status", "deleted").is("doors.lock_id", null).limit(500);
+      if (gone && gone.length) await sb.from("guest_access").update({ needs_sync: false }).in("id", gone.map((x) => x.id));
+    }
+
     // ---------- send waiting keys to the locks ----------
     // the gateway can be busy for a moment (-3003): try again up to 3 times; if it still fails, the 2-minute job tries again
     // deno-lint-ignore no-explicit-any
@@ -637,8 +644,9 @@ Deno.serve(async (req) => {
       }
     };
     const { data: rows, error } = await sb.from("guest_access")
-      .select("id,status,pin,label,valid_from,valid_to,ttlock_pwd_id,door_id,booking_id,doors(name,lock_id,locks(ttlock_lock_id,has_gateway))")
-      .in("property_id", propIds).eq("needs_sync", true).order("status", { ascending: false }).order("valid_from").limit(25); // "pending" before "failed": new keys first
+      .select("id,status,pin,label,valid_from,valid_to,ttlock_pwd_id,door_id,booking_id,doors!inner(name,lock_id,locks(ttlock_lock_id,has_gateway))")
+      .in("property_id", propIds).eq("needs_sync", true).not("doors.lock_id", "is", null)   // only doors that have a lock: keys for doors without a lock just wait
+      .order("status", { ascending: false }).order("valid_from").limit(25); // "pending" before "failed": new keys first
     if (error) throw error;
 
     let done = 0, waiting = 0, failed = 0;
