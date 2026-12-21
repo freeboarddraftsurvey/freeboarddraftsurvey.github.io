@@ -1,80 +1,155 @@
 <!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Short Stay</title>
+<link id="gf" rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;800&display=swap">
 <style>
-:root{--bg:#F5F5F6;--line:#E4E5E8;--text:#111;--mute:#6B6E74;--ok:#1E7A35;--bad:#B3261E}
-*{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;padding-bottom:40px}
-a{color:inherit}
-.nav{position:sticky;top:0;z-index:30;background:#111;color:#fff}
-.nav .in{max-width:760px;margin:0 auto;display:flex;align-items:center;gap:10px;padding:12px 16px}
-.nav b{flex:1;font-size:17px;letter-spacing:.01em}.nav b small{display:block;font-size:10.5px;letter-spacing:.18em;opacity:.6;font-weight:700}
-.nav button{background:#fff;color:#111;border:0;border-radius:999px;padding:9px 14px;font-weight:800;font-size:13px;cursor:pointer}
-.hero{position:relative;color:#fff;background:#111 center/cover no-repeat;min-height:250px;display:flex;align-items:flex-end}
-.hero:before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,#0000 0%,#000a 70%,#000d 100%)}
-.hero .in{position:relative;max-width:760px;margin:0 auto;width:100%;padding:28px 18px 22px}
-.hero h1{font-size:34px;line-height:1.05;margin:0 0 6px;letter-spacing:-.5px}.hero p{margin:0;opacity:.85}
-.wrap{max-width:760px;margin:0 auto;padding:0 16px}
-.panel{background:#fff;border:1px solid var(--line);border-radius:18px;padding:16px;margin-top:-18px;position:relative;z-index:2;box-shadow:0 8px 24px #0000000f}
-h2{font-size:12px;letter-spacing:.12em;color:var(--mute);margin:16px 2px 8px;text-transform:uppercase}
-h2:first-child{margin-top:0}
-.chips{display:flex;gap:8px;flex-wrap:wrap}
-.chip{border:1.5px solid var(--line);background:#fff;border-radius:999px;padding:10px 16px;font-weight:700;font-size:14.5px;cursor:pointer;color:#111}
-.chip.on{background:#111;color:#fff;border-color:#111}
-select,input{width:100%;border:1px solid var(--line);border-radius:12px;padding:13px 14px;font:16px Inter,system-ui,sans-serif;background:#fff;color:#111;margin-top:6px}
-label{font-size:12px;font-weight:700;color:var(--mute);letter-spacing:.06em;display:block;margin-top:12px}
-.row2{display:flex;gap:10px}.row2>*{flex:1}
-.member{background:#111;color:#fff;border-radius:18px;padding:16px 18px;margin-top:16px;position:relative;overflow:hidden;cursor:pointer}
-.member:after{content:"";position:absolute;right:-40px;top:-40px;width:160px;height:160px;border-radius:999px;border:24px solid #ffffff12}
-.member .lv{font-size:20px;font-weight:800}.member small{opacity:.65;letter-spacing:.14em;font-size:10.5px;font-weight:700}
-.bar{height:6px;border-radius:9px;background:#ffffff2a;margin:10px 0 6px;overflow:hidden}.bar i{display:block;height:6px;background:#fff;border-radius:9px}
-.join{background:#fff;border:1.5px dashed #111;border-radius:16px;padding:14px 16px;margin-top:16px;display:flex;gap:12px;align-items:center;cursor:pointer}
-.card{background:#fff;border:1px solid var(--line);border-radius:18px;overflow:hidden;margin-top:16px}
-.ph{position:relative;aspect-ratio:16/10;background:#222;display:flex;align-items:center;justify-content:center;color:#fff;font-size:44px;font-weight:800}
-.ph img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:opacity .35s}
-.ph .nv{position:absolute;top:50%;transform:translateY(-50%);background:#0007;color:#fff;border:0;width:34px;height:34px;border-radius:999px;font-size:18px;cursor:pointer;z-index:2}
-.ph .l{left:8px}.ph .r{right:8px}
-.ph .tag{position:absolute;left:10px;top:10px;background:#fff;color:#111;font-weight:800;font-size:12px;padding:5px 10px;border-radius:999px;z-index:2}
-.bd{padding:14px 16px 16px}
-.bd h3{margin:0;font-size:19px}
-.desc{color:var(--mute);font-size:13.5px;margin:4px 0 10px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
-.price{display:flex;align-items:flex-end;gap:10px}
-.price b{font-size:26px;line-height:1}.price s{color:var(--mute);font-size:15px}
-.disc{display:inline-block;background:#111;color:#fff;border-radius:999px;font-size:11.5px;font-weight:800;padding:3px 9px;margin:8px 6px 0 0}
-.disc.m{background:#E7F0EA;color:var(--ok)}
-.free{font-size:13px;font-weight:700;margin-top:8px}
-.btn{width:100%;border:0;background:#111;color:#fff;border-radius:999px;padding:15px;font-weight:800;font-size:15.5px;cursor:pointer;margin-top:14px}
-.btn.sec{background:#fff;color:#111;border:1.5px solid var(--line)}
-.btn[disabled]{opacity:.4}
-.mute{color:var(--mute);font-size:13px}
-.err{background:#FDE7E6;color:var(--bad);border-radius:12px;padding:11px 13px;margin-top:12px;font-size:14px}
-.okb{background:#fff;border:1px solid var(--line);border-radius:18px;padding:22px 18px;margin-top:20px;text-align:center}
-.okb .ic{width:64px;height:64px;border-radius:999px;background:#E7F0EA;margin:0 auto 12px;display:flex;align-items:center;justify-content:center}
-.sum{background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin-top:16px}
-.kv{display:flex;justify-content:space-between;gap:10px;padding:4px 0}
-.modal{position:fixed;inset:0;background:#0008;z-index:50;display:none;align-items:flex-end;justify-content:center}
-.modal .sh{background:#fff;width:100%;max-width:520px;border-radius:22px 22px 0 0;padding:20px 18px 26px;max-height:88vh;overflow:auto}
-.promo{display:flex;gap:8px;margin-top:6px}.promo input{margin:0}.promo button{flex:0 0 auto;border:0;background:#111;color:#fff;border-radius:12px;padding:0 16px;font-weight:800}
-</style>
-</head>
-<body>
-<div class="nav"><div class="in"><b id="pname"><small>SHORT STAY</small><span>…</span></b><button id="loginbtn">Member login</button></div></div>
-<div class="hero" id="hero"><div class="in"><h1>Rest for a few hours</h1><p>3, 6 or 12 hours · book in 1 minute · your door code comes by email</p></div></div>
-<div class="wrap" id="main"><div class="panel mute">Loading…</div></div>
-<div class="modal" id="modal" onclick="if(event.target===this)closeModal()"><div class="sh" id="msheet"></div></div>
+:root{--bg:#fff;--p:#e5322d;--tx:#1f2937;--btn:#e5322d;--mut:#6b7280;--line:#e5e7eb;--soft:color-mix(in srgb,var(--p) 8%,#fff);--ok:#0f8f7e;--font:Poppins}
+*{box-sizing:border-box}body{margin:0;background:var(--soft);color:var(--tx);font:15px/1.5 var(--font),system-ui,sans-serif;padding-bottom:150px}
+a{color:var(--p)}button{font-family:inherit}
+.top{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--tx) 88%,#000);color:#fff}.top .in{max-width:900px;margin:auto;display:flex;align-items:center;gap:12px;padding:12px 16px}
+.top a.b{color:#fff;text-decoration:none;font-weight:800;font-size:18px;flex:1}.top img{height:34px}
+.wrap{max-width:900px;margin:auto;padding:0 16px}
+h1{font-size:clamp(30px,6vw,46px);line-height:1.05;margin:24px 0 6px;letter-spacing:-1px}.crumb{font-size:14px;color:var(--mut);margin-top:18px}.crumb a{text-decoration:none}
+.bar{background:color-mix(in srgb,var(--p) 14%,#fff);margin:16px -16px 0;padding:14px 16px}
+.tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px}.pill{background:#fff;border:0;border-radius:10px;padding:8px 12px;color:var(--p);font-weight:700;cursor:pointer}.tools .sp{flex:1}
+.ln{background:none;border:0;color:var(--p);cursor:pointer;font-size:14px;display:inline-flex;align-items:center;gap:6px}
+.sbox{background:#fff;border:1px solid var(--line);border-radius:14px;overflow:hidden}.sbox .f{display:flex;gap:8px;padding:10px 14px;border-bottom:1px solid var(--line);flex-wrap:wrap}.sbox label{flex:1;min-width:120px;font-size:12px;color:var(--mut)}
+.sbox input,.sbox select{display:block;width:100%;border:0;font:600 16px var(--font),system-ui;padding:2px 0;background:transparent;color:var(--tx);outline:none}
+.go{width:100%;border:0;background:var(--btn);color:#fff;padding:14px;font:600 16px var(--font),system-ui;cursor:pointer}
+.step{display:flex;align-items:center;gap:10px;margin:22px 0 0}.step h2{flex:1;text-align:center;font-weight:400;font-size:24px;margin:0}.step button{background:none;border:0;font-size:26px;color:var(--p);cursor:pointer;width:34px}
+.prog{height:5px;background:color-mix(in srgb,var(--p) 30%,#fff);margin:12px -16px 22px}.prog i{display:block;height:5px;background:var(--p);transition:width .3s}
+.card{background:#fff;border:1px solid var(--line);border-radius:16px;overflow:hidden;margin-bottom:22px;box-shadow:0 4px 18px #0000000a}
+.ph{position:relative;aspect-ratio:16/10;background:linear-gradient(135deg,var(--p),color-mix(in srgb,var(--p) 40%,#000));display:flex;align-items:center;justify-content:center;color:#fff;font-size:54px;font-weight:800;overflow:hidden}
+.ph img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:opacity .4s}.dots{position:absolute;bottom:10px;left:0;right:0;display:flex;gap:6px;justify-content:center}.dots i{width:9px;height:9px;border-radius:50%;background:#fff9}.dots i.on{background:var(--p);outline:2px solid #fff}
+.nav{position:absolute;top:50%;transform:translateY(-50%);background:#0005;color:#fff;border:0;width:34px;height:34px;border-radius:50%;cursor:pointer;font-size:18px}.nav.l{left:8px}.nav.r{right:8px}
+.badge{position:absolute;top:0;left:0;background:var(--ok);color:#fff;font-weight:700;padding:8px 16px;border-bottom-right-radius:10px;font-size:14px;z-index:2}
+.bd{padding:18px 20px 20px}.nm{color:var(--p);font-weight:800;text-transform:uppercase;font-size:20px;line-height:1.2;margin:0 0 8px;display:flex;gap:10px;align-items:flex-start}.nm span{flex:1}
+.circ{border:2px solid var(--p);background:none;color:var(--p);border-radius:50%;width:38px;height:38px;flex:none;cursor:pointer;font-size:16px}
+.meta{color:var(--mut);display:flex;gap:16px;flex-wrap:wrap;font-size:14px;margin-bottom:10px}
+.price{color:var(--ok);font-weight:800;font-size:28px;line-height:1.1}.price small{font-size:14px;font-weight:400}.mut{color:var(--mut);font-size:14px}
+.sel{width:100%;border:0;background:var(--btn);color:#fff;border-radius:10px;padding:13px;font:600 17px var(--font),system-ui;cursor:pointer;margin-top:14px;box-shadow:0 4px 0 color-mix(in srgb,var(--btn) 70%,#000)}.sel.sec{background:color-mix(in srgb,var(--p) 14%,#fff);color:var(--p);box-shadow:none}
+.rv{background:color-mix(in srgb,var(--ok) 14%,#fff);border-radius:12px;padding:16px;display:flex;gap:16px;align-items:center}.rv .sc{font-size:42px;font-weight:800;color:var(--ok);line-height:1}.rv .sc small{font-size:20px}
+.mini{display:flex;gap:14px;align-items:center}.mini .ph{width:140px;flex:none;aspect-ratio:4/3;font-size:30px}.mini .nm{font-size:17px}
+.rp{min-width:280px;flex:0 0 85%;scroll-snap-align:center}.rps{display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:10px;margin:0 -16px;padding-left:16px;padding-right:16px}
+.li{display:flex;gap:10px;align-items:center;margin:8px 0;color:var(--tx)}.li b{width:22px;text-align:center;color:var(--mut)}
+.grp{font-size:26px;margin:26px 0 12px;font-weight:400}.inc{background:#f3f4f6;border-radius:10px;padding:10px 14px;display:inline-block;margin-top:8px}
+.qty{display:inline-flex;align-items:center;gap:10px;margin-top:10px}.qty button{width:36px;height:36px;border-radius:50%;border:2px solid var(--p);background:#fff;color:var(--p);font-size:18px;cursor:pointer}
+.tl{display:flex;gap:14px;margin:12px 0}.tl .n{width:34px;height:34px;border-radius:50%;background:var(--p);color:#fff;display:flex;align-items:center;justify-content:center;flex:none}.tl .n.off{background:#eee;color:#666}
+.opt{border:1.5px solid var(--line);border-radius:10px;padding:10px 14px;margin:6px 0;cursor:pointer;background:#fff;width:100%;text-align:left;font:inherit;color:inherit}.opt.on{border-color:var(--p);color:var(--p)}
+.fld{margin:12px 0}.fld input,.fld select,.fld textarea{width:100%;padding:13px;border:1.5px solid var(--line);border-radius:10px;font:inherit;background:#fff}
+.seg{display:inline-flex;border:1.5px solid var(--p);border-radius:10px;overflow:hidden}.seg button{border:0;background:#fff;color:var(--p);padding:10px 18px;cursor:pointer;font:inherit}.seg button.on{background:color-mix(in srgb,var(--p) 14%,#fff)}
+.ck{display:flex;gap:10px;align-items:flex-start;margin:12px 0}.ck input{width:20px;height:20px;margin-top:3px;flex:none}
+.pay{border:1.5px solid var(--line);border-radius:12px;padding:16px;margin:10px 0;cursor:pointer}.pay.on{border-color:var(--p);background:color-mix(in srgb,var(--p) 4%,#fff)}
+.foot{position:fixed;left:0;right:0;bottom:0;z-index:30;background:#fff;border-radius:18px 18px 0 0;box-shadow:0 -8px 30px #0002}.foot .in{max-width:900px;margin:auto;padding:12px 16px 14px}
+.foot .r1{display:flex;align-items:center;gap:10px}.chipd{background:color-mix(in srgb,var(--p) 10%,#fff);border-radius:10px;padding:6px 12px;font-size:13px;color:var(--mut)}.tot{margin-left:auto;font-size:26px}
+.err{background:#fee2e2;color:#991b1b;padding:12px;border-radius:10px;margin:10px 0}.okb{background:#dcfce7;color:#166534;padding:18px;border-radius:14px;margin-top:20px}
+.modal{position:fixed;inset:0;background:#0007;z-index:50;display:flex;align-items:flex-end;justify-content:center}.modal .bx{background:#fff;width:100%;max-width:700px;max-height:92vh;overflow:auto;border-radius:18px 18px 0 0;padding:20px}
+.pw{text-align:center;color:#888;font-size:13px;padding:20px}
+body.t-neon{--soft:#0b1020;--line:#ffffff1a}body.t-neon .card,body.t-neon .sbox,body.t-neon .foot,body.t-neon .modal .bx,body.t-neon .opt,body.t-neon .fld input,body.t-neon .fld select,body.t-neon .fld textarea{background:#121a33;color:#e5e7eb}body.t-neon h1,body.t-neon .step h2,body.t-neon .grp{color:#fff}
+body.t-urban{--soft:#151515;--line:#ffffff1a}body.t-urban .card,body.t-urban .sbox,body.t-urban .foot,body.t-urban .modal .bx,body.t-urban .opt,body.t-urban .fld input,body.t-urban .fld select,body.t-urban .fld textarea{background:#1f1f1f;color:#eee}body.t-urban h1,body.t-urban .step h2,body.t-urban .grp{color:#fff}body.t-urban .sel,body.t-urban .go{color:#111}
+body.t-minimal .card,body.t-minimal .sel{border-radius:3px}
+body.t-cinema{--bg:#0a0a0b;--soft:#0a0a0b;--tx:#f5f5f5;--mut:#a1a1aa;--line:#ffffff17;--ok:#e3121b;background:#0a0a0b;color:#f5f5f5}body.t-cinema .top{background:#0a0a0bd9;backdrop-filter:blur(18px);border-bottom:1px solid #ffffff14}body.t-cinema .top .in{max-width:1000px}body.t-cinema .top a.b{display:flex;align-items:center;gap:10px;font-size:19px;letter-spacing:-.3px;white-space:nowrap}body.t-cinema .top img{height:36px;width:auto}body.t-cinema .back{color:#fff;opacity:.8;text-decoration:none;font-size:13px;border:1px solid #ffffff33;border-radius:999px;padding:7px 14px;white-space:nowrap}body.t-cinema .back:hover{opacity:1;border-color:var(--p)}body.t-cinema .wrap{max-width:1000px}body.t-cinema h1{font-size:clamp(36px,7vw,64px);font-weight:800;letter-spacing:-.04em;line-height:.95;color:#fff}body.t-cinema .crumb{letter-spacing:.24em;text-transform:uppercase;font-size:11px}body.t-cinema .crumb a{color:var(--p)}body.t-cinema .bar{background:transparent;margin:18px 0 0;padding:0}body.t-cinema .pill{background:#ffffff10;color:#fff;border-radius:999px}body.t-cinema .ln{color:#fff;opacity:.85}body.t-cinema .sbox{background:#141416;border-color:#ffffff1a;border-radius:22px}body.t-cinema .sbox .f{border-color:#ffffff12}body.t-cinema .sbox label{color:#ffffffa6;letter-spacing:.12em;text-transform:uppercase;font-size:10.5px}body.t-cinema .sbox input,body.t-cinema .sbox select{color:#fff;color-scheme:dark}body.t-cinema .go{background:var(--p);border-radius:0 0 22px 22px;letter-spacing:.02em}body.t-cinema .step h2,body.t-cinema .grp{color:#fff;font-weight:800;letter-spacing:-.02em}body.t-cinema .prog{background:#ffffff14;margin:12px 0 22px;border-radius:9px;overflow:hidden}body.t-cinema .card{background:#141416;border-color:#ffffff12;border-radius:22px;box-shadow:0 20px 50px #0008}body.t-cinema .ph{background:linear-gradient(135deg,#1c1c1f,#0a0a0b)}body.t-cinema .badge{background:var(--p);border-bottom-right-radius:14px;letter-spacing:.04em}body.t-cinema .nm{color:#fff;letter-spacing:-.01em}body.t-cinema .circ{border-color:#ffffff40;color:#fff}body.t-cinema .price{color:#fff}body.t-cinema .sel{border-radius:999px;box-shadow:0 10px 30px color-mix(in srgb,var(--p) 40%,transparent)}body.t-cinema .sel.sec{background:#ffffff10;color:#fff}body.t-cinema .rv{background:#1c1c1f}body.t-cinema .rv .sc{color:var(--p)}body.t-cinema .li{color:#e5e5e5}body.t-cinema .inc{background:#ffffff10}body.t-cinema .qty button,body.t-cinema .seg button{background:#141416}body.t-cinema .seg button.on{background:var(--p);color:#fff}body.t-cinema .tl .n.off{background:#ffffff14;color:#aaa}body.t-cinema .opt,body.t-cinema .fld input,body.t-cinema .fld select,body.t-cinema .fld textarea{background:#0f0f11;color:#f5f5f5;border-color:#ffffff1f;color-scheme:dark}body.t-cinema .opt.on{border-color:var(--p);color:#fff}body.t-cinema .pay{border-color:#ffffff1f}body.t-cinema .pay.on{background:color-mix(in srgb,var(--p) 12%,#141416);border-color:var(--p)}body.t-cinema .foot{background:#141416;color:#f5f5f5;border-top:1px solid #ffffff14;box-shadow:0 -10px 40px #000a}body.t-cinema .chipd{background:#ffffff10;color:#d4d4d8}body.t-cinema .modal .bx{background:#141416;color:#f5f5f5}body.t-cinema .disc{background:var(--p)}body.t-cinema .okn{background:#0f2a1c;border-color:#1f5c3a;color:#bbf7d0}body.t-cinema .err{background:#3a0d0d;color:#fecaca}body.t-cinema .okb{background:#0f2a1c;color:#bbf7d0}body.t-cinema .pw{color:#777}body.t-cinema .dots i.on{background:var(--p)}body.t-cinema .nav{background:#000a}body.t-cinema.lt{--bg:#ffffff;--soft:#f6f6f7;--tx:#111111;--mut:#5f6368;--line:#e6e6e8;--ok:#c8102e;background:#f6f6f7;color:#111}body.t-cinema.lt .top{background:#ffffffeb;border-bottom:1px solid #ececec}body.t-cinema.lt .top a.b{color:#111}body.t-cinema.lt .back{color:#111;border-color:#00000026}body.t-cinema.lt h1,body.t-cinema.lt .step h2,body.t-cinema.lt .grp{color:#111}body.t-cinema.lt .pill{background:#fff;color:#111;border:1px solid #e6e6e8}body.t-cinema.lt .ln{color:#111}body.t-cinema.lt .sbox{background:#fff;border-color:#e6e6e8;box-shadow:0 10px 30px #0000000d}body.t-cinema.lt .sbox .f{border-color:#efefef}body.t-cinema.lt .sbox label{color:#6b6b6b}body.t-cinema.lt .sbox input,body.t-cinema.lt .sbox select{color:#111;color-scheme:light}body.t-cinema.lt .prog{background:#e9e9eb}body.t-cinema.lt .card{background:#fff;border-color:#ececec;box-shadow:0 10px 30px #0000000f}body.t-cinema.lt .ph{background:linear-gradient(135deg,#2a2a2e,#0a0a0b)}body.t-cinema.lt .nm{color:#111}body.t-cinema.lt .circ{border-color:#00000026;color:#111}body.t-cinema.lt .price{color:#111}body.t-cinema.lt .sel.sec{background:#f2f2f3;color:#111}body.t-cinema.lt .rv{background:#f6f6f7}body.t-cinema.lt .li{color:#222}body.t-cinema.lt .inc{background:#f2f2f3}body.t-cinema.lt .qty button,body.t-cinema.lt .seg button{background:#fff}body.t-cinema.lt .tl .n.off{background:#eee;color:#666}body.t-cinema.lt .opt,body.t-cinema.lt .fld input,body.t-cinema.lt .fld select,body.t-cinema.lt .fld textarea{background:#fff;color:#111;border-color:#e0e0e3;color-scheme:light}body.t-cinema.lt .opt.on{color:#111}body.t-cinema.lt .pay{border-color:#e0e0e3}body.t-cinema.lt .pay.on{background:#fff5f6}body.t-cinema.lt .foot{background:#fff;color:#111;border-top:1px solid #ececec;box-shadow:0 -10px 30px #00000014}body.t-cinema.lt .chipd{background:#f2f2f3;color:#444}body.t-cinema.lt .modal .bx{background:#fff;color:#111}body.t-cinema.lt .okn{background:#ecfdf5;border-color:#a7f3d0;color:#065f46}body.t-cinema.lt .err{background:#fee2e2;color:#991b1b}body.t-cinema.lt .okb{background:#dcfce7;color:#166534}body.t-cinema.lt .pw{color:#888}
 
+
+/* website-style search bar (dark glass pill, same as the website) */
+.gsb{display:grid;grid-template-columns:1.25fr 1.25fr .6fr .6fr auto;align-items:center;gap:4px;background:#0a0a0b;color:#fff;border:1px solid #ffffff26;border-radius:999px;padding:8px 8px 8px 20px;box-shadow:0 24px 60px #0000003d;margin-top:14px}
+.gf{display:block;position:relative;padding:6px 10px;margin:0;min-width:0}.gf span{display:block;font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:#ffffffa6;margin-bottom:3px}
+.gf input,.gf select{background:transparent;color:#fff;border:0;color-scheme:dark;font:700 15px var(--font),system-ui;width:100%;padding:0;min-width:0}.gf b{font-size:15px}
+.gf em{display:none;font-style:normal;font-size:11px;color:#ffffff80;margin-top:2px}
+.gbk{border:0;background:var(--p);color:#fff;border-radius:999px;padding:15px 24px;font:700 15px var(--font),system-ui;cursor:pointer;white-space:nowrap;box-shadow:0 10px 30px color-mix(in srgb,var(--p) 45%,transparent)}
+@media(max-width:760px){.gsb{grid-template-columns:1fr 1fr;border-radius:22px;padding:12px;gap:6px}.gf{padding:6px 8px}.gf:nth-child(3),.gf:nth-child(4){border-top:1px solid #ffffff14}.gbk{grid-column:1/-1;padding:14px}}
+
+
+/* match the website box: glass over a photo, compact */
+.gsb{position:relative;overflow:hidden;isolation:isolate;background:#0a0a0b}
+.gsb:before{content:'';position:absolute;inset:-20px;z-index:-2;background:var(--gbg,linear-gradient(135deg,var(--p),#111)) center/cover;filter:blur(14px) brightness(.55) saturate(1.2)}
+.gsb:after{content:'';position:absolute;inset:0;z-index:-1;background:#00000059;border-radius:inherit}
+@media(max-width:760px){.gsb{grid-template-columns:1.3fr 1.3fr .7fr .7fr!important;gap:2px 4px!important;padding:8px!important;border-radius:18px!important}.gf{padding:4px 6px!important;border-top:0!important}.gf span{font-size:9px!important;letter-spacing:.1em}.gf input,.gf select,.gf b{font-size:13px!important}.gf input::-webkit-calendar-picker-indicator{display:none}.gbk{grid-column:1/-1;padding:11px!important;font-size:14px!important;margin-top:4px}}
+
+
+
+/* minimalist red/black line icons */
+.svi{width:18px;height:18px;flex:none;vertical-align:-4px}
+.ami span{background:#fff!important;border:1px solid #ececec;color:var(--p)}.ami span .svi{width:17px;height:17px}.ami .more{color:#111!important}
+.amg span{background:#fff!important;border:1px solid #efefef;color:#111}.amg i{color:var(--p);display:flex;justify-content:center}.amg .svi{width:20px;height:20px}
+.chips span{display:inline-flex;align-items:center;gap:5px}.chips .svi{width:15px;height:15px;color:#111}
+.hot{display:flex;align-items:center;gap:6px}.hot .svi{width:16px;height:16px}
+.pc{display:inline-flex;align-items:center;gap:4px}.pc .svi{width:13px;height:13px}
+.badge .svi{width:15px;height:15px;margin-right:4px;vertical-align:-3px}
+.ln2{display:inline-flex;align-items:center;gap:6px}.ln2 .svi{width:15px;height:15px;color:var(--p)}.ln2.on .svi{color:#fff}
+
+
+.gbk2{cursor:pointer;border-radius:12px;padding:10px 8px;margin:0 -8px}.gbk2:hover{background:#f6f6f7}.chev{font-size:22px;color:#bbb;margin-left:4px}
+.bdt{display:flex;align-items:center;justify-content:space-between;gap:10px;background:#f7f7f8;border-radius:16px;padding:12px 14px;margin:14px 0 8px}.bdt span{display:block;font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:#6b6b6b}.bdt b{display:block;font-size:14.5px;margin-top:2px}.bdt em{font-style:normal;font-size:12px;color:#6b6b6b}.bdt i{font-style:normal;font-size:12px;font-weight:800;color:var(--p);background:#fff;border-radius:999px;padding:5px 10px;white-space:nowrap}
+.bdr{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid #f0f0f1;font-size:14px}.bdr .svi{color:var(--p)}.bdr span{color:#6b6b6b;width:96px;flex:none}.bdr b{flex:1;text-align:right}
+.bpay{display:grid;grid-template-columns:1fr 1fr 1.2fr;gap:8px;margin-top:12px}.bpay div{border:1px solid #eee;border-radius:12px;padding:10px}.bpay span{display:block;font-size:11px;color:#6b6b6b}.bpay b{font-size:15px}.bpay .due{border-color:#ffd5d8;background:#fff5f6}.bpay .due b{color:#c8102e}.bpay .ok{border-color:#c7f0d8;background:#f2fcf6}.bpay .ok b{color:#067647}
+.kc{display:flex;align-items:center;justify-content:space-between;gap:10px;border:2px solid #111;border-radius:14px;padding:10px 14px;margin-bottom:8px}.pin{font:800 24px/1.1 ui-monospace,monospace;letter-spacing:4px;color:#111}
+
+
+/* compact account / booking windows that always fit the screen */
+.modal.acc{padding-top:max(12px,env(safe-area-inset-top))}.modal.acc .bx{max-height:85vh;max-height:calc(100dvh - 56px);max-height:calc(100svh - 56px);padding:0 16px 18px;font-size:14px;overscroll-behavior:contain}
+.mh{position:sticky;top:0;z-index:3;display:flex;align-items:center;gap:8px;background:#fff;padding:14px 0 10px;min-height:44px;margin-bottom:4px;border-bottom:1px solid #f0f0f1}.mh h3{flex:1;margin:0;font-size:18px;letter-spacing:-.01em}.mh .circ{width:34px;height:34px;flex:none;font-size:15px}
+.modal.acc .mcard{padding:12px 14px;margin:10px 0 8px}.modal.acc .mlv{font-size:20px}.modal.acc .mdisc{font-size:12.5px;margin-bottom:8px}.modal.acc .perk{font-size:12.5px}
+.modal.acc .gbk2 b{font-size:13.5px;line-height:1.3}.modal.acc .bst{font-size:10.5px;padding:3px 8px;white-space:nowrap}
+.modal.acc .bdt{padding:10px 12px;margin:10px 0 6px}.modal.acc .bdt b{font-size:13px}.modal.acc .bdt em{font-size:11px}.modal.acc .bdt i{font-size:11px;padding:4px 8px}
+.modal.acc .bdr{font-size:13px;padding:8px 0}.modal.acc .bdr span{width:80px}.modal.acc .bpay b{font-size:13.5px}.modal.acc .bpay span{font-size:10.5px}.modal.acc .bpay div{padding:8px}
+.modal.acc .kc{padding:8px 12px;border-width:1.5px}.modal.acc .pin{font-size:20px;letter-spacing:3px}.modal.acc .kc .mut{font-size:11px}
+.mh4{margin:14px 0 8px;display:flex;align-items:center;gap:6px;font-size:14.5px}.mh4 .svi{color:var(--p)}
+.kbtn{display:flex!important;align-items:center;justify-content:center;gap:8px;width:100%;text-decoration:none;margin-top:4px;box-sizing:border-box}.kbtn .svi{color:#fff}
+@media(min-width:760px){.modal.acc{align-items:center}.modal.acc .bx{max-width:480px;border-radius:20px;max-height:calc(100dvh - 80px);max-height:calc(100svh - 80px)}}
+
+/* amenities, urgency, sold out, member */
+.amc{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.amc span{display:inline-flex;align-items:center;gap:5px;font-size:13px;border:1px solid var(--line);border-radius:999px;padding:5px 10px}.amc .svi{width:15px;height:15px}.bpg{border:1.5px solid var(--ok)}.bpg b{color:var(--tx);font-size:16px}.bpg b .svi{width:16px;height:16px;margin-right:6px;vertical-align:-3px}
+.ami{display:flex;gap:6px;margin:8px 0 2px;flex-wrap:wrap}.ami span{width:32px;height:32px;border-radius:10px;background:#f4f4f5;display:flex;align-items:center;justify-content:center;font-size:16px}.ami .more{width:auto;padding:0 10px;font-size:12px;font-weight:700;color:#111;cursor:pointer}
+.amg{display:grid;grid-template-columns:1fr 1fr;gap:8px}.amg span{display:flex;align-items:center;gap:10px;font-size:13.5px;background:#f7f7f8;border-radius:12px;padding:9px 10px}.amg i{font-style:normal;font-size:18px;width:24px;text-align:center}
+.hot{margin-top:10px;font-size:13px;font-weight:800;color:#c8102e;background:#fff1f1;border:1px solid #ffd5d8;border-radius:10px;padding:8px 10px;animation:hotp 2s ease-in-out infinite}.hot.warm{color:#9a5b00;background:#fff8eb;border-color:#ffe2b0;animation:none}@keyframes hotp{50%{box-shadow:0 0 0 4px #c8102e14}}
+.so{opacity:.92}.so .ph{position:relative;filter:grayscale(1);min-height:120px;background:#ddd}.so .ph img{width:100%;height:100%;object-fit:cover;display:block}.sob{position:absolute;inset:auto 0 0 0;top:50%;transform:translateY(-50%) rotate(-6deg);text-align:center;background:#111;color:#fff;font-weight:900;letter-spacing:.3em;padding:10px 0;font-size:18px;box-shadow:0 10px 30px #0006}
+.ln2.on{background:#111;color:#fff;border-color:#111}
+.mcard{margin:14px 0 10px;border-radius:18px;padding:16px 18px;color:#fff;background:linear-gradient(135deg,#111 0%,#2a2a2e 60%,var(--p) 140%)}.mlv{font-size:24px;font-weight:800;letter-spacing:-.02em;margin:2px 0}.mdisc{font-size:13.5px;color:#fff;opacity:.9;margin-bottom:10px}.mbar{height:6px;background:#ffffff26;border-radius:9px;overflow:hidden;margin-bottom:6px}.mbar i{display:block;height:100%;background:var(--p)}
+.perk{font-size:13px;color:#067647;margin:4px 0}.gbk2{display:flex;align-items:center;gap:10px;justify-content:space-between;padding:10px 0;border-top:1px solid #eee}.bst{font-size:11.5px;font-weight:800;border-radius:999px;padding:4px 10px;background:#f1f1f2;color:#555}.bst.up{background:#ecfdf3;color:#067647}.bst.cx{background:#fff1f1;color:#c8102e}
+
+/* v2: friendlier, cleaner booking flow */
+.tools2{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:14px 0 10px}.tools2 .sp{flex:1}.ln2{border:1px solid var(--line);background:#fff;color:#111;border-radius:999px;padding:8px 14px;font:600 13px var(--font),system-ui;cursor:pointer}.cur{font-size:12.5px;color:var(--mut)}
+.sbox2{background:#fff;border:1px solid #e6e6e8;border-radius:20px;box-shadow:0 14px 40px #0000000f;overflow:hidden}
+.dts{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;border-bottom:1px solid #f0f0f1}.dt{position:relative;padding:12px 16px;cursor:pointer;display:block}.dt.r{text-align:right}.dt span,.gst>span{display:block;font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:#6b6b6b}.dt b{display:block;font-size:16px;margin-top:3px;color:#111}.dt input{position:absolute;inset:0;opacity:0;width:100%;cursor:pointer}
+.nn{font-size:12px;font-weight:700;color:var(--p);background:color-mix(in srgb,var(--p) 9%,#fff);border-radius:999px;padding:5px 10px;white-space:nowrap}
+.gst{display:flex;align-items:center;justify-content:space-between;padding:10px 16px;border-bottom:1px solid #f0f0f1}.stp{display:flex;align-items:center;gap:6px}.stp button{width:34px;height:34px;border-radius:50%;border:1px solid #ddd;background:#fff;font-size:18px;cursor:pointer;color:#111}.stp select{border:0;background:transparent;font:700 15px var(--font),system-ui;color:#111;text-align:center;appearance:none;-webkit-appearance:none;padding:0 4px}
+.go2{width:100%;border:0;background:var(--p);color:#fff;padding:15px;font:700 15.5px var(--font),system-ui;cursor:pointer;letter-spacing:.01em}
+.trust{display:flex;gap:6px 14px;flex-wrap:wrap;font-size:12px;color:#4b4b4b;margin:10px 2px 0}.trust span{white-space:nowrap}
+.stp4{display:flex;justify-content:space-between;margin:26px 0 4px;position:relative}.stp4:before{content:'';position:absolute;left:12%;right:12%;top:14px;height:2px;background:#e5e5e7}.stp4>div{position:relative;flex:1;text-align:center;font-size:11.5px;color:#9a9a9a}.stp4 i{display:flex;width:30px;height:30px;margin:0 auto 4px;border-radius:50%;align-items:center;justify-content:center;background:#fff;border:2px solid #e0e0e2;font-style:normal;font-weight:700;color:#9a9a9a}.stp4 .on{color:#111;font-weight:700}.stp4 .on i{border-color:var(--p);background:var(--p);color:#fff}.stp4 .dn i{border-color:#111;background:#111;color:#fff}.stp4 .dn{color:#111}
+.step h2{font-weight:800!important;font-size:22px!important;letter-spacing:-.02em}
+.rc .ph{position:relative}.pc{position:absolute;right:10px;bottom:10px;z-index:3;background:#000a;color:#fff;font-size:11.5px;padding:4px 9px;border-radius:999px}
+.nm2{display:flex;align-items:flex-start;gap:10px}.nm2 h3{flex:1;margin:0;font-size:18px;line-height:1.25;letter-spacing:-.01em;color:#111;text-transform:none}.nm2 .circ{width:30px;height:30px;font:700 13px Georgia,serif;flex:none}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 4px}.chips span{font-size:12px;background:#f3f3f4;color:#333;border-radius:999px;padding:5px 10px}.chips .g{background:#ecfdf3;color:#067647}.chips .w{background:#fff1f1;color:#c8102e}
+.pr2{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin-top:14px;padding-top:14px;border-top:1px dashed #e6e6e8}.big{font-size:26px;font-weight:800;color:#111;letter-spacing:-.02em;line-height:1.15}.big s{font-size:14px;font-weight:500;color:#9a9a9a;margin-right:6px}.big em{font-style:normal;font-size:12px;font-weight:800;color:#fff;background:var(--p);border-radius:6px;padding:3px 6px;margin-right:6px;vertical-align:4px}.sm{font-size:12px}
+.sel2{border:0;background:var(--p);color:#fff;border-radius:999px;padding:13px 22px;font:700 15px var(--font),system-ui;cursor:pointer;white-space:nowrap;box-shadow:0 8px 22px color-mix(in srgb,var(--p) 35%,transparent)}
+.mini2{display:flex;align-items:center;gap:12px;background:#fff;border:1px solid #ececec;border-radius:16px;padding:10px;margin-bottom:14px}.mini2 .ph{width:68px;height:68px;border-radius:12px;overflow:hidden;flex:none;display:flex;align-items:center;justify-content:center;background:#222;color:#fff;font-weight:800}.mini2 .ph img{width:100%;height:100%;object-fit:cover}.mini2>div:nth-child(2){flex:1;min-width:0}.mini2 b{display:block;font-size:14.5px;line-height:1.3}.chg{border:1px solid #ddd;background:#fff;border-radius:999px;padding:7px 12px;font:600 12.5px var(--font),system-ui;cursor:pointer;color:#111}
+.rps2{display:grid;gap:14px}@media(min-width:760px){.rps2{grid-template-columns:1fr 1fr}}
+.rph{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.rph h3{margin:0;font-size:17px;color:#111;flex:1;letter-spacing:-.01em}.tg{font-size:11px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;background:#111;color:#fff;border-radius:6px;padding:4px 8px}.tg.g{background:#ecfdf3;color:#067647}
+.inc2{list-style:none;padding:0;margin:12px 0 0}.inc2 li{display:flex;gap:10px;align-items:flex-start;font-size:13.5px;padding:6px 0;color:#333}.inc2 i{width:20px;height:20px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:11px;font-weight:800;background:#f1f1f2;color:#555}.inc2 .ok i{background:#ecfdf3;color:#067647}.inc2 .no i{background:#fff1f1;color:#c8102e}.inc2 a{color:inherit;text-decoration:underline;text-decoration-color:#ccc;text-underline-offset:3px}
+body.t-cinema:not(.lt) .sbox2,body.t-cinema:not(.lt) .mini2{background:#141416;border-color:#ffffff1a}body.t-cinema:not(.lt) .dt b,body.t-cinema:not(.lt) .nm2 h3,body.t-cinema:not(.lt) .rph h3,body.t-cinema:not(.lt) .big,body.t-cinema:not(.lt) .stp select{color:#fff}body.t-cinema:not(.lt) .chips span,body.t-cinema:not(.lt) .inc2 li{color:#ddd}body.t-cinema:not(.lt) .chips span{background:#ffffff12}
+.prog{display:none}
+
+@media(min-width:760px){body.t-cinema .rp{flex:0 0 46%}body.t-cinema .card:has([data-info]){display:grid;grid-template-columns:44% 1fr;align-items:stretch}body.t-cinema .card:has([data-info])>.ph{aspect-ratio:auto;min-height:280px;height:100%}body.t-cinema .card:has([data-info])>.bd{display:flex;flex-direction:column;justify-content:center;padding:26px 30px}}
+.dtag{display:inline-flex;gap:4px;align-items:center;margin-top:6px;background:#e8f6ec;color:#166534;border:1px solid #bbf7d0;border-radius:999px;padding:4px 10px;font:inherit;font-size:13px;font-weight:700;cursor:pointer}.old{text-decoration:line-through;color:var(--mut);font-size:15px;font-weight:400;margin-right:6px}.disc{display:inline-block;background:#111;color:#fff;font-size:12px;font-weight:700;padding:3px 9px;border-radius:999px;margin:4px 6px 4px 0}.okn{background:#ecfdf5;border:1px solid #a7f3d0;color:#065f46;border-radius:10px;padding:10px 12px;margin:10px 0;font-size:14px}
+
+/* short stay extras */
+.hrs{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0 2px}.hrs button{border:1.5px solid var(--line);background:var(--bg);color:var(--tx);border-radius:999px;padding:9px 16px;font:600 14px var(--font),system-ui;cursor:pointer}.hrs button.on{background:var(--p);border-color:var(--p);color:#fff}
+.sumk{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid var(--line)}.sumk:last-child{border:0}
+.gsb select{color-scheme:dark}
+</style></head><body>
+<div class="top"><div class="in"><a class="b" id="brand" href="site.html">8 Hostel</a><a class="back" href="site.html">← Website</a></div></div>
+<div class="wrap" id="m"><div class="pw">Loading…</div></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
+// Short stay booking page (3 / 6 / 12 hours). Same look as the booking engine (book.html).
 var URL_ = 'https://lerjwmbhxqnmzfqndqwq.supabase.co', KEY = 'sb_publishable_66Ftw7Bsu58mQR0I0npN1g_lPArAoKF';
-var sb = window.supabase ? window.supabase.createClient(URL_, KEY) : null;
-var P = null, W = null, BE = {}, Q = { hours: null, start: 'now', adults: 1, room: null, pay: 'online', code: '' }, ROWS = [], MEMBER = null, M = document.getElementById('main');
+var sb = window.supabase ? window.supabase.createClient(URL_, KEY) : null, M = document.getElementById('m');
+var P = null, W = null, BE = {}, Q = { hours: null, start: 'now', adults: 1, room: null, pay: 'online', code: '' }, ROWS = [], HOURS = [], MEMBER = null, LOY = null, CST = null;
 var TOK = (function(){ try { return localStorage.getItem('short_tok') || ''; } catch (e) { return ''; } })();
-
 function esc(s){ return String(s == null ? '' : s).replace(/[&<>"]/g, function(c){ return { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c]; }); }
-function peso(n){ return '₱' + Number(n || 0).toLocaleString('en-PH', { maximumFractionDigits: 2 }); }
+function peso(n){ return '₱' + Number(n || 0).toLocaleString('en-PH', { minimumFractionDigits: Number(n) % 1 ? 2 : 0, maximumFractionDigits: 2 }); }
 function msg(e){ return esc((e && (e.message || e.error_description || e.error)) || e || 'Something went wrong'); }
 function fmtT(d){ return new Date(d).toLocaleString('en-PH', { weekday: 'short', hour: 'numeric', minute: '2-digit' }); }
 function fmtH(d){ return new Date(d).toLocaleTimeString('en-PH', { hour: 'numeric', minute: '2-digit' }); }
@@ -82,201 +157,198 @@ function startDate(){ if (Q.start === 'now') { var d = new Date(); d.setSeconds(
 function laterOptions(){ var out = [], d = new Date(); d.setSeconds(0, 0); d.setMinutes(d.getMinutes() < 30 ? 30 : 60);
   for (var i = 0; i < 80; i++) { if (d.getTime() - Date.now() > 47 * 3600e3) break; out.push(new Date(d)); d = new Date(d.getTime() + 30 * 60e3); } return out; }
 function setTok(t){ TOK = t || ''; try { if (t) localStorage.setItem('short_tok', t); else localStorage.removeItem('short_tok'); } catch (e) {} }
-function closeModal(){ document.getElementById('modal').style.display = 'none'; }
-function openModal(h){ document.getElementById('msheet').innerHTML = h; document.getElementById('modal').style.display = 'flex'; }
+var SVI={"wifi": "<path d=\"M2 9a15 15 0 0 1 20 0\"/><path d=\"M5 12.5a10 10 0 0 1 14 0\"/><path d=\"M8.5 16a5 5 0 0 1 7 0\"/><circle cx=\"12\" cy=\"19.5\" r=\"1\"/>", "snow": "<path d=\"M12 2v20M3.5 7l17 10M3.5 17l17-10\"/><path d=\"M9 4l3 2 3-2M9 20l3-2 3 2\"/>", "tv": "<rect x=\"3\" y=\"5\" width=\"18\" height=\"12\" rx=\"2\"/><path d=\"M8 21h8M12 17v4\"/>", "shower": "<path d=\"M5 21V8a4 4 0 0 1 8 0\"/><path d=\"M9 8h8\"/><path d=\"M11 12v1M15 12v1M13 15v1M17 15v1M11 18v1M15 18v1\"/>", "towel": "<rect x=\"5\" y=\"3\" width=\"14\" height=\"18\" rx=\"2\"/><path d=\"M5 8h14M9 13h6\"/>", "toilet": "<path d=\"M7 3h6v7H7z\"/><path d=\"M4 10h16a8 8 0 0 1-8 8v3H9v-3.5A8 8 0 0 1 4 10z\"/>", "bath": "<path d=\"M3 12h18v3a5 5 0 0 1-5 5H8a5 5 0 0 1-5-5z\"/><path d=\"M6 12V6a2 2 0 0 1 4 0\"/><path d=\"M7 20l-1 2M17 20l1 2\"/>", "lock": "<rect x=\"5\" y=\"11\" width=\"14\" height=\"10\" rx=\"2\"/><path d=\"M8 11V7a4 4 0 0 1 8 0v4\"/><circle cx=\"12\" cy=\"16\" r=\"1\"/>", "safe": "<rect x=\"4\" y=\"3\" width=\"16\" height=\"18\" rx=\"2\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/><path d=\"M12 9v1M15 12h-1\"/>", "window": "<rect x=\"4\" y=\"3\" width=\"16\" height=\"18\" rx=\"1\"/><path d=\"M12 3v18M4 12h16\"/>", "bed": "<path d=\"M3 18V7M3 14h18v4M21 14v-3a3 3 0 0 0-3-3h-7v6\"/><circle cx=\"7\" cy=\"11\" r=\"2\"/>", "nosmoke": "<path d=\"M3 3l18 18\"/><path d=\"M14 14H3v4h15\"/><path d=\"M21 14v4M18 10c0-2-2-2-2-4\"/>", "table": "<path d=\"M3 8h18M5 8v12M19 8v12M5 13h14\"/>", "mirror": "<ellipse cx=\"12\" cy=\"10\" rx=\"6\" ry=\"7\"/><path d=\"M12 17v4M8 21h8\"/>", "slippers": "<path d=\"M7 3C5 3 4 5 4 8v9a3 3 0 0 0 6 0V8c0-3-1-5-3-5zM17 3c-2 0-3 2-3 5v9a3 3 0 0 0 6 0V8c0-3-1-5-3-5z\"/><path d=\"M4 9h6M14 9h6\"/>", "bottle": "<path d=\"M9 3h4v3H9zM7 8h8v13H7z\"/><path d=\"M15 12h2\"/>", "dryer": "<circle cx=\"9\" cy=\"9\" r=\"5\"/><path d=\"M13 12l3 9h3l-3-10\"/>", "fridge": "<rect x=\"6\" y=\"2\" width=\"12\" height=\"20\" rx=\"2\"/><path d=\"M6 10h12M9 5v2M9 13v3\"/>", "coffee": "<path d=\"M4 8h13v6a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5z\"/><path d=\"M17 10h1a3 3 0 0 1 0 6h-1M8 2v3M12 2v3\"/>", "plug": "<path d=\"M9 2v6M15 2v6M6 8h12v4a6 6 0 0 1-12 0z\"/><path d=\"M12 18v4\"/>", "light": "<path d=\"M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z\"/>", "curtain": "<path d=\"M3 3h18M5 3c3 6 3 12 0 18M19 3c-3 6-3 12 0 18\"/>", "water": "<path d=\"M12 3s6 7 6 11a6 6 0 0 1-12 0c0-4 6-11 6-11z\"/>", "fan": "<circle cx=\"12\" cy=\"12\" r=\"2\"/><path d=\"M12 10c0-4 3-7 5-5s-1 5-5 5zM14 12c4 0 7 3 5 5s-5-1-5-5zM12 14c0 4-3 7-5 5s1-5 5-5zM10 12c-4 0-7-3-5-5s5 1 5 5z\"/>", "pillow": "<rect x=\"3\" y=\"7\" width=\"18\" height=\"10\" rx=\"4\"/><path d=\"M7 12h10\"/>", "hanger": "<path d=\"M10 5a2 2 0 1 1 2 2v2L3 16h18l-9-7\"/>", "parking": "<rect x=\"3\" y=\"3\" width=\"18\" height=\"18\" rx=\"3\"/><path d=\"M9 17V7h4a3 3 0 0 1 0 6H9\"/>", "lift": "<rect x=\"4\" y=\"3\" width=\"16\" height=\"18\" rx=\"2\"/><path d=\"M9 10l3-3 3 3M9 14l3 3 3-3\"/>", "bell": "<path d=\"M4 18h16M6 18a6 6 0 0 1 12 0M12 12V9M10 9h4\"/>", "broom": "<path d=\"M15 3l-4 9M7 12h8l2 9H5z\"/>", "check": "<path d=\"M5 12l5 5 9-10\"/>", "users": "<circle cx=\"9\" cy=\"8\" r=\"3\"/><path d=\"M3 20a6 6 0 0 1 12 0\"/><path d=\"M16 5a3 3 0 0 1 0 6M18 20a6 6 0 0 0-2-4.5\"/>", "flame": "<path d=\"M12 2s5 5 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3 0-4-1-6 1-9z\"/>", "camera": "<rect x=\"3\" y=\"7\" width=\"18\" height=\"13\" rx=\"2\"/><path d=\"M8 7l2-3h4l2 3\"/><circle cx=\"12\" cy=\"13\" r=\"3.5\"/>", "user": "<circle cx=\"12\" cy=\"8\" r=\"4\"/><path d=\"M4 21a8 8 0 0 1 16 0\"/>", "tag": "<path d=\"M3 12V3h9l9 9-9 9z\"/><circle cx=\"7.5\" cy=\"7.5\" r=\"1.5\"/>", "trophy": "<path d=\"M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z\"/><path d=\"M7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4\"/>"};
+function SV(n,c){ return '<svg class="svi'+(c?' '+c:'')+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(SVI[n]||SVI.check)+'</svg>'; }
+function modal(h, c){ var d = document.createElement('div'); d.className = 'modal' + (c ? ' ' + c : ''); d.innerHTML = '<div class="bx">' + h + '</div>'; d.onclick = function(e){ if (e.target === d || e.target.hasAttribute('data-x')) d.remove(); }; document.body.appendChild(d); return d; }
 
-/* photos: same sources as the website booking engine */
-function photos(name){
-  var R = (BE && BE.rph) || {}, rk = String(name).toLowerCase(); if (R[rk] && R[rk].length) return R[rk];
-  var A = ((W && W.sec && W.sec.gallery) || {}).albums || [], n = rk;
-  var a = A.find(function(x){ var an = String(x.name || '').toLowerCase(); return x.photos && x.photos.length && (an.indexOf(n) >= 0 || n.indexOf(an) >= 0); });
-  if (!a) { var w = n.split(/\W+/).filter(function(x){ return x.length > 3; });
-    a = A.find(function(x){ var an = String(x.name || '').toLowerCase(); return x.photos && x.photos.length && w.filter(function(q){ return an.indexOf(q) >= 0; }).length >= 2; }); }
-  return a ? a.photos : [];
-}
-function allPhotos(){ var A = ((W && W.sec && W.sec.gallery) || {}).albums || [], out = []; A.forEach(function(a){ (a.photos || []).forEach(function(p){ out.push(p); }); });
-  var R = (BE && BE.rph) || {}; Object.keys(R).forEach(function(k){ (R[k] || []).forEach(function(p){ out.push(p); }); }); return out; }
-function slider(name, tag){
-  var L = photos(name);
-  return '<div class="ph" data-sl>' + (tag ? '<div class="tag">' + tag + '</div>' : '') +
-    (L.length ? L.map(function(u, i){ return '<img src="' + esc(u) + '" style="opacity:' + (i ? 0 : 1) + '" alt="">'; }).join('') +
-      (L.length > 1 ? '<button class="nv l" data-d="-1">‹</button><button class="nv r" data-d="1">›</button>' : '') : esc(String(name).charAt(0))) + '</div>';
-}
-function wireSliders(){ M.querySelectorAll('[data-sl]').forEach(function(el){ var i = 0, im = el.querySelectorAll('img');
-  el.querySelectorAll('.nv').forEach(function(b){ b.onclick = function(e){ e.stopPropagation(); if (!im.length) return; im[i].style.opacity = 0; i = (i + (+b.dataset.d) + im.length) % im.length; im[i].style.opacity = 1; }; }); }); }
+/* photos + theme: same as the booking engine */
+function photos(name, id){ var R = (BE && BE.rph) || {}, rk = String(name).toLowerCase(); if (id && R[id] && R[id].length) return R[id]; if (R[rk] && R[rk].length) return R[rk];
+  var A = ((W && W.sec && W.sec.gallery) || {}).albums || [], n = rk; var a = A.find(function(x){ var an = String(x.name || '').toLowerCase(); return x.photos && x.photos.length && (an.indexOf(n) >= 0 || n.indexOf(an) >= 0); });
+  if (!a) { var w = n.split(/\W+/).filter(function(x){ return x.length > 3; }); a = A.find(function(x){ var an = String(x.name || '').toLowerCase(); return x.photos && x.photos.length && w.filter(function(q){ return an.indexOf(q) >= 0; }).length >= 2; }); }
+  return a ? a.photos : []; }
+function slider(name, badge, id){ var L = photos(name, id); return '<div class="ph" data-sl>' + (badge ? '<div class="badge">' + badge + '</div>' : '') + (L.length ? L.map(function(u, i){ return '<img src="' + esc(u) + '" style="opacity:' + (i ? 0 : 1) + '" alt="">'; }).join('') + (L.length > 1 ? '<button class="nav l" data-d="-1">‹</button><button class="nav r" data-d="1">›</button><div class="dots">' + L.map(function(_, i){ return '<i' + (i ? '' : ' class="on"') + '></i>'; }).join('') + '</div>' : '') : esc(String(name).charAt(0))) + '</div>'; }
+function wireSliders(){ Array.prototype.forEach.call(document.querySelectorAll('[data-sl]'), function(el){ var im = el.querySelectorAll('img'), dt = el.querySelectorAll('.dots i'), i = 0; Array.prototype.forEach.call(el.querySelectorAll('.nav'), function(b){ b.onclick = function(e){ e.stopPropagation(); if (!im.length) return; im[i].style.opacity = 0; if (dt[i]) dt[i].className = ''; i = (i + (+b.dataset.d) + im.length) % im.length; im[i].style.opacity = 1; if (dt[i]) dt[i].className = 'on'; }; }); }); }
+function theme(){ document.body.classList.add('t-cinema'); if (!W || W.bgmode !== 'dark') document.body.classList.add('lt'); else document.body.classList.remove('lt'); if (!W) return;
+  var C = W.col || {}, r = document.documentElement.style; r.setProperty('--p', C.p || '#e5322d'); r.setProperty('--tx', C.tx || '#1f2937'); r.setProperty('--btn', C.btn || C.p || '#e5322d'); r.setProperty('--font', "'" + (W.font || 'Poppins') + "'");
+  document.getElementById('gf').href = 'https://fonts.googleapis.com/css2?family=' + encodeURIComponent(W.font || 'Poppins') + ':wght@400;600;800&display=swap';
+  if (W.logo) document.getElementById('brand').innerHTML = '<img src="' + esc(W.logo) + '" alt="' + esc(P.name) + ' logo"><span>' + esc(P.name) + '</span>';
+  else document.getElementById('brand').textContent = P.name || 'Short stay'; }
+async function livePhotos(){ try { var r = await sb.rpc('public_room_photos', { p_property: P.property_id }); if (r.error || !r.data || !r.data.length) return;
+  var R = {}, base = URL_ + '/storage/v1/object/public/staylo-photos/'; r.data.forEach(function(z){ var u = /^https?:/.test(z.storage_path) ? z.storage_path : base + String(z.storage_path).split('/').map(encodeURIComponent).join('/'); (R[z.room_type_id] = R[z.room_type_id] || []).push(u); });
+  BE.rph = Object.assign({}, BE.rph || {}, R); } catch (e) {} }
+
+/* discount button: tap to see why the price is lower (same as the booking engine) */
+function dscBtn(p){ if (!(p && p.pct > 0 && p.base > p.total)) return ''; var parts = []; if (p.promo && p.promo_pct > 0) parts.push(p.promo); if (p.loyalty_pct > 0) parts.push((LOY && LOY.name) || 'Member');
+  return '<button type="button" class="dtag" data-dsp="' + esc([p.base, p.total, p.promo || '', p.promo_pct || 0, p.loyalty_pct || 0].join('|')) + '">−' + (+p.pct) + '% ' + esc(parts.join(' + ') || 'Discount') + ' <b>ⓘ</b></button>'; }
+document.addEventListener('click', function(e){ var b = e.target.closest && e.target.closest('[data-dsp]'); if (!b) return; e.stopPropagation(); var v = b.dataset.dsp.split('|'), base = +v[0], tot = +v[1], pn = v[2], pp = +v[3], lp = +v[4];
+  var row = function(l, r, st){ return '<div style="display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);' + (st || '') + '"><span>' + l + '</span><span>' + r + '</span></div>'; };
+  modal('<div class="mh"><h3>Your discount</h3><button class="circ" data-x aria-label="Close">✕</button></div>' + row('Price before discount', '<s>' + peso(Math.round(base)) + '</s>')
+    + (pp > 0 ? row('🏷 ' + esc(pn || 'Promotion'), '−' + pp + '%') : '') + (lp > 0 ? row('⭐ ' + esc((LOY && LOY.name) || 'Member') + ' price', '−' + lp + '%') : '')
+    + row('<b>You pay</b>', '<b>' + peso(tot) + '</b>', 'border:0;font-size:17px') + '<div class="okn" style="margin-top:8px">You save ' + peso(Math.round(base - tot)) + ' by booking here directly.</div>'
+    + (pp > 0 && lp > 0 ? '<p class="mut sm" style="margin-top:8px">The deal and your member discount are added together.</p>' : '')); }, true);
 
 async function init(){
   if (!sb) { M.innerHTML = '<div class="err">No internet connection. Please try again.</div>'; return; }
   var r = await sb.rpc('public_info');
   if (r.error || !r.data) { M.innerHTML = '<div class="err">' + msg(r.error || 'Not available') + '</div>'; return; }
-  P = r.data; document.querySelector('#pname span').textContent = P.name || 'Short stay'; document.title = 'Short Stay — ' + (P.name || '');
+  P = r.data; document.title = (P.name ? P.name + ' | ' : '') + 'Short stay';
   try { var s = await sb.rpc('public_site', { p_property: P.property_id }); if (!s.error && s.data) { W = s.data; BE = W.be || {}; } } catch (e) {}
-  var hp = allPhotos(); if (hp.length) document.getElementById('hero').style.backgroundImage = 'url("' + String(hp[0]).replace(/"/g, '') + '")';
-  document.getElementById('loginbtn').onclick = function(){ MEMBER ? memberSheet() : loginSheet(); };
+  theme(); await livePhotos();
   var u = new URLSearchParams(location.search);
   if (u.get('done')) { doneScreen(u.get('done')); return; }
-  if (u.get('code')) Q.code = u.get('code');
+  if (u.get('code') || u.get('promo')) Q.code = String(u.get('code') || u.get('promo')).toUpperCase();
   await search();
 }
 
 async function search(){
-  M.innerHTML = '<div class="panel mute">Checking free rooms…</div>';
+  M.innerHTML = head() + '<div class="pw">Checking free rooms…</div>';
   var r = await sb.rpc('public_short_quote', { p_property: P.property_id, p_start: startDate().toISOString(), p_adults: Q.adults, p_token: TOK || null, p_code: Q.code || null });
-  if (r.error) { M.innerHTML = '<div class="err">' + msg(r.error) + '</div>'; return; }
-  ROWS = (r.data && r.data.rooms) || []; MEMBER = r.data && r.data.member;
+  if (r.error) { M.innerHTML = head() + '<div class="err">' + msg(r.error) + '</div>'; return; }
+  ROWS = (r.data && r.data.rooms) || []; MEMBER = r.data && r.data.member; LOY = MEMBER ? { name: MEMBER.level || 'Member' } : null;
   if (TOK && !MEMBER) setTok('');
-  document.getElementById('loginbtn').textContent = MEMBER ? '★ ' + (MEMBER.level || 'Member') : 'Member login';
-  var hours = []; ROWS.forEach(function(x){ if (hours.indexOf(x.hours) < 0) hours.push(x.hours); }); hours.sort(function(a, b){ return a - b; });
-  if (!Q.hours || hours.indexOf(Q.hours) < 0) Q.hours = hours[0] || null;
-  render(hours);
+  CST = Q.code ? (ROWS.some(function(x){ return x.promo && Number(x.promo_pct) > 0; }) ? 'ok' : 'bad') : null;
+  HOURS = []; ROWS.forEach(function(x){ if (HOURS.indexOf(x.hours) < 0) HOURS.push(x.hours); }); HOURS.sort(function(a, b){ return a - b; });
+  if (!Q.hours || HOURS.indexOf(Q.hours) < 0) Q.hours = HOURS[0] || null;
+  render();
 }
 
-function memberBox(){
-  if (MEMBER) {
-    var unit = MEMBER.earn === 'nights' ? 'stays' : 'bookings', pc = MEMBER.next_n ? Math.min(100, Math.round(MEMBER.done / MEMBER.next_n * 100)) : 100;
-    return '<div class="member" id="mbox"><small>LOYALTY CARD</small><div class="lv">' + esc(MEMBER.level || 'Member') + '</div>' +
-      '<div style="font-size:13px;opacity:.8">' + esc(MEMBER.name || MEMBER.email) + '</div>' +
-      '<div class="bar"><i style="width:' + pc + '%"></i></div>' +
-      '<div style="font-size:12.5px;opacity:.85">' + (Number(MEMBER.disc) > 0 ? '<b>−' + MEMBER.disc + '% member price</b> on every short stay · ' : '') +
-      (MEMBER.next ? (MEMBER.next_n - MEMBER.done) + ' more ' + unit + ' to ' + esc(MEMBER.next) + (MEMBER.next_disc ? ' (−' + MEMBER.next_disc + '%)' : '') : 'Top level reached') + '</div></div>';
-  }
-  return '<div class="join" id="mbox"><div style="font-size:26px">★</div><div style="flex:1"><b>Member prices for short stays</b><div class="mute">Log in with your email — loyalty card, member discounts and promos.</div></div><b>›</b></div>';
-}
-
-function render(hours){
-  var rooms = ROWS.filter(function(x){ return x.hours === Q.hours; });
-  if (Q.room && !rooms.some(function(x){ return x.room_type_id === Q.room && x.free > 0; })) Q.room = null;
+function head(){ var h = 'Short stay'; return '<div class="crumb"><a href="site.html">Home</a> – Short stay</div><h1>' + esc(h) + '</h1><div class="mut">Rest for a few hours. Book in 1 minute, your door code comes by email.</div>'; }
+function codeNote(){ if (!Q.code || !CST) return ''; return CST === 'bad'
+  ? '<div class="err" style="margin:10px 0">Promo code <b>' + esc(Q.code) + '</b> is not valid for this stay. <a href="#" id="pc_x" style="color:inherit;font-weight:700">Remove code</a></div>'
+  : '<div class="okb" style="margin:10px 0">✓ Promo code <b>' + esc(Q.code) + '</b> applied. Your discount is in the prices below.</div>'; }
+function searchBox(){
   var st = startDate(), end = new Date(st.getTime() + (Q.hours || 0) * 3600e3);
-  var h = '<div class="panel">' +
-    (hours.length ? '<h2>How long?</h2><div class="chips">' + hours.map(function(n){ return '<button class="chip' + (n === Q.hours ? ' on' : '') + '" data-h="' + n + '">' + n + ' hours</button>'; }).join('') + '</div>' : '') +
-    '<div class="row2"><div><h2>Start</h2><select id="q_start"><option value="now"' + (Q.start === 'now' ? ' selected' : '') + '>Now</option>' +
-      laterOptions().map(function(d){ var v = d.toISOString(); return '<option value="' + v + '"' + (Q.start === v ? ' selected' : '') + '>' + esc(fmtT(d)) + '</option>'; }).join('') + '</select></div>' +
-    '<div style="flex:0 0 110px"><h2>Guests</h2><select id="q_ad"><option value="1"' + (Q.adults === 1 ? ' selected' : '') + '>1</option><option value="2"' + (Q.adults === 2 ? ' selected' : '') + '>2</option></select></div></div>' +
-    (Q.hours ? '<div class="mute" style="margin-top:8px">' + esc(fmtT(st)) + ' → <b style="color:#111">' + esc(fmtT(end)) + '</b></div>' : '') +
-    '<h2>Promo code</h2><div class="promo"><input id="q_code" placeholder="Have a code?" value="' + esc(Q.code) + '" autocapitalize="characters"><button id="q_apply">Apply</button></div></div>' +
-    memberBox();
-  if (!hours.length) h += '<div class="okb"><b>No short stay rates right now.</b><div class="mute" style="margin-top:6px">Please ask the front desk.</div></div>';
+  var hm = (W && W.sec && W.sec.home) || {}, bgi = (hm.slides || []).find(function(u){ return /^https?:/.test(u); }); if (!bgi) { var R = (BE && BE.rph) || {}; for (var k in R) { if (R[k] && R[k][0]) { bgi = R[k][0]; break; } } }
+  var tools = '<div class="tools2"><button class="ln2" id="pr_b">' + SV('tag') + (Q.code ? 'Code: <b>' + esc(Q.code) + '</b>' : 'Promo code') + '</button><button class="ln2' + (MEMBER ? ' on' : '') + '" id="lg_b">' + SV('user') + (MEMBER ? esc((MEMBER.name || '').split(' ')[0] || 'My card') + ' · ' + esc(MEMBER.level || 'Member') : 'Sign in · Member price') + '</button><span class="sp"></span><span class="cur">🇬🇧 EN · PHP</span></div>';
+  return '<div class="bar2"><form class="gsb" onsubmit="return false"' + (bgi ? ' style="--gbg:url(\'' + esc(bgi) + '\')"' : '') + '>'
+    + '<label class="gf"><span>Check-in</span><select id="q_start"><option value="now"' + (Q.start === 'now' ? ' selected' : '') + '>Now</option>' + laterOptions().map(function(d){ var v = d.toISOString(); return '<option value="' + v + '"' + (Q.start === v ? ' selected' : '') + '>' + esc(fmtT(d)) + '</option>'; }).join('') + '</select><em>' + esc(fmtT(st)) + '</em></label>'
+    + '<div class="gf"><span>Check-out</span><b>' + (Q.hours ? esc(fmtH(end)) : '—') + '</b><em>' + (Q.hours ? esc(fmtT(end)) : '') + '</em></div>'
+    + '<label class="gf"><span>Hours</span><select id="q_h">' + (HOURS.length ? HOURS.map(function(n){ return '<option value="' + n + '"' + (n === Q.hours ? ' selected' : '') + '>' + n + '</option>'; }).join('') : '<option>—</option>') + '</select></label>'
+    + '<label class="gf"><span>Guests</span><select id="q_ad"><option value="1"' + (Q.adults === 1 ? ' selected' : '') + '>1</option><option value="2"' + (Q.adults === 2 ? ' selected' : '') + '>2</option></select></label>'
+    + '<button class="gbk" id="q_go">Update search</button></form>' + tools
+    + '<div class="trust"><span>✓ Best price when you book direct</span><span>✓ Instant confirmation</span><span>✓ Keyless door code by email</span></div></div>'; }
+
+function render(){
+  var rooms = ROWS.filter(function(x){ return x.hours === Q.hours; });
+  var o = head() + codeNote() + searchBox();
+  if (HOURS.length > 1) o += '<div class="hrs">' + HOURS.map(function(n){ return '<button data-h="' + n + '"' + (n === Q.hours ? ' class="on"' : '') + '>' + n + ' hours</button>'; }).join('') + '</div>';
+  o += '<div class="step"><span style="width:34px"></span><h2>Select a room</h2><span style="width:34px"></span></div>';
+  if (!HOURS.length) o += '<div class="card"><div class="bd">No short stay rates right now. Please ask the front desk.</div></div>';
   rooms.forEach(function(x){
-    var free = x.free > 0, tag = free ? (x.free <= 2 ? 'Only ' + x.free + ' left' : x.free + ' free') : 'Full now';
-    h += '<div class="card">' + slider(x.name, tag) + '<div class="bd"><h3>' + esc(x.name) + '</h3>' +
-      '<div class="mute">Up to ' + x.max_guests + ' guest' + (x.max_guests > 1 ? 's' : '') + ' · ' + x.hours + ' hours</div>' +
-      (x.description ? '<div class="desc">' + esc(x.description) + '</div>' : '<div style="height:8px"></div>') +
-      '<div class="price">' + (Number(x.pct) > 0 ? '<s>' + peso(x.base) + '</s>' : '') + '<b>' + peso(x.total) + '</b><span class="mute">/ ' + x.hours + 'h</span></div>' +
-      (x.promo && Number(x.promo_pct) > 0 ? '<span class="disc">−' + x.promo_pct + '% ' + esc(x.promo) + '</span>' : '') +
-      (Number(x.loyalty_pct) > 0 ? '<span class="disc m">−' + x.loyalty_pct + '% ' + esc(x.loyalty || 'Member') + '</span>' : '') +
-      (free ? '<button class="btn" data-pick="' + x.room_type_id + '">Book this room</button>'
-            : (x.free_from ? '<div class="free" style="color:#B3261E">Full now · free from <b>' + esc(fmtT(x.free_from)) + '</b></div><button class="btn sec" data-at="' + esc(x.free_from) + '">Book from ' + esc(fmtH(x.free_from)) + '</button>'
-                           : '<div class="free" style="color:#B3261E">Full for the next 24 hours</div>')) +
-      '</div></div>';
+    var free = x.free > 0, badge = free ? (x.free <= 2 ? x.free + ' room' + (x.free > 1 ? 's' : '') + ' left' : '') : 'Full now', nph = photos(x.name, x.room_type_id).length;
+    o += '<div class="card rc' + (free ? '' : ' so') + '">' + slider(x.name, badge, x.room_type_id).replace('<div class="ph" data-sl>', '<div class="ph" data-sl>' + (nph > 1 ? '<span class="pc">' + SV('camera') + nph + '</span>' : ''))
+      + '<div class="bd"><div class="nm2"><h3>' + esc(x.name) + '</h3></div>'
+      + '<div class="chips"><span>' + SV('users') + 'Up to ' + x.max_guests + ' guest' + (x.max_guests > 1 ? 's' : '') + '</span><span>' + SV('lock') + 'Door code by email</span></div>'
+      + (x.description ? '<div class="mut sm" style="margin-top:8px">' + esc(String(x.description).slice(0, 180)) + (String(x.description).length > 180 ? '…' : '') + '</div>' : '')
+      + (free && x.free <= 2 ? '<div class="hot">' + SV('flame') + (x.free === 1 ? 'Last room left for this time!' : 'Only ' + x.free + ' rooms left. Book now!') + '</div>' : '')
+      + '<div class="pr2"><div><div class="mut sm">Price · ' + x.hours + ' hours, ' + Q.adults + ' guest' + (Q.adults > 1 ? 's' : '') + '</div><div class="big">' + (Number(x.pct) > 0 && x.base > x.total ? '<s>' + peso(Math.round(x.base)) + '</s>' : '') + peso(x.total) + '</div>' + dscBtn(x) + '</div>'
+      + (free ? '<button class="sel2" data-pick="' + x.room_type_id + '">Book this room</button>'
+              : (x.free_from ? '<button class="sel2" data-at="' + esc(x.free_from) + '">From ' + esc(fmtH(x.free_from)) + '</button>' : '<button class="sel2" disabled>Full</button>')) + '</div>'
+      + (!free ? '<div class="mut sm" style="margin-top:8px">' + (x.free_from ? 'Full now · free from <b>' + esc(fmtT(x.free_from)) + '</b>' : 'Full for the next 24 hours') + '</div>' : '')
+      + '</div></div>';
   });
-  M.innerHTML = h; wireSliders();
-  M.querySelectorAll('[data-h]').forEach(function(b){ b.onclick = function(){ Q.hours = +b.dataset.h; render(hours); }; });
+  M.innerHTML = o + '<div class="pw">© Staylo Booking Engine</div>'; wireSliders(); wireSearch();
+}
+
+function wireSearch(){ var g = function(i){ return document.getElementById(i); };
+  g('q_go').onclick = function(){ Q.start = g('q_start').value; Q.adults = +g('q_ad').value; var h = +g('q_h').value; if (h) Q.hours = h; search(); };
+  g('q_start').onchange = function(){ Q.start = this.value; search(); };
+  g('q_ad').onchange = function(){ Q.adults = +this.value; search(); };
+  g('q_h').onchange = function(){ Q.hours = +this.value; render(); };
+  M.querySelectorAll('[data-h]').forEach(function(b){ b.onclick = function(){ Q.hours = +b.dataset.h; render(); }; });
   M.querySelectorAll('[data-pick]').forEach(function(b){ b.onclick = function(){ Q.room = b.dataset.pick; details(); }; });
   M.querySelectorAll('[data-at]').forEach(function(b){ b.onclick = function(){ Q.start = new Date(b.dataset.at).toISOString(); search(); window.scrollTo(0, 0); }; });
-  document.getElementById('q_start').onchange = function(){ Q.start = this.value; search(); };
-  document.getElementById('q_ad').onchange = function(){ Q.adults = +this.value; search(); };
-  document.getElementById('q_apply').onclick = function(){ Q.code = document.getElementById('q_code').value.trim(); search(); };
-  document.getElementById('mbox').onclick = function(){ MEMBER ? memberSheet() : loginSheet(); };
+  if (g('pc_x')) g('pc_x').onclick = function(e){ e.preventDefault(); Q.code = ''; search(); };
+  g('pr_b').onclick = function(){ var d = modal('<div style="display:flex;align-items:center"><h3 style="flex:1;margin:0;display:flex;align-items:center;gap:8px">' + SV('tag') + 'Promo code</h3><button class="circ" data-x>✕</button></div><p class="mut sm">Have a code from us, a partner or a promo? Enter it to see your discounted price.</p><div class="fld"><input id="pc_i" placeholder="e.g. BOOKDIRECT" value="' + esc(Q.code || '') + '" style="text-transform:uppercase;letter-spacing:2px;font-weight:700"></div><button class="sel2" id="pc_ok" style="width:100%;margin-top:12px">Apply code</button>' + (Q.code ? '<button class="ln2" id="pc_rm" style="margin-top:10px">Remove code</button>' : ''));
+    var ap = function(v){ Q.code = v; d.remove(); search(); }; d.querySelector('#pc_i').focus();
+    d.querySelector('#pc_ok').onclick = function(){ ap(d.querySelector('#pc_i').value.trim().toUpperCase()); };
+    d.querySelector('#pc_i').onkeydown = function(e){ if (e.key === 'Enter') ap(this.value.trim().toUpperCase()); };
+    var rm = d.querySelector('#pc_rm'); if (rm) rm.onclick = function(){ ap(''); }; };
+  g('lg_b').onclick = function(){ MEMBER ? accountModal() : signInModal(); };
 }
 
 function current(){ return ROWS.filter(function(x){ return x.hours === Q.hours && x.room_type_id === Q.room; })[0]; }
 
 function details(){
   var x = current(); if (!x) return;
-  var st = startDate(), end = new Date(st.getTime() + x.hours * 3600e3), nm = MEMBER && MEMBER.name ? MEMBER.name.split(' ') : [];
-  window.scrollTo(0, 0);
-  M.innerHTML = '<div class="sum" style="margin-top:16px"><div class="kv"><span>Room</span><b>' + esc(x.name) + '</b></div><div class="kv"><span>Time</span><b>' + x.hours + ' hours</b></div>' +
-      '<div class="kv"><span>From</span><span>' + esc(fmtT(st)) + '</span></div><div class="kv"><span>Until</span><span>' + esc(fmtT(end)) + '</span></div>' +
-      (Number(x.pct) > 0 ? '<div class="kv"><span>Discount</span><span style="color:#1E7A35">−' + x.pct + '%</span></div>' : '') +
-      '<div class="kv" style="border-top:1px solid #E4E5E8;margin-top:6px;padding-top:8px"><span>Total</span><b style="font-size:19px">' + peso(x.total) + '</b></div></div>' +
-    '<h2>Your details</h2>' +
-    '<label>FIRST NAME</label><input id="f_first" autocomplete="given-name" value="' + esc(nm[0] || '') + '">' +
-    '<label>LAST NAME</label><input id="f_last" autocomplete="family-name" value="' + esc(nm.slice(1).join(' ')) + '">' +
-    '<label>EMAIL — your door code is sent here</label><input id="f_email" type="email" autocomplete="email" value="' + esc(MEMBER ? MEMBER.email : '') + '"' + (MEMBER ? ' readonly' : '') + '>' +
-    '<label>MOBILE</label><input id="f_phone" type="tel" autocomplete="tel">' +
-    '<h2>Payment</h2><div class="chips"><button class="chip on" data-pay="online">Pay online now</button><button class="chip" data-pay="desk">Pay at front desk</button></div>' +
-    '<div class="mute" id="pay_note" style="margin:8px 2px 0">GCash, card or bank. Your door code is emailed right after payment.</div>' +
-    '<div id="f_err"></div><button class="btn" id="f_go">Book and pay ' + peso(x.total) + '</button><button class="btn sec" id="f_back">Back</button>';
-  Q.pay = 'online';
-  M.querySelectorAll('[data-pay]').forEach(function(b){ b.onclick = function(){ Q.pay = b.dataset.pay;
-    M.querySelectorAll('[data-pay]').forEach(function(o){ o.classList.toggle('on', o === b); });
-    document.getElementById('pay_note').textContent = Q.pay === 'online' ? 'GCash, card or bank. Your door code is emailed right after payment.' : 'Pay at the front desk. Your door code is emailed right after you pay.';
+  var st = startDate(), end = new Date(st.getTime() + x.hours * 3600e3), nm = MEMBER && MEMBER.name ? MEMBER.name.split(' ') : [], L = photos(x.name, x.room_type_id);
+  var k = function(a, b, s){ return '<div class="sumk"' + (s ? ' style="' + s + '"' : '') + '><span class="mut">' + a + '</span><span>' + b + '</span></div>'; };
+  M.innerHTML = head() + '<div class="step"><button id="bk" aria-label="Back">‹</button><h2>Enter your details</h2><span style="width:34px"></span></div>'
+    + '<div class="card"><div class="bd"><div class="mini"><div class="ph">' + (L[0] ? '<img src="' + esc(L[0]) + '" alt="">' : esc(x.name.charAt(0))) + '</div><div><div class="nm"><span>' + esc(x.name) + '</span></div><div class="mut sm">' + x.hours + ' hours · ' + Q.adults + ' guest' + (Q.adults > 1 ? 's' : '') + '</div></div></div>'
+    + '<div style="margin-top:12px">' + k('Check-in', esc(fmtT(st))) + k('Check-out', esc(fmtT(end))) + (Number(x.pct) > 0 && x.base > x.total ? k('Price before discount', '<s>' + peso(Math.round(x.base)) + '</s>') + k('Discount', dscBtn(x)) : '')
+    + k('<b>Total</b>', '<b style="font-size:20px">' + peso(x.total) + '</b>') + '</div>'
+    + (LOY && Number(x.loyalty_pct) > 0 ? '<div class="okn">🎉 Welcome back! <b>' + esc(LOY.name) + '</b> member price applied: −' + (+x.loyalty_pct) + '%</div>' : '') + '</div></div>'
+    + '<div class="card"><div class="bd"><h3 style="margin:0 0 4px">Your details</h3><div class="mut sm">Your door code is sent to your email.</div>'
+    + '<div class="fld"><input id="f_first" autocomplete="given-name" placeholder="First name" value="' + esc(nm[0] || '') + '"></div>'
+    + '<div class="fld"><input id="f_last" autocomplete="family-name" placeholder="Last name" value="' + esc(nm.slice(1).join(' ')) + '"></div>'
+    + '<div class="fld"><input id="f_email" type="email" autocomplete="email" placeholder="✉ Email" value="' + esc(MEMBER ? MEMBER.email : '') + '"' + (MEMBER ? ' readonly' : '') + '></div>'
+    + '<div class="fld"><input id="f_phone" type="tel" autocomplete="tel" placeholder="Mobile number"></div></div></div>'
+    + '<div class="card"><div class="bd"><h3 style="margin:0 0 6px">Payment</h3>'
+    + '<div class="pay on" data-pay="online"><b>Pay online now</b><div class="mut sm">GCash, card or bank. Your door code is emailed right after payment.</div></div>'
+    + '<div class="pay" data-pay="desk"><b>Pay at the front desk</b><div class="mut sm">Your door code is emailed right after you pay.</div></div>'
+    + '<div id="f_err"></div><button class="sel" id="f_go">Book and pay ' + peso(x.total) + '</button></div></div><div class="pw">© Staylo Booking Engine</div>';
+  window.scrollTo(0, 0); Q.pay = 'online';
+  M.querySelectorAll('[data-pay]').forEach(function(b){ b.onclick = function(){ Q.pay = b.dataset.pay; M.querySelectorAll('[data-pay]').forEach(function(o){ o.classList.toggle('on', o === b); });
     document.getElementById('f_go').textContent = (Q.pay === 'online' ? 'Book and pay ' : 'Book — pay at desk ') + peso(x.total); }; });
-  document.getElementById('f_back').onclick = function(){ search(); };
+  document.getElementById('bk').onclick = function(){ render(); window.scrollTo(0, 0); };
   document.getElementById('f_go').onclick = book;
 }
 
 async function book(){
-  var x = current(), v = function(id){ return document.getElementById(id).value.trim(); }, er = document.getElementById('f_err'), b = document.getElementById('f_go');
+  var x = current(), v = function(id){ return document.getElementById(id).value.trim(); }, er = document.getElementById('f_err'), b = document.getElementById('f_go'), lbl = b.textContent;
   er.innerHTML = '';
   if (!v('f_first') || !v('f_email') || !v('f_phone')) { er.innerHTML = '<div class="err">Please fill in your name, email and mobile.</div>'; return; }
   b.disabled = true; b.textContent = 'Booking…';
   var r = await sb.rpc('public_short_book', { p_property: P.property_id, p_room_type: x.room_type_id, p_plan: x.rate_plan_id, p_start: startDate().toISOString(), p_adults: Q.adults,
     p_first: v('f_first'), p_last: v('f_last'), p_email: v('f_email'), p_phone: v('f_phone'), p_token: TOK || null, p_code: Q.code || null });
-  if (r.error) { b.disabled = false; b.textContent = 'Book'; er.innerHTML = '<div class="err">' + msg(r.error) + '</div>'; return; }
+  if (r.error) { b.disabled = false; b.textContent = lbl; er.innerHTML = '<div class="err">' + msg(r.error) + '</div>'; return; }
   var bk = r.data;
   fetch(URL_ + '/functions/v1/staylock-sync', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: KEY }, keepalive: true,
     body: JSON.stringify({ action: 'short_confirm', booking_id: bk.booking_id, pay: Q.pay }) }).catch(function(){});
-  if (Q.pay === 'desk') {
-    M.innerHTML = '<div class="okb"><div class="ic"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#1E7A35" stroke-width="2.4"><path d="M5 12l5 5 9-10"/></svg></div>' +
-      '<b style="font-size:18px">Booked! #' + esc(bk.booking_no) + '</b><div class="mute" style="margin-top:8px">Total <b style="color:#111">' + peso(bk.total) + '</b>. Please pay at the front desk — show this number. Your door code is emailed right after you pay.</div></div>';
-    return;
-  }
-  M.innerHTML = '<div class="okb"><b>Opening payment…</b></div>';
+  var ok = function(t){ M.innerHTML = head() + '<div class="okb"><b style="font-size:18px">Booked! #' + esc(bk.booking_no) + '</b><div style="margin-top:8px">' + t + '</div></div>'; window.scrollTo(0, 0); };
+  if (Q.pay === 'desk') { ok('Total <b>' + peso(bk.total) + '</b>. Please pay at the front desk — show this number. Your door code is emailed right after you pay.'); return; }
+  M.innerHTML = head() + '<div class="pw">Opening payment…</div>';
   try {
     var f = await fetch(URL_ + '/functions/v1/xendit-invoice', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: KEY },
       body: JSON.stringify({ booking_id: bk.booking_id, return_url: location.origin + location.pathname + '?done=' + bk.booking_no }) });
     var j = await f.json(); if (j.invoice_url) { location.href = j.invoice_url; return; }
     throw new Error(j.error || 'No payment link');
-  } catch (e) {
-    M.innerHTML = '<div class="okb"><b>Booked! #' + esc(bk.booking_no) + '</b><div class="mute" style="margin-top:8px">Total ' + peso(bk.total) + '. Online payment is not available right now — please pay at the front desk. Your door code is emailed after payment.</div></div>';
-  }
+  } catch (e) { ok('Total ' + peso(bk.total) + '. Online payment is not available right now — please pay at the front desk. Your door code is emailed after payment.'); }
 }
 
-/* ---------- member login ---------- */
-function loginSheet(prefill){
-  openModal('<h3 style="margin:0 0 4px;font-size:20px">Member login</h3><div class="mute">We send a 6-digit code to your email. No password.</div>' +
-    '<label>EMAIL</label><input id="l_email" type="email" autocomplete="email" value="' + esc(prefill || '') + '">' +
-    '<div id="l_err"></div><button class="btn" id="l_send">Send code</button>');
-  document.getElementById('l_send').onclick = async function(){
-    var em = document.getElementById('l_email').value.trim(), b = this, er = document.getElementById('l_err'); er.innerHTML = '';
-    if (!em) return; b.disabled = true; b.textContent = 'Sending…';
-    try { var r = await fetch(URL_ + '/functions/v1/staylock-sync', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: KEY }, body: JSON.stringify({ action: 'short_code', email: em }) });
-      var j = {}; try { j = await r.json(); } catch (e) {} if (!r.ok || j.error) throw new Error(j.error || ('Error ' + r.status));
-      codeSheet(em);
-    } catch (e) { b.disabled = false; b.textContent = 'Send code'; er.innerHTML = '<div class="err">' + msg(e) + '</div>'; }
-  };
+/* ---------- member sign-in (same look as the booking engine) ---------- */
+function signInModal(prefill){
+  var d = modal('<div class="mh"><h3>Sign in</h3><button class="circ" data-x aria-label="Close">✕</button></div><p class="mut">See your member level and your member discount. We send a 6-digit code to your email, no password needed.</p><div class="fld"><input id="gi_e" type="email" placeholder="✉ Your email" value="' + esc(prefill || '') + '"></div><div id="gi_c" style="display:none" class="fld"><input id="gi_k" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="6-digit code" style="letter-spacing:6px;font-weight:700;text-align:center"></div><div id="gi_m" class="mut sm"></div><button class="sel2" id="gi_b" style="width:100%;margin-top:12px">Send me a code</button>', 'acc');
+  var st = 0, b = d.querySelector('#gi_b'), m = d.querySelector('#gi_m');
+  b.onclick = async function(){ var e = d.querySelector('#gi_e').value.trim(); if (!e) return; b.disabled = true; m.textContent = '';
+    try {
+      if (st === 0) {
+        var r = await fetch(URL_ + '/functions/v1/staylock-sync', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: KEY }, body: JSON.stringify({ action: 'short_code', email: e }) });
+        var j = {}; try { j = await r.json(); } catch (x) {} if (!r.ok || j.error) throw new Error(j.error || ('Error ' + r.status));
+        st = 1; d.querySelector('#gi_c').style.display = ''; b.textContent = 'Sign in'; m.textContent = 'We sent a code to ' + e + '. Check your inbox (and spam).'; d.querySelector('#gi_k').focus();
+      } else {
+        var v = await sb.rpc('public_short_verify', { p_email: e, p_code: d.querySelector('#gi_k').value.trim() });
+        if (v.error) throw v.error; setTok(v.data.token); d.remove(); await search(); if (MEMBER) accountModal();
+      }
+    } catch (x) { m.innerHTML = '<span style="color:#c8102e">' + msg(x) + '</span>'; }
+    b.disabled = false; };
 }
-function codeSheet(em){
-  openModal('<h3 style="margin:0 0 4px;font-size:20px">Check your email</h3><div class="mute">Code sent to <b>' + esc(em) + '</b>. It works for 10 minutes.</div>' +
-    '<label>6-DIGIT CODE</label><input id="l_code" inputmode="numeric" maxlength="6" autocomplete="one-time-code" style="font-size:24px;letter-spacing:8px;text-align:center">' +
-    '<div id="l_err"></div><button class="btn" id="l_ok">Log in</button><button class="btn sec" id="l_back">Use another email</button>');
-  document.getElementById('l_back').onclick = function(){ loginSheet(em); };
-  document.getElementById('l_ok').onclick = async function(){
-    var b = this, er = document.getElementById('l_err'); er.innerHTML = ''; b.disabled = true; b.textContent = 'Checking…';
-    var r = await sb.rpc('public_short_verify', { p_email: em, p_code: document.getElementById('l_code').value.trim() });
-    if (r.error) { b.disabled = false; b.textContent = 'Log in'; er.innerHTML = '<div class="err">' + msg(r.error) + '</div>'; return; }
-    setTok(r.data.token); closeModal(); search();
-  };
-}
-async function memberSheet(){
-  openModal('<div class="mute">Loading…</div>');
-  var r = await sb.rpc('public_short_me', { p_property: P.property_id, p_token: TOK });
-  var m = r.data; if (!m) { setTok(''); closeModal(); search(); return; }
-  var unit = m.earn === 'nights' ? 'stays' : 'bookings';
-  var lv = (m.levels || []).map(function(l){ return '<div class="kv"><span>' + (l.name === m.level ? '<b>★ ' + esc(l.name) + '</b>' : esc(l.name)) + '</span><span class="mute">' + (l.n ? 'from ' + l.n + ' ' + unit : 'start') + ' · ' + (l.disc ? '−' + l.disc + '%' : 'member') + '</span></div>'; }).join('');
-  var stays = (m.stays || []).map(function(s){ return '<div class="kv"><span>#' + esc(s.no) + ' · ' + esc(fmtT(s.in)) + '</span><span class="mute">' + esc(String(s.status).replace('_', ' ')) + '</span></div>'; }).join('');
-  openModal('<div class="member" style="margin:0;cursor:default"><small>LOYALTY CARD</small><div class="lv">' + esc(m.level || 'Member') + '</div><div style="font-size:13px;opacity:.8">' + esc(m.email) + '</div>' +
-      '<div style="margin-top:8px;font-size:13px">' + m.done + ' ' + unit + ' done' + (Number(m.disc) > 0 ? ' · <b>−' + m.disc + '% member price</b>' : '') + '</div></div>' +
-    '<h2>Levels</h2>' + lv + (stays ? '<h2>Your recent bookings</h2>' + stays : '') +
-    '<button class="btn sec" id="m_out">Log out</button><button class="btn" onclick="closeModal()">Close</button>');
-  document.getElementById('m_out').onclick = function(){ setTok(''); MEMBER = null; closeModal(); search(); };
+async function accountModal(){
+  var r = await sb.rpc('public_short_me', { p_property: P.property_id, p_token: TOK }), g = r.data;
+  if (!g) { setTok(''); MEMBER = null; LOY = null; search(); return; }
+  var unit = g.earn === 'nights' ? 'stays' : 'bookings', lv = (g.levels || []), cur = lv.find(function(l){ return l.name === g.level; }) || {}, nx = lv.find(function(l){ return (l.n || 0) > (g.done || 0); });
+  var pc = nx && nx.n ? Math.min(100, Math.round((g.done || 0) / nx.n * 100)) : 100;
+  var bk = (g.stays || []).map(function(s){ return '<div class="gbk2"><div><b>#' + esc(s.no) + '</b><div class="mut sm">' + esc(fmtT(s.in)) + '</div></div><span class="bst">' + esc(String(s.status || '').replace('_', ' ')) + '</span></div>'; }).join('') || '<div class="mut">No bookings yet. Your first stay starts your member level.</div>';
+  var d = modal('<div class="mh"><h3>Hi' + (g.name ? ', ' + esc(String(g.name).split(' ')[0]) : '') + '!</h3><button class="circ" data-x aria-label="Close">✕</button></div><div class="mut sm">' + esc(g.email) + '</div>'
+    + '<div class="mcard"><div class="mut sm" style="color:#ffffffb3">Member level</div><div class="mlv">' + esc(g.level || 'Member') + '</div><div class="mdisc">' + (Number(g.disc) > 0 ? '−' + (+g.disc) + '% on every short stay' : 'Book direct to unlock member discounts') + '</div><div class="mbar"><i style="width:' + pc + '%"></i></div><div class="sm" style="color:#ffffffcc">' + (g.done || 0) + ' ' + unit + ' done' + (nx ? ' · ' + Math.max(0, (nx.n || 0) - (g.done || 0)) + ' more to ' + esc(nx.name) + (nx.disc ? ' (−' + (+nx.disc) + '%)' : '') : ' · Top level reached') + '</div></div>'
+    + '<div class="perk">✓ Your member discount is applied automatically.</div><div class="perk">✓ Promo codes stack with member prices where allowed.</div>'
+    + '<h4 style="margin:16px 0 6px">My bookings</h4>' + bk + '<button class="ln2" id="go_out" style="margin-top:14px">Sign out</button>', 'acc');
+  d.querySelector('#go_out').onclick = function(){ setTok(''); MEMBER = null; LOY = null; d.remove(); search(); };
 }
 
 function doneScreen(no){
-  M.innerHTML = '<div class="okb"><div class="ic"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#1E7A35" stroke-width="2.4"><path d="M5 12l5 5 9-10"/></svg></div>' +
-    '<b style="font-size:18px">Thank you!</b><div class="mute" style="margin-top:8px">Booking #' + esc(no) + '. As soon as your payment is confirmed, your <b>door code</b> is sent to your email.</div>' +
-    '<a class="btn" style="display:block;text-decoration:none;text-align:center" href="../staylock/guest.html?code=' + encodeURIComponent(no) + '">Open my key</a></div>';
+  M.innerHTML = head() + '<div class="okb"><b style="font-size:18px">Thank you!</b><div style="margin-top:8px">Booking #' + esc(no) + '. As soon as your payment is confirmed, your <b>door code</b> is sent to your email.</div></div>'
+    + '<a class="sel" style="display:block;text-align:center;text-decoration:none" href="../staylock/guest.html?code=' + encodeURIComponent(no) + '">Open my key</a>';
 }
 
 init();
