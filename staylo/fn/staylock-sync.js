@@ -624,6 +624,14 @@ Deno.serve(async (req) => {
     }
 
     // ---------- send waiting keys to the locks ----------
+    // the gateway can be busy for a moment (-3003): try again up to 3 times; if it still fails, the 2-minute job tries again
+    // deno-lint-ignore no-explicit-any
+    const ttRetry = async (path: string, b: any) => {
+      for (let i = 0; ; i++) {
+        try { return await tt(path, b); }
+        catch (e) { if (i >= 2 || !/-3003|-3002|busy|timeout|timed out|network/i.test(String((e as Error).message ?? e))) throw e; await new Promise((r) => setTimeout(r, 4000 * (i + 1))); b = { ...b, date: Date.now() }; }
+      }
+    };
     const { data: rows, error } = await sb.from("guest_access")
       .select("id,status,pin,label,valid_from,valid_to,ttlock_pwd_id,door_id,booking_id,doors(name,lock_id,locks(ttlock_lock_id,has_gateway))")
       .in("property_id", propIds).eq("needs_sync", true).limit(200);
@@ -645,23 +653,23 @@ Deno.serve(async (req) => {
         const start = new Date(r.valid_from).getTime(), end = new Date(r.valid_to).getTime();
         if (!live) {
           if (lock.has_gateway && r.ttlock_pwd_id) {
-            await tt("/v3/keyboardPwd/delete", { clientId: CID, accessToken: at, lockId, keyboardPwdId: r.ttlock_pwd_id, deleteType: 2, date: Date.now() });
+            await ttRetry("/v3/keyboardPwd/delete", { clientId: CID, accessToken: at, lockId, keyboardPwdId: r.ttlock_pwd_id, deleteType: 2, date: Date.now() });
           }
           await sb.from("guest_access").update({ needs_sync: false, last_error: null }).eq("id", r.id);
           done++; continue;
         }
         if (lock.has_gateway) {
           if (r.ttlock_pwd_id) {
-            await tt("/v3/keyboardPwd/change", { clientId: CID, accessToken: at, lockId, keyboardPwdId: r.ttlock_pwd_id, startDate: start, endDate: end, changeType: 2, date: Date.now() });
+            await ttRetry("/v3/keyboardPwd/change", { clientId: CID, accessToken: at, lockId, keyboardPwdId: r.ttlock_pwd_id, startDate: start, endDate: end, changeType: 2, date: Date.now() });
             await sb.from("guest_access").update({ status: "active", needs_sync: false, last_error: null }).eq("id", r.id);
           } else {
-            const j = await tt("/v3/keyboardPwd/add", { clientId: CID, accessToken: at, lockId, keyboardPwd: r.pin, keyboardPwdName: (r.label || "Guest").slice(0, 30), startDate: start, endDate: end, addType: 2, date: Date.now() });
+            const j = await ttRetry("/v3/keyboardPwd/add", { clientId: CID, accessToken: at, lockId, keyboardPwd: r.pin, keyboardPwdName: (r.label || "Guest").slice(0, 30), startDate: start, endDate: end, addType: 2, date: Date.now() });
             await sb.from("guest_access").update({ status: "active", ttlock_pwd_id: j.keyboardPwdId, needs_sync: false, last_error: null }).eq("id", r.id);
             if (r.booking_id) toMail.add(r.booking_id);
           }
         } else {
           // no gateway: timed code made by TTLock, works without internet at the lock
-          const j = await tt("/v3/keyboardPwd/get", { clientId: CID, accessToken: at, lockId, keyboardPwdVersion: 4, keyboardPwdType: 3, keyboardPwdName: (r.label || "Guest").slice(0, 30), startDate: start, endDate: end, date: Date.now() });
+          const j = await ttRetry("/v3/keyboardPwd/get", { clientId: CID, accessToken: at, lockId, keyboardPwdVersion: 4, keyboardPwdType: 3, keyboardPwdName: (r.label || "Guest").slice(0, 30), startDate: start, endDate: end, date: Date.now() });
           if (!j.keyboardPwd) throw new Error("No code from the lock cloud");
           await sb.from("guest_access").update({ status: "active", pin: String(j.keyboardPwd), ttlock_pwd_id: j.keyboardPwdId ?? null, needs_sync: false, last_error: null, notified_at: null }).eq("id", r.id);
           if (r.booking_id) toMail.add(r.booking_id);

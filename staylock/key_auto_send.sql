@@ -13,7 +13,7 @@ create or replace function staylock_send_waiting() returns void
 language plpgsql security definer set search_path = public, extensions as $$
 declare sec text;
 begin
-  if not exists (select 1 from guest_access where needs_sync and status in ('pending','deleted')) then return; end if;
+  if not exists (select 1 from guest_access where needs_sync and (status in ('pending','deleted') or (status = 'failed' and valid_to > now()))) then return; end if;
   select v into sec from staylock_private where k = 'cron_secret';
   perform net.http_post(
     url := 'https://lerjwmbhxqnmzfqndqwq.supabase.co/functions/v1/staylock-sync',
