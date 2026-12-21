@@ -79,6 +79,9 @@ function source(b) {
   if (/traveloka/.test(p)) return "traveloka"; if (/hotelbeds/.test(p)) return "hotelbeds"; if (/front ?desk|pms/.test(p)) return "front_desk";
   if (/booking ?engine|official|website|site/.test(p)) return "official_site"; return "channel_manager";
 }
+// OTA guests pay the OTA by card, so the booking is fully paid. Hostelworld takes only a deposit (rest on arrival);
+// front desk bookings typed in Exely keep what Exely shows as prepaid.
+const paidFor = (src, total, prepaid) => (src === "hostelworld" || src === "front_desk") ? Math.min(prepaid, total) : total;
 const money = (x) => { const n = Number(x); return isFinite(n) ? Math.round(n * 100) / 100 : 0; };
 
 // pick a free room of this type that is not one of the Staylo-only rooms.
@@ -149,7 +152,7 @@ async function apply(sb, p, cfg, own, b, modified, R) {
       if (ur.error && ur.error.code === "23P01") { upd.unit_id = null; R.noroom++; ur = await sb.from("booking_rooms").update(upd).eq("id", r.id); }
       changed = true;
     }
-    const patch = { ex_modified: modified, total, paid: Math.min(prepaid, total) };
+    const patch = { ex_modified: modified, total, paid: paidFor(source(b), total, prepaid) };
     if (ex.status === "cancelled") Object.assign(patch, { status: "confirmed" });
     await sb.from("bookings").update(patch).eq("id", ex.id);
     if (ex.status === "cancelled") await sb.from("booking_rooms").update({ active: true }).eq("booking_id", ex.id);
@@ -160,7 +163,7 @@ async function apply(sb, p, cfg, own, b, modified, R) {
   // new booking
   const gid = await guestId(sb, p, b);
   const ins = await sb.from("bookings").insert({ property_id: p, guest_id: gid, status: "confirmed", source: source(b), channel_ref: b.externalNumber ? String(b.externalNumber) : null,
-    booked_at: b.createdDateTime ? new Date(t8(b.createdDateTime) || Date.now()).toISOString() : new Date().toISOString(), currency: b.currencyCode || "PHP", total, paid: Math.min(prepaid, total),
+    booked_at: b.createdDateTime ? new Date(t8(b.createdDateTime) || Date.now()).toISOString() : new Date().toISOString(), currency: b.currencyCode || "PHP", total, paid: paidFor(source(b), total, prepaid),
     import_ref: ref, ex_modified: modified, notes: "From Exely No. " + no + (b.externalNumber ? " (channel No. " + b.externalNumber + ")" : "") + (stays[0].plan ? " | Rate plan: " + stays[0].plan : "") }).select("id").single();
   if (ins.error) throw new Error("Saving booking " + no + ": " + ins.error.message);
   const rows = [];
