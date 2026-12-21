@@ -27,6 +27,10 @@ create policy exely_sync_state_read on exely_sync_state for select to authentica
 grant select on exely_sync_state to authenticated;
 grant all on exely_sync_state to service_role;
 
+-- the sync function saves bookings, rooms and guests with the server key
+grant select, insert, update, delete on bookings, booking_rooms, guests to service_role;
+grant select on units, property_settings, staylock_private to service_role;
+
 -- ---------- 2) every 5 minutes ----------
 create extension if not exists pg_cron;
 create extension if not exists pg_net;
