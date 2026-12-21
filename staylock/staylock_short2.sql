@@ -123,8 +123,8 @@ begin
         if exists (select 1 from available_units(r.rt_id, tt, tt + make_interval(hours => r.hrs))) then nf := tt; exit; end if;
       end loop;
     end if;
-    rows := rows || jsonb_build_object('room_type_id', r.rt_id, 'code', r.code, 'name', r.name, 'description', r.description,
-      'max_guests', r.max_guests, 'rate_plan_id', r.plan_id, 'plan_name', r.plan_name, 'hours', r.hrs, 'free', free, 'free_from', nf) || off;
+    rows := rows || (jsonb_build_object('room_type_id', r.rt_id, 'code', r.code, 'name', r.name, 'description', r.description,
+      'max_guests', r.max_guests, 'rate_plan_id', r.plan_id, 'plan_name', r.plan_name, 'hours', r.hrs, 'free', free, 'free_from', nf) || off);
   end loop;
   return jsonb_build_object('rooms', rows, 'member', case when em is null then null else short_loyalty(p_property, em) || jsonb_build_object('email', em) end);
 end $$;

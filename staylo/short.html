@@ -216,7 +216,7 @@ async function search(){
   M.innerHTML = head() + '<div class="pw">Checking free rooms…</div>';
   var r = await sb.rpc('public_short_quote', { p_property: P.property_id, p_start: startDate().toISOString(), p_adults: Q.adults, p_token: TOK || null, p_code: Q.code || null });
   if (r.error) { M.innerHTML = head() + '<div class="err">' + msg(r.error) + '</div>'; return; }
-  ROWS = (r.data && r.data.rooms) || []; MEMBER = r.data && r.data.member; LOY = MEMBER ? { name: MEMBER.level || 'Member' } : null;
+  ROWS = []; ((r.data && r.data.rooms) || []).forEach(function(x){ if (x.room_type_id) ROWS.push(Object.assign({}, x)); else if (ROWS.length) Object.assign(ROWS[ROWS.length - 1], x); }); // price comes as its own item in older database versions MEMBER = r.data && r.data.member; LOY = MEMBER ? { name: MEMBER.level || 'Member' } : null;
   if (TOK && !MEMBER) setTok('');
   CST = Q.code ? (ROWS.some(function(x){ return x.promo && Number(x.promo_pct) > 0; }) ? 'ok' : 'bad') : null;
   HOURS = []; ROWS.forEach(function(x){ if (HOURS.indexOf(x.hours) < 0) HOURS.push(x.hours); }); HOURS.sort(function(a, b){ return a - b; });
