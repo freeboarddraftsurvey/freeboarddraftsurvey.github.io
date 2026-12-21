@@ -16,7 +16,8 @@ begin
   perform net.http_post(
     url := 'https://lerjwmbhxqnmzfqndqwq.supabase.co/functions/v1/staylock-sync',
     body := jsonb_build_object('action', 'sync', 'cron', true),
-    headers := jsonb_build_object('Content-Type', 'application/json', 'x-sync-secret', sec));
+    headers := jsonb_build_object('Content-Type', 'application/json', 'x-sync-secret', sec),
+    timeout_milliseconds := 120000);   -- wait for the locks (a busy gateway needs a few seconds); a short wait stopped the job halfway
 end $$;
 revoke execute on function staylock_send_waiting() from public, anon, authenticated;
 
@@ -24,3 +25,10 @@ revoke execute on function staylock_send_waiting() from public, anon, authentica
 do $$ begin perform cron.unschedule('staylock-send'); exception when others then null; end $$;
 select cron.schedule('staylock-send', '*/2 * * * *', 'select staylock_send_waiting()');
 select jobname, schedule, active from cron.job where jobname = 'staylock-send';
+
+-- free keys that a stopped run left marked as "being sent"
+update guest_access set sync_lock = null where sync_lock is not null;
+
+-- last runs of the 2-minute job (newest first)
+select d.status, d.start_time at time zone 'Asia/Manila' as manila_time, left(d.return_message, 100) as message
+  from cron.job_run_details d join cron.job j on j.jobid = d.jobid where j.jobname = 'staylock-send' order by d.start_time desc limit 5;

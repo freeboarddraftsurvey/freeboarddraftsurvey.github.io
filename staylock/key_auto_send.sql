@@ -18,7 +18,8 @@ begin
   perform net.http_post(
     url := 'https://lerjwmbhxqnmzfqndqwq.supabase.co/functions/v1/staylock-sync',
     body := jsonb_build_object('action', 'sync', 'cron', true),
-    headers := jsonb_build_object('Content-Type', 'application/json', 'x-sync-secret', sec));
+    headers := jsonb_build_object('Content-Type', 'application/json', 'x-sync-secret', sec),
+    timeout_milliseconds := 120000);
 end $$;
 revoke execute on function staylock_send_waiting() from public, anon, authenticated;
 

@@ -638,7 +638,7 @@ Deno.serve(async (req) => {
     };
     const { data: rows, error } = await sb.from("guest_access")
       .select("id,status,pin,label,valid_from,valid_to,ttlock_pwd_id,door_id,booking_id,doors(name,lock_id,locks(ttlock_lock_id,has_gateway))")
-      .in("property_id", propIds).eq("needs_sync", true).order("valid_from").limit(25);
+      .in("property_id", propIds).eq("needs_sync", true).order("status", { ascending: false }).order("valid_from").limit(25); // "pending" before "failed": new keys first
     if (error) throw error;
 
     let done = 0, waiting = 0, failed = 0;
