@@ -626,15 +626,19 @@ Deno.serve(async (req) => {
     // ---------- send waiting keys to the locks ----------
     // the gateway can be busy for a moment (-3003): try again up to 3 times; if it still fails, the 2-minute job tries again
     // deno-lint-ignore no-explicit-any
+    // one gateway does one job at a time: wait at least 4 seconds between two jobs on the same lock
+    const lastAt: Record<string, number> = {};
     const ttRetry = async (path: string, b: any) => {
       for (let i = 0; ; i++) {
-        try { return await tt(path, b); }
-        catch (e) { if (i >= 2 || !/-3003|-3002|busy|timeout|timed out|network/i.test(String((e as Error).message ?? e))) throw e; await new Promise((r) => setTimeout(r, 4000 * (i + 1))); b = { ...b, date: Date.now() }; }
+        const k = String(b.lockId), gap = (lastAt[k] || 0) + 4000 - Date.now();
+        if (gap > 0) await new Promise((r) => setTimeout(r, gap));
+        try { const res = await tt(path, b); lastAt[k] = Date.now(); return res; }
+        catch (e) { lastAt[k] = Date.now(); if (i >= 2 || !/-3003|-3002|busy|timeout|timed out|network/i.test(String((e as Error).message ?? e))) throw e; await new Promise((r) => setTimeout(r, 4000 * (i + 1))); b = { ...b, date: Date.now() }; }
       }
     };
     const { data: rows, error } = await sb.from("guest_access")
       .select("id,status,pin,label,valid_from,valid_to,ttlock_pwd_id,door_id,booking_id,doors(name,lock_id,locks(ttlock_lock_id,has_gateway))")
-      .in("property_id", propIds).eq("needs_sync", true).limit(200);
+      .in("property_id", propIds).eq("needs_sync", true).order("valid_from").limit(25);
     if (error) throw error;
 
     let done = 0, waiting = 0, failed = 0;
