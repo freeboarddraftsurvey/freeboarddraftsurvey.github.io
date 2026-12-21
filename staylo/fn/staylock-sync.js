@@ -140,7 +140,7 @@ ${wifi.map((w, i) => `<div style="display:flex;justify-content:space-between;ali
   list.sort((a: any, b: any) => (a.doors?.kind === "common" ? 0 : 1) - (b.doors?.kind === "common" ? 0 : 1));
   const from0 = list[0].valid_from, to0 = list[0].valid_to;
   // v= makes phones load the newest guest page (with offline key), not an old saved copy
-  const link = "https://freeboarddraftsurvey.github.io/staylock/guest.html?code=" + encodeURIComponent(String(bk.booking_no)) + "&v=" + Date.now();
+  const link = "https://book.8hostel.com/staylock/guest.html?code=" + encodeURIComponent(String(bk.booking_no)) + "&v=" + Date.now();
   // deno-lint-ignore no-explicit-any
   const rows = list.map((k: any) => `<tr><td style="padding:12px 14px;border-top:1px solid #E4E5E8;font-size:15px">${escH(k.doors?.name || "Door")}${k.doors?.kind === "common" ? '<div style="font-size:12px;color:#6B6E74">Shared door</div>' : ""}</td><td style="padding:12px 14px;border-top:1px solid #E4E5E8;text-align:right;font:700 22px/1 monospace;letter-spacing:3px">${escH(k.pin)}<span style="color:#8A8D93">#</span></td></tr>`).join("");
   const html = `<div style="background:#F5F5F6;padding:24px 12px;font-family:Arial,Helvetica,sans-serif;color:#111">

@@ -197,7 +197,7 @@ function render(type, ctx) {
     } else if (s.k === "link" && x0.link) {
       x = `<a href="${esc(x0.link)}" style="display:block;text-align:center;background:${RED};color:#ffffff;text-decoration:none;padding:14px;border-radius:999px;font-weight:700;font-size:15px">Open my key</a>`;
     } else if (s.k === "survey") {
-      const link = "https://freeboarddraftsurvey.github.io/staylo/review.html?" + (b.id && b.id !== "x" ? "b=" + encodeURIComponent(b.id) : "demo=1");
+      const link = "https://book.8hostel.com/review.html?" + (b.id && b.id !== "x" ? "b=" + encodeURIComponent(b.id) : "demo=1");
       x = link ? `<a href="${esc(link)}" style="display:inline-block;background:${acc};color:#fff;text-decoration:none;padding:10px 18px;border-radius:8px;font-size:14px">Leave your feedback</a>` : "";
     } else if (s.f) x = `<div style="font-size:14px;line-height:1.6${s.k === "close" ? ";font-weight:600" : ""}">${nl(fill(s.f[0][2]))}</div>`;
     if (x) body += `<div style="border-top:1px solid #eee;padding:14px 0">${x}</div>`;
@@ -248,7 +248,7 @@ async function context(sb, bookingId) {
   ]);
   const { data: cp } = rp?.cancellation_policy_id ? await sb.from("cancellation_policies").select("*").eq("id", rp.cancellation_policy_id).single() : { data: null };
   const st = pickSettings(ps);
-  return { b, p, g, br, rt, rp, cp, st, site: "https://freeboarddraftsurvey.github.io/staylo/site.html" };
+  return { b, p, g, br, rt, rp, cp, st, site: "https://book.8hostel.com/" };
 }
 
 function rowFor(st, type) { const R = st.ae_rows || []; return R.find((r) => r.t === type) || (type === "confirm" ? { t: "confirm", pos: { be: true } } : null); }
@@ -286,7 +286,7 @@ async function sendLead(sb, pr, lead, r) {
   const d = (k) => new Date(k + "T00:00:00Z").toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
   const q = new URLSearchParams({ d: lead.check_in, n: String(lead.nights), a: String(lead.adults), e: lead.email });
   if (lead.room_type_id) q.set("rt", lead.room_type_id); if (lead.first_name) q.set("f", lead.first_name); if (lead.last_name) q.set("l", lead.last_name); if (promo) q.set("promo", code);
-  const link = "https://freeboarddraftsurvey.github.io/staylo/book.html?" + q.toString();
+  const link = "https://book.8hostel.com/book.html?" + q.toString();
   let body = "";
   for (const sec of T.secs || []) {
     if (sec.on === false) continue;
@@ -306,7 +306,7 @@ const cleanX = (x) => ({
   keys: (Array.isArray(x?.keys) ? x.keys : []).slice(0, 10).map((k) => ({ door: String(k?.door || "Door").slice(0, 80), pin: String(k?.pin || "").slice(0, 16), common: !!k?.common })),
   wifi: (Array.isArray(x?.wifi) ? x.wifi : []).slice(0, 6).map((w) => ({ ssid: String(w?.ssid || "Wi-Fi").slice(0, 60), code: String(w?.code || "").slice(0, 24), label: String(w?.label || "").slice(0, 20) })),
   from: String(x?.from || "").slice(0, 60), to: String(x?.to || "").slice(0, 60), early: !!x?.early,
-  link: /^https:\/\/freeboarddraftsurvey\.github\.io\//.test(String(x?.link || "")) ? String(x.link).slice(0, 300) : "",
+  link: /^https:\/\/(freeboarddraftsurvey\.github\.io|book\.8hostel\.com)\//.test(String(x?.link || "")) ? String(x.link).slice(0, 300) : "",
 });
 async function sendKey(sb, bookingId, extra) {
   const ctx = await context(sb, bookingId);
@@ -337,7 +337,7 @@ async function admin() {
 }
 
 // "Manage my booking" links (staylo/manage.html, checked with booking number + access code)
-const MANAGE = "https://freeboarddraftsurvey.github.io/staylo/manage.html";
+const MANAGE = "https://book.8hostel.com/manage.html";
 // deno-lint-ignore no-explicit-any
 function manageHtml(b: any, acc: string) {
   if (!b || !b.access_code || !b.booking_no) return "";
@@ -466,8 +466,8 @@ Deno.serve(async (req) => {
           const { data: p } = await u.from("properties").select("*").limit(1).maybeSingle(); if (!p) return bad("No property found for this login", 403);
           const { data: psl } = await u.from("property_settings").select("settings").eq("property_id", p.id); const ps = { settings: pickSettings(psl) };
           const now = Date.now(), ci = new Date(now + 3 * 864e5).toISOString(), co = new Date(now + 4 * 864e5).toISOString();
-          const ctx = { b: { id: "x", booking_no: 1001, total: 999, paid: 0, notes: "Payment: Pay at the hostel" }, p, g: { first_name: "Juan", last_name: "Dela Cruz" }, br: { check_in: ci, check_out: co, adults: 2 }, rt: { name: "Budget Double Room" }, rp: { name: "Standard rate" }, cp: null, st: ps?.settings || {}, site: "https://freeboarddraftsurvey.github.io/staylo/site.html" };
-          if (type === "key") ctx.x = cleanX({ keys: [{ door: "Main door", pin: "123456", common: true }, { door: "Room 802", pin: "123456" }], wifi: [{ ssid: "Guest WiFi", code: "654321", label: "1 day" }], from: fmtD(ci) + " " + fmtT(ci), to: fmtD(co) + " " + fmtT(co), link: "https://freeboarddraftsurvey.github.io/staylock/guest.html" });
+          const ctx = { b: { id: "x", booking_no: 1001, total: 999, paid: 0, notes: "Payment: Pay at the hostel" }, p, g: { first_name: "Juan", last_name: "Dela Cruz" }, br: { check_in: ci, check_out: co, adults: 2 }, rt: { name: "Budget Double Room" }, rp: { name: "Standard rate" }, cp: null, st: ps?.settings || {}, site: "https://book.8hostel.com/" };
+          if (type === "key") ctx.x = cleanX({ keys: [{ door: "Main door", pin: "123456", common: true }, { door: "Room 802", pin: "123456" }], wifi: [{ ssid: "Guest WiFi", code: "654321", label: "1 day" }], from: fmtD(ci) + " " + fmtT(ci), to: fmtD(co) + " " + fmtT(co), link: "https://book.8hostel.com/staylock/guest.html" });
           const { subject, html } = render(type, ctx);
           await brevo(body.test_to, "", "[TEST] " + subject, html, p.name, null, []);
           return ok({ sent: body.test_to });

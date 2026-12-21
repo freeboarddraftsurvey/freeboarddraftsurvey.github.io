@@ -30,8 +30,19 @@ label{font-size:13px;color:var(--mut)}
 .sh{background:#fff;width:100%;max-width:560px;border-radius:20px 20px 0 0;padding:18px 16px 22px;max-height:calc(100dvh - 40px);overflow:auto}
 @media(min-width:700px){.bg{align-items:center}.sh{border-radius:20px}}
 .x{float:right;border:0;background:#f1f1f3;border-radius:50%;width:34px;height:34px;font-size:16px;cursor:pointer}
-</style></head>
+</style><link rel="icon" type="image/png" href="assets/8-icon-64.png"><link rel="apple-touch-icon" href="assets/8-icon-192.png"><meta name="theme-color" content="#ffffff">
+<style>#ldr{position:fixed;inset:0;z-index:100000;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;transition:opacity .35s}#ldr.off{opacity:0;pointer-events:none}#ldr img{width:92px;height:auto;animation:ldrp 1.2s ease-in-out infinite}#ldr .t{font:600 14px system-ui,sans-serif;color:#444;min-height:20px;text-align:center;padding:0 20px;transition:opacity .3s}#ldr .d{display:flex;gap:6px}#ldr .d i{width:8px;height:8px;border-radius:50%;background:#e3121b;animation:ldrb 1s infinite}#ldr .d i:nth-child(2){animation-delay:.15s}#ldr .d i:nth-child(3){animation-delay:.3s}@keyframes ldrp{50%{transform:scale(1.08)}}@keyframes ldrb{0%,80%,100%{opacity:.25;transform:translateY(0)}40%{opacity:1;transform:translateY(-5px)}}</style>
+</head>
 <body>
+<div id="ldr"><img src="assets/8-icon-512.png" alt="8"><div class="d"><i></i><i></i><i></i></div><div class="t"></div></div>
+<script>(function(){ var L=document.getElementById("ldr"), T=L.querySelector(".t"), W=["Keyless door code by email", "Smart lock \u00b7 no key to lose", "Affordable stays in Quiapo", "Book in 1 minute", "Best price when you book direct"], i=0, tm;
+ function txt(){ T.style.opacity=0; setTimeout(function(){ T.textContent=W[i++%W.length]; T.style.opacity=1; },250); }
+ function show(){ L.classList.remove("off"); clearInterval(tm); txt(); tm=setInterval(txt,1600); } function hide(){ L.classList.add("off"); clearInterval(tm); }
+ show(); window.addEventListener("load",function(){ setTimeout(hide,250); }); setTimeout(hide,8000);
+ window.addEventListener("pageshow",function(e){ if(e.persisted) hide(); });
+ document.addEventListener("click",function(e){ var a=e.target.closest&&e.target.closest("a[href]"); if(!a||a.target==="_blank"||e.metaKey||e.ctrlKey||e.defaultPrevented) return; var h=a.getAttribute("href")||""; if(/^(#|javascript:|mailto:|tel:)/.test(h)) return; try{ var u=new URL(h,location.href); if(u.origin!==location.origin||u.pathname===location.pathname) return; }catch(x){ return; } show(); setTimeout(hide,8000); });
+})();</script>
+
 <div class="top"><b id="pn">8 Hostel</b><a href="site.html">Website</a></div>
 <div class="wrap" id="m"><div class="card mut">Loading…</div></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>

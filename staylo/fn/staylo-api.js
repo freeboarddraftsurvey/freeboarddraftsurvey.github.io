@@ -186,7 +186,7 @@ Deno.serve(async (req) => {
         address: [pm.street, pm.city, pm.country].filter(Boolean).join(", ") || p.address || null,
         phone: ((pm.phones || [])[0] || {}).n || p.phone || null, email: pm.email_guest || p.email || null,
         check_in_time: p.default_check_in ? String(p.default_check_in).slice(0, 5) : null, check_out_time: p.default_check_out ? String(p.default_check_out).slice(0, 5) : null,
-        booking_page: "https://freeboarddraftsurvey.github.io/staylo/book.html",
+        booking_page: "https://book.8hostel.com/book.html",
         room_types: (rts.data || []).filter((r) => r.active !== false).map((r) => ({ id: r.id, name: r.name, description: r.description, max_guests: r.max_guests })),
         rate_plans: (plans.data || []).filter((r) => r.active !== false).map((r) => ({ id: r.id, name: r.name })),
         extra_services: (svc.data || []).filter((s) => s.active !== false).map((s) => ({ id: s.id, name: s.name, price: Number(s.price || 0) })),

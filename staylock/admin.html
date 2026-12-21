@@ -4,7 +4,6 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>StayLock — Admin</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg%20width%3D%2264%22%20height%3D%2264%22%20viewBox%3D%220%200%20100%20100%22%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%3E%3Crect%20x%3D%222%22%20y%3D%222%22%20width%3D%2296%22%20height%3D%2296%22%20rx%3D%2224%22%20fill%3D%22%23111111%22/%3E%3Cpath%20d%3D%22M18%2040%20L50%2016%20L82%2040%22%20fill%3D%22none%22%20stroke%3D%22%23FFFFFF%22%20stroke-width%3D%2210%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22/%3E%3Ccircle%20cx%3D%2234%22%20cy%3D%2264%22%20r%3D%2211%22%20fill%3D%22none%22%20stroke%3D%22%23FFFFFF%22%20stroke-width%3D%227%22/%3E%3Cpath%20d%3D%22M45%2064%20H82%20M72%2064%20V74%20M80%2064%20V71%22%20fill%3D%22none%22%20stroke%3D%22%23FFFFFF%22%20stroke-width%3D%227%22%20stroke-linecap%3D%22round%22/%3E%3C/svg%3E">
 <style>
   @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&display=swap');
   *{box-sizing:border-box}
@@ -135,6 +134,29 @@
   .led-blink{animation:ledBlink 1s ease-in-out infinite}
 </style>
 <script>
+// In-page dialogs (instead of the browser's alert / confirm / prompt, which show the site address)
+function uiDialog(o){ return new Promise(function(res){
+  var d = document.createElement('div'), btn = 'border:0;border-radius:999px;padding:12px 18px;font:600 15px inherit;cursor:pointer;flex:1';
+  d.setAttribute('style', 'position:fixed;inset:0;z-index:99999;background:#0008;display:flex;align-items:center;justify-content:center;padding:18px;font-family:inherit');
+  d.innerHTML = '<div style="background:#fff;color:#111;width:100%;max-width:420px;border-radius:18px;padding:20px 18px 16px;box-shadow:0 20px 60px #0005">'
+    + '<div style="font-size:15.5px;line-height:1.45;white-space:pre-wrap;word-break:break-word" data-t></div>'
+    + (o.input ? '<input data-i style="width:100%;margin-top:12px;padding:12px 13px;border:1.5px solid #ddd;border-radius:12px;font:16px inherit;box-sizing:border-box">' : '')
+    + '<div style="display:flex;gap:10px;margin-top:16px">' + (o.cancel ? '<button data-n style="' + btn + ';background:#f1f1f2;color:#111">Cancel</button>' : '')
+    + '<button data-y style="' + btn + ';background:var(--p,#111);color:#fff">OK</button></div></div>';
+  d.querySelector('[data-t]').textContent = o.text == null ? '' : String(o.text);
+  var inp = d.querySelector('[data-i]'); if (inp) inp.value = o.value == null ? '' : String(o.value);
+  var done = function(v){ d.remove(); document.removeEventListener('keydown', key, true); res(v); };
+  var key = function(e){ if (e.key === 'Escape') { e.preventDefault(); done(o.input ? null : false); } else if (e.key === 'Enter' && (inp || document.activeElement === d.querySelector('[data-y]'))) { e.preventDefault(); done(inp ? inp.value : true); } };
+  d.querySelector('[data-y]').onclick = function(){ done(inp ? inp.value : true); };
+  var n = d.querySelector('[data-n]'); if (n) n.onclick = function(){ done(inp ? null : false); };
+  document.addEventListener('keydown', key, true); document.body.appendChild(d);
+  setTimeout(function(){ (inp || d.querySelector('[data-y]')).focus(); if (inp) inp.select(); }, 30);
+}); }
+function uiAlert(t){ return uiDialog({ text: t }); }
+function uiConfirm(t){ return uiDialog({ text: t, cancel: true }); }
+function uiPrompt(t, v){ return uiDialog({ text: t, input: true, value: v, cancel: true }); }
+
+
 /* Fit to phone even if the browser is in "Desktop site" mode */
 (function(){
   function fit(){
@@ -145,8 +167,19 @@
   fit(); window.addEventListener('resize', fit);
 })();
 </script>
+<link rel="icon" type="image/png" href="../staylo/assets/8-icon-64.png"><link rel="apple-touch-icon" href="../staylo/assets/8-icon-192.png"><meta name="theme-color" content="#ffffff">
+<style>#ldr{position:fixed;inset:0;z-index:100000;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;transition:opacity .35s}#ldr.off{opacity:0;pointer-events:none}#ldr img{width:92px;height:auto;animation:ldrp 1.2s ease-in-out infinite}#ldr .t{font:600 14px system-ui,sans-serif;color:#444;min-height:20px;text-align:center;padding:0 20px;transition:opacity .3s}#ldr .d{display:flex;gap:6px}#ldr .d i{width:8px;height:8px;border-radius:50%;background:#e3121b;animation:ldrb 1s infinite}#ldr .d i:nth-child(2){animation-delay:.15s}#ldr .d i:nth-child(3){animation-delay:.3s}@keyframes ldrp{50%{transform:scale(1.08)}}@keyframes ldrb{0%,80%,100%{opacity:.25;transform:translateY(0)}40%{opacity:1;transform:translateY(-5px)}}</style>
 </head>
 <body>
+<div id="ldr"><img src="../staylo/assets/8-icon-512.png" alt="8"><div class="d"><i></i><i></i><i></i></div><div class="t"></div></div>
+<script>(function(){ var L=document.getElementById("ldr"), T=L.querySelector(".t"), W=["Staylo \u00b7 your hostel in one place", "Smart locks \u00b7 keys go out by themselves", "Bookings \u00b7 channels \u00b7 front desk", "Affordable \u00b7 simple \u00b7 automatic"], i=0, tm;
+ function txt(){ T.style.opacity=0; setTimeout(function(){ T.textContent=W[i++%W.length]; T.style.opacity=1; },250); }
+ function show(){ L.classList.remove("off"); clearInterval(tm); txt(); tm=setInterval(txt,1600); } function hide(){ L.classList.add("off"); clearInterval(tm); }
+ show(); window.addEventListener("load",function(){ setTimeout(hide,250); }); setTimeout(hide,8000);
+ window.addEventListener("pageshow",function(e){ if(e.persisted) hide(); });
+ document.addEventListener("click",function(e){ var a=e.target.closest&&e.target.closest("a[href]"); if(!a||a.target==="_blank"||e.metaKey||e.ctrlKey||e.defaultPrevented) return; var h=a.getAttribute("href")||""; if(/^(#|javascript:|mailto:|tel:)/.test(h)) return; try{ var u=new URL(h,location.href); if(u.origin!==location.origin||u.pathname===location.pathname) return; }catch(x){ return; } show(); setTimeout(hide,8000); });
+})();</script>
+
 <div class="phone">
 
   <!-- SIDE DRAWER -->
@@ -1950,7 +1983,7 @@ function nativeUnlockDone(ev){
   if (ev.ok) { if (!btn.classList.contains('unlocked')) applyUnlockToggle(); setLockStatus('open');
     setTimeout(function(){ if (btn.classList.contains('unlocked')) { applyUnlockToggle(); setLockStatus('idle'); } }, 5000); return; }
   setLockStatus('failed'); label.textContent = 'FAILED';
-  alert('Could not open: ' + (ev.error || 'no answer from the lock') + '\n\nStand close to the lock, touch the keypad to wake it, then tap OPEN again.');
+  uiAlert('Could not open: ' + (ev.error || 'no answer from the lock') + '\n\nStand close to the lock, touch the keypad to wake it, then tap OPEN again.');
   setTimeout(function(){ setLockStatus('idle'); label.textContent = 'OPEN'; }, 2600);
 }
 var demoToggleUnlock = toggleUnlock;
@@ -1971,7 +2004,7 @@ var RESET = null;
 async function disconnectLock(){
   if (!NATIVE || LIVE.mode !== 'live' || !currentRoom || !currentRoom.paired) {
     showInfoSheet('Disconnect this lock?', 'This removes the lock from StayLock and cancels every key and PIN on it. Open the StayLock app (signed in with Staylo) next to the lock to do it.'); return; }
-  if (!confirm('Disconnect "' + currentRoom.name + '"?\n\nThe lock is reset to factory mode and every guest PIN on it stops working. Stand next to the lock and touch the keypad first.')) return;
+  if (!(await uiConfirm('Disconnect "' + currentRoom.name + '"?\n\nThe lock is reset to factory mode and every guest PIN on it stops working. Stand next to the lock and touch the keypad first.'))) return;
   var door = currentRoom;
   try {
     if (!StayLockNative.resetLock) throw new Error('Please install the newest StayLock app first.');
@@ -1989,8 +2022,8 @@ async function resetDone(ev, doorArg){
   document.getElementById('unlock-label').textContent = 'OPEN';
   if (!door) return;
   if (!ev.ok) {
-    if (!confirm('The lock was NOT reset: ' + (ev.error || 'no answer') + '\n\nTap Cancel, stand next to the lock, touch the keypad and try Disconnect again.\n\nTap OK only if you already reset the lock by hand with its reset button.')) return;
-    if (!confirm('Sure? If the lock was not reset, only its reset button can free it after this.')) return;
+    if (!(await uiConfirm('The lock was NOT reset: ' + (ev.error || 'no answer') + '\n\nTap Cancel, stand next to the lock, touch the keypad and try Disconnect again.\n\nTap OK only if you already reset the lock by hand with its reset button.'))) return;
+    if (!(await uiConfirm('Sure? If the lock was not reset, only its reset button can free it after this.'))) return;
   }
   try {
     var ss = await LIVE.sb.auth.getSession(), tok = ss.data && ss.data.session && ss.data.session.access_token;
@@ -1998,9 +2031,9 @@ async function resetDone(ev, doorArg){
     var j = {}; try { j = await r.json(); } catch (e) {}
     if (!r.ok || j.error) throw new Error(j.error || ('Error ' + r.status));
     delete LOCKDATA[door.doorId];
-    alert(door.name + ' is disconnected. You can pair it again now.');
+    uiAlert(door.name + ' is disconnected. You can pair it again now.');
     liveReloadDoors();
-  } catch (e) { alert('Removing failed: ' + e.message); }
+  } catch (e) { uiAlert('Removing failed: ' + e.message); }
 }
 
 /* ---------- StayLock Air: real devices (Android app, signed in) ---------- */
@@ -2043,9 +2076,9 @@ async function gwOpen(i){
   } catch (e) { document.getElementById('air-detail-list').innerHTML = '<div style="padding:10px 20px;color:#C1472B">' + esc2(e.message) + '</div>' + del; }
 }
 async function gwDelete(){
-  var g = GW.cur; if (!g || !confirm('Delete "' + g.name + '"?\n\nLocks stop working remotely through it. To use it again, replug its power and add it again.')) return;
-  try { var j = await gwCall({ action: 'gw_delete', id: g.id }); alert(g.name + ' deleted.' + (j.warning ? '\n(Cloud note: ' + j.warning + ')' : '')); openAirList(); }
-  catch (e) { alert('Delete failed: ' + e.message); }
+  var g = GW.cur; if (!g || !(await uiConfirm('Delete "' + g.name + '"?\n\nLocks stop working remotely through it. To use it again, replug its power and add it again.'))) return;
+  try { var j = await gwCall({ action: 'gw_delete', id: g.id }); uiAlert(g.name + ' deleted.' + (j.warning ? '\n(Cloud note: ' + j.warning + ')' : '')); openAirList(); }
+  catch (e) { uiAlert('Delete failed: ' + e.message); }
 }
 var _demoStartAirSearch = startAirSearch;
 startAirSearch = function(){
@@ -2086,7 +2119,7 @@ function gwWifiForm(){
 }
 async function gwInit(){
   var ssid = document.getElementById('gw-ssid').value.trim(), pwd = document.getElementById('gw-pwd').value;
-  if (!ssid) { alert('Type the Wi-Fi name.'); return; }
+  if (!ssid) { uiAlert('Type the Wi-Fi name.'); return; }
   GW.ssid = ssid;
   gwBody('<div style="font-size:17px;font-weight:700;color:#111">Setting up…</div><div style="font-size:14px;color:#6B6E74">This takes up to a minute. Do not unplug it.</div>');
   try { var c = await gwCall({ action: 'gw_cred' }); StayLockNative.initGateway(GW.mac, ssid, pwd, c.uid, c.pwd); }

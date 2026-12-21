@@ -90,7 +90,18 @@ body.t-coral .hero .shade{background:linear-gradient(120deg,color-mix(in srgb,va
 body.t-minimal{--r:4px}body.t-minimal h1,body.t-minimal h2,body.t-minimal h3{font-family:'Playfair Display',Georgia,serif;font-weight:500;letter-spacing:0}body.t-minimal .card{border:1px solid #d6d3cd}body.t-minimal .card:hover{box-shadow:none;transform:none}body.t-minimal .bk{border-radius:2px;box-shadow:none}body.t-minimal nav a{text-transform:uppercase;letter-spacing:1.5px;font-size:12px;border-radius:0}body.t-minimal .hero .shade{background:#0006}body.t-minimal .search{border-radius:2px}
 body.t-sunset{--r:28px}body.t-sunset .hero .shade{background:linear-gradient(135deg,#fb923ccc,#f43f5ecc 55%,#7c3aedcc)}body.t-sunset .card{box-shadow:0 10px 30px #f9731614;border:0}body.t-sunset .search{border-radius:999px;padding:10px 10px 10px 18px}
 body.t-urban{--card:#1c1c1c;--mut:#a3a3a3;--line:#ffffff1a;--r:0px}body.t-urban h1,body.t-urban h2{text-transform:uppercase;font-weight:900;letter-spacing:-2px}body.t-urban .hero{min-height:620px}body.t-urban .hero .shade{background:linear-gradient(90deg,#111 45%,#1110 80%)}body.t-urban .bk{border-radius:0;color:#111!important}body.t-urban .search{border-radius:0}body.t-urban .alt{background:#181818}body.t-urban footer{background:#000}body.t-urban .score,body.t-urban .chip{color:#111}body.t-urban .chip{background:var(--p)}
-</style></head><body>
+</style><link rel="icon" type="image/png" href="assets/8-icon-64.png"><link rel="apple-touch-icon" href="assets/8-icon-192.png"><meta name="theme-color" content="#ffffff">
+<style>#ldr{position:fixed;inset:0;z-index:100000;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;transition:opacity .35s}#ldr.off{opacity:0;pointer-events:none}#ldr img{width:92px;height:auto;animation:ldrp 1.2s ease-in-out infinite}#ldr .t{font:600 14px system-ui,sans-serif;color:#444;min-height:20px;text-align:center;padding:0 20px;transition:opacity .3s}#ldr .d{display:flex;gap:6px}#ldr .d i{width:8px;height:8px;border-radius:50%;background:#e3121b;animation:ldrb 1s infinite}#ldr .d i:nth-child(2){animation-delay:.15s}#ldr .d i:nth-child(3){animation-delay:.3s}@keyframes ldrp{50%{transform:scale(1.08)}}@keyframes ldrb{0%,80%,100%{opacity:.25;transform:translateY(0)}40%{opacity:1;transform:translateY(-5px)}}</style>
+</head><body>
+<div id="ldr"><img src="assets/8-icon-512.png" alt="8"><div class="d"><i></i><i></i><i></i></div><div class="t"></div></div>
+<script>(function(){ var L=document.getElementById("ldr"), T=L.querySelector(".t"), W=["Keyless door code by email", "Smart lock \u00b7 no key to lose", "Affordable stays in Quiapo", "Book in 1 minute", "Best price when you book direct"], i=0, tm;
+ function txt(){ T.style.opacity=0; setTimeout(function(){ T.textContent=W[i++%W.length]; T.style.opacity=1; },250); }
+ function show(){ L.classList.remove("off"); clearInterval(tm); txt(); tm=setInterval(txt,1600); } function hide(){ L.classList.add("off"); clearInterval(tm); }
+ show(); window.addEventListener("load",function(){ setTimeout(hide,250); }); setTimeout(hide,8000);
+ window.addEventListener("pageshow",function(e){ if(e.persisted) hide(); });
+ document.addEventListener("click",function(e){ var a=e.target.closest&&e.target.closest("a[href]"); if(!a||a.target==="_blank"||e.metaKey||e.ctrlKey||e.defaultPrevented) return; var h=a.getAttribute("href")||""; if(/^(#|javascript:|mailto:|tel:)/.test(h)) return; try{ var u=new URL(h,location.href); if(u.origin!==location.origin||u.pathname===location.pathname) return; }catch(x){ return; } show(); setTimeout(hide,8000); });
+})();</script>
+
 <div id="app"><div style="padding:80px 20px;text-align:center;font-family:system-ui;color:#64748b">Loading…</div></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>

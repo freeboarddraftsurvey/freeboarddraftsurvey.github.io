@@ -132,12 +132,46 @@ body.t-cinema:not(.lt) .sbox2,body.t-cinema:not(.lt) .mini2{background:#141416;b
 
 @media(min-width:760px){body.t-cinema .rp{flex:0 0 46%}body.t-cinema .card:has([data-info]){display:grid;grid-template-columns:44% 1fr;align-items:stretch}body.t-cinema .card:has([data-info])>.ph{aspect-ratio:auto;min-height:280px;height:100%}body.t-cinema .card:has([data-info])>.bd{display:flex;flex-direction:column;justify-content:center;padding:26px 30px}}
 .dtag{display:inline-flex;gap:4px;align-items:center;margin-top:6px;background:#e8f6ec;color:#166534;border:1px solid #bbf7d0;border-radius:999px;padding:4px 10px;font:inherit;font-size:13px;font-weight:700;cursor:pointer}.old{text-decoration:line-through;color:var(--mut);font-size:15px;font-weight:400;margin-right:6px}.disc{display:inline-block;background:#111;color:#fff;font-size:12px;font-weight:700;padding:3px 9px;border-radius:999px;margin:4px 6px 4px 0}.okn{background:#ecfdf5;border:1px solid #a7f3d0;color:#065f46;border-radius:10px;padding:10px 12px;margin:10px 0;font-size:14px}
-</style></head><body>
+</style><link rel="icon" type="image/png" href="assets/8-icon-64.png"><link rel="apple-touch-icon" href="assets/8-icon-192.png"><meta name="theme-color" content="#ffffff">
+<style>#ldr{position:fixed;inset:0;z-index:100000;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;transition:opacity .35s}#ldr.off{opacity:0;pointer-events:none}#ldr img{width:92px;height:auto;animation:ldrp 1.2s ease-in-out infinite}#ldr .t{font:600 14px system-ui,sans-serif;color:#444;min-height:20px;text-align:center;padding:0 20px;transition:opacity .3s}#ldr .d{display:flex;gap:6px}#ldr .d i{width:8px;height:8px;border-radius:50%;background:#e3121b;animation:ldrb 1s infinite}#ldr .d i:nth-child(2){animation-delay:.15s}#ldr .d i:nth-child(3){animation-delay:.3s}@keyframes ldrp{50%{transform:scale(1.08)}}@keyframes ldrb{0%,80%,100%{opacity:.25;transform:translateY(0)}40%{opacity:1;transform:translateY(-5px)}}</style>
+</head><body>
+<div id="ldr"><img src="assets/8-icon-512.png" alt="8"><div class="d"><i></i><i></i><i></i></div><div class="t"></div></div>
+<script>(function(){ var L=document.getElementById("ldr"), T=L.querySelector(".t"), W=["Keyless door code by email", "Smart lock \u00b7 no key to lose", "Affordable stays in Quiapo", "Book in 1 minute", "Best price when you book direct"], i=0, tm;
+ function txt(){ T.style.opacity=0; setTimeout(function(){ T.textContent=W[i++%W.length]; T.style.opacity=1; },250); }
+ function show(){ L.classList.remove("off"); clearInterval(tm); txt(); tm=setInterval(txt,1600); } function hide(){ L.classList.add("off"); clearInterval(tm); }
+ show(); window.addEventListener("load",function(){ setTimeout(hide,250); }); setTimeout(hide,8000);
+ window.addEventListener("pageshow",function(e){ if(e.persisted) hide(); });
+ document.addEventListener("click",function(e){ var a=e.target.closest&&e.target.closest("a[href]"); if(!a||a.target==="_blank"||e.metaKey||e.ctrlKey||e.defaultPrevented) return; var h=a.getAttribute("href")||""; if(/^(#|javascript:|mailto:|tel:)/.test(h)) return; try{ var u=new URL(h,location.href); if(u.origin!==location.origin||u.pathname===location.pathname) return; }catch(x){ return; } show(); setTimeout(hide,8000); });
+})();</script>
+
 <div class="top"><div class="in"><a class="b" id="brand" href="site.html">8 Hostel</a><a class="back" href="site.html">← Website</a></div></div>
 <div class="wrap" id="m"><div class="pw">Loading…</div></div>
 <div class="foot" id="foot" style="display:none"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
+// In-page dialogs (instead of the browser's alert / confirm / prompt, which show the site address)
+function uiDialog(o){ return new Promise(function(res){
+  var d = document.createElement('div'), btn = 'border:0;border-radius:999px;padding:12px 18px;font:600 15px inherit;cursor:pointer;flex:1';
+  d.setAttribute('style', 'position:fixed;inset:0;z-index:99999;background:#0008;display:flex;align-items:center;justify-content:center;padding:18px;font-family:inherit');
+  d.innerHTML = '<div style="background:#fff;color:#111;width:100%;max-width:420px;border-radius:18px;padding:20px 18px 16px;box-shadow:0 20px 60px #0005">'
+    + '<div style="font-size:15.5px;line-height:1.45;white-space:pre-wrap;word-break:break-word" data-t></div>'
+    + (o.input ? '<input data-i style="width:100%;margin-top:12px;padding:12px 13px;border:1.5px solid #ddd;border-radius:12px;font:16px inherit;box-sizing:border-box">' : '')
+    + '<div style="display:flex;gap:10px;margin-top:16px">' + (o.cancel ? '<button data-n style="' + btn + ';background:#f1f1f2;color:#111">Cancel</button>' : '')
+    + '<button data-y style="' + btn + ';background:var(--p,#111);color:#fff">OK</button></div></div>';
+  d.querySelector('[data-t]').textContent = o.text == null ? '' : String(o.text);
+  var inp = d.querySelector('[data-i]'); if (inp) inp.value = o.value == null ? '' : String(o.value);
+  var done = function(v){ d.remove(); document.removeEventListener('keydown', key, true); res(v); };
+  var key = function(e){ if (e.key === 'Escape') { e.preventDefault(); done(o.input ? null : false); } else if (e.key === 'Enter' && (inp || document.activeElement === d.querySelector('[data-y]'))) { e.preventDefault(); done(inp ? inp.value : true); } };
+  d.querySelector('[data-y]').onclick = function(){ done(inp ? inp.value : true); };
+  var n = d.querySelector('[data-n]'); if (n) n.onclick = function(){ done(inp ? null : false); };
+  document.addEventListener('keydown', key, true); document.body.appendChild(d);
+  setTimeout(function(){ (inp || d.querySelector('[data-y]')).focus(); if (inp) inp.select(); }, 30);
+}); }
+function uiAlert(t){ return uiDialog({ text: t }); }
+function uiConfirm(t){ return uiDialog({ text: t, cancel: true }); }
+function uiPrompt(t, v){ return uiDialog({ text: t, input: true, value: v, cancel: true }); }
+
+
 var URL_='https://lerjwmbhxqnmzfqndqwq.supabase.co', KEY='sb_publishable_66Ftw7Bsu58mQR0I0npN1g_lPArAoKF';
 var sb=supabase.createClient(URL_,KEY), M=document.getElementById('m'), FT=document.getElementById('foot');
 var P=null, W=null, BE={svc:[],tr:[],pay:[]}, Q=null, ROWS=[], LOY=null, OLD=false, ST={step:0, room:null, plan:null, svc:{}, tr:null, trv:null, trd:'', pay:0, promo:''};
@@ -178,7 +212,7 @@ function searchBox(full){
   return '<div class="bar2"><form class="gsb" onsubmit="return false"'+(bgi?' style="--gbg:url(\''+esc(bgi)+'\')"':'')+'><label class="gf"><span>Check-in</span><input type="date" id="q_d" min="'+ymd(new Date())+'" value="'+Q.d+'"><em id="q_dl">'+wd(Q.d)+'</em></label><label class="gf"><span>Check-out</span><input type="date" id="q_o" value="'+co()+'"><em id="q_ol">'+wd(co())+'</em></label><div class="gf"><span>Nights</span><b id="q_nn">'+Q.n+'</b></div><label class="gf"><span>Guests</span><select id="q_a">'+[1,2,3,4,5,6].map(function(i){return '<option value="'+i+'"'+(i===Q.a?' selected':'')+'>'+i+'</option>';}).join('')+'</select></label><button class="gbk" id="q_go">'+(full?'Check availability':'Update search')+'</button></form>'+tools
     + '<div class="trust"><span>✓ Best price when you book direct</span><span>✓ Instant confirmation</span><span>✓ Keyless door code by email and SMS</span></div></div>'; }
 function wireSearch(){ var g=function(i){return document.getElementById(i);};
-  g('q_go').onclick=function(){ var d=g('q_d').value, o=g('q_o').value; if(!d||!o||o<=d){ alert('Check-out must be after check-in.'); return; } Q={d:d,n:Math.round((pd(o)-pd(d))/864e5),a:+g('q_a').value}; ST.step=0; ST.room=null; run(); };
+  g('q_go').onclick=function(){ var d=g('q_d').value, o=g('q_o').value; if(!d||!o||o<=d){ uiAlert('Check-out must be after check-in.'); return; } Q={d:d,n:Math.round((pd(o)-pd(d))/864e5),a:+g('q_a').value}; ST.step=0; ST.room=null; run(); };
   var upd=function(){ var d=g('q_d').value, o=g('q_o').value; if(d) g('q_dl').textContent=wd(d); if(o) g('q_ol').textContent=wd(o); if(d&&o&&o>d){ var n=Math.round((pd(o)-pd(d))/864e5); g('q_nn').textContent=n; } };
   g('q_d').onchange=function(){ if(g('q_o').value<=this.value){ var x=pd(this.value); x.setDate(x.getDate()+1); g('q_o').value=ymd(x); } upd(); }; g('q_o').onchange=upd;
   Array.prototype.forEach.call(document.querySelectorAll('[data-ga]'),function(b){ b.onclick=function(){ var s=g('q_a'); s.value=Math.min(6,Math.max(1,+s.value+(+b.dataset.ga))); }; });
@@ -361,7 +395,7 @@ async function submit(){
   var xs={svc:Object.keys(ST.svc).filter(function(k){return ST.svc[k]>0;}).map(function(k){return {id:k,q:ST.svc[k]};})}; if(ST.tr&&ST.trv!=null) xs.tr={id:ST.tr,i:ST.trv,when:ST.trd||''}; if(ST.ce) xs.early=ST.ce; if(ST.cl) xs.late=ST.cl;
   if(!OLD){ r=await sb.rpc('public_book2',Object.assign({p_extras:xs},a2)); if(r.error&&(r.error.code==='PGRST202'||/p_extras/.test(r.error.message||''))) r=await sb.rpc('public_book2',a2); }
   else { r=await sb.rpc('public_book',{p_property:P.property_id,p_room_type:ST.room.room_type_id,p_in:Q.d,p_nights:Q.n,p_adults:Q.a,p_first:g('f'),p_last:g('l'),p_email:g('e'),p_phone:g('p'),p_notes:'Rate plan: '+ST.plan.name+' | Payment: '+pm.name+(ST.promo?' | Promo code: '+ST.promo:'')+' | '+notes}); if(r.data){ r.data.online=!!pm.online&&pm.prepay>0; r.data.prepay=pm.prepay?r.data.total:0; r.data.pay_name=pm.name; } }
-  if(r.error){ var m=r.error.message||''; b.disabled=false; b.textContent='Book'; if(m.indexOf('taken')>=0||m.indexOf('available')>=0){ ST.step=0; ST.room=null; ST.plan=null; await run(); alert(m); return; } er.innerHTML='<div class="err">'+esc(m)+'</div>'; return; }
+  if(r.error){ var m=r.error.message||''; b.disabled=false; b.textContent='Book'; if(m.indexOf('taken')>=0||m.indexOf('available')>=0){ ST.step=0; ST.room=null; ST.plan=null; await run(); uiAlert(m); return; } er.innerHTML='<div class="err">'+esc(m)+'</div>'; return; }
   var bk=r.data; FT.style.display='none'; window.scrollTo(0,0); var cmx=BE.cm||{}, pcm=(cmx.pay||{})[bk.pay_name||pm.name]||{}, tail=[cmx.open,pcm.close,cmx.close].filter(Boolean).map(function(t){return '<p class="mut sm" style="white-space:pre-line;margin:10px 0 0">'+esc(t)+'</p>';}).join('');
   if(!OLD) fetch(URL_+'/functions/v1/send-email',{method:'POST',headers:{'Content-Type':'application/json',apikey:KEY},body:JSON.stringify({booking_id:bk.booking_id,type:'confirm'}),keepalive:true}).catch(function(){});
   if(!(+bk.prepay>0)){ M.innerHTML=head()+'<div class="okb"><b>Booking confirmed! #'+esc(bk.booking_no)+'</b><br>Total '+peso(bk.total)+'. Pay at the hostel. A confirmation will be sent to your email.'+tail+'</div>'; return; }

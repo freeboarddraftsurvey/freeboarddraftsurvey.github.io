@@ -138,7 +138,19 @@ body.t-cinema:not(.lt) .sbox2,body.t-cinema:not(.lt) .mini2{background:#141416;b
 .hrs{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0 2px}.hrs button{border:1.5px solid var(--line);background:var(--bg);color:var(--tx);border-radius:999px;padding:9px 16px;font:600 14px var(--font),system-ui;cursor:pointer}.hrs button.on{background:var(--p);border-color:var(--p);color:#fff}
 .sumk{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid var(--line)}.sumk:last-child{border:0}
 .gsb select{color-scheme:dark}
-</style></head><body>
+.avh{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:10px}.avh .sm{width:100%}.avh button{border:1.5px solid var(--line);background:var(--bg);color:var(--tx);border-radius:10px;padding:6px 10px;font:600 13px var(--font),system-ui;cursor:pointer}.avh button small{font-weight:600;opacity:.75;margin-left:2px}.avh button.ok small{color:#0f8f5e;opacity:1}.avh button.no{opacity:.55}.avh button.on{border-color:var(--p);box-shadow:0 0 0 1px var(--p)}
+</style><link rel="icon" type="image/png" href="assets/8-icon-64.png"><link rel="apple-touch-icon" href="assets/8-icon-192.png"><meta name="theme-color" content="#ffffff">
+<style>#ldr{position:fixed;inset:0;z-index:100000;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;transition:opacity .35s}#ldr.off{opacity:0;pointer-events:none}#ldr img{width:92px;height:auto;animation:ldrp 1.2s ease-in-out infinite}#ldr .t{font:600 14px system-ui,sans-serif;color:#444;min-height:20px;text-align:center;padding:0 20px;transition:opacity .3s}#ldr .d{display:flex;gap:6px}#ldr .d i{width:8px;height:8px;border-radius:50%;background:#e3121b;animation:ldrb 1s infinite}#ldr .d i:nth-child(2){animation-delay:.15s}#ldr .d i:nth-child(3){animation-delay:.3s}@keyframes ldrp{50%{transform:scale(1.08)}}@keyframes ldrb{0%,80%,100%{opacity:.25;transform:translateY(0)}40%{opacity:1;transform:translateY(-5px)}}</style>
+</head><body>
+<div id="ldr"><img src="assets/8-icon-512.png" alt="8"><div class="d"><i></i><i></i><i></i></div><div class="t"></div></div>
+<script>(function(){ var L=document.getElementById("ldr"), T=L.querySelector(".t"), W=["Keyless door code by email", "Smart lock \u00b7 no key to lose", "Affordable stays in Quiapo", "Book in 1 minute", "Best price when you book direct"], i=0, tm;
+ function txt(){ T.style.opacity=0; setTimeout(function(){ T.textContent=W[i++%W.length]; T.style.opacity=1; },250); }
+ function show(){ L.classList.remove("off"); clearInterval(tm); txt(); tm=setInterval(txt,1600); } function hide(){ L.classList.add("off"); clearInterval(tm); }
+ show(); window.addEventListener("load",function(){ setTimeout(hide,250); }); setTimeout(hide,8000);
+ window.addEventListener("pageshow",function(e){ if(e.persisted) hide(); });
+ document.addEventListener("click",function(e){ var a=e.target.closest&&e.target.closest("a[href]"); if(!a||a.target==="_blank"||e.metaKey||e.ctrlKey||e.defaultPrevented) return; var h=a.getAttribute("href")||""; if(/^(#|javascript:|mailto:|tel:)/.test(h)) return; try{ var u=new URL(h,location.href); if(u.origin!==location.origin||u.pathname===location.pathname) return; }catch(x){ return; } show(); setTimeout(hide,8000); });
+})();</script>
+
 <div class="top"><div class="in"><a class="b" id="brand" href="site.html">8 Hostel</a><a class="back" href="site.html">← Website</a></div></div>
 <div class="wrap" id="m"><div class="pw">Loading…</div></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -228,6 +240,10 @@ function searchBox(){
     + '<button class="gbk" id="q_go">Update search</button></form>' + tools
     + '<div class="trust"><span>✓ Best price when you book direct</span><span>✓ Instant confirmation</span><span>✓ Keyless door code by email</span></div></div>'; }
 
+// which stay lengths are still free in this room type right now (3 h, 6 h, 12 h …)
+function hoursAvail(x){ var L = ROWS.filter(function(r){ return r.room_type_id === x.room_type_id; }).sort(function(a, b){ return a.hours - b.hours; }); if (L.length < 2) return '';
+  return '<div class="avh"><div class="mut sm">Free now for:</div>' + L.map(function(r){ var ok = r.free > 0;
+    return '<button type="button" data-h="' + r.hours + '" class="' + (ok ? 'ok' : 'no') + (r.hours === Q.hours ? ' on' : '') + '">' + r.hours + ' h <small>' + (ok ? (r.free <= 2 ? r.free + ' left' : '✓') : (r.free_from ? 'from ' + esc(fmtH(r.free_from)) : 'full')) + '</small></button>'; }).join('') + '</div>'; }
 function render(){
   var rooms = ROWS.filter(function(x){ return x.hours === Q.hours; });
   var o = head() + codeNote() + searchBox();
@@ -239,6 +255,7 @@ function render(){
     o += '<div class="card rc' + (free ? '' : ' so') + '">' + slider(x.name, badge, x.room_type_id).replace('<div class="ph" data-sl>', '<div class="ph" data-sl>' + (nph > 1 ? '<span class="pc">' + SV('camera') + nph + '</span>' : ''))
       + '<div class="bd"><div class="nm2"><h3>' + esc(x.name) + '</h3></div>'
       + '<div class="chips"><span>' + SV('users') + 'Up to ' + x.max_guests + ' guest' + (x.max_guests > 1 ? 's' : '') + '</span><span>' + SV('lock') + 'Door code by email</span></div>'
+      + hoursAvail(x)
       + (x.description ? '<div class="mut sm" style="margin-top:8px">' + esc(String(x.description).slice(0, 180)) + (String(x.description).length > 180 ? '…' : '') + '</div>' : '')
       + (free && x.free <= 2 ? '<div class="hot">' + SV('flame') + (x.free === 1 ? 'Last room left for this time!' : 'Only ' + x.free + ' rooms left. Book now!') + '</div>' : '')
       + '<div class="pr2"><div><div class="mut sm">Price · ' + x.hours + ' hours, ' + Q.adults + ' guest' + (Q.adults > 1 ? 's' : '') + '</div><div class="big">' + (Number(x.pct) > 0 && x.base > x.total ? '<s>' + peso(Math.round(x.base)) + '</s>' : '') + peso(x.total) + '</div>' + dscBtn(x) + '</div>'

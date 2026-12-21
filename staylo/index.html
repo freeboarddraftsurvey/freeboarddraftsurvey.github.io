@@ -139,11 +139,45 @@ div.rtabs{display:flex;background:#f0f0f3;border-bottom:1px solid #3A3D42;margin
 .sb-i.sub{padding-left:68px}.rt{width:100%;border-collapse:collapse;font-size:14px;min-width:900px}table.rt th{background:#d9dde6;text-align:left;font-weight:400;padding:10px;color:#475569}table.rt td{padding:10px;border-bottom:1px solid var(--line);vertical-align:middle}
 .lnk{color:var(--brand);border-bottom:1px dotted var(--brand);cursor:pointer}.gb{background:#111111;color:#fff;border-radius:6px;padding:2px 8px;font-size:12px}.chp{border:1px solid;border-radius:6px;padding:2px 8px;font-size:12px}
 </style>
+<link rel="icon" type="image/png" href="assets/8-icon-64.png"><link rel="apple-touch-icon" href="assets/8-icon-192.png"><meta name="theme-color" content="#ffffff">
+<style>#ldr{position:fixed;inset:0;z-index:100000;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;transition:opacity .35s}#ldr.off{opacity:0;pointer-events:none}#ldr img{width:92px;height:auto;animation:ldrp 1.2s ease-in-out infinite}#ldr .t{font:600 14px system-ui,sans-serif;color:#444;min-height:20px;text-align:center;padding:0 20px;transition:opacity .3s}#ldr .d{display:flex;gap:6px}#ldr .d i{width:8px;height:8px;border-radius:50%;background:#e3121b;animation:ldrb 1s infinite}#ldr .d i:nth-child(2){animation-delay:.15s}#ldr .d i:nth-child(3){animation-delay:.3s}@keyframes ldrp{50%{transform:scale(1.08)}}@keyframes ldrb{0%,80%,100%{opacity:.25;transform:translateY(0)}40%{opacity:1;transform:translateY(-5px)}}</style>
 </head>
 <body>
+<div id="ldr"><img src="assets/8-icon-512.png" alt="8"><div class="d"><i></i><i></i><i></i></div><div class="t"></div></div>
+<script>(function(){ var L=document.getElementById("ldr"), T=L.querySelector(".t"), W=["Staylo \u00b7 your hostel in one place", "Smart locks \u00b7 keys go out by themselves", "Bookings \u00b7 channels \u00b7 front desk", "Affordable \u00b7 simple \u00b7 automatic"], i=0, tm;
+ function txt(){ T.style.opacity=0; setTimeout(function(){ T.textContent=W[i++%W.length]; T.style.opacity=1; },250); }
+ function show(){ L.classList.remove("off"); clearInterval(tm); txt(); tm=setInterval(txt,1600); } function hide(){ L.classList.add("off"); clearInterval(tm); }
+ show(); window.addEventListener("load",function(){ setTimeout(hide,250); }); setTimeout(hide,8000);
+ window.addEventListener("pageshow",function(e){ if(e.persisted) hide(); });
+ document.addEventListener("click",function(e){ var a=e.target.closest&&e.target.closest("a[href]"); if(!a||a.target==="_blank"||e.metaKey||e.ctrlKey||e.defaultPrevented) return; var h=a.getAttribute("href")||""; if(/^(#|javascript:|mailto:|tel:)/.test(h)) return; try{ var u=new URL(h,location.href); if(u.origin!==location.origin||u.pathname===location.pathname) return; }catch(x){ return; } show(); setTimeout(hide,8000); });
+})();</script>
+
 <div id="app"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
+// In-page dialogs (instead of the browser's alert / confirm / prompt, which show the site address)
+function uiDialog(o){ return new Promise(function(res){
+  var d = document.createElement('div'), btn = 'border:0;border-radius:999px;padding:12px 18px;font:600 15px inherit;cursor:pointer;flex:1';
+  d.setAttribute('style', 'position:fixed;inset:0;z-index:99999;background:#0008;display:flex;align-items:center;justify-content:center;padding:18px;font-family:inherit');
+  d.innerHTML = '<div style="background:#fff;color:#111;width:100%;max-width:420px;border-radius:18px;padding:20px 18px 16px;box-shadow:0 20px 60px #0005">'
+    + '<div style="font-size:15.5px;line-height:1.45;white-space:pre-wrap;word-break:break-word" data-t></div>'
+    + (o.input ? '<input data-i style="width:100%;margin-top:12px;padding:12px 13px;border:1.5px solid #ddd;border-radius:12px;font:16px inherit;box-sizing:border-box">' : '')
+    + '<div style="display:flex;gap:10px;margin-top:16px">' + (o.cancel ? '<button data-n style="' + btn + ';background:#f1f1f2;color:#111">Cancel</button>' : '')
+    + '<button data-y style="' + btn + ';background:var(--p,#111);color:#fff">OK</button></div></div>';
+  d.querySelector('[data-t]').textContent = o.text == null ? '' : String(o.text);
+  var inp = d.querySelector('[data-i]'); if (inp) inp.value = o.value == null ? '' : String(o.value);
+  var done = function(v){ d.remove(); document.removeEventListener('keydown', key, true); res(v); };
+  var key = function(e){ if (e.key === 'Escape') { e.preventDefault(); done(o.input ? null : false); } else if (e.key === 'Enter' && (inp || document.activeElement === d.querySelector('[data-y]'))) { e.preventDefault(); done(inp ? inp.value : true); } };
+  d.querySelector('[data-y]').onclick = function(){ done(inp ? inp.value : true); };
+  var n = d.querySelector('[data-n]'); if (n) n.onclick = function(){ done(inp ? null : false); };
+  document.addEventListener('keydown', key, true); document.body.appendChild(d);
+  setTimeout(function(){ (inp || d.querySelector('[data-y]')).focus(); if (inp) inp.select(); }, 30);
+}); }
+function uiAlert(t){ return uiDialog({ text: t }); }
+function uiConfirm(t){ return uiDialog({ text: t, cancel: true }); }
+function uiPrompt(t, v){ return uiDialog({ text: t, input: true, value: v, cancel: true }); }
+
+
 // ====== CONFIG (public values: safe to keep here) ======
 var SUPABASE_URL = 'https://lerjwmbhxqnmzfqndqwq.supabase.co';
 var SUPABASE_KEY = 'sb_publishable_66Ftw7Bsu58mQR0I0npN1g_lPArAoKF';
@@ -835,7 +869,7 @@ async function bookingAction(a, b, bk, bal){
     if(a==='in'){ openCheckin(b.id); return; }
     if(a==='reg'){ printRegCard(b.id); return; }
     else if(a==='out'){
-      if(bal>0 && !confirm('This guest still has a balance of '+peso(bal)+'. Check out anyway?')) return;
+      if(bal>0 && !(await uiConfirm('This guest still has a balance of '+peso(bal)+'. Check out anyway?'))) return;
       res = await S.sb.from('bookings').update({status:'checked_out'}).eq('id', bk.id);
       if(!res.error) S.sb.from('bookings').update({ checked_out_at:new Date().toISOString() }).eq('id', bk.id).then(function(){});
       if(!res.error){
@@ -845,7 +879,7 @@ async function bookingAction(a, b, bk, bal){
       }
     }
     else if(a==='cancel' || a==='noshow'){
-      if(!confirm(t('confirm_q'))) return;
+      if(!(await uiConfirm(t('confirm_q')))) return;
       res = await S.sb.from('bookings').update({status: a==='cancel'?'cancelled':'no_show'}).eq('id', bk.id);
       if(!res.error) res = await S.sb.from('booking_rooms').update({active:false}).eq('booking_id', bk.id);
     }
@@ -1008,7 +1042,7 @@ function openExtend(){
     var btn = this, fy = parseInt(document.getElementById('x_from').value,10), ty = parseInt(document.getElementById('x_to').value,10);
     var pct = parseFloat(document.getElementById('x_pct').value)||0, rs = document.getElementById('x_rs').checked, errEl = document.getElementById('x_err');
     if(fy===ty){ errEl.innerHTML = '<div class="err">From and to year are the same.</div>'; return; }
-    if(!confirm(t('extend_confirm'))) return;
+    if(!(await uiConfirm(t('extend_confirm')))) return;
     btn.disabled = true; btn.textContent = t('extending');
     var all = [], from = 0;
     for(;;){
@@ -1167,7 +1201,7 @@ function editRoom(rt, units){
     var r = await S.sb.from('units').update({ active: !x.active }).eq('id', x.id);
     if(r.error){ toast(errText(r.error)); return; } await after(); }; });
   Array.prototype.forEach.call(sh.querySelectorAll('[data-ren]'), function(b){ b.onclick = async function(){
-    var x = units.find(function(y){ return y.id===b.dataset.ren; }); var nm = prompt('Unit name', x.name); if(!nm||!nm.trim()) return;
+    var x = units.find(function(y){ return y.id===b.dataset.ren; }); var nm = (await uiPrompt('Unit name', x.name)); if(!nm||!nm.trim()) return;
     var r = await S.sb.from('units').update({ name: nm.trim() }).eq('id', x.id);
     if(r.error){ toast(errText(r.error)); return; } await after(); }; });
 }
@@ -1243,7 +1277,7 @@ function editCrud(c, row){
   };
   var d = document.getElementById('cf_del');
   if(d) d.onclick = async function(){
-    if(!confirm('Delete this '+c.one+'?')) return;
+    if(!(await uiConfirm('Delete this '+c.one+'?'))) return;
     var r = await S.sb.from(c.table).delete().eq('id', row.id);
     if(r.error){ document.getElementById('cf_err').innerHTML = '<div class="err">'+esc(errText(r.error))+'</div>'; return; }
     toast('Deleted'); back();
@@ -1316,7 +1350,7 @@ async function renderGuests(){
       var close = function(){ bg.remove(); pop.remove(); }; bg.onclick = close; document.body.appendChild(bg); document.body.appendChild(pop);
       document.getElementById('ga_e').onclick = function(){ close(); openGuest(g); };
       document.getElementById('ga_b').onclick = function(){ close(); openNewBooking({ guest:g }); };
-      document.getElementById('ga_d').onclick = async function(){ close(); if(!confirm('Delete this guest profile?')) return; var rr = await S.sb.from('guests').delete().eq('id', g.id); if(rr.error){ toast(errText(rr.error)); return; } toast('Deleted'); renderGuests(); }; }; });
+      document.getElementById('ga_d').onclick = async function(){ close(); if(!(await uiConfirm('Delete this guest profile?'))) return; var rr = await S.sb.from('guests').delete().eq('id', g.id); if(rr.error){ toast(errText(rr.error)); return; } toast('Deleted'); renderGuests(); }; }; });
   };
   draw();
   var apply = function(){ P.q = document.getElementById('gp_q').value; P.from = document.getElementById('gp_f').value; P.to = document.getElementById('gp_t').value; draw(); };
@@ -1396,7 +1430,7 @@ async function renderCompanies(){
       pop.innerHTML = '<label style="cursor:pointer" id="ca_e">'+ic('edit',15)+' Edit</label><label style="cursor:pointer" id="ca_d">'+ic('trash',15)+' Delete</label>';
       var close = function(){ bg.remove(); pop.remove(); }; bg.onclick = close; document.body.appendChild(bg); document.body.appendChild(pop);
       document.getElementById('ca_e').onclick = function(){ close(); openCompany(c); };
-      document.getElementById('ca_d').onclick = async function(){ close(); if(!confirm('Delete this company?')) return; var rr = await S.sb.from('companies').delete().eq('id', c.id); if(rr.error){ toast(errText(rr.error)); return; } toast('Deleted'); renderCompanies(); }; }; });
+      document.getElementById('ca_d').onclick = async function(){ close(); if(!(await uiConfirm('Delete this company?'))) return; var rr = await S.sb.from('companies').delete().eq('id', c.id); if(rr.error){ toast(errText(rr.error)); return; } toast('Deleted'); renderCompanies(); }; }; });
   };
   draw();
   var apply = function(){ P.q = document.getElementById('cp_q').value; draw(); };
@@ -1445,7 +1479,7 @@ function openCompany(c, tab){
     Array.prototype.forEach.call(document.querySelectorAll('input[name=co_ty]'), function(i){ i.onchange = sync; }); sync();
     $('co_act').onchange = function(){ $('co_actl').textContent = this.checked?'Active':'Inactive'; };
     $('co_ps').onchange = function(){ $('co_pa').style.display = this.checked?'':'none'; };
-    $('co_comm').onclick = function(){ var x = prompt('Commission rate (%)', comm!=null?comm:''); if(x===null) return; x = x.trim(); comm = x===''?null:parseFloat(x); if(comm!=null && isNaN(comm)) comm = null; $('co_cv').textContent = comm!=null?comm+'%':''; };
+    $('co_comm').onclick = async function(){ var x = (await uiPrompt('Commission rate (%)', comm!=null?comm:'')); if(x===null) return; x = x.trim(); comm = x===''?null:parseFloat(x); if(comm!=null && isNaN(comm)) comm = null; $('co_cv').textContent = comm!=null?comm+'%':''; };
     $('co_save').onclick = async function(){
       var g = function(id){ var x = $(id).value.trim(); return x||null; };
       var o = { name:g('co_name'), tin:g('co_tin'), email:g('co_em'), phone:g('co_ph'), address:g('co_ra'), company_type:document.querySelector('input[name=co_ty]:checked').value, commission_rate:comm, registration_number:g('co_reg'), fax:g('co_fax'), comment:g('co_cmt'), active:$('co_act').checked, country:g('co_cty'), reg_address:g('co_ra'), postal_same:!$('co_ps').checked, postal_address:g('co_pa'), contact_last:g('co_cl'), contact_first:g('co_cf'), contact_middle:g('co_cm'), contact_phone:g('co_cp'), contact_email:g('co_ce') };
@@ -1467,7 +1501,7 @@ function openCompany(c, tab){
         var F = rows.filter(function(x){ if(SF.st==='active' && x.active===false) return false; if(SF.st==='inactive' && x.active!==false) return false; return !f || [x.last_name,x.first_name,x.email,x.phone].join(' ').toLowerCase().indexOf(f)>=0; });
         $('cs_tbl').innerHTML = '<table class="rt" style="min-width:600px"><thead><tr><th>Full name</th><th>Phone</th><th>Email</th><th>Status</th><th style="text-align:right">Action</th></tr></thead><tbody>'+(F.map(function(x){ return '<tr><td><a class="lnk" data-s="'+x.id+'">'+esc([x.last_name,x.first_name].filter(Boolean).join(' ')||'(no name)')+'</a></td><td>'+esc(x.phone||'—')+'</td><td>'+esc(x.email||'—')+'</td><td>'+cpBadge(x.active!==false)+'</td><td style="text-align:right"><button class="ibtn ring" data-d="'+x.id+'" aria-label="Delete">'+ic('trash',15)+'</button></td></tr>'; }).join('') || '<tr><td colspan="5" class="dim" style="text-align:center;padding:16px">No staff members.</td></tr>')+'</tbody></table>';
         Array.prototype.forEach.call(document.querySelectorAll('#cs_tbl [data-s]'), function(e){ e.onclick = function(){ staffDlg(rows.find(function(x){ return x.id===e.dataset.s; })); }; });
-        Array.prototype.forEach.call(document.querySelectorAll('#cs_tbl [data-d]'), function(e){ e.onclick = async function(){ if(!confirm('Delete this staff member?')) return; var rr = await S.sb.from('company_staff').delete().eq('id', e.dataset.d); if(rr.error){ toast(errText(rr.error)); return; } openCompany(c,'s'); }; });
+        Array.prototype.forEach.call(document.querySelectorAll('#cs_tbl [data-d]'), function(e){ e.onclick = async function(){ if(!(await uiConfirm('Delete this staff member?'))) return; var rr = await S.sb.from('company_staff').delete().eq('id', e.dataset.d); if(rr.error){ toast(errText(rr.error)); return; } openCompany(c,'s'); }; });
       };
       drawS();
       $('cs_st').onclick = function(){ popMenu(this, CST, SF.st, false, function(x){ SF.st = x; drawS(); }); };
@@ -1576,7 +1610,7 @@ async function renderSettings(){
         var bg = document.createElement('div'); bg.className = 'pop-bg'; var pop = document.createElement('div'); pop.className = 'pop'; var rc = b.getBoundingClientRect(); pop.style.top = (rc.bottom+4)+'px'; pop.style.left = 'auto'; pop.style.right = '8px';
         pop.innerHTML = '<label style="cursor:pointer" id="dm_e">'+ic('edit',15)+' Edit</label><label style="cursor:pointer" id="dm_d">'+ic('trash',15)+' Delete</label>'; var close = function(){ bg.remove(); pop.remove(); }; bg.onclick = close; document.body.appendChild(bg); document.body.appendChild(pop);
         $('dm_e').onclick = function(){ close(); dlg(d); };
-        $('dm_d').onclick = async function(){ close(); if(!confirm('Delete this device?')) return; devs = devs.filter(function(x){ return x!==d; }); var r = await savePS({ devices:devs }); if(r.error) return fail(r.error); drawD(); }; }; }); };
+        $('dm_d').onclick = async function(){ close(); if(!(await uiConfirm('Delete this device?'))) return; devs = devs.filter(function(x){ return x!==d; }); var r = await savePS({ devices:devs }); if(r.error) return fail(r.error); drawD(); }; }; }); };
     drawD();
   } else if(P.tab==='keys'){
     body.innerHTML = card('Integration settings', info('For integration with the lock system, install the Staylo Agent.')+'<div class="frow"><label>System</label><select id="ek_sys">'+LOCKS.map(function(x){ return '<option'+((ps.lock||'Not selected')===x?' selected':'')+'>'+x+'</option>'; }).join('')+'</select></div>');
@@ -1616,7 +1650,7 @@ async function renderSettings(){
       pop.innerHTML = '<label style="cursor:pointer" id="ra_e">'+ic('edit',15)+' Edit</label>'+(d.tag?'':'<label style="cursor:pointer" id="ra_f">'+ic('check',15)+' Set as default</label>')+(x.locked?'':'<label style="cursor:pointer" id="ra_d">'+ic('trash',15)+' Delete</label>'); var close = function(){ bg.remove(); pop.remove(); }; bg.onclick = close; document.body.appendChild(bg); document.body.appendChild(pop);
       $('ra_e').onclick = function(){ close(); dlg(x); };
       if($('ra_f')) $('ra_f').onclick = function(){ close(); r.def = x.id; done(); };
-      if($('ra_d')) $('ra_d').onclick = function(){ close(); if(!confirm('Delete this element?')) return; r.items = r.items.filter(function(y){ return y!==x; }); if(r.def===x.id) r.def = null; done(); }; }; });
+      if($('ra_d')) $('ra_d').onclick = async function(){ close(); if(!(await uiConfirm('Delete this element?'))) return; r.items = r.items.filter(function(y){ return y!==x; }); if(r.def===x.id) r.def = null; done(); }; }; });
   }
 }
 
@@ -1689,7 +1723,7 @@ async function renderAvailOld(){
         var bg = document.createElement('div'); bg.className = 'pop-bg'; var pop = document.createElement('div'); pop.className = 'pop'; var rc = b.getBoundingClientRect(); pop.style.top = (rc.bottom+4)+'px'; pop.style.left = 'auto'; pop.style.right = '8px';
         pop.innerHTML = '<label style="cursor:pointer" id="am_e">'+ic('edit',15)+' Edit</label>'+'<label style="cursor:pointer" id="am_d">'+ic('trash',15)+' Delete</label>'; var close = function(){ bg.remove(); pop.remove(); }; bg.onclick = close; document.body.appendChild(bg); document.body.appendChild(pop);
         $('am_e').onclick = function(){ close(); P.edit = r; renderAvail(); };
-        if($('am_d')) $('am_d').onclick = async function(){ close(); if(!confirm('Delete this rule?')) return; var Lr = rules.filter(function(y){ return y!==r; }); if(await save({ avail_rules:Lr.length?Lr:null })) renderAvail(); }; }; }); };
+        if($('am_d')) $('am_d').onclick = async function(){ close(); if(!(await uiConfirm('Delete this rule?'))) return; var Lr = rules.filter(function(y){ return y!==r; }); if(await save({ avail_rules:Lr.length?Lr:null })) renderAvail(); }; }; }); };
     draw(); $('av_s').onclick = function(){ P.q = $('av_q').value; draw(); }; $('av_q').onkeydown = function(e){ if(e.key==='Enter'){ P.q = this.value; draw(); } };
   } else {
     var MN = ['January','February','March','April','May','June','July','August','September','October','November','December'], MS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sept','Oct','Nov','Dec'], DN = ['Mo','Tu','We','Th','Fr','Sa','Su'];
@@ -1839,7 +1873,7 @@ async function renderRatePlans(){
     $('nw_d').onclick = function(){ closeSheet(); editPlan(null, L, 'derived'); }; };
   Array.prototype.forEach.call(m.querySelectorAll('[data-rpp]'), function(b){ b.onclick = function(){ renderPlanPage(b.dataset.rpp, 'prices'); }; });
   Array.prototype.forEach.call(m.querySelectorAll('[data-rpm]'), function(b){ b.onclick = function(){ renderPlanPage(b.dataset.rpm); }; });
-  Array.prototype.forEach.call(m.querySelectorAll('[data-rpa]'), function(b){ b.onclick = async function(){ var p = byId(b.dataset.rpa); if(p.active && !confirm('Stop selling "'+p.name+'"? Guests can no longer book it.')) return;
+  Array.prototype.forEach.call(m.querySelectorAll('[data-rpa]'), function(b){ b.onclick = async function(){ var p = byId(b.dataset.rpa); if(p.active && !(await uiConfirm('Stop selling "'+p.name+'"? Guests can no longer book it.'))) return;
     var u = await S.sb.from('rate_plans').update({ active:!p.active }).eq('id', p.id); if(u.error){ toast(errText(u.error)); return; } await reloadSetup(); toast(p.active?'Stopped':'Selling again'); renderRatePlans(); }; });
   Array.prototype.forEach.call(m.querySelectorAll('[data-rpe]'), function(b){ b.onclick = function(){ var p = byId(b.dataset.rpe), mine = (p.rate_plan_room_types||[]).map(function(x){ return x.room_type_id; }), v = Number(p.derive_value)||0;
     var bases = L.filter(function(x){ return x.id!==p.id && x.kind!=='derived' && x.stay_type===p.stay_type; });
@@ -1856,7 +1890,7 @@ async function renderRatePlans(){
       var u = await S.sb.from('booking_rooms').select('id', { count:'exact', head:true }).eq('rate_plan_id', p.id);
       if(u.error){ er.innerHTML = '<div class="err">'+esc(errText(u.error))+'</div>'; return; }
       if(u.count){ er.innerHTML = '<div class="err">'+u.count+' booking'+(u.count>1?'s use':' uses')+' this rate plan, so it can’t be deleted (the booking history needs it). Tap <b>Stop selling</b> instead: guests won’t see it any more.</div>'; return; }
-      if(!confirm('Delete the rate plan "'+p.name+'" and all its prices? This cannot be undone.')) return;
+      if(!(await uiConfirm('Delete the rate plan "'+p.name+'" and all its prices? This cannot be undone.'))) return;
       var a1 = await S.sb.from('rate_plan_room_types').delete().eq('rate_plan_id', p.id); if(a1.error){ er.innerHTML = '<div class="err">'+esc(errText(a1.error))+'</div>'; return; }
       var a2 = await S.sb.from('daily_rates').delete().eq('rate_plan_id', p.id); if(a2.error){ er.innerHTML = '<div class="err">'+esc(errText(a2.error))+'</div>'; return; }
       var a3 = await S.sb.from('rate_plans').delete().eq('id', p.id); if(a3.error){ er.innerHTML = '<div class="err">Could not delete: '+esc(errText(a3.error))+'. Tap Stop selling instead.</div>'; return; }
@@ -2001,7 +2035,7 @@ async function renderRatePlansOld(){
       var ins = await S.sb.from('rate_plans').insert(row).select('id').single(); if(ins.error){ toast(errText(ins.error)); return; }
       var ids = (p.rate_plan_room_types||[]).map(function(x){ return { rate_plan_id: ins.data.id, room_type_id: x.room_type_id }; }); if(ids.length) await S.sb.from('rate_plan_room_types').insert(ids);
       await reloadSetup(); toast('Duplicated (prices not copied)'); again(); };
-    $('ra_d').onclick = async function(){ close(); if(!confirm('Delete "'+p.name+'"? If it has bookings it will only be closed.')) return; var d = await S.sb.from('rate_plans').delete().eq('id',p.id);
+    $('ra_d').onclick = async function(){ close(); if(!(await uiConfirm('Delete "'+p.name+'"? If it has bookings it will only be closed.'))) return; var d = await S.sb.from('rate_plans').delete().eq('id',p.id);
       if(d.error){ await S.sb.from('rate_plans').update({ active:false }).eq('id',p.id); toast('Has bookings or children — closed instead'); } else toast('Deleted'); await reloadSetup(); again(); }; }; });
 }
 function renderRpCreate(){
@@ -2064,7 +2098,7 @@ async function renderPromotions(){
       + '<label style="display:flex;gap:10px;align-items:center;margin-top:12px;font-weight:600"><input type="checkbox" id="pe_on" style="width:20px;height:20px;accent-color:#111"'+(p.active!==false?' checked':'')+'> Working</label>'
       + '<div id="pe_er"></div><div style="display:flex;gap:10px;justify-content:space-between;margin-top:14px">'+(n?'<span></span>':'<a class="lnk" id="pe_del" style="color:#b00020;align-self:center">Delete</a>')+'<div style="display:flex;gap:10px"><button class="btn sm" id="pe_x" style="background:#fff;color:#111;border:1px solid #ddd">Cancel</button><button class="btn sm" id="pe_ok">Save</button></div></div>');
     $('pe_x').onclick = closeSheet;
-    if($('pe_del')) $('pe_del').onclick = async function(){ if(!confirm('Delete "'+p.name+'"?')) return; if(await save(list.filter(function(x){ return x.id!==p.id; }))){ closeSheet(); toast('Deleted'); renderPromotions(); } };
+    if($('pe_del')) $('pe_del').onclick = async function(){ if(!(await uiConfirm('Delete "'+p.name+'"?'))) return; if(await save(list.filter(function(x){ return x.id!==p.id; }))){ closeSheet(); toast('Deleted'); renderPromotions(); } };
     $('pe_ok').onclick = async function(){ var nm = $('pe_n').value.trim(), a = parseFloat($('pe_a').value), er = $('pe_er');
       if(!nm){ er.innerHTML = '<div class="err">Enter the name.</div>'; return; } if(!(a>0 && a<=90)){ er.innerHTML = '<div class="err">Discount must be 1–90%.</div>'; return; }
       var sf = $('pe_sf').value, sto = $('pe_st').value; if(sf && sto && sto<sf){ er.innerHTML = '<div class="err">Check the stay dates.</div>'; return; }
@@ -2127,7 +2161,7 @@ async function renderPromotionsOld(){
     $('pa_e').onclick = function(){ close(); P.edit = p; renderPromotions(); };
     $('pa_o').onclick = async function(){ close(); if(await save(list.map(function(y){ return y===p ? Object.assign({}, p, { active:p.active===false }) : y; }))) again(); };
     $('pa_c').onclick = async function(){ close(); if(await save(list.concat([Object.assign({}, p, { id:'pm'+Date.now(), name:p.name+' (copy)' })]))) again(); };
-    $('pa_d').onclick = async function(){ close(); if(!confirm('Delete "'+p.name+'"?')) return; if(await save(list.filter(function(y){ return y!==p; }))) again(); }; }; });
+    $('pa_d').onclick = async function(){ close(); if(!(await uiConfirm('Delete "'+p.name+'"?'))) return; if(await save(list.filter(function(y){ return y!==p; }))) again(); }; }; });
 }
 
 // ---------- seasons (like Exely) ----------
@@ -2287,7 +2321,7 @@ async function renderPayMethods(){
     Array.prototype.forEach.call(document.querySelectorAll('[data-pp]'), function(b){ b.onclick = function(){ $('pf_p').value = b.dataset.pp; Array.prototype.forEach.call(document.querySelectorAll('[data-pp]'), function(z){ z.className = 'btn sm'+(z===b?'':' sec'); }); }; });
     $('pf_all').onchange = function(){ $('pf_list').style.display = this.checked ? 'none' : ''; };
     $('pf_x').onclick = closeSheet;
-    if($('pf_del')) $('pf_del').onclick = async function(){ if(!confirm('Delete "'+o.name+'"? Guests can no longer pick it.')) return; delete cm.pay[o.id];
+    if($('pf_del')) $('pf_del').onclick = async function(){ if(!(await uiConfirm('Delete "'+o.name+'"? Guests can no longer pick it.'))) return; delete cm.pay[o.id];
       if(await save({ paymethods:list.filter(function(y){ return y.id!==o.id; }), comments:cm })){ closeSheet(); toast('Deleted'); renderPayMethods(); } };
     $('pf_ok').onclick = async function(){ var nm = $('pf_n').value.trim(), er = $('pf_er'); if(!nm){ er.innerHTML = '<div class="err">Enter the name.</div>'; return; }
       var pp = Math.min(100, Math.max(0, parseFloat($('pf_p').value)||0));
@@ -2337,7 +2371,7 @@ async function renderPayMethodsOld(){
     + '<div style="overflow-x:auto"><table class="rt" style="min-width:760px"><thead><tr><th>Payment method</th><th>Rate plans</th><th>Prepayment</th><th>Languages</th><th>Available before arrival</th><th>Allow guest to cancel booking</th><th style="text-align:right">Action</th></tr></thead><tbody>'
     + list.map(function(p){ return '<tr><td><a class="lnk" data-e="'+p.id+'">'+esc(p.name)+'</a></td><td><span class="chp" style="background:#111111;color:#fff;border-color:#111111">'+(p.rps||[]).length+'</span></td><td>'+(p.prepay>0?p.prepay+'%':'No prepayment')+'</td><td>'+(p.langs==='all'?'All':p.langs.length)+'</td><td>'+avail(p)+'</td><td><span style="border:1px solid '+(p.cancel?'#2e7d32':'#94a3b8')+';color:'+(p.cancel?'#2e7d32':'#64748b')+';border-radius:6px;padding:1px 8px;font-size:12px">'+(p.cancel?'Allowed':'Not allowed')+'</span></td><td style="text-align:right;white-space:nowrap"><button class="btn sm sec" data-e="'+p.id+'">'+ic('edit',13)+' Edit</button> <button class="ibtn ring" data-x="'+p.id+'">'+ic('trash',15)+'</button></td></tr>'; }).join('')+'</tbody></table></div></div>';
   Array.prototype.forEach.call(m.querySelectorAll('[data-e]'), function(a){ a.onclick = function(){ P.edit = list.find(function(p){ return p.id===a.dataset.e; }); renderPayMethods(); }; });
-  Array.prototype.forEach.call(m.querySelectorAll('[data-x]'), function(b){ b.onclick = async function(){ var p = list.find(function(y){ return y.id===b.dataset.x; }); if(!confirm('Delete "'+p.name+'"?')) return; if(await save(list.filter(function(y){ return y!==p; }))) renderPayMethods(); }; });
+  Array.prototype.forEach.call(m.querySelectorAll('[data-x]'), function(b){ b.onclick = async function(){ var p = list.find(function(y){ return y.id===b.dataset.x; }); if(!(await uiConfirm('Delete "'+p.name+'"?'))) return; if(await save(list.filter(function(y){ return y!==p; }))) renderPayMethods(); }; });
   $('pm_add').onclick = function(){ P.edit = {}; renderPayMethods(); };
   var reorder = function(title){ var L = list.slice(); var draw = function(){ var sh = openSheet('<h3>'+title+'</h3>'+L.map(function(p,i){ return '<div class="card row" style="align-items:center"><span class="grow">'+esc(p.name)+'</span><button class="ibtn ring" data-u="'+i+'"'+(i?'':' disabled')+'>'+ic('up',14)+'</button><button class="ibtn ring" data-d="'+i+'"'+(i<L.length-1?'':' disabled')+'>'+ic('down',14)+'</button></div>'; }).join('')+'<div class="row" style="margin-top:10px"><button class="btn grow" id="ro_ok">Save</button><button class="btn sec" id="ro_x">'+t('close')+'</button></div>');
       $('ro_x').onclick = closeSheet; $('ro_ok').onclick = async function(){ closeSheet(); if(await save(L)){ toast('Saved'); renderPayMethods(); } };
@@ -2533,7 +2567,7 @@ async function renderCancelRules(){
     Array.prototype.forEach.call(document.querySelectorAll('[name=cxk],#cx_n,#cx_u,#cx_p,#cx_v'), function(el){ el.oninput = upd; el.onchange = upd; });
     $('cx_nm').oninput = function(){ named = true; }; upd();
     $('cx_x').onclick = closeSheet;
-    if($('cx_del')) $('cx_del').onclick = async function(){ if(!confirm('Delete the policy "'+x.name+'"?')) return;
+    if($('cx_del')) $('cx_del').onclick = async function(){ if(!(await uiConfirm('Delete the policy "'+x.name+'"?'))) return;
       await S.sb.from('rate_plans').update({ cancellation_policy_id:null }).eq('cancellation_policy_id', x.id);
       var d = await S.sb.from('cancellation_policies').delete().eq('id', x.id); if(d.error){ $('cx_er').innerHTML = '<div class="err">'+esc(errText(d.error))+'</div>'; return; }
       var st2 = Object.assign({}, store); delete st2[x.id]; await savePS({ cx_rules:st2 }); closeSheet(); toast('Deleted'); await reloadSetup(); renderCancelRules(); };
@@ -2603,7 +2637,7 @@ async function renderExtraServices(){
     var ex = function(){ var pr = parseFloat($('sf_p').value)||0, c = $('sf_c').value; $('sf_ex').textContent = !pr ? 'Free: shown as included.' : c==='room_night' ? 'Example: 3 nights = ₱'+(pr*3).toLocaleString() : c==='guest_night' ? 'Example: 2 guests × 3 nights = ₱'+(pr*6).toLocaleString() : c==='guest' ? 'Example: 2 guests = ₱'+(pr*2).toLocaleString() : c==='item' ? 'The guest picks how many.' : 'Charged once for the stay.'; };
     $('sf_p').oninput = ex; $('sf_c').onchange = ex; ex(); draw();
     $('sf_x').onclick = closeSheet;
-    if($('sf_del')) $('sf_del').onclick = async function(){ if(!confirm('Delete "'+x.name+'"?')) return; var d = await S.sb.from('services').delete().eq('id', x.id);
+    if($('sf_del')) $('sf_del').onclick = async function(){ if(!(await uiConfirm('Delete "'+x.name+'"?'))) return; var d = await S.sb.from('services').delete().eq('id', x.id);
       if(d.error){ $('sf_er').innerHTML = '<div class="err">This service is on past bookings, so it can’t be deleted. Untick “Service is on” instead.</div>'; return; }
       delete meta[x.id]; await savePS({ svc_meta:meta }); closeSheet(); toast('Deleted'); await reloadSetup(); renderExtraServices(); };
     $('sf_ok').onclick = async function(){ var er = $('sf_er'), nm = $('sf_n').value.trim(); if(!nm){ er.innerHTML = '<div class="err">Enter the name.</div>'; return; }
@@ -2651,7 +2685,7 @@ async function renderExtraServicesOld(){
     $('gr_add').onclick = function(){ gModal({ id:null }); };
     Array.prototype.forEach.call(m.querySelectorAll('[data-ge]'), function(a){ a.onclick = function(){ gModal(groups.find(function(z){ return z.id===a.dataset.ge; })); }; });
     Array.prototype.forEach.call(m.querySelectorAll('[data-ga]'), function(b){ b.onclick = function(){ var g = groups.find(function(z){ return z.id===b.dataset.ga; });
-      menu(b, [['edit','Edit',function(){ gModal(g); }],['trash','Delete',async function(){ if(cnt(g)){ toast('Move its services to another group first.'); return; } if(!confirm('Delete this group?')) return; await savePS({ svc_groups:groups.filter(function(z){ return z.id!==g.id; }) }); await reloadSetup(); renderExtraServices(); }]]); }; });
+      menu(b, [['edit','Edit',function(){ gModal(g); }],['trash','Delete',async function(){ if(cnt(g)){ toast('Move its services to another group first.'); return; } if(!(await uiConfirm('Delete this group?'))) return; await savePS({ svc_groups:groups.filter(function(z){ return z.id!==g.id; }) }); await reloadSetup(); renderExtraServices(); }]]); }; });
     return;
   }
   // ---------- services list ----------
@@ -2685,7 +2719,7 @@ async function renderExtraServicesOld(){
     Array.prototype.forEach.call(m.querySelectorAll('[data-e]'), function(a){ a.onclick = function(){ openS(a.dataset.e); }; });
     Array.prototype.forEach.call(m.querySelectorAll('[data-on]'), function(c){ c.onchange = async function(){ var u = await S.sb.from('services').update({ active:c.checked }).eq('id',c.dataset.on); if(u.error) toast(errText(u.error)); }; });
     Array.prototype.forEach.call(m.querySelectorAll('[data-a]'), function(b){ b.onclick = function(){ var id = b.dataset.a;
-      menu(b, [['edit','Edit',function(){ openS(id); }],['trash','Delete',async function(){ if(!confirm('Delete this service?')) return; var d = await S.sb.from('services').delete().eq('id',id); if(d.error){ toast('Used in bookings — switch it off instead.'); return; } renderExtraServices(); }]]); }; });
+      menu(b, [['edit','Edit',function(){ openS(id); }],['trash','Delete',async function(){ if(!(await uiConfirm('Delete this service?'))) return; var d = await S.sb.from('services').delete().eq('id',id); if(d.error){ toast('Used in bookings — switch it off instead.'); return; } renderExtraServices(); }]]); }; });
     return;
   }
   // ---------- edit page ----------
@@ -2755,7 +2789,7 @@ async function renderTransfers(){
     draw();
     $('tf_add').onclick = function(){ read(); rows.push({ n:'', c:'', p:'' }); draw(); };
     $('tf_x').onclick = closeSheet;
-    if($('tf_del')) $('tf_del').onclick = async function(){ if(!confirm('Delete this transfer?')) return; if(await save(trs.filter(function(z){ return z.id!==o.id; }), veh)){ closeSheet(); toast('Deleted'); renderTransfers(); } };
+    if($('tf_del')) $('tf_del').onclick = async function(){ if(!(await uiConfirm('Delete this transfer?'))) return; if(await save(trs.filter(function(z){ return z.id!==o.id; }), veh)){ closeSheet(); toast('Deleted'); renderTransfers(); } };
     $('tf_ok').onclick = async function(){ read(); var er = $('tf_er'), pl = $('tf_pl').value.trim(), ok = rows.filter(function(r){ return r.n; });
       if(!pl){ er.innerHTML = '<div class="err">Enter the place.</div>'; return; }
       if(!ok.length || ok.some(function(r){ return !(r.p>0); })){ er.innerHTML = '<div class="err">Add at least one car with a price.</div>'; return; }
@@ -2789,7 +2823,7 @@ async function renderTransfersOld(){
       shell('vh_add','Add a vehicle','<table class="rt" style="min-width:480px"><thead><tr><th>Name</th><th>Capacity</th><th>Description</th><th style="text-align:right">Action</th></tr></thead><tbody>'+(veh.length ? veh.map(function(v){ return '<tr><td><a class="lnk" data-e="'+v.id+'">'+esc(v.name)+'</a></td><td>'+v.cap+'</td><td>'+esc(v.desc||'')+'</td><td style="text-align:right"><button class="ibtn ring" data-a="'+v.id+'">'+ic('list',15)+'</button></td></tr>'; }).join('') : '<tr><td colspan="4" class="dim" style="padding:16px">No vehicles</td></tr>')+'</tbody></table>');
       $('vh_add').onclick = function(){ P.edit = { id:null, name:'', desc:'', cap:1 }; renderTransfers(); };
       Array.prototype.forEach.call(m.querySelectorAll('[data-e]'), function(a){ a.onclick = function(){ P.edit = veh.find(function(z){ return z.id===a.dataset.e; }); renderTransfers(); }; });
-      Array.prototype.forEach.call(m.querySelectorAll('[data-a]'), function(b){ b.onclick = function(){ var v = veh.find(function(z){ return z.id===b.dataset.a; }); menu(b, [['edit','Edit',function(){ P.edit = v; renderTransfers(); }],['trash','Delete',async function(){ if(trs.some(function(t){ return (t.fees||[]).some(function(f){ return f.vehicle===v.id; }); })){ toast('Used in a transfer — remove it there first.'); return; } if(!confirm('Delete this vehicle?')) return; await save({ tr_vehicles:veh.filter(function(z){ return z.id!==v.id; }) }); renderTransfers(); }]]); }; });
+      Array.prototype.forEach.call(m.querySelectorAll('[data-a]'), function(b){ b.onclick = function(){ var v = veh.find(function(z){ return z.id===b.dataset.a; }); menu(b, [['edit','Edit',function(){ P.edit = v; renderTransfers(); }],['trash','Delete',async function(){ if(trs.some(function(t){ return (t.fees||[]).some(function(f){ return f.vehicle===v.id; }); })){ toast('Used in a transfer — remove it there first.'); return; } if(!(await uiConfirm('Delete this vehicle?'))) return; await save({ tr_vehicles:veh.filter(function(z){ return z.id!==v.id; }) }); renderTransfers(); }]]); }; });
       return; }
     var v = P.edit, n = !v.id;
     m.innerHTML = '<div style="padding:16px 18px">'+head(n?'Create a vehicle':'Edit a vehicle')+card('Transfer settings','<div class="frow"><label>Name</label><div><input id="v_n" value="'+esc(v.name)+'"></div></div><div class="frow"><label>Description</label><div><textarea id="v_d" rows="3" style="width:100%">'+esc(v.desc||'')+'</textarea></div></div><div class="frow"><label>Capacity</label><div><input type="number" id="v_c" min="1" value="'+v.cap+'" style="width:100px"></div></div>')+'<div id="tr_err"></div><button class="btn sm" id="tr_s2">Save</button></div>';
@@ -2804,7 +2838,7 @@ async function renderTransfersOld(){
       shell('co_add','Add a transfer company','<table class="rt" style="min-width:480px"><thead><tr><th>Name</th><th>Email for notifications</th><th style="text-align:right">Action</th></tr></thead><tbody>'+(cos.length ? cos.map(function(c){ return '<tr><td><a class="lnk" data-e="'+c.id+'">'+esc(c.name)+'</a></td><td>'+esc((c.emails||[]).join(', '))+'</td><td style="text-align:right"><button class="ibtn ring" data-a="'+c.id+'">'+ic('list',15)+'</button></td></tr>'; }).join('') : '<tr><td colspan="3" class="dim" style="padding:16px">No transfer companies</td></tr>')+'</tbody></table>');
       $('co_add').onclick = function(){ P.edit = { id:null, name:'', emails:[''] }; P.draft = null; renderTransfers(); };
       Array.prototype.forEach.call(m.querySelectorAll('[data-e]'), function(a){ a.onclick = function(){ P.edit = cos.find(function(z){ return z.id===a.dataset.e; }); P.draft = null; renderTransfers(); }; });
-      Array.prototype.forEach.call(m.querySelectorAll('[data-a]'), function(b){ b.onclick = function(){ var c = cos.find(function(z){ return z.id===b.dataset.a; }); menu(b, [['edit','Edit',function(){ P.edit = c; P.draft = null; renderTransfers(); }],['trash','Delete',async function(){ if(trs.some(function(t){ return t.company===c.id; })){ toast('Used in a transfer — change it there first.'); return; } if(!confirm('Delete this company?')) return; await save({ tr_companies:cos.filter(function(z){ return z.id!==c.id; }) }); renderTransfers(); }]]); }; });
+      Array.prototype.forEach.call(m.querySelectorAll('[data-a]'), function(b){ b.onclick = function(){ var c = cos.find(function(z){ return z.id===b.dataset.a; }); menu(b, [['edit','Edit',function(){ P.edit = c; P.draft = null; renderTransfers(); }],['trash','Delete',async function(){ if(trs.some(function(t){ return t.company===c.id; })){ toast('Used in a transfer — change it there first.'); return; } if(!(await uiConfirm('Delete this company?'))) return; await save({ tr_companies:cos.filter(function(z){ return z.id!==c.id; }) }); renderTransfers(); }]]); }; });
       return; }
     var c = P.edit, nc = !c.id, E = P.draft || (P.draft = { name:c.name, emails:(c.emails&&c.emails.length?c.emails:['']).slice() });
     var syncC = function(){ E.name = $('c_n').value; E.emails = Array.prototype.map.call(m.querySelectorAll('.c_e'), function(i){ return i.value; }); };
@@ -2821,7 +2855,7 @@ async function renderTransfersOld(){
     $('tr_add').onclick = function(){ P.edit = { id:null, on:true, type:'airport', place:TR_AP[0], dir:'from', desc:'', fees:veh.map(function(v){ return { vehicle:v.id, prices:[{ cur:'PHP', val:0 }] }; }), company:'' }; P.draft = null; renderTransfers(); };
     Array.prototype.forEach.call(m.querySelectorAll('[data-e]'), function(a){ a.onclick = function(){ P.edit = trs.find(function(z){ return z.id===a.dataset.e; }); P.draft = null; renderTransfers(); }; });
     Array.prototype.forEach.call(m.querySelectorAll('[data-on]'), function(c){ c.onchange = function(){ save({ tr_list:trs.map(function(t){ return t.id===c.dataset.on ? Object.assign({}, t, { on:c.checked }) : t; }) }); }; });
-    Array.prototype.forEach.call(m.querySelectorAll('[data-a]'), function(b){ b.onclick = function(){ var t = trs.find(function(z){ return z.id===b.dataset.a; }); menu(b, [['edit','Edit',function(){ P.edit = t; P.draft = null; renderTransfers(); }],['trash','Delete',async function(){ if(!confirm('Delete this transfer?')) return; await save({ tr_list:trs.filter(function(z){ return z.id!==t.id; }) }); renderTransfers(); }]]); }; });
+    Array.prototype.forEach.call(m.querySelectorAll('[data-a]'), function(b){ b.onclick = function(){ var t = trs.find(function(z){ return z.id===b.dataset.a; }); menu(b, [['edit','Edit',function(){ P.edit = t; P.draft = null; renderTransfers(); }],['trash','Delete',async function(){ if(!(await uiConfirm('Delete this transfer?'))) return; await save({ tr_list:trs.filter(function(z){ return z.id!==t.id; }) }); renderTransfers(); }]]); }; });
     return; }
   var t0 = P.edit, nt = !t0.id, T = P.draft || (P.draft = JSON.parse(JSON.stringify(t0)));
   veh.forEach(function(v){ if(!T.fees.some(function(f){ return f.vehicle===v.id; })) T.fees.push({ vehicle:v.id, prices:[{ cur:'PHP', val:0 }] }); });
@@ -2881,7 +2915,7 @@ async function renderAmenitiesOld(){
   Array.prototype.forEach.call(m.querySelectorAll('[data-st]'), function(b){ b.onclick = function(){ sync(); D.stars = +b.dataset.st; renderAmenities(); }; });
   Array.prototype.forEach.call(m.querySelectorAll('[data-ci]'), function(b){ b.onclick = function(){ sync(); D.checkin.mode = b.dataset.ci; renderAmenities(); }; });
   Array.prototype.forEach.call(m.querySelectorAll('[data-v]'), function(b){ b.onclick = function(){ sync(); var k = b.dataset.v; if(D.vals[k]===b.dataset.o) delete D.vals[k]; else D.vals[k] = b.dataset.o; renderAmenities(); }; });
-  if($('am_pet')) $('am_pet').onclick = function(){ sync(); var t = prompt('Pet policy (shown to guests):', D.petnote||''); if(t!==null) D.petnote = t; };
+  if($('am_pet')) $('am_pet').onclick = async function(){ sync(); var t = (await uiPrompt('Pet policy (shown to guests):', D.petnote||'')); if(t!==null) D.petnote = t; };
   var go = async function(){ sync(); var r = await savePS({ amen:{ desc:D.desc, stars:D.stars, photos:D.photos, checkin:D.checkin, vals:D.vals, petnote:D.petnote } }); if(r && r.error){ $('am_err').innerHTML = '<div class="err">'+esc(errText(r.error))+'</div>'; return; } toast('Saved'); await reloadSetup(); };
   $('am_s1').onclick = go; $('am_s2').onclick = go;
 }
@@ -3126,7 +3160,7 @@ async function renderPromoCodes(){
         + '<div id="ez_er"></div><div style="display:flex;gap:10px;justify-content:space-between;margin-top:16px;flex-wrap:wrap">'+(c?'<button class="btn sm" id="ez_del" style="background:#fff;color:#b00020;border:1px solid #f3c2c2">Delete</button>':'<span></span>')+'<div style="display:flex;gap:10px"><button class="btn sm" id="ez_x" style="background:#fff;color:#111;border:1px solid #ddd">Cancel</button><button class="btn sm" id="ez_ok">Save</button></div></div>');
       if($('ez_g')) $('ez_g').onclick = function(){ $('ez_c').value = '8H'+Math.random().toString(36).slice(2,7).toUpperCase(); };
       $('ez_x').onclick = closeSheet;
-      if($('ez_del')) $('ez_del').onclick = async function(){ if(!confirm('Delete promo code '+c.code+'? Guests can no longer use it.')) return;
+      if($('ez_del')) $('ez_del').onclick = async function(){ if(!(await uiConfirm('Delete promo code '+c.code+'? Guests can no longer use it.'))) return;
         if(await save({ pc_codes:C.filter(function(x){ return x.id!==c.id; }), pc_groups:G.map(function(g){ return Object.assign({}, g, { codes:g.codes.filter(function(i){ return i!==c.id; }) }); }), promos:PR.filter(function(x){ return x!==d; }) })){ closeSheet(); toast('Deleted'); } };
       $('ez_ok').onclick = async function(){ var code = $('ez_c').value.trim().toUpperCase().replace(/\s+/g,''), pct = Number($('ez_p').value), f = $('ez_f').value, t = $('ez_t').value, l = parseInt($('ez_l').value,10), on = $('ez_on').checked, er = $('ez_er');
         if(!/^[A-Z0-9_-]{3,30}$/.test(code)){ er.innerHTML = '<div class="err">Code: 3 to 30 letters or numbers, no spaces.</div>'; return; }
@@ -3169,7 +3203,7 @@ async function renderPromoCodes(){
       codeModal('Edit a promo code', '<div style="font-size:13px;margin:6px 0">Promo code:<br><input id="pe_c" value="'+esc(c.code)+'" style="width:100%"></div>', c, SEL, 'Save', function(o){ var nm = $('pe_c').value.trim(); if(!nm){ $('pc_err').innerHTML = '<div class="err">Enter the promo code.</div>'; return; } if(C.some(function(x){ return x.id!==c.id && x.code.toLowerCase()===nm.toLowerCase(); })){ $('pc_err').innerHTML = '<div class="err">This promo code already exists.</div>'; return; }
         var C2 = C.map(function(x){ return x.id===c.id ? Object.assign({}, x, o, { code:nm }) : x; }), G2 = G.map(function(g){ var has = g.codes.indexOf(c.id)>=0, want = SEL.indexOf(g.id)>=0; return has===want ? g : Object.assign({}, g, { codes: want ? g.codes.concat([c.id]) : g.codes.filter(function(i){ return i!==c.id; }) }); });
         save({ pc_codes:C2, pc_groups:G2 }).then(function(ok){ if(ok){ closeSheet(); toast('Saved'); } }); }); }; });
-    var delCodes = function(ids){ if(!ids.length) return; if(!confirm('Delete '+ids.length+' promo code(s)?')) return; save({ pc_codes:C.filter(function(c){ return ids.indexOf(c.id)<0; }), pc_groups:G.map(function(g){ return Object.assign({}, g, { codes:g.codes.filter(function(i){ return ids.indexOf(i)<0; }) }); }) }); };
+    var delCodes = async function(ids){ if(!ids.length) return; if(!(await uiConfirm('Delete '+ids.length+' promo code(s)?'))) return; save({ pc_codes:C.filter(function(c){ return ids.indexOf(c.id)<0; }), pc_groups:G.map(function(g){ return Object.assign({}, g, { codes:g.codes.filter(function(i){ return ids.indexOf(i)<0; }) }); }) }); };
     Array.prototype.forEach.call(m.querySelectorAll('[data-d]'), function(a){ a.onclick = function(){ delCodes([a.dataset.d]); }; });
     $('pc_do').onclick = function(){ var v = $('pc_act').value, ids = Object.keys(P.sel).filter(function(k){ return P.sel[k] && C.some(function(c){ return c.id===k; }); }); if(!v){ toast('Choose an action.'); return; } if(!ids.length){ toast('Select promo codes first.'); return; } P.sel = {};
       if(v==='del') delCodes(ids); else save({ pc_codes:C.map(function(c){ return ids.indexOf(c.id)>=0 ? Object.assign({}, c, { on:v==='on' }) : c; }) }); };
@@ -3187,8 +3221,8 @@ async function renderPromoCodes(){
     Array.prototype.forEach.call(m.querySelectorAll('[data-ge]'), function(a){ a.onclick = function(){ gModal(G.find(function(g){ return g.id===a.dataset.ge; })); }; });
     $('pg_all').onchange = function(){ var v = this.checked; G.forEach(function(g){ P.gsel[g.id] = v; }); go(); };
     Array.prototype.forEach.call(m.querySelectorAll('[data-gs]'), function(c){ c.onchange = function(){ P.gsel[c.dataset.gs] = c.checked; }; });
-    $('pg_do').onclick = function(){ var v = $('pg_act').value, ids = Object.keys(P.gsel).filter(function(k){ return P.gsel[k] && G.some(function(g){ return g.id===k; }); }); if(!v){ toast('Choose an action.'); return; } if(!ids.length){ toast('Select groups first.'); return; } P.gsel = {};
-      if(v==='del'){ if(!confirm('Delete '+ids.length+' group(s)?')) return; var R2 = JSON.parse(JSON.stringify(R)); Object.keys(R2).forEach(function(k){ R2[k].groups = (R2[k].groups||[]).filter(function(i){ return ids.indexOf(i)<0; }); }); save({ pc_groups:G.filter(function(g){ return ids.indexOf(g.id)<0; }), pc_rp:R2 }); }
+    $('pg_do').onclick = async function(){ var v = $('pg_act').value, ids = Object.keys(P.gsel).filter(function(k){ return P.gsel[k] && G.some(function(g){ return g.id===k; }); }); if(!v){ toast('Choose an action.'); return; } if(!ids.length){ toast('Select groups first.'); return; } P.gsel = {};
+      if(v==='del'){ if(!(await uiConfirm('Delete '+ids.length+' group(s)?'))) return; var R2 = JSON.parse(JSON.stringify(R)); Object.keys(R2).forEach(function(k){ R2[k].groups = (R2[k].groups||[]).filter(function(i){ return ids.indexOf(i)<0; }); }); save({ pc_groups:G.filter(function(g){ return ids.indexOf(g.id)<0; }), pc_rp:R2 }); }
       else save({ pc_groups:G.map(function(g){ return ids.indexOf(g.id)>=0 ? Object.assign({}, g, { on:v==='on' }) : g; }) }); };
   } else {
     $('pr_go').onclick = function(){ P.rpf = $('pr_f').value; go(); };
@@ -3238,9 +3272,9 @@ async function renderRounding(){
   Array.prototype.forEach.call(m.querySelectorAll('[data-e]'), function(a){ a.onclick = function(){ var i = +a.dataset.e; P.edit = P.edit===i ? undefined : i; P.draft = Object.assign({}, L[i]); renderRounding(); }; });
   Array.prototype.forEach.call(m.querySelectorAll('[data-a]'), function(b){ b.onclick = function(){ var i = +b.dataset.a;
     var o = [['edit','Edit']]; if(i>0) o.push(['def','Make default'],['del','Delete']);
-    popMenu(b, o, null, false, function(v){ if(v==='edit'){ P.edit = i; P.draft = Object.assign({}, L[i]); }
+    popMenu(b, o, null, false, async function(v){ if(v==='edit'){ P.edit = i; P.draft = Object.assign({}, L[i]); }
       else if(v==='def'){ var r = L.splice(i,1)[0]; L.unshift(r); P.dirty = true; P.edit = undefined; }
-      else if(v==='del'){ if(!confirm('Delete this rule?')) return; L.splice(i,1); P.dirty = true; P.edit = undefined; }
+      else if(v==='del'){ if(!(await uiConfirm('Delete this rule?'))) return; L.splice(i,1); P.dirty = true; P.edit = undefined; }
       renderRounding(); }); }; });
   var go = async function(){ if(!P.dirty) return; var r = await savePS({ round_rules:L }); if(r && r.error){ $('rd_err').innerHTML = '<div class="err">'+esc(errText(r.error))+'</div>'; return; } P.dirty = false; toast('Saved'); renderRounding(); };
   $('rd_s1').onclick = go; $('rd_s2').onclick = go;
@@ -3303,7 +3337,7 @@ async function renderApiConns(){
       + (mine.length ? '<label style="margin-top:16px">Recent activity</label><div style="font-size:12px">'+mine.map(function(l){ var ok = l.status>=200 && l.status<300; return '<div style="padding:3px 0;border-bottom:1px solid #f0f0f0"><span style="color:'+(ok?'#1E7A35':'#b00020')+';font-weight:700">'+(l.status||'×')+'</span> '+esc(l.what||'')+' <span class="dim">'+apDt(l.at)+'</span>'+(l.info&&!ok?'<div class="dim">'+esc(l.info)+'</div>':'')+'</div>'; }).join('')+'</div>' : '')
       + '<div id="ap_er"></div><div style="display:flex;gap:10px;justify-content:space-between;margin-top:16px;flex-wrap:wrap">'+(n?'<span></span>':'<button class="btn sm" id="ap_del" style="background:#fff;color:#b00020;border:1px solid #f3c2c2">Delete</button>')+'<div style="display:flex;gap:10px"><button class="btn sm" id="ap_x" style="background:#fff;color:#111;border:1px solid #ddd">Cancel</button><button class="btn sm" id="ap_ok">Save</button></div></div>');
     var wire = function(){ if($('ap_cs')) $('ap_cs').onclick = function(){ apCopy(fresh); };
-      if($('ap_rg')) $('ap_rg').onclick = function(){ if(!confirm('Make a new secret? The old one stops working when you Save.')) return; fresh = apRand(40); $('ap_sw').innerHTML = sec(); wire(); }; };
+      if($('ap_rg')) $('ap_rg').onclick = async function(){ if(!(await uiConfirm('Make a new secret? The old one stops working when you Save.'))) return; fresh = apRand(40); $('ap_sw').innerHTML = sec(); wire(); }; };
     wire();
     $('ap_ci').onclick = function(){ apCopy(D.cid); }; $('ap_ck').onclick = function(){ apCopy(D.hookKey); };
     $('ap_h').onchange = function(){ $('ap_hw').style.display = this.checked ? '' : 'none'; };
@@ -3311,7 +3345,7 @@ async function renderApiConns(){
     var read = function(){ return { name:$('ap_n').value.trim(), on:$('ap_on').checked, hooks:$('ap_h').checked, hookUrl:$('ap_hu').value.trim(),
       apis:Array.prototype.filter.call(document.querySelectorAll('[data-aps]'), function(c){ return c.checked; }).map(function(c){ return c.dataset.aps; }),
       events:Array.prototype.filter.call(document.querySelectorAll('[data-ape2]'), function(c){ return c.checked; }).map(function(c){ return c.dataset.ape2; }) }; };
-    if($('ap_del')) $('ap_del').onclick = async function(){ if(!confirm('Delete "'+D.name+'"? Apps using it stop working.')) return; if(await save(L.filter(function(x){ return x.id!==D.id; }))){ closeSheet(); toast('Deleted'); renderApiConns(); } };
+    if($('ap_del')) $('ap_del').onclick = async function(){ if(!(await uiConfirm('Delete "'+D.name+'"? Apps using it stop working.'))) return; if(await save(L.filter(function(x){ return x.id!==D.id; }))){ closeSheet(); toast('Deleted'); renderApiConns(); } };
     if($('ap_t')) $('ap_t').onclick = async function(){ var t = this; if(read().hookUrl!==(o.hookUrl||'')){ $('ap_tr').textContent = 'Save first, then test.'; return; } t.disabled = true; $('ap_tr').textContent = 'Sending…';
       try { var ss = await S.sb.auth.getSession(), tok = ss.data && ss.data.session && ss.data.session.access_token;
         var r = await fetch(base+'/test-hook', { method:'POST', headers:{ 'Content-Type':'application/json', apikey:SUPABASE_KEY, Authorization:'Bearer '+(tok||SUPABASE_KEY) }, body:JSON.stringify({ property_id:S.prop.id, conn_id:D.id }) });
@@ -3605,7 +3639,7 @@ async function renderChannels(){
   Array.prototype.forEach.call(m.querySelectorAll('[data-a]'), function(b){ b.onclick = function(){ var c = L.find(function(x){ return x.id===b.dataset.a; }); var bg = document.createElement('div'); bg.className = 'pop-bg'; var pop = document.createElement('div'); pop.className = 'pop'; var rc = b.getBoundingClientRect(); pop.style.top = (rc.bottom+4)+'px'; pop.style.left = 'auto'; pop.style.right = '8px';
     pop.innerHTML = '<label style="cursor:pointer" id="ca_e">'+ic('edit',15)+' Edit</label><label style="cursor:pointer" id="ca_d">'+ic('trash',15)+' Disconnect the channel</label>'; var close = function(){ bg.remove(); pop.remove(); }; bg.onclick = close; document.body.appendChild(bg); document.body.appendChild(pop);
     $('ca_e').onclick = function(){ close(); renderChannelPage(c.id); };
-    $('ca_d').onclick = async function(){ close(); if(!confirm('Disconnect '+c.name+'?')) return; if(await save(L.filter(function(x){ return x.id!==c.id; }))){ await cmLog(c.name,'disconnect','Channel disconnected in Staylo',true); toast('Channel disconnected'); renderChannels(); } }; }; });
+    $('ca_d').onclick = async function(){ close(); if(!(await uiConfirm('Disconnect '+c.name+'?'))) return; if(await save(L.filter(function(x){ return x.id!==c.id; }))){ await cmLog(c.name,'disconnect','Channel disconnected in Staylo',true); toast('Channel disconnected'); renderChannels(); } }; }; });
 }
 async function renderChannelPage(id, tab){
   var m = document.getElementById('main'), P = S.cmd, $ = function(i){ return document.getElementById(i); };
@@ -4123,7 +4157,7 @@ async function renderRmSources(){
     return '<tr'+(on?'':' style="background:#f1f3f7"')+'><td><div class="row" style="gap:10px;align-items:center">'+rmLogo(s[0])+(o.link?'<a href="'+esc(o.link)+'" target="_blank" class="lnk" style="border:0;text-decoration:underline">'+esc(s[0])+'</a>':esc(s[0]))+'</div></td><td>'+(on?'<span style="color:#2e9e4f">✓</span> Connected':'<span class="dim">ⓘ</span> Not connected')+'</td><td>'+(on&&o.last?rmFmtD(o.last):'—')+'</td><td style="max-width:170px">'+(!on?'':o.err?'<span style="border:1px solid #d93025;color:#d93025;border-radius:8px;padding:0 6px;font-size:12px">Error</span><div style="font-size:11px">The review collection from the source is unavailable at the moment.</div>':'<span style="border:1px solid #2e9e4f;color:#2e9e4f;border-radius:8px;padding:0 6px;font-size:12px">Completed</span>')+'</td><td style="text-align:right">'+(on?'<button class="ibtn ring" data-sm="'+esc(s[0])+'">'+ic('menu',15)+'</button>':'<button class="btn sm sec" data-sc="'+esc(s[0])+'">'+ic('plus',13)+' Connect</button>')+'</td></tr>'; };
   m.innerHTML = '<div style="padding:16px 18px">'+cmPageHead('Review sources')+anInfo('Review collection from the sources is not connected yet. Saved links will be used once the collector is built.')+'<div style="overflow-x:auto"><table class="rt" style="min-width:680px"><thead><tr><th>Source</th><th>Source connection status</th><th>Last review collection</th><th>Review collection status</th><th style="text-align:right">Action</th></tr></thead><tbody>'+con.concat(off).map(row).join('')+'</tbody></table></div></div>';
   Array.prototype.forEach.call(m.querySelectorAll('[data-sc]'), function(b){ b.onclick = function(){ S.rm.src = b.dataset.sc; renderRmSources(); }; });
-  Array.prototype.forEach.call(m.querySelectorAll('[data-sm]'), function(b){ b.onclick = function(){ var n = b.dataset.sm; popMenu(b, [['edit','Edit source link'],['off','Disconnect']], null, false, async function(v){ if(v==='edit'){ S.rm.src = n; renderRmSources(); } else { if(!confirm('Disconnect '+n+'?')) return; D.src[n].on = 0; await rmSave(D); renderRmSources(); } }); }; });
+  Array.prototype.forEach.call(m.querySelectorAll('[data-sm]'), function(b){ b.onclick = function(){ var n = b.dataset.sm; popMenu(b, [['edit','Edit source link'],['off','Disconnect']], null, false, async function(v){ if(v==='edit'){ S.rm.src = n; renderRmSources(); } else { if(!(await uiConfirm('Disconnect '+n+'?'))) return; D.src[n].on = 0; await rmSave(D); renderRmSources(); } }); }; });
 }
 function renderRmConnect(D){
   var m = document.getElementById('main'), n = S.rm.src, x = RM_SRC.find(function(s){ return s[0]===n; }) || [n,'','',''], o = D.src[n] || {}, g = n==='Google';
@@ -4179,7 +4213,7 @@ function renderRmReviews(){
     openSheet('<div class="row" style="align-items:center"><h3 style="flex:1;margin:0">Review '+rmFmtD(r.d)+'</h3><label style="display:flex;gap:6px;align-items:center;margin:0">Post on the website <input type="checkbox" id="rs_p" style="width:auto"'+(r.p?' checked':'')+'></label></div><div style="margin:10px 0"><span style="background:'+rmCol(r.r)+';color:#fff;border-radius:8px;padding:1px 9px;font-size:12px">'+r.r+'</span> '+esc(r.s)+'</div><b>'+ic('user',16)+' '+esc(r.g)+'</b><p>'+esc(r.txt||'')+'</p><b>Add a response:</b>'+(own?'<textarea id="rs_r" rows="4" style="width:100%;margin-top:6px">'+esc(r.resp||'')+'</textarea>':'<div class="infobox" style="background:#fff8e1;border-color:#ffe08a;margin-top:6px">⚠ To respond to the review, go to '+esc(r.s)+'.</div>')+'<div class="row" style="gap:8px;margin-top:12px"><button class="btn" id="rs_s">Save</button><button class="btn sec" id="rs_c">Close</button>'+(r.id[0]==='m'?'<button class="btn sec" id="rs_d" style="margin-left:auto">Delete</button>':'')+'</div>');
     document.getElementById('rs_c').onclick = closeSheet;
     document.getElementById('rs_s').onclick = async function(){ r.p = document.getElementById('rs_p').checked; if(own) r.resp = document.getElementById('rs_r').value.trim(); D.rev = all.filter(function(x){ return !x.gr; }); await rmSave(D); closeSheet(); re(); };
-    if(document.getElementById('rs_d')) document.getElementById('rs_d').onclick = async function(){ if(!confirm('Delete this review?')) return; D.rev = all.filter(function(x){ return x!==r && !x.gr; }); await rmSave(D); closeSheet(); re(); }; }; });
+    if(document.getElementById('rs_d')) document.getElementById('rs_d').onclick = async function(){ if(!(await uiConfirm('Delete this review?'))) return; D.rev = all.filter(function(x){ return x!==r && !x.gr; }); await rmSave(D); closeSheet(); re(); }; }; });
   $('ra_sv').onclick = async function(){ var em = $('ra_em').value.trim(), ph = $('ra_ph').value.trim(); if(em && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)){ toast('Check the email'); return; } var r0 = await savePS({ rv_alert:{ email:em, phone:ph } }); if(r0 && r0.error) toast(errText(r0.error)); else toast('Saved'); };
   $('rv_add').onclick = function(){ openSheet('<h3>Add review</h3><div class="frow"><label>Rating (0–10)</label><input id="ra_r" type="number" step="0.01" min="0" max="10" value="10"></div><div class="frow"><label>Review date</label><input id="ra_d" type="date" value="'+ymd(anToday())+'"></div><div class="frow"><label>Guest</label><input id="ra_g"></div><div class="frow"><label>Review source</label><select id="ra_s">'+RM_SRC.map(function(s){ return '<option>'+esc(s[0])+'</option>'; }).join('')+'</select></div><div class="frow"><label>Review text</label><textarea id="ra_t" rows="4"></textarea></div><div class="row" style="gap:8px"><button class="btn" id="ra_ok">Save</button><button class="btn sec" id="ra_c">Cancel</button></div>');
     document.getElementById('ra_c').onclick = closeSheet;
@@ -4257,7 +4291,7 @@ async function renderRvEasy(){ await loadTagList(); var m = document.getElementB
   Array.prototype.forEach.call(m.querySelectorAll('[data-rr]'), function(b){ b.onclick = function(){ var r = find(b.dataset.rr).r;
     openSheet('<h3>Reply to '+esc(r.g)+'</h3><div class="dim" style="margin-bottom:8px">'+esc(r.txt||'')+'</div><textarea id="rr_t" rows="4" placeholder="Thank you for staying with us…">'+esc(r.resp)+'</textarea><div style="display:flex;gap:10px;justify-content:flex-end;margin-top:12px"><button class="btn sm" id="rr_x" style="background:#fff;color:#111;border:1px solid #ddd">Cancel</button><button class="btn sm" id="rr_ok">Save reply</button></div>');
     $('rr_x').onclick = closeSheet; $('rr_ok').onclick = function(){ var v = $('rr_t').value.trim(); closeSheet(); setSt(b.dataset.rr, r.st==='new'?'published':r.st, v); }; }; });
-  Array.prototype.forEach.call(m.querySelectorAll('[data-rx]'), function(a){ a.onclick = async function(){ if(!confirm('Delete this review?')) return; await saveMan(D.rev.filter(function(x){ return String(x.id)!==a.dataset.rx; })); re(); }; });
+  Array.prototype.forEach.call(m.querySelectorAll('[data-rx]'), function(a){ a.onclick = async function(){ if(!(await uiConfirm('Delete this review?'))) return; await saveMan(D.rev.filter(function(x){ return String(x.id)!==a.dataset.rx; })); re(); }; });
   $('rv_add').onclick = function(){ openSheet('<h3>Add a review</h3><label>Guest name</label><input id="ra_g"><label style="margin-top:8px">Where from</label><select id="ra_s">'+['Google','Agoda.com','Booking.com','Trip.com','Expedia','Hostelworld','Traveloka','Facebook','Other'].map(function(s){ return '<option>'+s+'</option>'; }).join('')+'</select><label style="margin-top:8px">Stars</label><select id="ra_r">'+[5,4,3,2,1].map(function(n){ return '<option value="'+n*2+'">'+'★★★★★'.slice(0,n)+' ('+n+')</option>'; }).join('')+'</select><label style="margin-top:8px">Date</label><input type="date" id="ra_d" value="'+ymd(new Date())+'"><label style="margin-top:8px">Review text</label><textarea id="ra_t" rows="4"></textarea><label style="display:flex;gap:8px;align-items:center;margin-top:10px;font-weight:600"><input type="checkbox" id="ra_p" checked style="width:20px;height:20px;accent-color:#111"> Show on website</label><div id="ra_er"></div><div style="display:flex;gap:10px;justify-content:flex-end;margin-top:12px"><button class="btn sm" id="ra_x" style="background:#fff;color:#111;border:1px solid #ddd">Cancel</button><button class="btn sm" id="ra_ok">Add</button></div>');
     $('ra_x').onclick = closeSheet; $('ra_ok').onclick = async function(){ var g = $('ra_g').value.trim(); if(!g){ $('ra_er').innerHTML = '<div class="err">Enter the guest name.</div>'; return; }
       var list = D.rev.concat([{ id:'m'+Date.now(), r:+$('ra_r').value, d:$('ra_d').value, g:g, s:$('ra_s').value, p:$('ra_p').checked, txt:$('ra_t').value.trim(), resp:'' }]); closeSheet(); await saveMan(list); toast('Added'); re(); }; };
@@ -4346,7 +4380,7 @@ async function wsPublish(){ var D = S.ws.d, P = JSON.parse(JSON.stringify(D)), p
 function wsPreview(){ var P = JSON.parse(JSON.stringify(S.ws.d)), ps = S.psettings||{}, rv = (ps.rm_rev||[]).filter(function(r){ return r.p; });
   P.rev = { avg: rv.length ? Math.round(rv.reduce(function(a, r){ return a+r.r; }, 0)/rv.length*100)/100 : null, n:rv.length, list:rv.slice(0,12) }; P.plans = (S.plans||[]).filter(function(p){ return !(S.ws.d.sec.offers.off||{})[p.id]; }).map(function(p){ return { id:p.id, name:p.name }; });
   try{ localStorage.setItem('staylo_ws_preview', JSON.stringify(P)); }catch(e){ toast('Preview is too big for the browser (too many photos).'); return; } window.open('site.html?preview=1', '_blank'); }
-function wsTop(title){ var D = S.ws.d; return '<div class="row" style="align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px"><h2 style="font-weight:400;font-size:30px;margin:0;flex:1">'+esc(title)+'</h2><button class="btn" id="ws_sv">Save</button></div><div class="row" style="align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px"><a class="lnk" href="site.html" target="_blank">freeboarddraftsurvey.github.io/staylo/site.html</a><span class="grow"></span><span class="dim" style="font-size:13px">'+(D.pubAt?'Published '+new Date(D.pubAt).toLocaleString('en-GB'):'Not published yet')+'</span><button class="btn sm" id="ws_pb">Publish</button><button class="btn sm sec" id="ws_pv">'+ic('eye',13)+' Preview</button></div>'; }
+function wsTop(title){ var D = S.ws.d; return '<div class="row" style="align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px"><h2 style="font-weight:400;font-size:30px;margin:0;flex:1">'+esc(title)+'</h2><button class="btn" id="ws_sv">Save</button></div><div class="row" style="align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px"><a class="lnk" href="site.html" target="_blank">book.8hostel.com</a><span class="grow"></span><span class="dim" style="font-size:13px">'+(D.pubAt?'Published '+new Date(D.pubAt).toLocaleString('en-GB'):'Not published yet')+'</span><button class="btn sm" id="ws_pb">Publish</button><button class="btn sm sec" id="ws_pv">'+ic('eye',13)+' Preview</button></div>'; }
 function wsWireTop(collect){ var $ = function(i){ return document.getElementById(i); };
   $('ws_sv').onclick = async function(){ if(collect && collect()===false) return; await wsSave(); };
   $('ws_pb').onclick = async function(){ if(collect && collect()===false) return; if(await wsPublish()) renderTab(); };
@@ -4413,7 +4447,7 @@ async function renderWsContent(){ var m = document.getElementById('main'), D = a
   Array.prototype.forEach.call(m.querySelectorAll('[data-ws]'), function(b){ b.onclick = function(){ collect(); S.ws.sec = b.dataset.ws; renderWsContent(); }; });
   Array.prototype.forEach.call(m.querySelectorAll('[data-wst]'), function(b){ b.onclick = function(){ collect(); S.ws.sec = b.dataset.wst; renderWsContent(); }; });
   Array.prototype.forEach.call(m.querySelectorAll('[data-rpa]'), function(a){ a.onclick = function(){ collect(); var arr = wsGet(s, a.dataset.rpa) || []; arr.push({}); wsSet(s, a.dataset.rpa, arr); renderWsContent(); }; });
-  Array.prototype.forEach.call(m.querySelectorAll('[data-rpx]'), function(b){ b.onclick = function(){ var q = b.dataset.rpx.split('|'); if(!confirm('Delete this item?')) return; collect(); wsGet(s, q[0]).splice(+q[1], 1); renderWsContent(); }; });
+  Array.prototype.forEach.call(m.querySelectorAll('[data-rpx]'), function(b){ b.onclick = async function(){ var q = b.dataset.rpx.split('|'); if(!(await uiConfirm('Delete this item?'))) return; collect(); wsGet(s, q[0]).splice(+q[1], 1); renderWsContent(); }; });
   Array.prototype.forEach.call(m.querySelectorAll('[data-phx]'), function(b){ b.onclick = function(){ var q = b.dataset.phx.split('|'); collect(); var v = wsGet(s, q[0]); if(Array.isArray(v)) v.splice(+q[1], 1); else wsSet(s, q[0], ''); renderWsContent(); }; });
   Array.prototype.forEach.call(m.querySelectorAll('[data-php]'), function(inp){ inp.onchange = function(){ collect(); var p = inp.dataset.php, one = inp.dataset.one==='1', files = Array.prototype.slice.call(inp.files, 0, 20), left = files.length;
     toast('Uploading '+files.length+' photo'+(files.length>1?'s':'')+'…'); (async function(){ for(var q = 0; q<files.length; q++){ try{ var u = await phUploadUrl(files[q], 'website', 2560); if(one) wsSet(s, p, u); else { var arr = wsGet(s, p) || []; arr.push(u); wsSet(s, p, arr); } }catch(e){ toast(errText(e)); } } S.ws.dirty = true; toast('Photos uploaded. Tap Save.'); renderWsContent(); })(); }; });
@@ -4491,10 +4525,10 @@ async function renderWsDomain(){ var m = document.getElementById('main'), D = aw
     + '<div style="overflow-x:auto"><table class="rt" style="min-width:520px"><thead><tr><th>Domain</th><th>Points to</th><th>Status</th><th style="text-align:right">Action</th></tr></thead><tbody>'+Dm.list.map(function(d, i){ return '<tr><td>'+esc(d.d)+'</td><td>freeboarddraftsurvey.github.io</td><td><span style="border:1px solid #9aa3b2;color:#6b7280;border-radius:8px;padding:0 7px;font-size:12px">'+esc(d.st)+'</span></td><td style="text-align:right"><button class="btn sm sec" data-dx="'+i+'">Delete</button></td></tr>'; }).join('')+'</tbody></table></div>'
     + '<div class="row" style="gap:8px;margin:12px 0;flex-wrap:wrap"><input id="dm_new" placeholder="yourdomain.com" style="max-width:260px"><button class="btn sm sec" id="dm_add">'+ic('plus',13)+' Add domain</button></div>'
     + '<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="dm_https" style="width:auto"'+(Dm.https?' checked':'')+'> Use HTTPS</label>'
-    + cmCard('Domain setup instructions', '<p>Your Staylo website is live now at <a class="lnk" href="site.html" target="_blank">freeboarddraftsurvey.github.io/staylo/site.html</a>.</p><p><b>To use your own domain later</b> (8hostel.com is still pointed to Exely):</p><ol style="line-height:1.7"><li>Open the DNS zone editor of the domain in your registrar account.</li><li>For <b>www</b>, add a CNAME record pointing to <b>freeboarddraftsurvey.github.io</b>.</li><li>For the main domain, add four A records: 185.199.108.153, 185.199.109.153, 185.199.110.153, 185.199.111.153.</li><li>Staylo then switches the hosting setting. It may take up to 24 hours.</li></ol><div class="infobox" style="background:#fff8e1;border-color:#ffe08a">⚠ Do not change 8hostel.com while it is still your live Exely website. We switch it in the final phase.</div>')+'</div>';
+    + cmCard('Domain setup instructions', '<p>Your Staylo website is live now at <a class="lnk" href="site.html" target="_blank">book.8hostel.com</a>.</p><p><b>To use your own domain later</b> (8hostel.com is still pointed to Exely):</p><ol style="line-height:1.7"><li>Open the DNS zone editor of the domain in your registrar account.</li><li>For <b>www</b>, add a CNAME record pointing to <b>freeboarddraftsurvey.github.io</b>.</li><li>For the main domain, add four A records: 185.199.108.153, 185.199.109.153, 185.199.110.153, 185.199.111.153.</li><li>Staylo then switches the hosting setting. It may take up to 24 hours.</li></ol><div class="infobox" style="background:#fff8e1;border-color:#ffe08a">⚠ Do not change 8hostel.com while it is still your live Exely website. We switch it in the final phase.</div>')+'</div>';
   wsWireTop(function(){ Dm.https = $('dm_https').checked; });
   $('dm_add').onclick = function(){ var v = $('dm_new').value.trim().toLowerCase().replace(/^https?:\/\//,'').replace(/\/.*$/,''); if(!/^[a-z0-9.-]+\.[a-z]{2,}$/.test(v)){ toast('Enter a domain like yourdomain.com'); return; } Dm.list.push({ d:v, st:'Not connected' }); renderWsDomain(); };
-  Array.prototype.forEach.call(m.querySelectorAll('[data-dx]'), function(b){ b.onclick = function(){ if(!confirm('Delete this domain?')) return; Dm.list.splice(+b.dataset.dx, 1); renderWsDomain(); }; });
+  Array.prototype.forEach.call(m.querySelectorAll('[data-dx]'), function(b){ b.onclick = async function(){ if(!(await uiConfirm('Delete this domain?'))) return; Dm.list.splice(+b.dataset.dx, 1); renderWsDomain(); }; });
 }
 
 // --- Services ---
@@ -4543,7 +4577,7 @@ async function renderWsSeo(){ var m = document.getElementById('main'), D = await
     [!!(D.seox.kw||'').trim(), 'Search keywords set', 'Below.']
   ];
   var ok = ck.filter(function(x){ return x[0]; }).length, pct = Math.round(ok/ck.length*100), col = pct>=80?'#0f9d58':pct>=50?'#f4a100':'#d93025';
-  var site = 'https://freeboarddraftsurvey.github.io/staylo/site.html';
+  var site = 'https://book.8hostel.com/';
   m.innerHTML = '<div style="padding:16px 18px">'+wsTop('SEO and Google')
     + cmCard('SEO score', '<div class="row" style="align-items:center;gap:16px;margin-bottom:10px"><div style="width:74px;height:74px;border-radius:50%;border:6px solid '+col+';display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:700;color:'+col+'">'+pct+'</div><div class="dim">'+ok+' of '+ck.length+' checks passed. Fix the red ones, then press <b>Publish</b>.</div></div>'
       + ck.map(function(x){ return '<div style="display:flex;gap:10px;padding:8px 0;border-top:1px solid #eef0f3"><span style="color:'+(x[0]?'#0f9d58':'#d93025')+';font-weight:700;width:16px">'+(x[0]?'✓':'✗')+'</span><div><div>'+esc(x[1])+'</div>'+(!x[0]&&x[2]?'<div class="dim" style="font-size:12px">'+esc(x[2])+'</div>':'')+'</div></div>'; }).join(''))
@@ -4551,7 +4585,7 @@ async function renderWsSeo(){ var m = document.getElementById('main'), D = await
     + cmCard('Search keywords', anInfo('Words people type in Google to find you, separated by commas. Used in the page tags and in the Google business data of your website.')+'<textarea id="sx_kw" rows="3" placeholder="capsule hostel Manila, hostel Quiapo, budget hostel near Quiapo Church">'+esc(D.seox.kw||'')+'</textarea>'
       + '<div style="margin-top:10px">Price range shown to Google</div><input id="sx_pr" value="'+esc(D.seox.price||'₱')+'" placeholder="₱">')
     + cmCard('What your website sends to Google', anInfo('Added automatically when you publish: page titles and descriptions, Facebook and WhatsApp share preview (title, text, first Home photo), Google business data (hostel name, address, GPS, phone, rating, price range, social links), and a sitemap.')
-      + '<div style="margin-top:8px"><b>Sitemap to submit in Google Search Console:</b><br><code style="word-break:break-all">https://freeboarddraftsurvey.github.io/staylo/sitemap.xml</code></div>')
+      + '<div style="margin-top:8px"><b>Sitemap to submit in Google Search Console:</b><br><code style="word-break:break-all">https://book.8hostel.com/sitemap.xml</code></div>')
     + cmCard('Get found on Google faster', '<ol style="margin:0;padding-left:20px;line-height:1.7"><li>Open <b>search.google.com/search-console</b>, add <code style="word-break:break-all">'+site+'</code> as a <b>URL prefix</b> property, choose <b>HTML tag</b>, paste the tag in Webmaster tools › Google META code, Publish, then press Verify.</li><li>In Search Console › Sitemaps, submit the sitemap above. Then use <b>URL inspection › Request indexing</b>.</li><li>Create or claim your <b>Google Business Profile</b> (business.google.com) and put this website link there. This is what puts you on Google Maps.</li><li>Put the website link on your Facebook, Instagram and TikTok pages.</li><li>Best result: connect your own domain (8hostel.com) in Domain settings.</li></ol>')
     + '</div>';
   var collect = function(){ D.seox.kw = $('sx_kw').value.trim(); D.seox.price = $('sx_pr').value.trim()||'₱'; };
@@ -4725,7 +4759,7 @@ async function renderPaEvents(){ await loadTagList(); var m = document.getElemen
     $('ee_c').onclick = closeSheet; $('ee_s').onclick = async function(){ var n = $('ee_n').value.trim(), f = $('ee_f').value, t = $('ee_t').value; if(!n || !f || !t || t<f){ toast('Enter a name and a valid period'); return; } var y = Object.assign({}, x, { name:n, f:f, t:t, type:$('ee_y').value }), N = E.filter(function(z){ return z.id!==x.id; }).concat([y]).sort(function(a, b){ return a.f<b.f?-1:1; }); closeSheet(); await save(N, 'Event saved: '+n); }; };
   $('ev_a').onclick = function(){ edit(); }; $('ev_s').onclick = function(){ S.pa.ev = $('ev_q').value.trim(); renderPaEvents(); }; $('ev_r').onclick = function(){ S.pa.ev = ''; renderPaEvents(); };
   Array.prototype.forEach.call(m.querySelectorAll('[data-ee]'), function(b){ b.onclick = function(){ edit(E.find(function(z){ return z.id===b.dataset.ee; })); }; });
-  Array.prototype.forEach.call(m.querySelectorAll('[data-ex]'), function(b){ b.onclick = async function(){ var x = E.find(function(z){ return z.id===b.dataset.ex; }); if(!confirm('Delete '+x.name+'?')) return; await save(E.filter(function(z){ return z!==x; }), 'Event deleted: '+x.name); }; });
+  Array.prototype.forEach.call(m.querySelectorAll('[data-ex]'), function(b){ b.onclick = async function(){ var x = E.find(function(z){ return z.id===b.dataset.ex; }); if(!(await uiConfirm('Delete '+x.name+'?'))) return; await save(E.filter(function(z){ return z!==x; }), 'Event deleted: '+x.name); }; });
 }
 AN_TABS.pa_cal = renderSmartPricing; AN_TABS.pa_gen = renderPaGeneral; AN_TABS.pa_rec = renderPaRecs; AN_TABS.pa_rep = renderPaReport; AN_TABS.pa_log = renderPaLog; AN_TABS.pa_ev = renderPaEvents;
 // ---------- Automated emails (layout like Exely; emails not sent yet) ----------
@@ -4769,7 +4803,7 @@ var AE_ROWS = [{ t:'welcome', pos:{be:true, cm:true, canc:true, fd:true}, n:3, c
 S.ae = { t:null, lang:'English UK', d:null };
 function aeRows(){ var R = JSON.parse(JSON.stringify((S.psettings||{}).ae_rows || AE_ROWS)); if(!R.some(function(r){ return r.t==='confirm'; })) R.unshift({ t:'confirm', pos:{ be:true, fd:false, cm:false }, copy:'bookings@8hostel.com' }); if(!R.some(function(r){ return r.t==='key'; })) R.splice(1, 0, { t:'key', pos:{}, copy:'' }); return R; }
 async function stEmail(body){ var ss = await S.sb.auth.getSession(), tok = ss.data && ss.data.session && ss.data.session.access_token; var r = await fetch(SUPABASE_URL+'/functions/v1/send-email', { method:'POST', headers:{ 'Content-Type':'application/json', apikey:SUPABASE_KEY, Authorization:'Bearer '+(tok||SUPABASE_KEY) }, body:JSON.stringify(body) }); var j = {}; try{ j = await r.json(); }catch(e){} if(r.status===404) throw new Error('Email service is not installed yet (send-email function).'); if(!r.ok || j.error) throw new Error(j.error||('Email failed ('+r.status+')')); return j; }
-function aeLogo(){ var ps = S.psettings||{}; if(ps.ae_logo!==undefined) return ps.ae_logo; return /8 ?hostel/i.test((S.prop&&S.prop.name)||'') ? 'https://freeboarddraftsurvey.github.io/staylo/assets/8hostel-logo-email.png' : ''; }
+function aeLogo(){ var ps = S.psettings||{}; if(ps.ae_logo!==undefined) return ps.ae_logo; return /8 ?hostel/i.test((S.prop&&S.prop.name)||'') ? 'https://book.8hostel.com/assets/8hostel-logo-email.png' : ''; }
 function aeTpl(t, lang){ var all = (S.psettings||{}).ae_tpl||{}, x = (all[t]||{})[lang] || (all[t]||{})['English UK']; return JSON.parse(JSON.stringify(x || AE_DEF[t])); }
 // Easy page: guest emails — one card per email that Staylo really sends (send-email + daily job)
 async function renderAeList(){ await loadTagList(); if(S.ae.t) return renderAeEdit(); var m = document.getElementById('main'), $ = function(id){ return document.getElementById(id); }, R = aeRows();
@@ -4905,7 +4939,7 @@ async function renderAeEdit(){ var m = document.getElementById('main'), t = S.ae
   Array.prototype.forEach.call(m.querySelectorAll('[data-tok]'), function(a){ a.onclick = function(){ var q = a.dataset.tok.split('|'), el = $(q[0]), p = el.selectionStart!=null ? el.selectionStart : el.value.length; el.value = el.value.slice(0,p)+q[1]+el.value.slice(el.selectionEnd!=null?el.selectionEnd:p); el.focus(); pv(); }; });
   Array.prototype.forEach.call(m.querySelectorAll('[data-lg]'), function(b){ b.onclick = function(){ S.ae.lang = b.dataset.lg; S.ae.d = null; renderAeEdit(); }; });
   $('ae_bk').onclick = function(){ S.ae.t = null; renderAeList(); }; $('ae_dc').onclick = function(){ S.ae.d = null; renderAeEdit(); toast('Changes discarded'); };
-  $('ae_test').onclick = function(){ var to = prompt('Send a test email to:', ((S.psettings||{}).pmain||{}).email_guest || ''); if(!to) return; collect(); var all = Object.assign({}, (S.psettings||{}).ae_tpl||{}); if(['confirm','key','welcome','feedback'].indexOf(t)<0){ toast('Test is available for confirmation, door key, welcome and feedback emails.'); return; } toast('Sending…'); (async function(){ try{ await savePS({ ae_tpl:(function(){ all[t] = Object.assign({}, all[t]||{}); all[t][S.ae.lang] = JSON.parse(JSON.stringify(T)); return all; })() }); await stEmail({ test_to:to.trim(), type:t }); toast('Test email sent to '+to); }catch(e){ toast(errText(e)); } })(); };
+  $('ae_test').onclick = async function(){ var to = (await uiPrompt('Send a test email to:', ((S.psettings||{}).pmain||{}).email_guest || '')); if(!to) return; collect(); var all = Object.assign({}, (S.psettings||{}).ae_tpl||{}); if(['confirm','key','welcome','feedback'].indexOf(t)<0){ toast('Test is available for confirmation, door key, welcome and feedback emails.'); return; } toast('Sending…'); (async function(){ try{ await savePS({ ae_tpl:(function(){ all[t] = Object.assign({}, all[t]||{}); all[t][S.ae.lang] = JSON.parse(JSON.stringify(T)); return all; })() }); await stEmail({ test_to:to.trim(), type:t }); toast('Test email sent to '+to); }catch(e){ toast(errText(e)); } })(); };
   $('ae_sv').onclick = async function(){ collect(); if(!T.subj.trim()){ toast('Enter a subject'); return; } var all = Object.assign({}, (S.psettings||{}).ae_tpl||{}); all[t] = Object.assign({}, all[t]||{}); all[t][S.ae.lang] = JSON.parse(JSON.stringify(T)); await savePS({ ae_tpl:all }); toast('Saved'); renderAeEdit(); };
 }
 function renderAeSurveys(){ var m = document.getElementById('main'); m.innerHTML = '<div style="padding:16px 18px"><h2 style="font-weight:400;font-size:30px;margin:0 0 14px">Surveys</h2>'+cmCard('', anEmpty('Waiting for the Exely screenshot of this page.'))+'</div>'; }
@@ -4930,7 +4964,7 @@ async function renderAcRecon(){ await loadTagList(); if(S.ac.mo) return renderAc
     + '<div class="seg" style="display:inline-flex;border:1px solid var(--brand);border-radius:999px;overflow:hidden;margin:10px 0 16px">'+[y-2,y-1,y,y+1].map(function(v){ return '<button data-y="'+v+'" style="border:0;border-right:1px solid var(--brand);padding:7px 14px;background:'+(v===y?'#EFEFF1':'#fff')+';color:var(--brand);cursor:pointer">'+v+'</button>'; }).join('')+'</div>'+cards+'</div>';
   Array.prototype.forEach.call(m.querySelectorAll('[data-y]'), function(b){ b.onclick = function(){ S.ac.y = +b.dataset.y; renderAcRecon(); }; });
   Array.prototype.forEach.call(m.querySelectorAll('[data-mo]'), function(b){ b.onclick = function(){ var a = anParse(b.dataset.mo); S.ac.mo = b.dataset.mo; S.ac.f = ymd(a); S.ac.t = ymd(new Date(a.getFullYear(), a.getMonth()+1, 0)); renderAcMonth(); }; });
-  document.getElementById('ac_rt').onclick = async function(){ var v = prompt('Commission rate, % (Staylo subscription commission)', acRate()); if(v===null) return; v = parseFloat(v); if(isNaN(v) || v<0 || v>100){ toast('Enter a number 0–100'); return; } await savePS({ ac_set:Object.assign({}, (S.psettings||{}).ac_set||{}, { rate:v }) }); renderAcRecon(); };
+  document.getElementById('ac_rt').onclick = async function(){ var v = (await uiPrompt('Commission rate, % (Staylo subscription commission)', acRate())); if(v===null) return; v = parseFloat(v); if(isNaN(v) || v<0 || v>100){ toast('Enter a number 0–100'); return; } await savePS({ ac_set:Object.assign({}, (S.psettings||{}).ac_set||{}, { rate:v }) }); renderAcRecon(); };
 }
 async function renderAcMonth(){ var m = document.getElementById('main'), $ = function(i){ return document.getElementById(i); }, F = S.ac, rate = acRate(), proc = (S.psettings||{}).ac_proc||{};
   m.innerHTML = '<div class="dim" style="padding:20px">'+t('loading')+'</div>';
@@ -5007,7 +5041,7 @@ async function renderRbBookings(){ await loadTagList(); var m = document.getElem
   Array.prototype.forEach.call(m.querySelectorAll('[data-cf]'), function(a){ a.onclick = function(){ acConf(L.find(function(x){ return x.id===a.dataset.cf; })); }; });
   Array.prototype.forEach.call(m.querySelectorAll('[data-mod]'), function(b){ b.onclick = function(){ modify(L.find(function(x){ return x.id===b.dataset.mod; })); }; });
   Array.prototype.forEach.call(m.querySelectorAll('[data-rm]'), function(b){ b.onclick = function(){ var x = L.find(function(z){ return z.id===b.dataset.rm; });
-    popMenu(b, [['c','View hotel confirmation'],['e','Resend a confirmation to email'],['m','Modify booking']], null, false, function(v){ if(v==='c') acConf(x); else if(v==='m') modify(x); else if(confirm('Send the booking confirmation again to the guest\'s email?')) stEmail({ booking_id:x.id, type:'confirm' }).then(function(r){ toast(r && r.skipped ? 'Not sent: '+r.skipped : 'Confirmation sent'); }).catch(function(e){ toast(e.message||String(e)); }); }); }; });
+    popMenu(b, [['c','View hotel confirmation'],['e','Resend a confirmation to email'],['m','Modify booking']], null, false, async function(v){ if(v==='c') acConf(x); else if(v==='m') modify(x); else if((await uiConfirm('Send the booking confirmation again to the guest\'s email?'))) stEmail({ booking_id:x.id, type:'confirm' }).then(function(r){ toast(r && r.skipped ? 'Not sent: '+r.skipped : 'Confirmation sent'); }).catch(function(e){ toast(e.message||String(e)); }); }); }; });
 }
 AN_TABS.rb_list = renderRbBookings;
 // ---------- Price monitor (layout like Exely; competitor prices entered manually until a rate-shopping API is connected) ----------
@@ -5029,7 +5063,7 @@ function pmDays(n){ var f = S.pmo.from ? anParse(S.pmo.from) : anToday(), L = []
 function pmCell(v){ return v==null ? '<span class="dim">—</span>' : v==='x' ? '<span class="dim" title="Sales closed">⊗</span>' : anFmt(v); }
 function pmHead(title, extra){ var C = pmCfg(), last = (S.psettings||{}).pm_upd; return '<div class="row" style="align-items:center;gap:10px;flex-wrap:wrap"><h2 style="font-weight:400;font-size:30px;margin:0;flex:1">'+esc(title)+'</h2>'+(extra||'')+'</div><div class="dim" style="margin:6px 0 12px">Data updated '+(last?new Date(last).toLocaleString('en-GB'):'never')+' · <a class="lnk" data-pmupd>Update report</a></div>'+anInfo('Competitor prices are entered manually for now (tap a cell). Automatic daily collection needs a rate-shopping data service (connection phase). Your own price comes from your Staylo rates.'); }
 function pmWireCommon(m, again){ Array.prototype.forEach.call(m.querySelectorAll('[data-pmupd]'), function(a){ a.onclick = async function(){ await savePS({ pm_upd:new Date().toISOString() }); again(); }; });
-  Array.prototype.forEach.call(m.querySelectorAll('[data-pc]'), function(c){ c.onclick = function(){ var q = c.dataset.pc.split('|'), cur = (pmPrices()[q[0]]||{})[q[1]], v = prompt('Price on '+q[0].split('-').reverse().join('/')+' ('+c.dataset.nm+')\nEnter a number, x = sales closed, empty = no data', cur==null?'':cur); if(v===null) return; v = v.trim();
+  Array.prototype.forEach.call(m.querySelectorAll('[data-pc]'), function(c){ c.onclick = async function(){ var q = c.dataset.pc.split('|'), cur = (pmPrices()[q[0]]||{})[q[1]], v = (await uiPrompt('Price on '+q[0].split('-').reverse().join('/')+' ('+c.dataset.nm+')\nEnter a number, x = sales closed, empty = no data', cur==null?'':cur)); if(v===null) return; v = v.trim();
     var P = JSON.parse(JSON.stringify(pmPrices())), d = P[q[0]] = P[q[0]]||{}, old = d[q[1]];
     if(v==='') delete d[q[1]]; else if(v.toLowerCase()==='x') d[q[1]] = 'x'; else { var n = parseFloat(v); if(isNaN(n) || n<0){ toast('Enter a valid price'); return; } d[q[1]] = n; }
     var H = ((S.psettings||{}).pm_hist||[]).slice(-999); H.push({ t:new Date().toISOString(), d:q[0], id:q[1], o:old==null?null:old, n:d[q[1]]==null?null:d[q[1]] });
@@ -5105,11 +5139,11 @@ async function renderPmSet(){ await loadTagList(); var m = document.getElementBy
     await pmSaveCfg(p); toast('Saved'); };
   if($('ps_add')) $('ps_add').onclick = function(){ openSheet('<h3>Add a competitor</h3><div class="frow"><label>Hotel name</label><input id="pa_n"></div><div class="frow"><label>City</label><input id="pa_c" value="Manila"></div><div class="frow"><label>Address</label><input id="pa_a"></div><div class="row" style="gap:8px"><button class="btn" id="pa_ok">Add</button><button class="btn sec" id="pa_cn">Cancel</button></div>');
     $('pa_cn').onclick = closeSheet; $('pa_ok').onclick = async function(){ var n = $('pa_n').value.trim(); if(!n){ toast('Enter the hotel name'); return; } var L = C.comp.concat([{ id:'c'+Date.now(), name:n, city:$('pa_c').value.trim(), addr:$('pa_a').value.trim(), src:'all' }]); closeSheet(); await pmSaveCfg({ comp:L }); renderPmSet(); }; };
-  Array.prototype.forEach.call(m.querySelectorAll('[data-del]'), function(a){ a.onclick = async function(){ var c = C.comp[+a.dataset.del]; if(!confirm('Delete '+c.name+'?')) return; await pmSaveCfg({ comp:C.comp.filter(function(x){ return x!==c; }) }); renderPmSet(); }; });
+  Array.prototype.forEach.call(m.querySelectorAll('[data-del]'), function(a){ a.onclick = async function(){ var c = C.comp[+a.dataset.del]; if(!(await uiConfirm('Delete '+c.name+'?'))) return; await pmSaveCfg({ comp:C.comp.filter(function(x){ return x!==c; }) }); renderPmSet(); }; });
   if($('pn_add')) $('pn_add').onclick = function(){ openSheet('<h3>Add a notification</h3><div class="frow"><label>Email</label><input id="nn_e" value="bookings@8hostel.com"></div><div class="frow"><label>Report</label><select id="nn_r"><option>Competitors prices</option><option>Price changes</option><option>Price parity</option></select></div><div class="frow"><label>Frequency</label><select id="nn_f"><option>Daily</option><option>Weekly</option></select></div><div class="row" style="gap:8px"><button class="btn" id="nn_ok">Add</button><button class="btn sec" id="nn_c">Cancel</button></div>');
     $('nn_c').onclick = closeSheet; $('nn_ok').onclick = async function(){ var e = $('nn_e').value.trim(); if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)){ toast('Enter a valid email'); return; } closeSheet(); await pmSaveCfg({ notif:C.notif.concat([{ em:e, r:$('nn_r').value, f:$('nn_f').value }]) }); renderPmSet(); }; };
   Array.prototype.forEach.call(m.querySelectorAll('[data-nx]'), function(a){ a.onclick = async function(){ C.notif.splice(+a.dataset.nx, 1); await pmSaveCfg({ notif:C.notif }); renderPmSet(); }; });
-  if($('pf_add')) $('pf_add').onclick = async function(){ var n = prompt('Filter name (e.g. Dorm bed)'); if(!n) return; var k = prompt('Keywords to match competitor room names (e.g. dorm, bunk)') || ''; await pmSaveCfg({ filters:C.filters.concat([{ name:n.trim(), kw:k.trim() }]) }); renderPmSet(); };
+  if($('pf_add')) $('pf_add').onclick = async function(){ var n = (await uiPrompt('Filter name (e.g. Dorm bed)')); if(!n) return; var k = (await uiPrompt('Keywords to match competitor room names (e.g. dorm, bunk)')) || ''; await pmSaveCfg({ filters:C.filters.concat([{ name:n.trim(), kw:k.trim() }]) }); renderPmSet(); };
   Array.prototype.forEach.call(m.querySelectorAll('[data-fx]'), function(a){ a.onclick = async function(){ C.filters.splice(+a.dataset.fx, 1); await pmSaveCfg({ filters:C.filters }); renderPmSet(); }; });
 }
 // Easy page: Competitor prices — one page instead of 6. Prices typed by hand (pm_prices), your price from daily_rates.
@@ -5144,7 +5178,7 @@ async function renderPmEasy(){ await loadTagList(); var m = document.getElementB
   var editC = function(id){ var c = C.comp.find(function(x){ return x.id===id; }) || { id:'c'+Date.now(), name:'', city:'Manila', link:'' }, isNew = !C.comp.some(function(x){ return x.id===c.id; });
     openSheet('<h3>'+(isNew?'Add competitor':'Edit competitor')+'</h3><label>Name</label><input id="ce_n" value="'+esc(c.name)+'"><label style="margin-top:8px">Area</label><input id="ce_c" value="'+esc(c.city||'')+'"><label style="margin-top:8px">Link to their page (Agoda, Booking…)</label><input id="ce_l" value="'+esc(c.link||'')+'" placeholder="https://"><div id="ce_er"></div><div style="display:flex;gap:10px;justify-content:space-between;margin-top:14px">'+(isNew?'<span></span>':'<a class="lnk" id="ce_d" style="color:#b00020;align-self:center">Remove</a>')+'<div style="display:flex;gap:10px"><button class="btn sm" id="ce_x" style="background:#fff;color:#111;border:1px solid #ddd">Cancel</button><button class="btn sm" id="ce_ok">Save</button></div></div>');
     $('ce_x').onclick = closeSheet;
-    if($('ce_d')) $('ce_d').onclick = async function(){ if(!confirm('Remove '+c.name+'?')) return; closeSheet(); await pmSaveCfg({ comp:C.comp.filter(function(x){ return x.id!==c.id; }) }); re(); };
+    if($('ce_d')) $('ce_d').onclick = async function(){ if(!(await uiConfirm('Remove '+c.name+'?'))) return; closeSheet(); await pmSaveCfg({ comp:C.comp.filter(function(x){ return x.id!==c.id; }) }); re(); };
     $('ce_ok').onclick = async function(){ var n = $('ce_n').value.trim(), l = $('ce_l').value.trim(); if(!n){ $('ce_er').innerHTML = '<div class="err">Enter the name.</div>'; return; } if(l && !/^https:\/\/\S+\.\S+/.test(l)){ $('ce_er').innerHTML = '<div class="err">The link must start with https://</div>'; return; }
       var row = Object.assign({}, c, { name:n, city:$('ce_c').value.trim(), link:l }); closeSheet(); await pmSaveCfg({ comp:isNew ? C.comp.concat([row]) : C.comp.map(function(x){ return x.id===c.id ? row : x; }) }); re(); }; };
   Array.prototype.forEach.call(m.querySelectorAll('[data-ce]'), function(a){ a.onclick = function(){ editC(a.dataset.ce); }; });
@@ -5234,7 +5268,7 @@ async function renderGmCard(){ var m = document.getElementById('main'), F = S.gm
   Array.prototype.forEach.call(m.querySelectorAll('.rtabs [data-t]'), function(b){ b.onclick = function(){ F.tab = b.dataset.t; renderGmCard(); }; });
   if($('gb_s')) $('gb_s').onclick = function(){ F.bq = $('gb_q').value.trim(); renderGmCard(); };
   Array.prototype.forEach.call(m.querySelectorAll('[data-gob]'), function(b){ b.onclick = function(){ if(b.dataset.gob && b.dataset.gob!=='undefined') openBooking(b.dataset.gob); }; });
-  $('gc_cm').onclick = async function(){ var v = prompt('Comment about guest', cm); if(v===null) return; var X = Object.assign({}, (S.psettings||{}).gm_cmt||{}); if(v.trim()) X[g.id] = v.trim(); else delete X[g.id]; await savePS({ gm_cmt:X }); renderGmCard(); };
+  $('gc_cm').onclick = async function(){ var v = (await uiPrompt('Comment about guest', cm)); if(v===null) return; var X = Object.assign({}, (S.psettings||{}).gm_cmt||{}); if(v.trim()) X[g.id] = v.trim(); else delete X[g.id]; await savePS({ gm_cmt:X }); renderGmCard(); };
 }
 // Easy page: Guest segments (live from bookings). Look-back period = settings.gm_set.years (used by gmData).
 var GM_SEG_TXT = { all:'Everyone who booked in the look-back period', ret:'Booked more than once', rep:'Stayed and checked out more than once', bday:'Birthday in the next 7 days — send a greeting or a treat', repota:'Came back, and at least once through an OTA — invite them to book direct', fweb:'Book mostly on your own website', fota:'Book mostly through OTAs (commission)', lweb:'Last booking came from your website', lota:'Last booking came from an OTA', ng:'Have a booking that is not paid yet', corp:'Linked to a company' };
@@ -5362,12 +5396,12 @@ async function renderLpCards(){ await loadTagList(); var m = document.getElement
   $('lc_st').onclick = function(){ popMenu(this, [['','all'],['active','Active'],['blocked','Blocked'],['inactive','Inactive']], F.st, false, function(v){ F.st = v; F.pg = 1; re(); }); };
   Array.prototype.forEach.call(m.querySelectorAll('[data-pg]'), function(b){ b.onclick = function(){ F.pg = +b.dataset.pg; re(); }; });
   $('lc_x').onclick = function(){ anCsv('loyalty-cards', [['Card No.','Level','Holder','Phone','Email','Status','Issued']].concat(K.map(function(c){ return [c.no, (C.levels[c.lv]||{}).name, c.name||'', c.phone||'', c.email||'', c.st||'active', c.at||'']; }))); };
-  $('lc_gen').onclick = async function(){ var n = parseInt(prompt('How many blank physical cards to generate?', '10'),10); if(!(n>0 && n<=1000)) return; var nx = nextNo(); for(var i = 0; i<n; i++) K.push({ no:nx(), lv:0, st:'inactive', at:new Date().toISOString() }); await savePS({ lp_cards:K }); toast(n+' cards generated'); re(); };
+  $('lc_gen').onclick = async function(){ var n = parseInt((await uiPrompt('How many blank physical cards to generate?', '10')),10); if(!(n>0 && n<=1000)) return; var nx = nextNo(); for(var i = 0; i<n; i++) K.push({ no:nx(), lv:0, st:'inactive', at:new Date().toISOString() }); await savePS({ lp_cards:K }); toast(n+' cards generated'); re(); };
   $('lc_iss').onclick = async function(){ var G; try{ G = await gmData(); }catch(e){ toast(errText(e)); return; } var have = {}, nx = nextNo(), added = 0, up = 0; K.forEach(function(c){ if(c.gid) have[c.gid] = c; });
     G.forEach(function(g){ if(!g.email && !g.phone) return; var lv = lpLevelFor(C, g._n), c = have[g.id]; if(c){ if(c.lv!==lv){ c.lv = lv; up++; } c.tx = g._act.length; return; } if(!C.onSignup && !lv) return; K.push({ no:nx(), gid:g.id, name:guestName({guests:g}), phone:g.phone||'', email:g.email||'', lv:lv, st:'active', tx:g._act.length, at:new Date().toISOString() }); added++; });
     await savePS({ lp_cards:K }); toast(added+' cards issued, '+up+' levels updated'); re(); };
   Array.prototype.forEach.call(m.querySelectorAll('[data-cm]'), function(b){ b.onclick = function(){ var c = K.find(function(x){ return x.no===b.dataset.cm; });
-    popMenu(b, [['lv','Change level'],['active','Activate'],['blocked','Block'],['del','Delete card']], null, false, async function(v){ if(v==='lv'){ popMenu(b, C.levels.map(function(l, i){ return [String(i), l.name]; }), String(c.lv), false, async function(x){ c.lv = +x; await savePS({ lp_cards:K }); re(); }); return; } if(v==='del'){ if(!confirm('Delete card '+c.no+'?')) return; K.splice(K.indexOf(c), 1); } else c.st = v; await savePS({ lp_cards:K }); re(); }); }; });
+    popMenu(b, [['lv','Change level'],['active','Activate'],['blocked','Block'],['del','Delete card']], null, false, async function(v){ if(v==='lv'){ popMenu(b, C.levels.map(function(l, i){ return [String(i), l.name]; }), String(c.lv), false, async function(x){ c.lv = +x; await savePS({ lp_cards:K }); re(); }); return; } if(v==='del'){ if(!(await uiConfirm('Delete card '+c.no+'?'))) return; K.splice(K.indexOf(c), 1); } else c.st = v; await savePS({ lp_cards:K }); re(); }); }; });
 }
 function renderLpVouchers(){ var m = document.getElementById('main'), $ = function(i){ return document.getElementById(i); }; loadTagList().then(function(){ var V = (S.psettings||{}).lp_vg || [], E = S.lp.vg;
   if(E){ m.innerHTML = '<div style="padding:16px 18px"><a class="lnk" id="vg_bk">← Vouchers</a><div class="row" style="align-items:center"><h2 style="font-weight:400;font-size:28px;margin:6px 0 12px;flex:1">'+(E.id?'Edit':'Create')+' a voucher group</h2><button class="btn" id="vg_sv">Save</button></div>'
@@ -5379,7 +5413,7 @@ function renderLpVouchers(){ var m = document.getElementById('main'), $ = functi
       : '<div style="background:#fff;border:1px solid #e2e8f0;padding:20px;margin-top:12px;text-align:center"><div style="display:inline-flex;width:60px;height:44px;border-radius:8px;background:#111111;color:#fff;font-size:26px;align-items:center;justify-content:center">%</div><p><b>Use vouchers to encourage guests to make repeat bookings.</b></p><p class="dim">A voucher offers a special discount with a limited validity period, exclusively for loyalty program members, designed for one-time use only.</p></div>')+'</div>';
   $('vg_new').onclick = function(){ S.lp.vg = { type:'night' }; renderLpVouchers(); };
   Array.prototype.forEach.call(m.querySelectorAll('[data-ve]'), function(a){ a.onclick = function(){ S.lp.vg = V.find(function(x){ return x.id===a.dataset.ve; }); renderLpVouchers(); }; });
-  Array.prototype.forEach.call(m.querySelectorAll('[data-vx]'), function(a){ a.onclick = async function(){ if(!confirm('Delete this voucher group?')) return; await savePS({ lp_vg:V.filter(function(x){ return x.id!==a.dataset.vx; }) }); renderLpVouchers(); }; });
+  Array.prototype.forEach.call(m.querySelectorAll('[data-vx]'), function(a){ a.onclick = async function(){ if(!(await uiConfirm('Delete this voucher group?'))) return; await savePS({ lp_vg:V.filter(function(x){ return x.id!==a.dataset.vx; }) }); renderLpVouchers(); }; });
 }); }
 function renderLpReferral(){ var m = document.getElementById('main'), $ = function(i){ return document.getElementById(i); }; loadTagList().then(function(){ var R = Object.assign({ s1:false, s1g:'', lim:false, limN:'', f1:false, f1g:'', up:false, rg:false, rgg:'' }, (S.psettings||{}).lp_ref||{}), V = (S.psettings||{}).lp_vg||[];
   var sel = function(id, v){ return '<select id="'+id+'" style="width:auto"><option value="">not selected</option>'+V.map(function(x){ return '<option value="'+x.id+'"'+(x.id===v?' selected':'')+'>'+esc(x.name)+'</option>'; }).join('')+'</select>'; };
@@ -5408,7 +5442,7 @@ function beCfg(){ return Object.assign({}, BE_DEF, (S.psettings||{}).be_set||{})
 function beHelp(k){ return ' <a class="lnk" data-bh="'+k+'" style="font-size:12px;white-space:nowrap">ⓘ Setting description</a>'; }
 function beWireHelp(m){ Array.prototype.forEach.call(m.querySelectorAll('[data-bh]'), function(a){ a.onclick = function(){ openSheet('<h3>Setting description</h3><p>'+esc(BE_HELP[a.dataset.bh]||'')+'</p><button class="btn sec" id="bh_c">Close</button>'); document.getElementById('bh_c').onclick = closeSheet; }; }); }
 // links to the two public booking pages, so the owner can open and check each layout
-function beLinksCard(){ var base = location.href.replace(/[^\/]*([?#].*)?$/, ''), v = '?v='+Date.now().toString(36);
+function beLinksCard(){ var base = 'https://book.8hostel.com/', v = '?v='+Date.now().toString(36);
   var L = [['🏨','Booking engine (website)','Nightly stays. Opened from the website "Book" buttons.', base+'book.html'],['⏱','Short-stay booking','3, 6, 12 hours. Opened by the QR code at the front desk. Not on the website.', base+'short.html'],['▦','Short-stay QR code','Print this and put it at the front desk.', base+'short-qr.html'],['🌐','Website','Your public website.', base+'site.html']];
   return '<div style="background:#fff;border:1px solid #e2e8f0;padding:14px 16px;margin-bottom:16px"><b style="font-size:16px">Your booking pages</b><div class="dim" style="font-size:12px;margin:2px 0 8px">Open each page to check its layout. If you do not see a recent change, the link opens a fresh copy.</div>'
     + L.map(function(x){ return '<div class="row" style="align-items:center;gap:10px;padding:10px 0;border-top:1px solid #eef0f3;flex-wrap:wrap"><span style="font-size:20px;width:26px">'+x[0]+'</span><div style="flex:1;min-width:180px"><div style="font-weight:600">'+esc(x[1])+'</div><div class="dim" style="font-size:12px">'+esc(x[2])+'</div><div style="font-size:11px;color:#64748b;word-break:break-all">'+esc(x[3])+'</div></div><a class="btn sm" href="'+esc(x[3]+v)+'" target="_blank" rel="noopener">Open</a><button class="btn sm sec" data-cpl="'+esc(x[3])+'">Copy link</button></div>'; }).join('')+'</div>'; }
@@ -5429,7 +5463,7 @@ function renderBeSettingsOld(){ var m = document.getElementById('main'), $ = fun
     $('dd_c').onclick = closeSheet; $('dd_ok').onclick = function(){ var n = $('dd_n').value.trim(), u = $('dd_u').value.trim(); if(!n || !/^https?:\/\//.test(u)){ toast('Enter a name and a link starting with https://'); return; } C.docs.push({ name:n, url:u, on:true }); closeSheet(); S.psettings.be_set = C; renderBeSettings(); }; };
   Array.prototype.forEach.call(m.querySelectorAll('[data-dx]'), function(a){ a.onclick = function(){ collect(); C.docs.splice(+a.dataset.dx, 1); S.psettings.be_set = C; renderBeSettings(); }; });
   $('bs_sv').onclick = async function(){ collect(); await savePS({ be_set:C }); toast('Saved'); };
-  Array.prototype.forEach.call(m.querySelectorAll('[data-cpl]'), function(b){ b.onclick = function(){ try{ navigator.clipboard.writeText(b.dataset.cpl); toast('Link copied'); }catch(e){ prompt('Copy this link', b.dataset.cpl); } }; });
+  Array.prototype.forEach.call(m.querySelectorAll('[data-cpl]'), function(b){ b.onclick = async function(){ try{ navigator.clipboard.writeText(b.dataset.cpl); toast('Link copied'); }catch(e){ (await uiPrompt('Copy this link', b.dataset.cpl)); } }; });
 }); }
 
 var BW_TYPES = [['best','Best price','Provide the best price and terms on the official website.','#f5b82e','🎁','open'],['offer','Special offer','Promote a special offer or rate plan on the official website.','#20b2c8','♛','open'],['bf','Black Friday','Offer a discount for the biggest sale of the year.','#9aa7bd','🔥','open'],['leave','Promo code when leaving page','When a guest is about to leave the website, offer a rate plan with a promo code.','#e5322d','%','leave'],['custom','Custom widget','Customize a widget to suit your needs.','#43a047','⚙','open']];
@@ -5495,7 +5529,7 @@ function renderBwPage(){ var m = document.getElementById('main'), $ = function(i
   if($('bw_ord')) $('bw_ord').onclick = function(){ toast('Widgets show in the order of the list. Delete and re-create to change the order.'); };
   Array.prototype.forEach.call(m.querySelectorAll('[data-we]'), function(a){ a.onclick = function(){ S.bw.ed = JSON.parse(JSON.stringify(L.find(function(w){ return w.id===a.dataset.we; }))); S.bw.et = 'script'; renderBwPage(); }; });
   Array.prototype.forEach.call(m.querySelectorAll('[data-wm]'), function(b){ b.onclick = function(){ var w = L.find(function(x){ return x.id===b.dataset.wm; });
-    popMenu(b, [['e','Edit'],['p','Publish'],['d','Disable'],['x','Delete']], null, false, async function(v){ if(v==='e'){ S.bw.ed = JSON.parse(JSON.stringify(w)); S.bw.et = 'script'; return renderBwPage(); } if(v==='x'){ if(!confirm('Delete '+w.name+'?')) return; L.splice(L.indexOf(w), 1); } else w.on = v==='p'; await save({ bw_list:L }); }); }; });
+    popMenu(b, [['e','Edit'],['p','Publish'],['d','Disable'],['x','Delete']], null, false, async function(v){ if(v==='e'){ S.bw.ed = JSON.parse(JSON.stringify(w)); S.bw.et = 'script'; return renderBwPage(); } if(v==='x'){ if(!(await uiConfirm('Delete '+w.name+'?'))) return; L.splice(L.indexOf(w), 1); } else w.on = v==='p'; await save({ bw_list:L }); }); }; });
   Array.prototype.forEach.call(m.querySelectorAll('[data-lx]'), function(a){ a.onclick = function(){ C.langs.splice(+a.dataset.lx, 1); S.psettings.bw_set = C; renderBwPage(); }; });
   if($('bl_a')) $('bl_a').onclick = function(){ var l = $('bl_s').value; if(!l) return; C.langs.push({ l:l, url:'' }); S.psettings.bw_set = C; renderBwPage(); };
   var pv = function(){ if($('ws_btnpv')){ $('ws_btnpv').style.background = $('ws_mc').value; $('ws_btnpv').style.color = $('ws_mcc').value; $('ws_btnpv').textContent = '🎁 '+$('ws_mt').value; } }; ['ws_mt','ws_mc','ws_mcc'].forEach(function(i){ if($(i)) $(i).oninput = pv; });
@@ -5746,7 +5780,7 @@ function openExpense(x){ x = x || { spent_on:ymd(anToday()), category:'supply', 
   Array.prototype.forEach.call(document.querySelectorAll('[data-xc]'), function(b){ b.onclick = function(){ cat = b.dataset.xc; Array.prototype.forEach.call(document.querySelectorAll('[data-xc]'), function(z){ var on = z.dataset.xc===cat; z.style.background = on?'#111':''; z.style.color = on?'#fff':''; z.style.borderColor = on?'#111':''; }); }; });
   $('xe_rp').onclick = function(){ phPickMany(async function(fs){ if(!fs[0]) return; toast('Uploading…'); try{ rc = await phUploadUrl(fs[0], 'receipts', 1600); $('xe_rv').innerHTML = '<a class="lnk" href="'+esc(rc)+'" target="_blank">View</a>'; toast('Receipt added'); }catch(e){ toast(errText(e)); } }, false); };
   $('xe_cn').onclick = closeSheet;
-  if($('xe_del')) $('xe_del').onclick = async function(){ if(!confirm('Delete this expense?')) return; var r = await S.sb.from('expenses').delete().eq('id', x.id); if(r.error){ toast(errText(r.error)); return; } closeSheet(); toast('Deleted'); renderTab(); };
+  if($('xe_del')) $('xe_del').onclick = async function(){ if(!(await uiConfirm('Delete this expense?'))) return; var r = await S.sb.from('expenses').delete().eq('id', x.id); if(r.error){ toast(errText(r.error)); return; } closeSheet(); toast('Deleted'); renderTab(); };
   $('xe_sv').onclick = async function(){ var a = parseFloat($('xe_a').value); if(!(a>=0) || $('xe_a').value===''){ $('xe_er').innerHTML = '<div class="err">Enter the amount.</div>'; return; } if(!$('xe_dt').value){ $('xe_er').innerHTML = '<div class="err">Choose the date.</div>'; return; }
     this.disabled = true; var o = { property_id:S.prop.id, spent_on:$('xe_dt').value, category:cat, amount:a, method:$('xe_m').value, description:$('xe_d').value.trim()||null, receipt_url:rc };
     var r = x.id ? await S.sb.from('expenses').update(o).eq('id', x.id) : await S.sb.from('expenses').insert(o); if(r.error){ this.disabled = false; $('xe_er').innerHTML = '<div class="err">'+esc(errText(r.error))+'</div>'; return; }
@@ -6004,7 +6038,7 @@ function renderAI(){ var m = document.getElementById('main'), $ = function(i){ r
   var P2 = B ? (B.proposals||[]) : [];
   Array.prototype.forEach.call(m.querySelectorAll('[data-apok]'), function(b){ b.onclick = async function(){ var p = P2[+b.dataset.apok]; if(aiLevel()==='adviser'){ toast('Level is Adviser — change it in Settings to let Staylo act.'); return; } b.disabled = true; b.textContent = 'Working…'; try{ await aiExec(p, false); await savePS({ ai_brief:B }); toast('Done'); }catch(e){ toast(errText(e)); } renderAI(); }; });
   Array.prototype.forEach.call(m.querySelectorAll('[data-apno]'), function(b){ b.onclick = async function(){ P2[+b.dataset.apno].status = 'rejected'; await savePS({ ai_brief:B }); renderAI(); }; });
-  Array.prototype.forEach.call(m.querySelectorAll('[data-apun]'), function(b){ b.onclick = async function(){ if(!confirm('Undo this change?')) return; try{ await aiUndo(P2[+b.dataset.apun]); await savePS({ ai_brief:B }); toast('Undone'); }catch(e){ toast(errText(e)); } renderAI(); }; });
+  Array.prototype.forEach.call(m.querySelectorAll('[data-apun]'), function(b){ b.onclick = async function(){ if(!(await uiConfirm('Undo this change?'))) return; try{ await aiUndo(P2[+b.dataset.apun]); await savePS({ ai_brief:B }); toast('Undone'); }catch(e){ toast(errText(e)); } renderAI(); }; });
   Array.prototype.forEach.call(m.querySelectorAll('[name=ai_lv]'), function(r){ r.onchange = function(){ savePS({ ai_level:r.value }); toast('Saved'); }; });
   if($('ai_m')) $('ai_m').onchange = function(){ savePS({ ai_model:this.value }); toast('Saved'); };
   if($('ai_q')){ var send = function(){ var q = $('ai_q').value.trim(); if(!q || S.ai.busy) return; aiAsk(q); }; $('ai_go').onclick = send; $('ai_q').onkeydown = function(e){ if(e.key==='Enter' && !e.shiftKey){ e.preventDefault(); send(); } }; }
@@ -6049,7 +6083,7 @@ AN_TABS.keys = async function(){ var m = document.getElementById('main'), $ = fu
     + '<div class="dim" style="font-size:12.5px;margin-bottom:10px">Keys are made automatically at check-in and removed at check-out, no-show or cancel. Room move moves the key. "Waiting for lock" = the lock is not paired yet (we pair on site).</div>'
     + (rows || '<div class="dim" style="padding:20px;text-align:center">No keys yet. Set up your doors, then check a guest in.</div>') + '</div>';
   Array.prototype.forEach.call(m.querySelectorAll('[data-lkf]'), function(b){ b.onclick = function(){ S.lk.f = b.dataset.lkf; AN_TABS.keys(); }; });
-  if($('lk_sms')) $('lk_sms').onclick = async function(){ var to = prompt('Send a test SMS to which mobile number?', ''); if(!to) return; var b = this; b.disabled = true; b.textContent = 'Sending…';
+  if($('lk_sms')) $('lk_sms').onclick = async function(){ var to = (await uiPrompt('Send a test SMS to which mobile number?', '')); if(!to) return; var b = this; b.disabled = true; b.textContent = 'Sending…';
     try{ var ss = await S.sb.auth.getSession(), tok = ss.data && ss.data.session && ss.data.session.access_token;
       var r = await fetch(SUPABASE_URL+'/functions/v1/staylock-sync', { method:'POST', headers:{ 'Content-Type':'application/json', apikey:SUPABASE_KEY, Authorization:'Bearer '+(tok||SUPABASE_KEY) }, body:JSON.stringify({ action:'test_sms', to:to, property_id:S.prop.id }) });
       var j = {}; try{ j = await r.json(); }catch(e){} if(!r.ok || j.error) throw new Error(j.error || ('Error '+r.status)); toast('Test SMS sent to '+j.to); }
@@ -6133,7 +6167,7 @@ AN_TABS.dlog = async function(){ var m = document.getElementById('main'), $ = fu
     try{ var j = await lkCall({ action:'monitor' }); toast(j.checked+' lock'+(j.checked===1?'':'s')+' read · '+j.logs+' events'+(j.errors&&j.errors.length?' · '+j.errors[0]:'')); AN_TABS.dlog(); }
     catch(e){ toast(errText(e)); b.disabled = false; b.textContent = 'Read locks now'; } };
   Array.prototype.forEach.call(m.querySelectorAll('[data-open]'), function(b){ b.onclick = async function(){ var d = byId[b.dataset.open];
-    if(!confirm('Open "'+d.name+'" now?')) return; b.disabled = true; b.textContent = 'Opening…';
+    if(!(await uiConfirm('Open "'+d.name+'" now?'))) return; b.disabled = true; b.textContent = 'Opening…';
     try{ await lkCall({ action:'remote_open', door_id:d.id }); toast(d.name+' opened'); AN_TABS.dlog(); }
     catch(e){ toast(errText(e)); b.disabled = false; b.textContent = 'Open'; } }; });
 };
@@ -6192,13 +6226,13 @@ AN_TABS.wifi = async function(){ var m = document.getElementById('main'), $ = fu
     if(/\.xlsx?$/i.test(f.name)){ toast('Please export or save the codes as CSV, or paste them.'); return; }
     var r = new FileReader(); r.onload = function(){ $('wf_text').value = (($('wf_text').value.trim() ? $('wf_text').value+'\n' : '')+r.result); upd(); }; r.readAsText(f); };
   $('wf_go').onclick = async function(){ var codes = wfParse($('wf_text').value), b = this; if(!codes.length) return;
-    if(!confirm('Import '+codes.length+' code'+(codes.length>1?'s':'')+' for Wi-Fi '+S.wf.site+', '+wfLen(S.wf.len)+' each?')) return;
+    if(!(await uiConfirm('Import '+codes.length+' code'+(codes.length>1?'s':'')+' for Wi-Fi '+S.wf.site+', '+wfLen(S.wf.len)+' each?'))) return;
     b.disabled = true; b.textContent = 'Importing…';
     try{ for(var i=0;i<codes.length;i+=500){ var r = await S.sb.from('wifi_codes').upsert(codes.slice(i,i+500).map(function(c){ return { property_id:S.prop.id, site:S.wf.site, minutes:S.wf.len, code:c }; }), { onConflict:'property_id,site,code', ignoreDuplicates:true }); if(r.error) throw r.error; }
       S.wf.text = ''; toast(codes.length+' codes imported'); AN_TABS.wifi(); }
     catch(e){ toast(errText(e)); b.disabled = false; b.textContent = 'Import'; } };
   Array.prototype.forEach.call(m.querySelectorAll('[data-wfdel]'), function(b){ b.onclick = async function(){ var p = b.dataset.wfdel.split('|');
-    if(!confirm('Remove all UNUSED '+wfLen(+p[1])+' codes of Wi-Fi '+p[0]+'? (Codes already given to guests stay.)')) return;
+    if(!(await uiConfirm('Remove all UNUSED '+wfLen(+p[1])+' codes of Wi-Fi '+p[0]+'? (Codes already given to guests stay.)'))) return;
     var r = await S.sb.from('wifi_codes').delete().eq('property_id', S.prop.id).eq('site', p[0]).eq('minutes', +p[1]).eq('status','free');
     if(r.error) toast(errText(r.error)); else { toast('Removed'); AN_TABS.wifi(); } }; });
 };
@@ -6356,7 +6390,7 @@ function customStayForm(){
     var x = new Date($('cs_a').value), y = new Date($('cs_b').value), paid = $('cs_pd').checked;
     var r = await S.sb.rpc('staff_custom_stay', { p_unit:$('cs_u').value, p_from:x.toISOString(), p_to:y.toISOString(), p_first:$('cs_f').value, p_last:$('cs_l').value, p_email:$('cs_e').value, p_phone:$('cs_p').value, p_total:Number($('cs_t').value)||0, p_paid:paid });
     if(r.error){ go.disabled = false; $('cs_err').innerHTML = '<div class="err" style="margin-top:10px">'+esc(/staff_custom_stay|schema cache|does not exist/i.test(r.error.message||'') ? 'Run staylock_custom_stay.txt in Supabase SQL Editor first.' : errText(r.error))+'</div>'; return; }
-    if($('cs_e').value.trim()) { try{ var cj = await lkCall({ action:'short_confirm', booking_id:r.data.booking_id, pay: paid ? 'paid' : 'desk' }) || {}; setTimeout(function(){ if(cj.skipped){ alert('Confirmation email NOT sent:\n'+cj.skipped); return; } toast(cj.template ? 'Confirmation sent with your email template ✓' : 'Confirmation sent (built-in email — template not used)'); }, 1600); }catch(e){ toast('Booked, but the email failed: '+errText(e)); } }
+    if($('cs_e').value.trim()) { try{ var cj = await lkCall({ action:'short_confirm', booking_id:r.data.booking_id, pay: paid ? 'paid' : 'desk' }) || {}; setTimeout(function(){ if(cj.skipped){ uiAlert('Confirmation email NOT sent:\n'+cj.skipped); return; } toast(cj.template ? 'Confirmation sent with your email template ✓' : 'Confirmation sent (built-in email — template not used)'); }, 1600); }catch(e){ toast('Booked, but the email failed: '+errText(e)); } }
     lkSync(true); closeSheet(); toast('Booked #'+r.data.booking_no+(paid ? ' · door key on its way' : ' · key after payment')); renderTab(); };
 }
 
@@ -6400,11 +6434,11 @@ async function renderStaff(){ var m = document.getElementById('main'), $ = funct
     $('sf_cn').onclick = closeSheet;
     $('sf_sv').onclick = async function(){ var rv = $('sf_r').value, o = { full_name:$('sf_n').value.trim()||null, role:rv==='__manager'?'manager':(s.role==='manager'?'front_desk':s.role), access_role:rv==='__manager'?null:rv }; var r = await S.sb.from('staff').update(o).eq('id', s.id); if(r.error){ $('sf_er').innerHTML = '<div class="err">'+esc(errText(r.error))+'</div>'; return; } closeSheet(); toast('Saved'); renderStaff(); };
     $('sf_pw').onclick = async function(){ try{ await staffCall({ action:'password', id:s.id, password:$('sf_p').value }); toast('Password changed'); $('sf_p').value = ''; }catch(e){ $('sf_er').innerHTML = '<div class="err">'+esc(errText(e))+'</div>'; } };
-    $('sf_act').onclick = async function(){ if(s.active!==false && !confirm('Turn off '+(s.full_name||'this staff')+'? They cannot log in until you turn it on again.')) return; try{ await staffCall({ action:'active', id:s.id, active:s.active===false }); closeSheet(); toast('Saved'); renderStaff(); }catch(e){ $('sf_er').innerHTML = '<div class="err">'+esc(errText(e))+'</div>'; } }; }; });
+    $('sf_act').onclick = async function(){ if(s.active!==false && !(await uiConfirm('Turn off '+(s.full_name||'this staff')+'? They cannot log in until you turn it on again.'))) return; try{ await staffCall({ action:'active', id:s.id, active:s.active===false }); closeSheet(); toast('Saved'); renderStaff(); }catch(e){ $('sf_er').innerHTML = '<div class="err">'+esc(errText(e))+'</div>'; } }; }; });
   var editRole = function(r){ var P = (r && r.perms ? r.perms : PERM_DEF.front_desk).slice(), cat = permCatalog();
     openSheet('<h3 style="margin:0 0 10px">'+(r?'Edit role':'New role')+'</h3><label>Role name</label><input id="rl_n" value="'+esc(r?r.name:'')+'" placeholder="e.g. Reception, Night shift"><div style="margin-top:10px">'+cat.map(function(g){ return '<div style="margin:10px 0 4px;font-weight:700">'+esc(g[0])+'</div>'+g[1].map(function(x){ return '<label style="display:flex;gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid #f1f1f3"><input type="checkbox" data-pk="'+x[0]+'"'+(P.indexOf(x[0])>=0?' checked':'')+' style="width:auto"> '+esc(x[1])+(x[0]==='ai'?' <span class="dim" style="font-size:12px">(uses your AI credit)</span>':'')+'</label>'; }).join(''); }).join('')+'</div><div id="rl_er"></div><div class="row" style="gap:8px;margin-top:14px"><button class="btn grow" id="rl_sv">Save role</button>'+(r?'<button class="btn sec" id="rl_del">Delete</button>':'')+'<button class="btn sec" id="rl_cn">Cancel</button></div>');
     $('rl_cn').onclick = closeSheet;
-    if($('rl_del')) $('rl_del').onclick = async function(){ if(ST.some(function(s){ return s.access_role===r.id; })){ $('rl_er').innerHTML = '<div class="err">Move the staff in this role to another role first.</div>'; return; } if(!confirm('Delete this role?')) return; await S.sb.from('access_roles').delete().eq('id', r.id); closeSheet(); renderStaff(); };
+    if($('rl_del')) $('rl_del').onclick = async function(){ if(ST.some(function(s){ return s.access_role===r.id; })){ $('rl_er').innerHTML = '<div class="err">Move the staff in this role to another role first.</div>'; return; } if(!(await uiConfirm('Delete this role?'))) return; await S.sb.from('access_roles').delete().eq('id', r.id); closeSheet(); renderStaff(); };
     $('rl_sv').onclick = async function(){ var n = $('rl_n').value.trim(); if(!n){ $('rl_er').innerHTML = '<div class="err">Enter a role name.</div>'; return; } var pk = Array.prototype.filter.call(document.querySelectorAll('[data-pk]'), function(c){ return c.checked; }).map(function(c){ return c.dataset.pk; }); if(!pk.length){ $('rl_er').innerHTML = '<div class="err">Tick at least one page.</div>'; return; }
       var q = r ? await S.sb.from('access_roles').update({ name:n, perms:pk }).eq('id', r.id) : await S.sb.from('access_roles').insert({ organization_id:S.staff.organization_id, name:n, perms:pk }); if(q.error){ $('rl_er').innerHTML = '<div class="err">'+esc(errText(q.error))+'</div>'; return; } closeSheet(); toast('Role saved'); renderStaff(); }; };
   if($('rl_add')) $('rl_add').onclick = function(){ editRole(null); };
@@ -6442,7 +6476,7 @@ async function openCheckin(brId){ var sh = openSheet('<div class="dim">'+t('load
     + '<div id="ci_er"></div><div class="row" style="gap:8px;margin-top:14px;flex-wrap:wrap"><button class="btn ok grow" id="ci_go">✓ Check in</button><button class="btn sec" id="ci_cn">Cancel</button></div><div class="row" style="gap:8px;margin-top:8px"><label style="display:flex;gap:8px;align-items:center;font-size:13px"><input type="checkbox" id="ci_pr" style="width:auto"> Print registration card after check-in</label></div>';
   var pad = sigPad($('ci_sig'));
   $('ci_clr').onclick = function(){ pad.clear(); }; $('ci_cn').onclick = closeSheet;
-  if($('ci_te')) $('ci_te').onclick = async function(){ var v = prompt('House rules / terms the guest signs:', (S.psettings||{}).reg_terms || CI_TERMS); if(v===null) return; await savePS({ reg_terms:v.trim() }); $('ci_terms').textContent = v.trim() || CI_TERMS; toast('Saved'); };
+  if($('ci_te')) $('ci_te').onclick = async function(){ var v = (await uiPrompt('House rules / terms the guest signs:', (S.psettings||{}).reg_terms || CI_TERMS)); if(v===null) return; await savePS({ reg_terms:v.trim() }); $('ci_terms').textContent = v.trim() || CI_TERMS; toast('Saved'); };
   if($('ci_pay')) $('ci_pay').onclick = function(){ payForm2(bk, bal, function(){ openCheckin(brId); }); };
   $('ci_ph').onclick = function(){ var i = document.createElement('input'); i.type = 'file'; i.accept = 'image/*'; i.capture = 'environment'; i.onchange = async function(){ if(!i.files[0]) return; $('ci_phv').innerHTML = '<span class="dim">Uploading…</span>'; try{ var bl = await phBlob(i.files[0], 1600); newId = await privUpload(bl, S.prop.id+'/ids/'+(bk.guest_id||bk.id)+'-'+Date.now()+'.jpg'); $('ci_phv').innerHTML = '<span style="color:#16a34a">✓ ID photo saved</span>'; }catch(e){ $('ci_phv').innerHTML = '<span class="err" style="display:inline-block">'+esc(errText(e))+'</span>'; } }; i.click(); };
   $('ci_go').onclick = async function(){ var btn = this, v = function(i){ return $(i).value.trim(); }, er = function(m){ $('ci_er').innerHTML = '<div class="err">'+esc(m)+'</div>'; };
@@ -6508,11 +6542,11 @@ async function openFolio(bookingId){ var sh = openSheet('<div class="dim">'+t('l
     + '<div id="fo_er"></div><div class="row" style="gap:8px;flex-wrap:wrap;margin-top:6px">'+(D.bal>0.5?'<button class="btn ok grow" id="fo_pay">+ Add payment</button>':'')+(owner && D.paid>0?'<button class="btn sec" id="fo_ref">Refund</button>':'')+'<button class="btn sec" id="fo_pr">🖨 Print folio</button><button class="btn sec" id="fo_cl">Close</button></div>'+(owner?'<a class="lnk" id="fo_set" style="font-size:12px;display:inline-block;margin-top:10px">Receipt settings (TIN, footer text)</a>':'');
   var refresh = function(){ openFolio(bookingId); }, setTotal = async function(delta){ var r = await S.sb.from('bookings').update({ total:Math.round((Number(bk.total||0)+delta)*100)/100 }).eq('id', bk.id); if(r.error) throw r.error; };
   $('fo_cl').onclick = closeSheet; $('fo_pr').onclick = function(){ printFolio(bookingId); };
-  if($('fo_set')) $('fo_set').onclick = async function(){ var pm = Object.assign({}, (S.psettings||{}).pmain||{}); var tin = prompt('TIN shown on receipts (leave empty to hide):', pm.tin||''); if(tin===null) return; var ft = prompt('Footer text on receipts:', (S.psettings||{}).rc_footer || RC_FOOT); if(ft===null) return; pm.tin = tin.trim(); await savePS({ pmain:pm, rc_footer:ft.trim() }); toast('Saved'); };
+  if($('fo_set')) $('fo_set').onclick = async function(){ var pm = Object.assign({}, (S.psettings||{}).pmain||{}); var tin = (await uiPrompt('TIN shown on receipts (leave empty to hide):', pm.tin||'')); if(tin===null) return; var ft = (await uiPrompt('Footer text on receipts:', (S.psettings||{}).rc_footer || RC_FOOT)); if(ft===null) return; pm.tin = tin.trim(); await savePS({ pmain:pm, rc_footer:ft.trim() }); toast('Saved'); };
   if($('fo_pay')) $('fo_pay').onclick = function(){ payForm2(bk, D.bal, refresh); };
   if($('fo_ref')) $('fo_ref').onclick = function(){ payForm2(bk, D.bal, refresh, true, D.paid); };
   Array.prototype.forEach.call(sh.querySelectorAll('[data-rc]'), function(b){ b.onclick = function(){ printReceipt(b.dataset.rc); }; });
-  Array.prototype.forEach.call(sh.querySelectorAll('[data-chdel]'), function(b){ b.onclick = async function(){ var c = D.ch.find(function(x){ return x.id===b.dataset.chdel; }); if(!confirm('Remove "'+(c.description||'charge')+'"?')) return; try{ var r = await S.sb.from('booking_services').delete().eq('id', c.id); if(r.error) throw r.error; await setTotal(-Number(c.amount)); toast('Removed'); refresh(); }catch(e){ $('fo_er').innerHTML = '<div class="err">'+esc(errText(e))+'</div>'; } }; });
+  Array.prototype.forEach.call(sh.querySelectorAll('[data-chdel]'), function(b){ b.onclick = async function(){ var c = D.ch.find(function(x){ return x.id===b.dataset.chdel; }); if(!(await uiConfirm('Remove "'+(c.description||'charge')+'"?'))) return; try{ var r = await S.sb.from('booking_services').delete().eq('id', c.id); if(r.error) throw r.error; await setTotal(-Number(c.amount)); toast('Removed'); refresh(); }catch(e){ $('fo_er').innerHTML = '<div class="err">'+esc(errText(e))+'</div>'; } }; });
   var addCharge = function(disc){ var ss = document.getElementById('sheet');
     ss.innerHTML = '<h3 style="margin:0 0 10px">'+(disc?'Discount':'Add charge')+'</h3>'+(disc?'':'<label>From extra services</label><select id="ac_sv"><option value="">— Custom charge —</option>'+D.sv.map(function(s){ return '<option value="'+s.id+'">'+esc(s.name)+' · '+peso(s.price)+'</option>'; }).join('')+'</select>')
       + '<label>Description</label><input id="ac_d" placeholder="'+(disc?'e.g. Loyal guest discount':'e.g. Late check-out, towel, damage')+'">'+(disc?'':'<label>Quantity</label><input id="ac_q" type="number" min="1" value="1">')+'<label>'+(disc?'Discount amount, PHP':'Price each, PHP')+'</label><input id="ac_p" type="number" min="0" inputmode="decimal">'
@@ -6659,8 +6693,8 @@ function auditWire(m){ var q = function(s2){ return Array.prototype.slice.call(m
   q('[data-ain]').forEach(function(b){ b.onclick = function(){ openCheckin(b.dataset.ain); }; });
   q('[data-afo]').forEach(function(b){ b.onclick = function(){ openFolio(b.dataset.afo); }; });
   q('[data-aout]').forEach(function(b){ b.onclick = function(){ openBooking(b.dataset.aout); }; });
-  q('[data-ans]').forEach(function(b){ b.onclick = async function(){ if(!confirm('Mark as no-show? The room becomes free.')) return; var r = await S.sb.from('bookings').update({ status:'no_show' }).eq('id', b.dataset.ans); if(!r.error) r = await S.sb.from('booking_rooms').update({ active:false }).eq('booking_id', b.dataset.ans); if(r.error){ toast(errText(r.error)); return; } toast('Marked no-show'); renderTab(); }; });
-  var ar = m.querySelector('#au_run'); if(ar) ar.onclick = async function(){ var A = S.audit||{}, n = (A.noshow||[]).length + (A.overdue||[]).length; if(n && !confirm(n+' booking(s) still need action. Close the day anyway?')) return; await savePS({ audit_last:ymd(anToday()), audit_by:myName() }); printDayReport(); renderTab(); }; }
+  q('[data-ans]').forEach(function(b){ b.onclick = async function(){ if(!(await uiConfirm('Mark as no-show? The room becomes free.'))) return; var r = await S.sb.from('bookings').update({ status:'no_show' }).eq('id', b.dataset.ans); if(!r.error) r = await S.sb.from('booking_rooms').update({ active:false }).eq('booking_id', b.dataset.ans); if(r.error){ toast(errText(r.error)); return; } toast('Marked no-show'); renderTab(); }; });
+  var ar = m.querySelector('#au_run'); if(ar) ar.onclick = async function(){ var A = S.audit||{}, n = (A.noshow||[]).length + (A.overdue||[]).length; if(n && !(await uiConfirm(n+' booking(s) still need action. Close the day anyway?'))) return; await savePS({ audit_last:ymd(anToday()), audit_by:myName() }); printDayReport(); renderTab(); }; }
 async function printDayReport(){ var t0 = anToday(), t1 = addDays(t0,1);
   var q = await Promise.all([ S.sb.from('payments').select('amount,method,status').eq('property_id', S.prop.id).gte('paid_at', t0.toISOString()).lt('paid_at', t1.toISOString()),
     S.sb.from('booking_rooms').select('check_in,check_out,price,active,bookings!inner(status,booked_at)').eq('property_id', S.prop.id).lt('check_in', t1.toISOString()).gt('check_out', t0.toISOString()).limit(3000),
@@ -6715,8 +6749,8 @@ async function renderRoomTypes(){
     $('ra_e').onclick = function(){ close(); openRoomType(x); };
     $('ra_c').onclick = async function(){ close(); var o = { property_id:S.prop.id, code:x.code+' (copy)', name:x.name+' (copy)', accommodation_type:x.accommodation_type, max_guests:x.max_guests, area_m2:x.area_m2, description:x.description, active:false };
       var r = await S.sb.from('room_types').insert(o).select('id').single(); if(r.error){ toast(errText(r.error)); return; } var e = rtx(x.id); if(r.data && Object.keys(e).length){ var all = Object.assign({}, (S.psettings||{}).rtx||{}); all[r.data.id] = JSON.parse(JSON.stringify(e)); await savePS({ rtx:all }); } toast('Copied'); await reloadSetup(); renderRoomTypes(); };
-    $('ra_d').onclick = async function(){ close(); if(!confirm('Delete this room type? Its rooms and rate plan links will be affected.')) return; var r = await S.sb.from('room_types').delete().eq('id', x.id); if(r.error){ toast(errText(r.error)); return; } toast('Deleted'); await reloadSetup(); renderRoomTypes(); };
-    $('ra_u').onclick = function(){ close(); var u = location.origin+location.pathname.replace(/[^/]*$/,'')+'book.html?room='+x.id; (navigator.clipboard?navigator.clipboard.writeText(u):Promise.reject()).then(function(){ toast('URL copied'); }, function(){ prompt('URL to the room type', u); }); }; }; });
+    $('ra_d').onclick = async function(){ close(); if(!(await uiConfirm('Delete this room type? Its rooms and rate plan links will be affected.'))) return; var r = await S.sb.from('room_types').delete().eq('id', x.id); if(r.error){ toast(errText(r.error)); return; } toast('Deleted'); await reloadSetup(); renderRoomTypes(); };
+    $('ra_u').onclick = function(){ close(); var u = location.origin+location.pathname.replace(/[^/]*$/,'')+'book.html?room='+x.id; (navigator.clipboard?navigator.clipboard.writeText(u):Promise.reject()).then(function(){ toast('URL copied'); }, async function(){ (await uiPrompt('URL to the room type', u)); }); }; }; });
 }
 // simpler room type edit page: the main things first, the rest under "More settings"
 function rtSimplify(){ var m = document.getElementById('main'); if(!m) return; var cards = {};
@@ -6768,7 +6802,7 @@ async function openRoomType(x){
     if($('ro_up')) $('ro_up').onclick = function(){ if(photos.length>=30){ toast('Maximum 30 photos.'); return; } phPickMany(async function(fs){ fs = fs.slice(0, 30-photos.length); if(!fs.length) return; keep(); toast('Uploading '+fs.length+' photo'+(fs.length>1?'s':'')+'…'); var so = photos.length;
       for(var q = 0; q<fs.length; q++){ try{ var path = await phUpload(fs[q], 'rooms/'+x.id, 1920); var r = await S.sb.from('room_type_photos').insert({ room_type_id:x.id, storage_path:path, sort_order:so++ }).select('*').single(); if(r.error) throw r.error; photos.push(r.data); }catch(e){ toast(errText(e)); break; } }
       toast('Photos uploaded. Website and booking page updated.'); draw(); wsSyncRoomPhotos(); }); };
-    Array.prototype.forEach.call(m.querySelectorAll('[data-rpx]'), function(b){ b.onclick = async function(){ if(!confirm('Delete this photo?')) return; keep(); var p = photos.find(function(z){ return z.id===b.dataset.rpx; }); var r = await S.sb.from('room_type_photos').delete().eq('id', p.id); if(r.error){ toast(errText(r.error)); return; } await phRemove(p.storage_path); photos.splice(photos.indexOf(p), 1); draw(); wsSyncRoomPhotos(); }; });
+    Array.prototype.forEach.call(m.querySelectorAll('[data-rpx]'), function(b){ b.onclick = async function(){ if(!(await uiConfirm('Delete this photo?'))) return; keep(); var p = photos.find(function(z){ return z.id===b.dataset.rpx; }); var r = await S.sb.from('room_type_photos').delete().eq('id', p.id); if(r.error){ toast(errText(r.error)); return; } await phRemove(p.storage_path); photos.splice(photos.indexOf(p), 1); draw(); wsSyncRoomPhotos(); }; });
     Array.prototype.forEach.call(m.querySelectorAll('[data-rpm]'), function(b){ b.onclick = async function(){ keep(); var p = photos.find(function(z){ return z.id===b.dataset.rpm; }); photos.splice(photos.indexOf(p), 1); photos.unshift(p); for(var q = 0; q<photos.length; q++){ if(photos[q].sort_order!==q){ photos[q].sort_order = q; await S.sb.from('room_type_photos').update({ sort_order:q }).eq('id', photos[q].id); } } draw(); wsSyncRoomPhotos(); }; });
     $('rv_save').onclick = save; if($('ro_sp')) $('ro_sp').onclick = save;
   };
@@ -6959,7 +6993,7 @@ async function renderHousekeeping0(){
     document.getElementById('ha_c').onclick = function(){ close(); openHkSchedule('cleaning', id, D); }; document.getElementById('ha_m').onclick = function(){ close(); openHkSchedule('maintenance', id, D); };
   }; });
   Array.prototype.forEach.call(m.querySelectorAll('[data-td]'), function(b){ b.onclick = async function(){ var r = await S.sb.from('cleaning_tasks').update({ status:'done', done_at:new Date().toISOString() }).eq('id', b.dataset.td); if(r.error){ toast(errText(r.error)); return; } go(); }; });
-  Array.prototype.forEach.call(m.querySelectorAll('[data-tx]'), function(b){ b.onclick = async function(){ if(!confirm('Delete this entry?')) return; var r = await S.sb.from('cleaning_tasks').delete().eq('id', b.dataset.tx); if(r.error){ toast(errText(r.error)); return; } go(); }; });
+  Array.prototype.forEach.call(m.querySelectorAll('[data-tx]'), function(b){ b.onclick = async function(){ if(!(await uiConfirm('Delete this entry?'))) return; var r = await S.sb.from('cleaning_tasks').delete().eq('id', b.dataset.tx); if(r.error){ toast(errText(r.error)); return; } go(); }; });
 }
 function openHkSchedule(kind, unitId, D){
   var isM = kind==='maintenance', sel = unitId ? [unitId] : [], now = new Date(), d0 = ymd(D.d0), tm = pad(now.getHours())+':'+pad(now.getMinutes()), tm2 = pad((now.getHours()+1)%24)+':'+pad(now.getMinutes());
@@ -7424,7 +7458,7 @@ async function renderInventory(){
     pop.innerHTML = '<label style="cursor:pointer" id="ia_e">'+ic('edit',15)+' Edit</label><label style="cursor:pointer" id="ia_d">'+ic('trash',15)+' Delete</label>';
     var close = function(){ bg.remove(); pop.remove(); }; bg.onclick = close; document.body.appendChild(bg); document.body.appendChild(pop);
     document.getElementById('ia_e').onclick = function(){ close(); S.inv.edit = { unit:u }; renderInventory(); };
-    document.getElementById('ia_d').onclick = async function(){ close(); if(!confirm('Delete room '+u.name+'? Its past bookings stay in the history.')) return;
+    document.getElementById('ia_d').onclick = async function(){ close(); if(!(await uiConfirm('Delete room '+u.name+'? Its past bookings stay in the history.'))) return;
       var rr = await S.sb.from('units').update({ active:false }).eq('id', u.id); if(rr.error){ toast(errText(rr.error)); return; } await reloadSetup(); toast('Deleted'); renderInventory(); };
   }; });
 }
@@ -7468,7 +7502,7 @@ function renderRoomEdit(){
 }
 (function(){ var _re = renderRoomEdit; renderRoomEdit = function(){ var r = _re.apply(this, arguments); try{ var u = S.inv.edit && S.inv.edit.unit, m = document.getElementById('main');
   if(u && m && !document.getElementById('re_del')){ var a = document.createElement('div'); a.style.cssText = 'padding:0 18px 24px'; a.innerHTML = '<a class="lnk" id="re_del" style="color:#b00020">Remove this room</a> <span class="dim" style="font-size:12px">— past bookings stay in the history</span>'; m.appendChild(a);
-    document.getElementById('re_del').onclick = async function(){ if(!confirm('Remove room '+u.name+'?')) return; var rr = await S.sb.from('units').update({ active:false }).eq('id', u.id); if(rr.error){ toast(errText(rr.error)); return; } await reloadSetup(); S.inv.edit = null; toast('Removed'); renderInventory(); }; } }catch(e){} return r; }; })();
+    document.getElementById('re_del').onclick = async function(){ if(!(await uiConfirm('Remove room '+u.name+'?'))) return; var rr = await S.sb.from('units').update({ active:false }).eq('id', u.id); if(rr.error){ toast(errText(rr.error)); return; } await reloadSetup(); S.inv.edit = null; toast('Removed'); renderInventory(); }; } }catch(e){} return r; }; })();
 // ---------- tasks and notes page (like Exely) ----------
 var NST = [['not_scheduled','Not scheduled'],['scheduled','Scheduled'],['done','Done']];
 var NSTF = [['','all']].concat(NST, [['overdue','Overdue']]);
@@ -7518,7 +7552,7 @@ async function renderTasks(){
     var close = function(){ bg.remove(); pop.remove(); }; bg.onclick = close; document.body.appendChild(bg); document.body.appendChild(pop);
     document.getElementById('na_e').onclick = function(){ close(); openNote(n); };
     document.getElementById('na_s').onclick = function(){ close(); openSchedule(n); };
-    document.getElementById('na_d').onclick = async function(){ close(); if(!confirm('Delete this note?')) return; var rr = await S.sb.from('notes').delete().eq('id', n.id); if(rr.error) return fail(rr.error); renderTasks(); };
+    document.getElementById('na_d').onclick = async function(){ close(); if(!(await uiConfirm('Delete this note?'))) return; var rr = await S.sb.from('notes').delete().eq('id', n.id); if(rr.error) return fail(rr.error); renderTasks(); };
   }; });
   Array.prototype.forEach.call(m.querySelectorAll('[data-done]'), function(b){ b.onclick = async function(){ var r = await S.sb.from('cleaning_tasks').update({ status:'done', done_at:new Date().toISOString() }).eq('id', b.dataset.done); if(r.error) return fail(r.error); renderTasks(); }; });
   document.getElementById('tk_add').onclick = async function(){ var n = document.getElementById('tk_n').value.trim(), d = document.getElementById('tk_d').value; if(!n) return fail('Enter the task.');
