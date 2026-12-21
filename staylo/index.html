@@ -52,7 +52,7 @@ input,select,textarea{width:100%;padding:10px;border:1px solid var(--line);borde
 .track{position:relative;height:42px;width:calc(var(--dw) * var(--nd));border-bottom:1px solid var(--line);background-image:linear-gradient(to right,var(--line) 1px,transparent 1px);background-size:var(--dw) 100%}
 .grp{background:#EFEFF1;font-size:12px;font-weight:700;color:#475569;padding:5px 8px;position:sticky;left:0;z-index:4}
 .bar{position:absolute;top:4px;height:34px;border-radius:7px;color:#fff;font-size:11px;padding:3px 6px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;border:0;text-align:left;line-height:1.2;min-width:16px}
-@media(max-width:899px){.fdc2{flex-wrap:nowrap!important;overflow-x:auto}.fdc2 .btn,.fdc2 .chip{padding:8px 11px;font-size:14px;white-space:nowrap}.fdc2 input{min-width:0!important}.fdc2 .seg button{padding:7px 10px;font-size:13px}.fdc2 .ibtn{flex:none}}.cal-cap{height:24px;background:#f1f3f6;border-bottom:1px solid var(--line);cursor:pointer}.cal-cap span{position:sticky;left:0;z-index:4;background:#f1f3f6;display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 8px;font-size:12px;font-weight:700;white-space:nowrap;color:var(--text)}.cal-cap i{font-style:normal;color:var(--mute);font-weight:400}.bar{box-shadow:0 1px 2px #0002;font-weight:600;cursor:pointer;touch-action:pan-x pan-y;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}.bar.lift{transform:translateY(-3px) scale(1.04);box-shadow:0 0 0 3px #111,0 10px 22px #0005;z-index:7}.cal-grp .lbl b{font-size:12px;letter-spacing:.2px}.nowline{position:absolute;top:0;bottom:0;width:2px;background:var(--bad);z-index:3;pointer-events:none}
+@media(max-width:899px){.fdc2{flex-wrap:nowrap!important;overflow-x:auto}.fdc2 .btn,.fdc2 .chip{padding:8px 11px;font-size:14px;white-space:nowrap}.fdc2 input{min-width:0!important}.fdc2 .seg button{padding:7px 10px;font-size:13px}.fdc2 .ibtn{flex:none}}.cal-cap{height:24px;background:#f1f3f6;border-bottom:1px solid var(--line);cursor:pointer}.cal-cap span{position:sticky;left:0;z-index:4;background:#f1f3f6;display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 8px;font-size:12px;font-weight:700;white-space:nowrap;color:var(--text)}.cal-cap i{font-style:normal;color:var(--mute);font-weight:400}.bar{box-shadow:0 1px 2px #0002;font-weight:600;cursor:pointer;touch-action:pan-x pan-y;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}.track.droptg{background-color:#dcfce7!important;box-shadow:inset 0 0 0 2px #16a34a}.bar.lift{opacity:.45;transform:translateY(-3px) scale(1.04);box-shadow:0 0 0 3px #111,0 10px 22px #0005;z-index:7}.cal-grp .lbl b{font-size:12px;letter-spacing:.2px}.nowline{position:absolute;top:0;bottom:0;width:2px;background:var(--bad);z-index:3;pointer-events:none}
 .dim{color:var(--mute);font-size:13px}
 .kv{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px dashed var(--line);font-size:14px}
 .kv:last-child{border:0}
@@ -610,14 +610,40 @@ async function loadHours(){
   if(now>=f.getTime() && now<e.getTime()) wrap.scrollLeft = Math.max(0, (now-f.getTime())/36e5*hw - 60);
 }
 // shared clicks: tap = open booking, long-press = move to another room, tap a row = new booking (or drop the moving booking)
+function calUnitAt(px, py){ var g = document.getElementById('mvghost'); if(g) g.style.display = 'none'; var el = document.elementFromPoint(px, py); if(g) g.style.display = '';
+  var t2 = el && el.closest && (el.closest('.track[data-unit]') || el.closest('[data-hku]')); return t2 ? (t2.dataset.unit || t2.dataset.hku) : null; }
+function calGhost(r, px, py){ calGhostEnd(); var bk = r.bookings||{}, n = Math.max(1, Math.round((new Date(r.check_out)-new Date(r.check_in))/864e5)), hrs = Math.round((new Date(r.check_out)-new Date(r.check_in))/36e5), u = unitById(r.unit_id);
+  var stI = { new:'🆕 New', confirmed:'📅 Confirmed', checked_in:'🛏 In-house', checked_out:'✓ Checked out' }[bk.status] || bk.status, bal = Number(bk.total||0) - Number(bk.paid||0);
+  var g = document.createElement('div'); g.id = 'mvghost';
+  g.innerHTML = '<div style="display:flex;align-items:center;gap:8px"><span style="width:32px;height:32px;border-radius:50%;background:#111;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700">'+esc(String(guestName(bk)||'?').charAt(0).toUpperCase())+'</span><div style="min-width:0"><b style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(guestName(bk))+'</b><span style="font-size:11px;opacity:.7">#'+esc(bk.booking_no||'')+' · '+stI+'</span></div></div>'
+    + '<div style="display:grid;grid-template-columns:auto 1fr;gap:3px 8px;font-size:12px;margin-top:8px"><span>🚪</span><span>From <b>'+esc(u?u.name:'?')+'</b></span><span>📅</span><span>'+esc(fmtDT(r.check_in))+' → '+esc(fmtDT(r.check_out))+'</span><span>'+(hrs<20?'⏱':'🌙')+'</span><span>'+(hrs<20?hrs+' hours':n+' night'+(n>1?'s':''))+'</span><span>💳</span><span>'+(bal>0?'<b style="color:#dc2626">Due '+peso(bal)+'</b>':'<b style="color:#16a34a">Paid</b>')+'</span></div>'
+    + '<div id="mvto" style="margin-top:8px;font-size:12px;font-weight:700;background:#f1f5f9;border-radius:8px;padding:6px 8px">Move over a room…</div>';
+  g.style.cssText = 'position:fixed;z-index:80;width:220px;background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:10px 12px;box-shadow:0 16px 40px #0003;pointer-events:none;transform:translate(-50%,-115%);font-size:13px';
+  document.body.appendChild(g); calGhostMove(px, py); }
+function calGhostMove(px, py){ var g = document.getElementById('mvghost'); if(!g) return; g.style.left = Math.max(115, Math.min(window.innerWidth-115, px))+'px'; g.style.top = py+'px';
+  Array.prototype.forEach.call(document.querySelectorAll('.droptg'), function(z){ z.classList.remove('droptg'); });
+  var uid = calUnitAt(px, py), t3 = document.getElementById('mvto'), x = S.mv;
+  if(uid){ var row = document.querySelector('.track[data-unit="'+uid+'"]'); if(row) row.classList.add('droptg'); var nu = unitById(uid), cu = x && unitById(x.unit_id);
+    if(t3) t3.innerHTML = uid===(x&&x.unit_id) ? 'Same room' : (nu && cu && nu.room_type_id!==cu.room_type_id ? '⬆ Upgrade to <b>'+esc(nu.name)+'</b>' : '⇄ Move to <b>'+esc(nu?nu.name:'?')+'</b>'); }
+  else if(t3) t3.textContent = 'Move over a room…';
+  var m2 = 60; if(py > window.innerHeight-m2) window.scrollBy(0, 12); else if(py < m2+60) window.scrollBy(0, -12);
+  var w = document.getElementById('calwrap'); if(w){ var rc = w.getBoundingClientRect(); if(px > rc.right-40) w.scrollLeft += 12; else if(px < rc.left+90) w.scrollLeft -= 12; } }
+function calGhostEnd(){ var g = document.getElementById('mvghost'); if(g) g.remove(); Array.prototype.forEach.call(document.querySelectorAll('.droptg'), function(z){ z.classList.remove('droptg'); }); }
 function calWire(wrap, dw, hours, f){
   var pressed = false;
-  Array.prototype.forEach.call(wrap.querySelectorAll('.bar'), function(b){ var tm2 = null;
-    var start = function(){ pressed = false; clearTimeout(tm2); tm2 = setTimeout(function(){ pressed = true; var x = (S.calRows||[]).find(function(y){ return y.id===b.dataset.br; }); if(!x) return; S.mv = x;
-      Array.prototype.forEach.call(wrap.querySelectorAll('.bar.lift'), function(z){ z.classList.remove('lift'); }); b.classList.add('lift'); if(navigator.vibrate) navigator.vibrate(30);
-      calMoveBanner(); }, 450); };
-    var stop = function(){ clearTimeout(tm2); };
-    b.addEventListener('pointerdown', start); b.addEventListener('pointerup', stop); b.addEventListener('pointerleave', stop); b.addEventListener('pointercancel', stop);
+  // long-press, then drag the card over a room and let go to move it (mouse or finger)
+  Array.prototype.forEach.call(wrap.querySelectorAll('.bar'), function(b){ var tm2 = null, sx = 0, sy = 0, drag = false;
+    var x = function(){ return (S.calRows||[]).find(function(y){ return y.id===b.dataset.br; }); };
+    var pt = function(e){ var q = e.touches && e.touches[0] || e.changedTouches && e.changedTouches[0] || e; return { x:q.clientX, y:q.clientY }; };
+    var begin = function(e){ var p0 = pt(e); sx = p0.x; sy = p0.y; pressed = false; drag = false; clearTimeout(tm2);
+      tm2 = setTimeout(function(){ var r0 = x(); if(!r0) return; pressed = true; drag = true; S.mv = r0; b.classList.add('lift'); if(navigator.vibrate) navigator.vibrate(30); calGhost(r0, sx, sy); }, 420); };
+    var moveH = function(e){ var p0 = pt(e);
+      if(!drag){ if(Math.abs(p0.x-sx)>8 || Math.abs(p0.y-sy)>8) clearTimeout(tm2); return; }
+      if(e.cancelable) e.preventDefault(); calGhostMove(p0.x, p0.y); };
+    var end = function(e){ clearTimeout(tm2); if(!drag) return; drag = false; var p0 = pt(e), u = calUnitAt(p0.x, p0.y); calGhostEnd();
+      if(u) calDrop(u); else { calMoveEnd(); toast('Let go on a room to move it'); } };
+    b.addEventListener('touchstart', begin, { passive:true }); b.addEventListener('touchmove', moveH, { passive:false }); b.addEventListener('touchend', end); b.addEventListener('touchcancel', function(){ clearTimeout(tm2); if(drag){ drag = false; calGhostEnd(); calMoveEnd(); } });
+    b.addEventListener('mousedown', function(e){ if(e.button) return; begin(e); var mm = function(ev){ moveH(ev); }, mu = function(ev){ document.removeEventListener('mousemove', mm); document.removeEventListener('mouseup', mu); end(ev); }; document.addEventListener('mousemove', mm); document.addEventListener('mouseup', mu); });
     b.addEventListener('contextmenu', function(e){ e.preventDefault(); });
     b.onclick = function(e){ e.stopPropagation(); if(pressed){ pressed = false; return; } if(S.mv){ calMoveEnd(); return; } openBooking(b.dataset.br); }; });
   Array.prototype.forEach.call(wrap.querySelectorAll('[data-hku]'), function(l){ l.onclick = function(e){ e.stopPropagation(); if(S.mv){ calDrop(l.dataset.hku); return; } hkAsk(l.dataset.hku, function(){ loadCal(); }); }; });
@@ -697,7 +723,7 @@ async function loadCal(){
         var ci = Math.max(new Date(b.check_in).getTime(), S.start.getTime()), co = Math.min(new Date(b.check_out).getTime(), end.getTime());
         var isShort = (new Date(b.check_out) - new Date(b.check_in)) < 20*36e5, left = (ci - S.start.getTime())/DAY*dw, w = Math.max((co-ci)/DAY*dw, isShort ? 44 : 12);
         var bkk = b.bookings || {}, ttl = V.brief ? esc(guestName(bkk)+' · #'+bkk.booking_no+' · '+fmtDT(b.check_in)+' → '+fmtDT(b.check_out)+' · paid '+peso(bkk.paid||0)+' / '+peso(bkk.total||0)) : '';
-        h += '<button class="bar '+barCls(b, Date.now())+'" data-br="'+b.id+'" title="'+ttl+'" style="left:'+left+'px;width:'+w+'px'+(isShort?';outline:2px dashed #111;outline-offset:-2px':'')+'">'+(isShort?'⏱'+Math.round((new Date(b.check_out)-new Date(b.check_in))/36e5)+'h ':'')+esc(guestName(bkk)+payTxt(bkk))+'</button>';
+        h += '<button class="bar '+barCls(b, Date.now())+'" data-br="'+b.id+'" title="'+ttl+'" style="left:'+left+'px;width:'+w+'px'+(isShort?';outline:2px dashed #111;outline-offset:-2px':'')+'">'+(isShort?'⏱'+Math.round((new Date(b.check_out)-new Date(b.check_in))/36e5)+'h ':'')+(bkk.status==='checked_in'?'🛏 ':bkk.status==='checked_out'?'✓ ':'')+esc(guestName(bkk)+payTxt(bkk))+'</button>';
       });
       h += '</div></div>';
     });
