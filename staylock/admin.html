@@ -206,6 +206,8 @@ function uiPrompt(t, v){ return uiDialog({ text: t, input: true, value: v, cance
       <div class="drawer-item" onclick="closeMenu();showInfoSheet('Tags &amp; Cards', 'Key fobs and cards are read by the lock itself, so this turns on once a lock is paired to a door.')" style="padding:0 0 0 20px;gap:18px"><div style="width:26px;display:flex;justify-content:center;flex:0 0 auto"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M7 15a3 3 0 0 1 3 3M7 12a6 6 0 0 1 6 6"/><circle cx="7.5" cy="17.5" r=".8" fill="#111111"/></svg></div><div style="flex:1;padding:18px 16px 18px 0;border-bottom:1px solid #EFEFF1"><div style="font-size:16px;color:#111111">Tags &amp; Cards</div></div></div>
       <div class="drawer-item" onclick="closeMenu();openAirList()" style="padding:0 0 0 20px;gap:18px"><div style="width:26px;display:flex;justify-content:center;flex:0 0 auto"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="13" rx="1.5"/><path d="M8 21h8"/><path d="M9.5 9a3.5 3.5 0 0 1 5 0"/><circle cx="12" cy="11.5" r=".8" fill="#111111"/></svg></div><div style="flex:1;padding:18px 16px 18px 0;border-bottom:1px solid #EFEFF1"><div style="font-size:16px;color:#111111">StayLock Air</div></div></div>
       <div class="drawer-item" onclick="closeMenu();openStaffAdmin()" style="padding:0 0 0 20px;gap:18px"><div style="width:26px;display:flex;justify-content:center;flex:0 0 auto"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 010 7M18.5 14.8c1.7.8 2.7 2.6 3 5.2"/></svg></div><span style="font-size:15.5px;color:#111111">Staff</span></div>
+      <div class="drawer-item" onclick="closeMenu();openAttendance()" style="padding:0 0 0 20px;gap:18px"><div style="width:26px;display:flex;justify-content:center;flex:0 0 auto"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="16" rx="2.5"/><path d="M3 9.5h18M8 3v3M16 3v3M8.5 15l2.3 2.3L15.5 13"/></svg></div><span style="font-size:15.5px;color:#111111">Attendance</span></div>
+      <div class="drawer-item staff-keep" id="drawer-timein" onclick="closeMenu();staffTimeIn()" style="display:none;padding:0 0 0 20px;gap:18px"><div style="width:26px;display:flex;justify-content:center;flex:0 0 auto"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></div><span style="font-size:15.5px;color:#111111">Time in (selfie)</span></div>
       <div class="drawer-item" onclick="closeMenu();showScreen('preferences')" style="padding:0 0 0 20px;gap:18px"><div style="width:26px;display:flex;justify-content:center;flex:0 0 auto"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.6 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.6-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></div><div style="flex:1;padding:18px 16px 18px 0;border-bottom:1px solid #EFEFF1"><div style="font-size:16px;color:#111111">Preferences</div></div></div>
       <div class="drawer-item" onclick="closeMenu();confirmLogout()" style="padding:0 0 0 20px;gap:18px"><div style="width:26px;display:flex;justify-content:center;flex:0 0 auto"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10 4H4v16h6"/><rect x="4" y="4" width="8" height="16" rx="1"/><path d="M14 12h7M18 9l3 3-3 3"/><circle cx="9" cy="12" r=".8" fill="#111111"/></svg></div><div style="flex:1;padding:18px 16px 18px 0;"><div style="font-size:16px;color:#111111">Log Out</div></div></div>
     </div>
@@ -650,6 +652,22 @@ function uiPrompt(t, v){ return uiDialog({ text: t, input: true, value: v, cance
   </div>
   <div id="staff-sheet-backdrop" class="sheet-backdrop" onclick="closeStaffForm()"></div>
   <div id="staff-sheet" class="sheet-card" style="max-height:88vh;overflow-y:auto;left:0;right:0;border-radius:20px 20px 0 0"></div>
+
+  <!-- ATTENDANCE (admin) -->
+  <div class="screen" id="screen-attendance" style="background:#F5F5F6">
+    <div style="padding:20px;display:flex;align-items:center;gap:12px;border-bottom:1px solid #E4E5E8;background:#FFFFFF">
+      <button onclick="showScreen('rooms')" style="width:36px;height:36px;border-radius:10px;background:#F5F5F6;border:none;display:flex;align-items:center;justify-content:center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg></button>
+      <div style="flex:1"><div style="font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:18px;color:#111111">Attendance</div><div style="font-size:12px;color:#6B6E74">Selfie time-in, late and pay</div></div>
+      <button onclick="attCsv()" style="border:1px solid #E4E5E8;background:#FFFFFF;border-radius:10px;padding:8px 12px;font-weight:700;font-size:13px">CSV</button>
+    </div>
+    <div style="display:flex;gap:8px;padding:12px 16px 0;align-items:center">
+      <input id="att-from" type="date" onchange="loadAttendance()" style="flex:1;min-width:0;border:1px solid #E4E5E8;border-radius:12px;padding:10px;font-size:14px;background:#FFFFFF">
+      <span style="color:#6B6E74">to</span>
+      <input id="att-to" type="date" onchange="loadAttendance()" style="flex:1;min-width:0;border:1px solid #E4E5E8;border-radius:12px;padding:10px;font-size:14px;background:#FFFFFF">
+    </div>
+    <div id="att-quick" style="display:flex;gap:6px;padding:10px 16px 0;overflow-x:auto"></div>
+    <div id="att-list" style="flex:1;overflow-y:auto;padding:14px 16px 40px"></div>
+  </div>
 
   <div class="screen" id="screen-preferences" style="background:#FFFFFF">
     <div style="padding:20px;display:flex;align-items:center;gap:12px;border-bottom:1px solid #E4E5E8">
@@ -2255,7 +2273,7 @@ async function loadStaff(){
   var box = document.getElementById('staff-list');
   if (LIVE.mode !== 'live') { box.innerHTML = '<div style="padding:40px 10px;text-align:center;color:#6B6E74;font-size:14px">Sign in with Staylo to manage staff.</div>'; return; }
   box.innerHTML = '<div style="padding:30px;text-align:center;color:#6B6E74">Loading…</div>';
-  var r = await LIVE.sb.from('sl_staff').select('id,name,email,phone,shift,door_ids,active').order('name');
+  var r = await LIVE.sb.from('sl_staff').select('id,name,email,phone,shift,door_ids,active,day_pay').order('name');
   if (r.error) { box.innerHTML = '<div style="padding:30px 10px;text-align:center;color:#C1472B;font-size:14px;line-height:1.5">Staff list is not set up yet.<br><span style="color:#6B6E74">Run staylock_staff_app.sql in Supabase.</span></div>'; return; }
   staffRows = r.data || [];
   var link = 'https://book.8hostel.com/staylock/staff.html';
@@ -2279,7 +2297,7 @@ function staffGroups(){
   return order.map(function(k){ return [k, g[k]]; });
 }
 function openStaffForm(id){
-  staffEdit = id ? staffRows.filter(function(x){ return x.id === id; })[0] : { name: '', email: '', phone: '', shift: 'A', door_ids: [], active: true };
+  staffEdit = id ? staffRows.filter(function(x){ return x.id === id; })[0] : { name: '', email: '', phone: '', shift: 'A', door_ids: [], active: true, day_pay: 700 };
   var st = staffEdit, sel = {}; (st.door_ids || []).forEach(function(d){ sel[d] = 1; });
   var inp = 'width:100%;box-sizing:border-box;border:1px solid #E4E5E8;border-radius:12px;padding:12px;font-size:15px;background:#FFFFFF;margin-top:6px';
   var lab = 'display:block;font-size:12.5px;font-weight:700;color:#4A4D52;margin-top:14px';
@@ -2287,6 +2305,7 @@ function openStaffForm(id){
     + '<label style="' + lab + '">Name<input id="sf-name" style="' + inp + '" value="' + pinEsc(st.name) + '" placeholder="e.g. Maria Santos"></label>'
     + '<label style="' + lab + '">Email (they sign in with this)<input id="sf-email" type="email" style="' + inp + '" value="' + pinEsc(st.email) + '" placeholder="name@gmail.com"></label>'
     + '<label style="' + lab + '">Phone (optional)<input id="sf-phone" type="tel" style="' + inp + '" value="' + pinEsc(st.phone || '') + '"></label>'
+    + '<label style="' + lab + '">Pay per day, 8 hours (₱)<input id="sf-pay" type="number" inputmode="decimal" min="0" style="' + inp + '" value="' + pinEsc(st.day_pay == null ? 700 : st.day_pay) + '"></label>'
     + '<div style="' + lab + '">Work time (for attendance)</div><div style="display:flex;gap:6px;margin-top:6px">'
     + SL_SHIFTS.map(function(x){ return '<button type="button" data-sh="' + x[0] + '" onclick="staffPickShift(this)" style="flex:1;padding:10px 4px;border-radius:12px;font-size:12.5px;font-weight:700;border:1px solid ' + (st.shift === x[0] ? '#111;background:#111;color:#FFF' : '#E4E5E8;background:#FFF;color:#111') + '">' + x[1] + '</button>'; }).join('') + '</div>'
     + '<div style="' + lab + '">Doors this staff can open</div>';
@@ -2319,6 +2338,7 @@ async function saveStaff(){
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return uiAlert('Please type a valid email.');
   var row = { name: name, email: email, phone: document.getElementById('sf-phone').value.trim() || null, shift: document.getElementById('staff-sheet').dataset.shift || 'A',
     door_ids: Array.prototype.map.call(document.querySelectorAll('.sf-door:checked'), function(x){ return x.value; }), active: document.getElementById('sf-active').checked };
+  var pay = Number(document.getElementById('sf-pay').value); if (!(pay >= 0)) return uiAlert('Please type the pay per day.'); row.day_pay = pay;
   var b = document.getElementById('sf-save'); b.disabled = true; b.textContent = 'Saving…';
   var r = staffEdit.id ? await LIVE.sb.from('sl_staff').update(row).eq('id', staffEdit.id) : await LIVE.sb.from('sl_staff').insert(Object.assign({ property_id: LIVE.prop && LIVE.prop.id }, row));
   b.disabled = false; b.textContent = 'Save';
@@ -2332,6 +2352,79 @@ async function deleteStaff(){
   closeStaffForm(); loadStaff();
 }
 
+
+/* ===== Attendance (admin) ===== */
+var attRows = [], SHIFT_NAME = { A: '6 AM – 2 PM', B: '2 PM – 10 PM', C: '10 PM – 6 AM' };
+function mnlDay(d){ return new Date(new Date(d).getTime() + 8 * 3600e3).toISOString().slice(0, 10); }
+function peso(n){ return '₱' + Number(n || 0).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+function openAttendance(){
+  var t = mnlDay(Date.now()), f = document.getElementById('att-from'), to = document.getElementById('att-to');
+  if (!f.value) { var d = new Date(t); f.value = t.slice(0, 8) + (d.getUTCDate() <= 15 ? '01' : '16'); to.value = t; }
+  var q = [['Today', 0], ['This week', 6], ['Cut-off', -1], ['Last cut-off', -2]];
+  document.getElementById('att-quick').innerHTML = q.map(function(x){ return '<button onclick="attRange(' + x[1] + ')" style="white-space:nowrap;border:1px solid #E4E5E8;background:#FFFFFF;border-radius:999px;padding:7px 12px;font-size:12.5px;font-weight:700">' + x[0] + '</button>'; }).join('');
+  showScreen('attendance'); loadAttendance();
+}
+function attRange(k){
+  var t = mnlDay(Date.now()), f = document.getElementById('att-from'), to = document.getElementById('att-to'), day = Number(t.slice(8, 10));
+  if (k >= 0) { f.value = mnlDay(Date.now() - k * 864e5); to.value = t; }
+  else if (k === -1) { f.value = t.slice(0, 8) + (day <= 15 ? '01' : '16'); to.value = t; }
+  else { if (day > 15) { f.value = t.slice(0, 8) + '01'; to.value = t.slice(0, 8) + '15'; } else { var e = new Date(Date.UTC(+t.slice(0, 4), +t.slice(5, 7) - 1, 0)); f.value = e.toISOString().slice(0, 8) + '16'; to.value = e.toISOString().slice(0, 10); } }
+  loadAttendance();
+}
+async function loadAttendance(){
+  var box = document.getElementById('att-list');
+  if (LIVE.mode !== 'live') { box.innerHTML = '<div style="padding:40px 10px;text-align:center;color:#6B6E74;font-size:14px">Sign in with Staylo to see attendance.</div>'; return; }
+  var f = document.getElementById('att-from').value, t = document.getElementById('att-to').value;
+  if (!f || !t) return;
+  box.innerHTML = '<div style="padding:30px;text-align:center;color:#6B6E74">Loading…</div>';
+  var from = new Date(f + 'T00:00:00+08:00').toISOString(), to = new Date(new Date(t + 'T00:00:00+08:00').getTime() + 864e5).toISOString();
+  var r = await LIVE.sb.from('sl_attendance').select('id,staff_id,staff_name,shift,shift_start,time_in,late_min,counted_min,day_pay,deduction,selfie').gte('shift_start', from).lt('shift_start', to).order('shift_start', { ascending: false });
+  if (r.error) { box.innerHTML = '<div style="padding:30px 10px;text-align:center;color:#C1472B;font-size:14px;line-height:1.5">Attendance is not set up yet.<br><span style="color:#6B6E74">Run staylock_staff_attendance.sql in Supabase.</span></div>'; return; }
+  attRows = r.data || [];
+  var sum = {}, tot = { days: 0, gross: 0, ded: 0 };
+  attRows.forEach(function(a){
+    var s = sum[a.staff_id] || (sum[a.staff_id] = { name: a.staff_name, days: 0, lates: 0, lateMin: 0, gross: 0, ded: 0 });
+    s.days++; s.gross += Number(a.day_pay); s.ded += Number(a.deduction); if (a.late_min > 0) { s.lates++; s.lateMin += a.late_min; }
+    tot.days++; tot.gross += Number(a.day_pay); tot.ded += Number(a.deduction);
+  });
+  var h = '<div style="background:#111;color:#FFF;border-radius:16px;padding:14px 16px;margin-bottom:12px"><div style="font-size:12px;opacity:.7;letter-spacing:.06em">TOTAL TO PAY</div><div style="font-family:\'Space Grotesk\',sans-serif;font-size:26px;font-weight:700;margin-top:2px">' + peso(tot.gross - tot.ded) + '</div><div style="font-size:12.5px;opacity:.75;margin-top:2px">' + tot.days + ' shift' + (tot.days === 1 ? '' : 's') + ' · ' + peso(tot.gross) + ' less ' + peso(tot.ded) + ' late</div></div>';
+  Object.keys(sum).forEach(function(k){
+    var s = sum[k];
+    h += '<div style="background:#FFF;border:1px solid #E4E5E8;border-radius:16px;padding:12px 14px;margin-bottom:8px"><div style="display:flex;justify-content:space-between;gap:8px"><b style="font-size:15px">' + pinEsc(s.name) + '</b><b style="font-size:15px">' + peso(s.gross - s.ded) + '</b></div>'
+      + '<div style="font-size:12.5px;color:#6B6E74;margin-top:4px">' + s.days + ' day' + (s.days === 1 ? '' : 's') + ' · late ' + s.lates + '× (' + s.lateMin + ' min) · less ' + peso(s.ded) + '</div></div>';
+  });
+  h += '<div style="font-size:12px;font-weight:700;letter-spacing:.08em;color:#6B6E74;margin:18px 4px 10px">TIME IN</div>';
+  if (!attRows.length) h += '<div style="padding:30px 10px;text-align:center;color:#6B6E74;font-size:14px">No time-in for these dates.</div>';
+  attRows.forEach(function(a){
+    var tin = new Date(a.time_in).toLocaleString('en-PH', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+    var chip = a.late_min > 0 ? '<span style="font-size:11.5px;font-weight:700;padding:3px 8px;border-radius:999px;background:#FBEAE6;color:#C1472B">Late ' + a.late_min + ' min</span>' : '<span style="font-size:11.5px;font-weight:700;padding:3px 8px;border-radius:999px;background:#E7F0EA;color:#2F7A52">On time</span>';
+    h += '<div style="display:flex;gap:12px;align-items:center;background:#FFF;border:1px solid #E4E5E8;border-radius:16px;padding:10px 12px;margin-bottom:8px">'
+      + (a.selfie ? '<img src="' + a.selfie + '" alt="" onclick="attPhoto(\'' + a.id + '\')" style="width:54px;height:54px;border-radius:12px;object-fit:cover;flex:0 0 auto;cursor:pointer">' : '<div style="width:54px;height:54px;border-radius:12px;background:#EFEFF1;flex:0 0 auto"></div>')
+      + '<div style="flex:1;min-width:0"><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><b style="font-size:14.5px">' + pinEsc(a.staff_name) + '</b>' + chip + '</div>'
+      + '<div style="font-size:12.5px;color:#4A4D52;margin-top:3px">In ' + tin + ' · shift ' + (SHIFT_NAME[a.shift] || a.shift) + '</div>'
+      + (a.deduction > 0 ? '<div style="font-size:12px;color:#C1472B;margin-top:2px">Less ' + peso(a.deduction) + ' (' + a.counted_min + ' min counted)</div>' : '') + '</div>'
+      + '<button onclick="attDelete(\'' + a.id + '\')" aria-label="Remove" style="border:none;background:none;color:#A3A6AB;font-size:20px;padding:4px 6px">×</button></div>';
+  });
+  h += '<div style="font-size:12px;color:#6B6E74;line-height:1.5;margin-top:12px">Late 1–30 minutes counts as 30 minutes. More than 30 minutes counts the real minutes. Pay per minute = pay per day ÷ 480.</div>';
+  box.innerHTML = h;
+}
+function attPhoto(id){ var a = attRows.filter(function(x){ return x.id === id; })[0]; if (!a) return;
+  var o = document.createElement('div'); o.style.cssText = 'position:fixed;inset:0;z-index:10001;background:rgba(0,0,0,.85);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px;color:#FFF;font:14px Inter,sans-serif';
+  o.innerHTML = '<img src="' + a.selfie + '" alt="" style="max-width:100%;max-height:70vh;border-radius:16px"><div style="margin-top:12px;font-weight:700">' + pinEsc(a.staff_name) + '</div><div style="opacity:.75;margin-top:2px">' + new Date(a.time_in).toLocaleString('en-PH') + '</div>';
+  o.onclick = function(){ o.remove(); }; document.body.appendChild(o); }
+async function attDelete(id){
+  if (!(await uiConfirm('Remove this time-in? Use this only for a wrong entry.'))) return;
+  var r = await LIVE.sb.from('sl_attendance').delete().eq('id', id); if (r.error) return uiAlert(r.error.message); loadAttendance();
+}
+function attCsv(){
+  if (!attRows.length) return uiAlert('Nothing to download for these dates.');
+  var q = function(v){ v = String(v == null ? '' : v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+  var L = [['Date', 'Staff', 'Shift', 'Time in', 'Late min', 'Counted min', 'Pay per day', 'Less', 'Net']].concat(attRows.slice().reverse().map(function(a){
+    return [mnlDay(a.shift_start), a.staff_name, SHIFT_NAME[a.shift] || a.shift, new Date(a.time_in).toLocaleTimeString('en-PH', { hour: 'numeric', minute: '2-digit' }), a.late_min, a.counted_min, a.day_pay, a.deduction, (a.day_pay - a.deduction).toFixed(2)];
+  }));
+  var b = new Blob([L.map(function(r){ return r.map(q).join(','); }).join('\n')], { type: 'text/csv' }), u = URL.createObjectURL(b), el = document.createElement('a');
+  el.href = u; el.download = 'attendance-' + document.getElementById('att-from').value + '-to-' + document.getElementById('att-to').value + '.csv'; document.body.appendChild(el); el.click(); el.remove();
+}
 /* ===== StayLock Staff mode (admin.html?staff=1): same door screens, open only ===== */
 var STAFF = /[?&]staff\b/.test(location.search) ? { token: null, expires: null, timer: null, doors: {} } : null;
 if (STAFF) (function(){
@@ -2439,7 +2532,9 @@ if (STAFF) (function(){
         var ds = document.getElementById('doors-sub'); if (ds) ds.textContent = j.name + ' · signs out at ' + new Date(STAFF.expires).toLocaleTimeString('en-PH', { hour: 'numeric', minute: '2-digit' });
       };
       if (STAFF.timer) clearInterval(STAFF.timer); clock(); STAFF.timer = setInterval(clock, 20000);
+      document.getElementById('drawer-timein').style.display = 'flex';
       if (!j.doors.length) uiAlert('No doors yet. Ask the admin to tick your doors.');
+      staffTimeIn(true);
     } catch (e) { if (read(TK)) uiAlert(e.message); }
   }
   // OPEN button: remote open (StayLock Air) or a 15-minute PIN. Blocked when the guest is already inside.
@@ -2481,6 +2576,56 @@ if (STAFF) (function(){
     bar.innerHTML = '<div style="flex:1"><b>Add to Home Screen</b><br><span style="opacity:.75">Tap Share <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" style="vertical-align:-2px"><path d="M12 3v12M7 8l5-5 5 5M5 13v7h14v-7"/></svg> then "Add to Home Screen".</span></div><button id="sf-inst-no" style="background:#fff;color:#111">OK</button>';
     bar.style.display = 'flex'; document.getElementById('sf-inst-no').onclick = later;
   }
+  // ---------- attendance: time in with a selfie ----------
+  var tin = null;
+  function tinClose(){ if (tin) tin.remove(); tin = null; window._tinLater = Date.now(); }
+  function tinShow(h){
+    if (!tin) { tin = document.createElement('div'); tin.style.cssText = 'position:fixed;inset:0;z-index:10002;background:rgba(0,0,0,.5);display:flex;align-items:flex-end;justify-content:center;font-family:Inter,system-ui,sans-serif'; document.body.appendChild(tin); }
+    tin.innerHTML = '<div style="background:#FFF;border-radius:22px 22px 0 0;padding:22px 20px 26px;width:100%;max-width:480px;text-align:center">' + h + '</div>';
+  }
+  var BTN = 'width:100%;margin-top:12px;padding:15px;border:none;border-radius:14px;font-weight:700;font-size:15.5px;';
+  window.staffTimeIn = async function(auto){
+    if (window._tinBusy || (auto && Date.now() - (window._tinLater || 0) < 30 * 60e3)) return; window._tinBusy = true;
+    try {
+      var j = await call({ action: 'sl_att_me', token: STAFF.token });
+      if (j.done) { if (!auto) tinShow('<div style="font-size:40px">✓</div><div style="font-weight:700;font-size:18px;margin-top:4px">You timed in at ' + new Date(j.done.time_in).toLocaleTimeString('en-PH', { hour: 'numeric', minute: '2-digit' }) + '</div><div style="font-size:13.5px;color:#6B6E74;margin-top:6px">Shift ' + j.shift + (j.done.late_min > 0 ? ' · late ' + j.done.late_min + ' min' : ' · on time') + '</div><button style="' + BTN + 'background:#111;color:#FFF" id="tin-ok">OK</button>'); }
+      else {
+        var st = new Date(j.shift_start).toLocaleTimeString('en-PH', { hour: 'numeric', minute: '2-digit' });
+        tinShow('<div style="font-family:\'Space Grotesk\',sans-serif;font-weight:700;font-size:20px">Time in</div><div style="font-size:13.5px;color:#6B6E74;margin-top:6px">Shift ' + j.shift + ' (starts ' + st + '). Take a selfie to time in.</div>'
+          + '<img id="tin-img" alt="" style="display:none;width:180px;height:180px;object-fit:cover;border-radius:18px;margin:14px auto 0">'
+          + '<input id="tin-file" type="file" accept="image/*" capture="user" style="display:none">'
+          + '<button style="' + BTN + 'background:#111;color:#FFF" id="tin-cam">Take selfie</button>'
+          + '<button style="' + BTN + 'background:#E3121B;color:#FFF;display:none" id="tin-go">Time in now</button>'
+          + '<div id="tin-err" style="color:#C1472B;font-size:13.5px;margin-top:10px;min-height:1em"></div>'
+          + '<button style="' + BTN + 'background:none;color:#6B6E74;margin-top:0" id="tin-ok">Later</button>');
+        var pic = '';
+        document.getElementById('tin-cam').onclick = function(){ document.getElementById('tin-file').click(); };
+        document.getElementById('tin-file').onchange = function(e){
+          var f = e.target.files && e.target.files[0]; if (!f) return;
+          var img = new Image(), url = URL.createObjectURL(f);
+          img.onload = function(){
+            var side = Math.min(img.width, img.height), c = document.createElement('canvas'); c.width = c.height = 360;
+            c.getContext('2d').drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, 360, 360);
+            pic = c.toDataURL('image/jpeg', 0.7); URL.revokeObjectURL(url);
+            var im = document.getElementById('tin-img'); im.src = pic; im.style.display = 'block';
+            document.getElementById('tin-cam').textContent = 'Take again'; document.getElementById('tin-cam').style.background = '#EFEFF1'; document.getElementById('tin-cam').style.color = '#111';
+            document.getElementById('tin-go').style.display = 'block';
+          };
+          img.src = url;
+        };
+        document.getElementById('tin-go').onclick = async function(){
+          var b = this; b.disabled = true; b.textContent = 'Saving…';
+          try {
+            var r = await call({ action: 'sl_timein', token: STAFF.token, selfie: pic });
+            tinShow('<div style="font-size:40px">✓</div><div style="font-weight:700;font-size:18px;margin-top:4px">Timed in at ' + new Date(r.time_in).toLocaleTimeString('en-PH', { hour: 'numeric', minute: '2-digit' }) + '</div><div style="font-size:13.5px;color:' + (r.late_min > 0 ? '#C1472B' : '#2F7A52') + ';margin-top:6px">' + (r.late_min > 0 ? 'Late ' + r.late_min + ' min' : 'On time') + ' · shift ' + r.shift + '</div><button style="' + BTN + 'background:#111;color:#FFF" id="tin-ok">OK</button>');
+            document.getElementById('tin-ok').onclick = tinClose;
+          } catch (x) { document.getElementById('tin-err').textContent = x.message; b.disabled = false; b.textContent = 'Time in now'; }
+        };
+      }
+      var ok = document.getElementById('tin-ok'); if (ok) ok.onclick = tinClose;
+    } catch (e) { if (!auto && read(TK)) uiAlert(e.message); }
+    window._tinBusy = false;
+  };
   document.addEventListener('visibilitychange', function(){ if (!document.hidden && read(TK)) staffLoad(); });
   staffLoad();
 })();

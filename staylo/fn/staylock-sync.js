@@ -368,6 +368,34 @@ Deno.serve(async (req) => {
         let staylo = false; try { staylo = !!(await stayloUser(me)); } catch (_) { /* unknown */ }
         return reply({ ok: true, name: me.name, email: me.email, shift: NAME[me.shift] || "", expires: me.expires_at, doors: list, staylo });
       }
+      // ---------- attendance: time in with a selfie (the shift is the one nearest to now) ----------
+      const shiftFor = (t: number) => {
+        const day = Math.floor((t + MNL) / 864e5) * 864e5 - MNL; let best: { code: string; start: number } | null = null;
+        for (const base of [day - 864e5, day, day + 864e5]) for (const [code, h] of [["A", 6], ["B", 14], ["C", 22]] as [string, number][]) {
+          const st = base + h * 3600e3;
+          if (t >= st - 90 * 60e3 && t < st + 8 * 3600e3 && (!best || Math.abs(t - st) < Math.abs(t - best.start))) best = { code, start: st };
+        }
+        return best!;
+      };
+      if (action === "sl_att_me") {
+        const sh = shiftFor(Date.now());
+        const { data: a } = await sb.from("sl_attendance").select("time_in,late_min,deduction,shift").eq("staff_id", me.id).eq("shift_start", new Date(sh.start).toISOString()).maybeSingle();
+        return reply({ ok: true, shift: NAME[sh.code], shift_start: new Date(sh.start).toISOString(), done: a || null });
+      }
+      if (action === "sl_timein") {
+        const pic = String(body.selfie || "");
+        if (!/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(pic) || pic.length < 2000) return reply({ error: "Please take a selfie first." }, 400);
+        if (pic.length > 300000) return reply({ error: "The picture is too big. Try again." }, 400);
+        const now = Date.now(), sh = shiftFor(now);
+        const late = Math.max(0, Math.floor((now - sh.start) / 60e3));
+        const counted = late === 0 ? 0 : late <= 30 ? 30 : late;      // 1-30 minutes late counts as 30
+        const pay = Number(me.day_pay) || 700;
+        const ded = Math.round(counted * (pay / 480) * 100) / 100;     // pay for 8 hours = 480 minutes
+        const ins = await sb.from("sl_attendance").insert({ property_id: me.property_id, staff_id: me.id, staff_name: me.name, shift: sh.code,
+          shift_start: new Date(sh.start).toISOString(), time_in: new Date(now).toISOString(), late_min: late, counted_min: counted, day_pay: pay, deduction: ded, selfie: pic });
+        if (ins.error) return reply({ error: /duplicate|unique/i.test(ins.error.message) ? "You already timed in for this shift." : ins.error.message }, 400);
+        return reply({ ok: true, shift: NAME[sh.code], time_in: new Date(now).toISOString(), late_min: late, deduction: ded });
+      }
       if (action === "sl_open") {
         if (!(me.door_ids || []).includes(body.door_id)) return reply({ error: "You have no access to this door." }, 403);
         const { data: d } = await sb.from("doors").select("id,name,kind,property_id,locks(ttlock_lock_id,has_gateway)").eq("id", body.door_id).maybeSingle();
