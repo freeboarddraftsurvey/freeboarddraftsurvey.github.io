@@ -261,16 +261,16 @@ begin
   if rul is null and rid is not null then rul := st->'ci_rules'->(st->>'ci_main'); end if;
   if coalesce(p_extras->>'early', '') ~ '^\d{1,2}:\d{2}$' then
     emin := split_part(p_extras->>'early', ':', 1)::int * 60 + split_part(p_extras->>'early', ':', 2)::int;
-    select b into eb from jsonb_array_elements(coalesce(rul->'early'->'bands', '[]')) b
-      where (b->>'from')::int <= emin and (b->>'to')::int >= emin and coalesce((b->>'avail')::boolean, true) limit 1;
+    select bd into eb from jsonb_array_elements(coalesce(rul->'early'->'bands', '[]')) bd
+      where (bd->>'from')::int <= emin and (bd->>'to')::int >= emin and coalesce((bd->>'avail')::boolean, true) limit 1;
     if eb is null or not coalesce((rul->'early'->>'allow')::boolean, true) then raise exception 'Early check-in at % is not offered. Please choose the standard time.', p_extras->>'early'; end if;
     e_amt := case eb->>'type' when 'percent' then round(night * coalesce((eb->'rt'->>(p_room_type::text))::numeric, (eb->>'val')::numeric) / 100, 2) when 'fixed' then coalesce((eb->'rt'->>(p_room_type::text))::numeric, (eb->>'val')::numeric) else 0 end;
     t_in := (p_in + make_interval(mins => emin)) at time zone pr.timezone;
   end if;
   if coalesce(p_extras->>'late', '') ~ '^\d{1,2}:\d{2}$' then
     lmin := split_part(p_extras->>'late', ':', 1)::int * 60 + split_part(p_extras->>'late', ':', 2)::int;
-    select b into lb from jsonb_array_elements(coalesce(rul->'late'->'bands', '[]')) b
-      where (b->>'from')::int <= lmin and (b->>'to')::int >= lmin and coalesce((b->>'avail')::boolean, true) limit 1;
+    select bd into lb from jsonb_array_elements(coalesce(rul->'late'->'bands', '[]')) bd
+      where (bd->>'from')::int <= lmin and (bd->>'to')::int >= lmin and coalesce((bd->>'avail')::boolean, true) limit 1;
     if lb is null or not coalesce((rul->'late'->>'allow')::boolean, true) then raise exception 'Late check-out until % is not offered. Please choose the standard time.', p_extras->>'late'; end if;
     l_amt := case lb->>'type' when 'percent' then round(night * coalesce((lb->'rt'->>(p_room_type::text))::numeric, (lb->>'val')::numeric) / 100, 2) when 'fixed' then coalesce((lb->'rt'->>(p_room_type::text))::numeric, (lb->>'val')::numeric) else 0 end;
     t_out := ((p_in + p_nights) + make_interval(mins => lmin)) at time zone pr.timezone;
