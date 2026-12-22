@@ -6054,6 +6054,8 @@ AN_TABS.ai = function(){ loadTagList().then(function(){ if(S.ai.tab==='brief' &&
 // ---------- StayLock: smart locks (doors + guest keys) ----------
 function lkStatus(k){ var m = { pending:['Waiting for lock','#8A5A00','#FFF4DB'], active:['On the lock','#1E7A35','#E3F6E8'], failed:['Failed','#B3261E','#FDE7E6'], deleted:['Removed','#3A3D42','#EFEFF1'] }[k.status] || [k.status,'#3A3D42','#EFEFF1'];
   return '<span style="background:'+m[2]+';color:'+m[1]+';border-radius:999px;padding:2px 9px;font-size:12px;font-weight:600;white-space:nowrap">'+esc(m[0])+'</span>'; }
+// door PINs come from the database only for the owner/manager (staylo_pins); staff never receive them
+async function lkPins(L){ if(S.perms || !L.length) return L; var r = await S.sb.rpc('staylo_pins', { p_ids: L.map(function(k){ return k.id; }) }); var m = {}; ((r && r.data)||[]).forEach(function(x){ m[x.id] = x.pin; }); L.forEach(function(k){ k.pin = m[k.id] || null; }); return L; }
 function lkMissing(e){ return e && /guest_access|doors|schema cache|does not exist|booking_id/i.test(e.message||''); }
 var LK_SQL_HINT = 'Run staylock_merge.sql in Supabase SQL Editor first.';
 async function lkSync(quiet){ try{ var ss = await S.sb.auth.getSession(), tok = ss.data && ss.data.session && ss.data.session.access_token;
@@ -6068,11 +6070,11 @@ AN_TABS.doors = function(){ var m = document.getElementById('main');
 S.lk = { f:'now' };
 AN_TABS.keys = async function(){ var m = document.getElementById('main'), $ = function(i){ return document.getElementById(i); };
   m.innerHTML = '<div class="dim" style="padding:20px">'+t('loading')+'</div>';
-  var q = S.sb.from('guest_access').select('id,label,pin,status,valid_from,valid_to,needs_sync,last_error,booking_id,doors(name,kind),bookings(booking_no)').eq('property_id', S.prop.id).order('valid_to', { ascending:false }).limit(500);
+  var q = S.sb.from('guest_access').select('id,label,status,valid_from,valid_to,needs_sync,last_error,booking_id,doors(name,kind),bookings(booking_no)').eq('property_id', S.prop.id).order('valid_to', { ascending:false }).limit(500);
   if(S.lk.f==='now') q = q.in('status', ['pending','active','failed']);
   var r = await q;
   if(r.error){ m.innerHTML = '<div class="pad"><div class="err">'+esc(lkMissing(r.error) ? LK_SQL_HINT : errText(r.error))+'</div></div>'; return; }
-  var L = r.data||[], byBk = {}, order = [];
+  var L = await lkPins(r.data||[]), byBk = {}, order = [];
   L.forEach(function(k){ var id = k.booking_id || k.id; if(!byBk[id]){ byBk[id] = []; order.push(id); } byBk[id].push(k); });
   var chips = [['now','Active keys'],['all','All (history)']].map(function(c){ return '<button class="btn '+(S.lk.f===c[0]?'':'sec')+'" style="padding:7px 13px" data-lkf="'+c[0]+'">'+c[1]+'</button>'; }).join(' ');
   var rows = order.map(function(id){ var ks = byBk[id], k0 = ks[0];
@@ -6094,9 +6096,9 @@ AN_TABS.keys = async function(){ var m = document.getElementById('main'), $ = fu
   if($('lk_send')) $('lk_send').onclick = async function(){ this.disabled = true; this.textContent = 'Sending…'; await lkSync(false); AN_TABS.keys(); };
 };
 async function loadBkKeys(bkId, st, tried){ var box = document.getElementById('bkkeys'); if(!box) return; var hidePin = !!S.perms; // staff: key status only, the PIN is for the admin
-  var r = await S.sb.from('guest_access').select('id,pin,status,valid_from,valid_to,needs_sync,last_error,doors(name,kind)').eq('booking_id', bkId).in('status', ['pending','active','failed']);
+  var r = await S.sb.from('guest_access').select('id,status,valid_from,valid_to,needs_sync,last_error,doors(name,kind)').eq('booking_id', bkId).in('status', ['pending','active','failed']);
   if(r.error){ box.innerHTML = lkMissing(r.error) ? '' : '<div class="dim" style="font-size:12.5px">'+esc(errText(r.error))+'</div>'; return; }
-  var L = r.data||[];
+  var L = await lkPins(r.data||[]);
   // keys still waiting: send them to the locks now (once), then show the result
   if(!tried && L.some(function(k){ return k.status==='pending' && k.needs_sync; })){ box.innerHTML = '<div class="dim" style="font-size:12.5px;padding:8px 0">🔑 Sending keys to the locks…</div>'; await lkSync(true); return loadBkKeys(bkId, st, true); }
   var head = '<div class="row" style="align-items:center;margin-top:12px"><b style="flex:1">🔑 Door keys</b>'+(st==='checked_in'||st==='new'||st==='confirmed'?'<button class="btn sec" style="padding:5px 10px;font-size:12.5px" id="bk_rk">Make keys again</button>':'')+'</div>';

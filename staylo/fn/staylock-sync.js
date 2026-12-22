@@ -349,15 +349,21 @@ Deno.serve(async (req) => {
         if (c.code_hash !== await sha(em + ":" + String(body.code || "").replace(/\D/g, ""))) { await sb.from("sl_login_codes").update({ tries: c.tries + 1 }).eq("email", em); return reply({ error: "Wrong code." }, 400); }
         const st = await staffBy(em); if (!st) return reply({ error: "This email is not on the staff list." }, 404);
         const salt = crypto.randomUUID();
-        await sb.from("sl_staff").update({ pass_hash: "pbkdf2$" + salt + "$" + await hashPass(pw, salt) }).eq("id", st.id);
+        await sb.from("sl_staff").update({ pass_hash: "pbkdf2$" + salt + "$" + await hashPass(pw, salt), fail_count: 0, locked_until: null }).eq("id", st.id);
+        await sb.from("sl_sessions").delete().eq("staff_id", st.id);   // old sign-ins end
         await sb.from("sl_login_codes").delete().eq("email", em);
         try { const uid = await stayloUser(st); if (uid) await sb.auth.admin.updateUserById(uid, { password: pw }); } catch (_) { /* Staylo password stays as it was */ }
         return await startSession(st);
       }
       if (action === "sl_login") {
         const st = await staffBy(em);
+        if (st?.locked_until && Date.parse(st.locked_until) > Date.now()) return reply({ error: "Too many wrong passwords. Try again in 15 minutes, or use \"Forgot password\"." }, 429);
         const parts = String(st?.pass_hash || "").split("$");
-        if (!st || parts.length !== 3 || parts[2] !== await hashPass(String(body.password || ""), parts[1])) return reply({ error: "Wrong email or password." }, 401);
+        if (!st || parts.length !== 3 || parts[2] !== await hashPass(String(body.password || ""), parts[1])) {
+          if (st) { const n = (st.fail_count || 0) + 1; await sb.from("sl_staff").update(n >= 5 ? { fail_count: 0, locked_until: new Date(Date.now() + 15 * 60e3).toISOString() } : { fail_count: n }).eq("id", st.id); }
+          return reply({ error: "Wrong email or password." }, 401);
+        }
+        if (st.fail_count) await sb.from("sl_staff").update({ fail_count: 0, locked_until: null }).eq("id", st.id);
         return await startSession(st);
       }
       const me = await who();
@@ -605,6 +611,12 @@ Deno.serve(async (req) => {
         global: { headers: { Authorization: "Bearer " + jwt } },
       });
       asUserDb = asUser;
+      // door PINs, lock keys, gateways, staff messages: owner/manager only (not reception)
+      const BOSS_ONLY = ["pin_list", "pin_create", "pin_delete", "lock_key", "init_lock", "import_locks", "delete_lock", "gw_cred", "gw_delete", "gw_done", "gw_list", "gw_locks", "chat_threads", "chat_list", "chat_send", "chat_settings", "test_sms"];
+      if (BOSS_ONLY.includes(action)) {
+        const { data: boss } = await sb.from("staff").select("role,active").eq("id", who.user.id).maybeSingle();
+        if (!boss || boss.active === false || !["owner", "manager"].includes(boss.role)) return reply({ error: "Only the owner or a manager can do this." }, 403);
+      }
       const { data: props, error: pErr } = await asUser.from("properties").select("id");
       if (pErr) return reply({ error: "Could not read your property: " + pErr.message }, 403);
       propIds = (props ?? []).map((p: { id: string }) => p.id);
