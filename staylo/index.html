@@ -322,6 +322,8 @@ async function init(){
   var r = await S.sb.auth.getSession();
   S.user = r.data && r.data.session ? r.data.session.user : null;
   S.sb.auth.onAuthStateChange(function(ev, session){ if(ev==='SIGNED_OUT'){ S.user=null; renderLogin(); } });
+  var qEm = (new URLSearchParams(location.search).get('email') || '').trim().toLowerCase();
+  if(S.user && qEm && (S.user.email || '').toLowerCase() !== qEm){ await S.sb.auth.signOut(); S.user = null; }
   if(S.user) await startApp(); else renderLogin();
 }
 
@@ -338,6 +340,7 @@ function renderLogin(msg){
     if(r.error){ renderLogin(r.error.message); return; }
     S.user = r.data.user; await startApp();
   };
+  var qEm = new URLSearchParams(location.search).get('email'); if(qEm && !document.getElementById('em').value) document.getElementById('em').value = qEm;
   document.getElementById('go').onclick = go;
   document.getElementById('pw').addEventListener('keydown', function(e){ if(e.key==='Enter') go(); });
 }

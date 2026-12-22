@@ -2258,7 +2258,7 @@ async function loadStaff(){
   var r = await LIVE.sb.from('sl_staff').select('id,name,email,phone,shift,door_ids,active').order('name');
   if (r.error) { box.innerHTML = '<div style="padding:30px 10px;text-align:center;color:#C1472B;font-size:14px;line-height:1.5">Staff list is not set up yet.<br><span style="color:#6B6E74">Run staylock_staff_app.sql in Supabase.</span></div>'; return; }
   staffRows = r.data || [];
-  var link = location.href.replace(/admin\.html.*$/, 'staff.html');
+  var link = 'https://book.8hostel.com/staylock/staff.html';
   var h = '<div style="background:#111111;color:#FFFFFF;border-radius:16px;padding:14px 16px;margin-bottom:14px;font-size:13px;line-height:1.5">Staff open this page on their phone and sign in with the email you add here:<div style="display:flex;gap:8px;align-items:center;margin-top:8px"><div style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700">' + pinEsc(link) + '</div><button onclick="navigator.clipboard&&navigator.clipboard.writeText(\'' + pinEsc(link) + '\');uiAlert(\'Link copied.\')" style="background:#FFFFFF;color:#111;border:none;border-radius:10px;padding:7px 12px;font-weight:700">Copy</button></div></div>';
   if (!staffRows.length) h += '<div style="padding:40px 10px;text-align:center;color:#6B6E74;font-size:14px">No staff yet. Tap + to add one.</div>';
   staffRows.forEach(function(st){
@@ -2350,7 +2350,10 @@ if (STAFF) (function(){
   var css = document.createElement('style');
   css.textContent = '.fab,#unpaired-section,#tab-keys,#tab-pins,#lock-chips,#sl-badge,button[onclick="showScreen(\'settings\')"]{display:none!important}'
     + '#tab-keys{pointer-events:none}#drawer .drawer-item:not(.staff-keep){display:none!important}#lock-status{pointer-events:none}'
-    + '#screen-rooms .navbtn{display:none!important}#screen-rooms .navbtn:first-child{display:flex!important}';
+    + '#screen-rooms .navbtn{display:none!important}#screen-rooms .navbtn:first-child{display:flex!important}'
+    + '.sf-hide{-webkit-text-security:disc;text-security:disc}'
+    + '#sf-inst{position:fixed;left:12px;right:12px;bottom:14px;z-index:10000;background:#111;color:#fff;border-radius:16px;padding:14px 14px 14px 16px;display:none;align-items:center;gap:12px;box-shadow:0 10px 30px rgba(0,0,0,.3);font:14px/1.4 Inter,system-ui,sans-serif}'
+    + '#sf-inst button{border:0;border-radius:10px;padding:9px 14px;font-weight:700;font-size:14px}';
   document.head.appendChild(css);
   window.swipeWrap = function(front){ return front; };     // no swipe-to-PIN
   window.openConnSheet = function(){};
@@ -2361,14 +2364,14 @@ if (STAFF) (function(){
   var box = document.querySelector('#sl-login .box');
   box.innerHTML = '<div style="width:52px;height:52px;border-radius:14px;background:#111;display:flex;align-items:center;justify-content:center"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></div>'
     + '<h1>StayLock Staff</h1><p id="sf-intro">Sign in with the email your admin added.</p>'
-    + '<div id="sf-a"><label>EMAIL</label><input id="sf-em" type="email" autocomplete="username" placeholder="you@example.com">'
-    + '<label>PASSWORD</label><input id="sf-pw" type="password" autocomplete="current-password" placeholder="••••••••">'
+    + '<div id="sf-a"><label>EMAIL</label><input id="sf-em" type="email" name="sl-x1" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="you@example.com">'
+    + '<label>PASSWORD</label><input id="sf-pw" type="text" name="sl-x2" class="sf-hide" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="••••••••">'
     + '<button class="pri" id="sf-go" onclick="staffLogin()">Sign in</button>'
     + '<button class="sec" onclick="staffCodeView(true)">First time here, or forgot password?</button></div>'
-    + '<div id="sf-b" style="display:none"><label>EMAIL</label><input id="sf-em2" type="email" autocomplete="username">'
+    + '<div id="sf-b" style="display:none"><label>EMAIL</label><input id="sf-em2" type="email" name="sl-x3" autocomplete="off" autocapitalize="off" spellcheck="false">'
     + '<button class="sec" id="sf-send" onclick="staffSendCode()">Send code to my email</button>'
-    + '<div id="sf-b2" style="display:none"><label>CODE FROM YOUR EMAIL</label><input id="sf-code" inputmode="numeric" maxlength="6" autocomplete="one-time-code">'
-    + '<label>NEW PASSWORD (6+ CHARACTERS)</label><input id="sf-pw2" type="password" autocomplete="new-password">'
+    + '<div id="sf-b2" style="display:none"><label>CODE FROM YOUR EMAIL</label><input id="sf-code" inputmode="numeric" maxlength="6" autocomplete="off">'
+    + '<label>NEW PASSWORD (6+ CHARACTERS)</label><input id="sf-pw2" type="text" name="sl-x4" class="sf-hide" autocomplete="off" autocapitalize="off" spellcheck="false">'
     + '<button class="pri" id="sf-save" onclick="staffSetPass()">Save password and sign in</button></div>'
     + '<button class="sec" onclick="staffCodeView(false)">Back to sign in</button></div>'
     + '<div class="err" id="sl-err"></div><div class="foot">You are signed out by yourself at each duty change<br>(6 AM, 2 PM, 10 PM).</div>';
@@ -2398,7 +2401,7 @@ if (STAFF) (function(){
     catch (e) { slErr(e.message); }
     btn('sf-save', false, 'Save password and sign in');
   };
-  function staffStart(j){ keep(TK, j.token); keep(EX, j.expires); document.getElementById('sf-pw').value = ''; staffLoad(); }
+  function staffStart(j){ keep(TK, j.token); keep(EX, j.expires); ['sf-em', 'sf-pw', 'sf-em2', 'sf-code', 'sf-pw2'].forEach(function(id){ document.getElementById(id).value = ''; }); staffLoad(); }
   window.staffSignOut = async function(){ var t = read(TK); keep(TK, null); keep(EX, null); try { if (t) await call({ action: 'sl_logout', token: t }); } catch (e) {} location.reload(); };
   window.staffEnded = function(){
     keep(TK, null); keep(EX, null); if (STAFF.timer) clearInterval(STAFF.timer);
@@ -2426,6 +2429,11 @@ if (STAFF) (function(){
       });
       LIVE.mode = 'live'; renderRooms();
       document.getElementById('sl-login').style.display = 'none';
+      var sl = document.querySelector('#drawer a[href*="/staylo/"]');
+      if (sl) {
+        sl.href = 'https://freeboarddraftsurvey.github.io/staylo/?email=' + encodeURIComponent(j.email);
+        sl.onclick = j.staylo ? null : function(e){ e.preventDefault(); closeMenu(); uiAlert('You are not in Staylo yet. Ask the admin to add ' + j.email + ' in Staylo → Settings → Staff & roles. Then tap "Forgot password" here once, so Staylo and StayLock use one password.'); };
+      }
       var clock = function(){
         var ms = Date.parse(STAFF.expires) - Date.now(); if (!(ms > 0)) return staffEnded();
         var ds = document.getElementById('doors-sub'); if (ds) ds.textContent = j.name + ' · signs out at ' + new Date(STAFF.expires).toLocaleTimeString('en-PH', { hour: 'numeric', minute: '2-digit' });
@@ -2455,6 +2463,24 @@ if (STAFF) (function(){
       setTimeout(function(){ setLockStatus('idle'); label.textContent = 'OPEN'; }, 2600);
     }
   };
+  // install on the home screen (Android: real prompt; iPhone: how-to)
+  var mf = document.createElement('link'); mf.rel = 'manifest'; mf.href = 'staff.webmanifest'; document.head.appendChild(mf);
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('guest-sw.js').catch(function(){});
+  var standalone = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone;
+  var bar = document.createElement('div'); bar.id = 'sf-inst'; document.body.appendChild(bar);
+  var later = function(){ bar.style.display = 'none'; keep('sl_staff_inst_later', String(Date.now())); };
+  var skip = function(){ return standalone || Date.now() - Number(read('sl_staff_inst_later') || 0) < 3 * 864e5; };
+  window.addEventListener('beforeinstallprompt', function(e){
+    e.preventDefault(); if (skip()) return;
+    bar.innerHTML = '<div style="flex:1"><b>Install StayLock Staff</b><br><span style="opacity:.75">Open it from your home screen.</span></div><button id="sf-inst-no" style="background:none;color:#fff">Later</button><button id="sf-inst-yes" style="background:#E3121B;color:#fff">Install</button>';
+    bar.style.display = 'flex';
+    document.getElementById('sf-inst-no').onclick = later;
+    document.getElementById('sf-inst-yes').onclick = function(){ bar.style.display = 'none'; e.prompt(); };
+  });
+  if (/iPhone|iPad|iPod/.test(navigator.userAgent) && !skip()) {
+    bar.innerHTML = '<div style="flex:1"><b>Add to Home Screen</b><br><span style="opacity:.75">Tap Share <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" style="vertical-align:-2px"><path d="M12 3v12M7 8l5-5 5 5M5 13v7h14v-7"/></svg> then "Add to Home Screen".</span></div><button id="sf-inst-no" style="background:#fff;color:#111">OK</button>';
+    bar.style.display = 'flex'; document.getElementById('sf-inst-no').onclick = later;
+  }
   document.addEventListener('visibilitychange', function(){ if (!document.hidden && read(TK)) staffLoad(); });
   staffLoad();
 })();

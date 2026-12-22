@@ -51,7 +51,7 @@ grant all on sl_staff, sl_login_codes, sl_sessions to service_role;
 -- door log: a short text of what happened (staff sign-in, opened, blocked …)
 alter table door_logs add column if not exists detail text;
 grant select, insert on door_logs to service_role;
-grant select on guest_access, doors, locks, bookings, properties, locations to service_role;
+grant select on guest_access, doors, locks, bookings, properties, locations, staff to service_role;
 
 notify pgrst, 'reload schema';
 select 'ok' as staylock_staff_app;

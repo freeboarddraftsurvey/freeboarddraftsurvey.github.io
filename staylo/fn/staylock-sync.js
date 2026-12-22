@@ -267,6 +267,18 @@ Deno.serve(async (req) => {
         try { await sb.from("door_logs").insert({ property_id: st.property_id, who: st.name, method: "staff_login", detail: "Signed in · shift " + (NAME[st.shift] || ""), success: true }); } catch (_) { /* optional */ }
         return reply({ ok: true, token: tok, expires: new Date(win.end).toISOString(), name: st.name, shift: NAME[st.shift] || "" });
       };
+      // the same person in Staylo (Team, same email, same organization) -> one password for both apps
+      const stayloUser = async (st: Record<string, any>) => {
+        const { data: pr } = await sb.from("properties").select("organization_id").eq("id", st.property_id).maybeSingle();
+        for (let page = 1; page <= 10; page++) {
+          const { data } = await sb.auth.admin.listUsers({ page, perPage: 200 });
+          const list = data?.users ?? [];
+          const u = list.find((x) => (x.email || "").toLowerCase() === String(st.email).toLowerCase());
+          if (u) { const { data: s2 } = await sb.from("staff").select("id").eq("id", u.id).eq("organization_id", pr?.organization_id).maybeSingle(); return s2 ? u.id : null; }
+          if (list.length < 200) break;
+        }
+        return null;
+      };
       const who = async () => {
         const tok = String(body.token || ""); if (!tok) return null;
         const { data: ss } = await sb.from("sl_sessions").select("staff_id,expires_at").eq("token_hash", await sha(tok)).maybeSingle();
@@ -306,6 +318,7 @@ Deno.serve(async (req) => {
         const salt = crypto.randomUUID();
         await sb.from("sl_staff").update({ pass_hash: "pbkdf2$" + salt + "$" + await hashPass(pw, salt) }).eq("id", st.id);
         await sb.from("sl_login_codes").delete().eq("email", em);
+        try { const uid = await stayloUser(st); if (uid) await sb.auth.admin.updateUserById(uid, { password: pw }); } catch (_) { /* Staylo password stays as it was */ }
         return await startSession(st);
       }
       if (action === "sl_login") {
@@ -352,7 +365,8 @@ Deno.serve(async (req) => {
           const stay = (g ?? []).some((x: Record<string, any>) => !["checked_out", "cancelled", "no_show"].includes(x.bookings?.status));
           list.push({ id: d.id, name: d.name, common: d.kind === "common", floor: floorOf[d.location_id] || "", lock: !!d.locks?.ttlock_lock_id, gateway: !!d.locks?.has_gateway, battery: d.locks?.battery ?? null, model: d.locks?.model || null, stay });
         }
-        return reply({ ok: true, name: me.name, email: me.email, shift: NAME[me.shift] || "", expires: me.expires_at, doors: list });
+        let staylo = false; try { staylo = !!(await stayloUser(me)); } catch (_) { /* unknown */ }
+        return reply({ ok: true, name: me.name, email: me.email, shift: NAME[me.shift] || "", expires: me.expires_at, doors: list, staylo });
       }
       if (action === "sl_open") {
         if (!(me.door_ids || []).includes(body.door_id)) return reply({ error: "You have no access to this door." }, 403);
