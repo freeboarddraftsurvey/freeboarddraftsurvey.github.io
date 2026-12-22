@@ -486,6 +486,61 @@ Deno.serve(async (req) => {
       return reply({ error: "Unknown staff action." }, 400);
     }
 
+    // ---------- guest SELF CHECK-IN (staylo/checkin.html): from the email link (booking no + access code) or at the desk (booking no + last name) ----------
+    if (action === "sci_find" || action === "sci_submit") {
+      const no = String(body.booking_no || "").trim().replace(/^#/, ""), code = String(body.code || "").trim(), last = String(body.ref_last || body.last_name || "").trim().toLowerCase();
+      if (!no || (!code && !last)) return reply({ error: "Type your booking number and last name." }, 400);
+      const { data: bk } = await sb.from("bookings").select("id,property_id,booking_no,status,access_code,guest_id,self_checkin_at,total,paid,guests(first_name,last_name,email,phone,nationality,date_of_birth,id_type,id_number),booking_rooms(check_in,check_out,adults,active,units(name),room_types(name))")
+        .eq("booking_no", no).limit(1).maybeSingle();
+      // deno-lint-ignore no-explicit-any
+      const g: any = bk?.guests || {};
+      const ok = bk && (code ? String(bk.access_code || "").toUpperCase() === code.toUpperCase() : String(g.last_name || "").trim().toLowerCase() === last || String(g.email || "").trim().toLowerCase() === last);
+      if (!ok) { await new Promise((r) => setTimeout(r, 800)); return reply({ error: "We could not find this booking. Check the booking number and last name." }, 404); }
+      if (["cancelled", "no_show", "checked_out"].includes(bk.status)) return reply({ error: "This booking is " + bk.status.replace("_", " ") + ". Please see the front desk." }, 400);
+      // deno-lint-ignore no-explicit-any
+      const br: any = (bk.booking_rooms || []).filter((x: any) => x.active !== false)[0] || {};
+      const { data: ps } = await sb.from("property_settings").select("settings").eq("property_id", bk.property_id).maybeSingle();
+      const { data: pr } = await sb.from("properties").select("name").eq("id", bk.property_id).maybeSingle();
+      if (action === "sci_find") {
+        return reply({ ok: true, booking_no: bk.booking_no, done: bk.self_checkin_at || null, status: bk.status, property: pr?.name || "",
+          guest: { first_name: g.first_name || "", last_name: g.last_name || "", email: g.email || "", phone: g.phone || "", nationality: g.nationality || "" },   // ID number and birth date are never sent back
+          room: br.units?.name || br.room_types?.name || "", check_in: br.check_in || null, check_out: br.check_out || null, guests: br.adults || 1,
+          balance: Math.max(0, Number(bk.total || 0) - Number(bk.paid || 0)),
+          terms: (ps?.settings || {}).reg_terms || "" });
+      }
+      // submit: every field is required
+      const f = (k: string) => String(body[k] || "").trim().slice(0, 120);
+      for (const [k, l] of [["first_name", "first name"], ["last_name", "last name"], ["phone", "mobile number"], ["email", "email"], ["nationality", "nationality"], ["date_of_birth", "birth date"], ["id_type", "ID type"], ["id_number", "ID number"]]) if (!f(k)) return reply({ error: "Please fill in your " + l + "." }, 400);
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(f("email"))) return reply({ error: "Please check your email." }, 400);
+      if (!body.agree) return reply({ error: "Please read and accept the house rules." }, 400);
+      const pic = (k: string, type: string, max: number) => {
+        const m = new RegExp("^data:" + type + ";base64,([A-Za-z0-9+/=]+)$").exec(String(body[k] || ""));
+        if (!m || m[1].length < 1500) return null; const b = Uint8Array.from(atob(m[1]), (c) => c.charCodeAt(0)); return b.length <= max ? b : null;
+      };
+      const idp = pic("id_photo", "image/jpeg", 4e6), self = pic("selfie", "image/jpeg", 3e6), sig = pic("signature", "image/png", 1e6);
+      if (!idp) return reply({ error: "Please take a photo of your ID." }, 400);
+      if (!self) return reply({ error: "Please take a selfie." }, 400);
+      if (!sig) return reply({ error: "Please sign in the box." }, 400);
+      const base = bk.property_id + "/", t = Date.now();
+      const put = async (path: string, bytes: Uint8Array, type: string) => { const r = await sb.storage.from("staylo-private").upload(path, bytes, { contentType: type, upsert: true }); if (r.error) throw new Error("Upload failed: " + r.error.message); return path; };
+      let idPath = "", selfPath = "", sigPath = "";
+      try {
+        idPath = await put(base + "ids/" + (bk.guest_id || bk.id) + "-" + t + ".jpg", idp, "image/jpeg");
+        selfPath = await put(base + "selfie/" + bk.id + "-" + t + ".jpg", self, "image/jpeg");
+        sigPath = await put(base + "sign/" + bk.id + ".png", sig, "image/png");
+      } catch (e) { return reply({ error: (e as Error).message }, 500); }
+      const gv = { first_name: f("first_name"), last_name: f("last_name"), phone: f("phone"), email: f("email"), nationality: f("nationality"), date_of_birth: f("date_of_birth"), id_type: f("id_type"), id_number: f("id_number"), id_photo_path: idPath };
+      if (bk.guest_id) await sb.from("guests").update(gv).eq("id", bk.guest_id);
+      else { const gi = await sb.from("guests").insert({ ...gv, property_id: bk.property_id }).select("id").single(); if (!gi.error) await sb.from("bookings").update({ guest_id: gi.data.id }).eq("id", bk.id); }
+      // checked in now if the stay has started; otherwise the system checks the guest in at check-in time (staylo_self_checkin.sql)
+      const started = br.check_in && Date.parse(br.check_in) <= Date.now();
+      const up: Record<string, unknown> = { self_checkin_at: new Date().toISOString(), selfie_path: selfPath, reg_signature_path: sigPath, purpose: f("purpose") || null };
+      if (started && ["confirmed", "new"].includes(bk.status) && Number(bk.paid || 0) >= Number(bk.total || 0)) Object.assign(up, { status: "checked_in", checked_in_at: new Date().toISOString() });
+      const u = await sb.from("bookings").update(up).eq("id", bk.id);
+      if (u.error) return reply({ error: u.error.message }, 500);
+      return reply({ ok: true, checked_in: up.status === "checked_in", check_in: br.check_in || null, balance: Math.max(0, Number(bk.total || 0) - Number(bk.paid || 0)) });
+    }
+
     if (action === "short_code") {
       const em = String(body.email || "").trim().toLowerCase();
       if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)) return reply({ error: "Please enter a valid email." }, 400);

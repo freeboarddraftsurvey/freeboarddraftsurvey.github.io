@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#111111">
+<meta name="robots" content="noindex">
+<title>Self check-in · 8 Hostel</title>
+<link rel="icon" type="image/png" href="assets/8-icon-64.png"><link rel="apple-touch-icon" href="assets/8-icon-192.png">
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;background:#F5F5F6;color:#111;font:15px/1.45 Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+  .wrap{max-width:520px;margin:0 auto;min-height:100vh;display:flex;flex-direction:column}
+  .top{background:#111;color:#fff;padding:18px 20px 16px;display:flex;align-items:center;gap:12px}
+  .top img{width:40px;height:40px;border-radius:10px}
+  .top b{font-size:18px;display:block}.top span{font-size:12.5px;opacity:.7}
+  .bar{height:4px;background:#2a2a2a}.bar i{display:block;height:100%;background:#E3121B;width:0;transition:width .3s}
+  .card{background:#fff;border:1px solid #E4E5E8;border-radius:18px;padding:20px;margin:16px}
+  h1{font-size:22px;margin:0 0 4px}h2{font-size:19px;margin:0 0 4px}
+  .sub{color:#6B6E74;font-size:13.5px}
+  label{display:block;font-size:12.5px;font-weight:700;color:#4A4D52;margin-top:14px}
+  label .req{color:#E3121B}
+  input,select{width:100%;border:1px solid #DADCE0;border-radius:12px;padding:13px;font-size:16px;margin-top:6px;background:#fff;color:#111;font-family:inherit}
+  .row{display:flex;gap:10px}.row>*{flex:1;min-width:0}
+  .btn{display:block;width:100%;margin-top:18px;padding:15px;border:none;border-radius:14px;background:#111;color:#fff;font-weight:700;font-size:16px;font-family:inherit;cursor:pointer}
+  .btn.red{background:#E3121B}.btn.ghost{background:#fff;color:#111;border:1px solid #DADCE0;margin-top:10px}
+  .btn:disabled{opacity:.55}
+  .err{color:#C1272D;font-size:13.5px;margin-top:12px;min-height:1em}
+  .note{display:flex;gap:10px;background:#FFF8E6;border:1px solid #F5DFA6;border-radius:14px;padding:12px 14px;font-size:13.5px;margin-top:14px}
+  .shot{margin-top:12px;border:2px dashed #DADCE0;border-radius:16px;min-height:180px;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:6px;color:#6B6E74;cursor:pointer;overflow:hidden;background:#FAFAFA;text-align:center;padding:10px}
+  .shot img{max-width:100%;max-height:260px;border-radius:12px;display:block}
+  .shot.round img{width:200px;height:200px;object-fit:cover;border-radius:999px}
+  canvas{width:100%;height:170px;border:2px dashed #DADCE0;border-radius:14px;background:#fff;touch-action:none;margin-top:8px;display:block}
+  .terms{background:#F5F5F6;border-radius:12px;padding:12px 14px;font-size:13px;color:#4A4D52;max-height:170px;overflow:auto;margin-top:10px;white-space:pre-wrap}
+  .chk{display:flex;gap:10px;align-items:flex-start;margin-top:14px;font-weight:600;font-size:14px;color:#111}
+  .chk input{width:22px;height:22px;margin:0;flex:0 0 auto;accent-color:#E3121B}
+  .sum{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid #F0F0F2;font-size:14px}.sum:last-child{border:none}
+  .sum span:first-child{color:#6B6E74}
+  .big{font-size:56px;text-align:center;line-height:1}
+  .steps{display:flex;gap:6px;margin:4px 0 2px}.steps i{flex:1;height:4px;border-radius:9px;background:#E4E5E8}.steps i.on{background:#111}
+  .foot{margin-top:auto;text-align:center;color:#9A9DA3;font-size:12px;padding:18px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top"><img src="assets/8-icon-192.png" alt=""><div><b id="pname">8 Hostel</b><span>Self check-in</span></div></div>
+  <div id="app"></div>
+  <div class="foot">Your ID, selfie and signature are kept private and only seen by the front desk.</div>
+</div>
+<script>
+var API = 'https://lerjwmbhxqnmzfqndqwq.supabase.co/functions/v1/staylock-sync', KEY = 'sb_publishable_66Ftw7Bsu58mQR0I0npN1g_lPArAoKF';
+var IDS = ['Passport','PhilSys National ID','Driver\'s license','UMID','SSS ID','Postal ID','PRC ID','Voter\'s ID','Senior citizen ID','Student ID','Company ID','Other'];
+var CI_NAT = ['Filipino','American','Australian','British','Canadian','Chinese','Taiwanese','Hong Konger','Japanese','Korean','Indian','Indonesian','Malaysian','Singaporean','Thai','Vietnamese','German','French','Dutch','Spanish','Italian','Swiss','Swedish','Norwegian','Danish','Russian','Israeli','Saudi','Emirati','New Zealander','Brazilian','Mexican','Other'];
+var TERMS = 'I confirm the details above are correct. I agree to follow the house rules: no smoking inside, quiet hours 10 PM to 7 AM, no visitors in the rooms, and I am responsible for any damage or lost keys during my stay. The property is not responsible for valuables not kept in the lockers.';
+var Q = new URLSearchParams(location.search), KIOSK = !Q.get('c'), S = { ref: null, bk: null, f: {}, id: '', self: '', step: 1 }, resetT = null;
+var app = document.getElementById('app');
+function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]; }); }
+function $(id){ return document.getElementById(id); }
+async function call(body){
+  var r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: KEY, Authorization: 'Bearer ' + KEY }, body: JSON.stringify(body) });
+  var j = {}; try { j = await r.json(); } catch (e) {}
+  if (!r.ok || j.error) throw new Error(j.error || ('Something went wrong (' + r.status + '). Please try again.'));
+  return j;
+}
+function when(d){ return d ? new Date(d).toLocaleString('en-PH', { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '—'; }
+function peso(n){ return '₱' + Number(n || 0).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+function progress(n){ return '<div class="steps">' + [1,2,3,4].map(function(i){ return '<i class="' + (i <= n ? 'on' : '') + '"></i>'; }).join('') + '</div><div class="sub" style="margin-bottom:10px">Step ' + n + ' of 4</div>'; }
+
+// ---------- find the booking ----------
+function start(msg){
+  S = { ref: null, bk: null, f: {}, id: '', self: '', step: 1 };
+  app.innerHTML = '<div class="card"><h1>Self check-in</h1><div class="sub">Check in on your own in about 2 minutes. No queue, no photocopy of your ID.</div>'
+    + '<label>Booking number <span class="req">*</span><input id="f-no" inputmode="numeric" autocomplete="off" placeholder="e.g. 1234"></label>'
+    + '<label>Last name (or email) <span class="req">*</span><input id="f-ln" autocomplete="off" autocapitalize="words" placeholder="As on your booking"></label>'
+    + '<div class="err" id="err">' + esc(msg || '') + '</div><button class="btn red" id="go">Find my booking</button></div>';
+  $('go').onclick = async function(){
+    var b = this; b.disabled = true; b.textContent = 'Looking…'; $('err').textContent = '';
+    try { S.ref = { booking_no: $('f-no').value.trim(), ref_last: $('f-ln').value.trim() }; show(await call(Object.assign({ action: 'sci_find' }, S.ref))); }
+    catch (e) { $('err').textContent = e.message; b.disabled = false; b.textContent = 'Find my booking'; }
+  };
+}
+function show(bk){
+  S.bk = bk; S.f = Object.assign({}, bk.guest); if (bk.property) $('pname').textContent = bk.property;
+  if (bk.done) return app.innerHTML = '<div class="card" style="text-align:center"><div class="big">✓</div><h2 style="margin-top:10px">You already checked in</h2><div class="sub">Booking #' + esc(bk.booking_no) + ' · ' + esc(when(bk.done)) + '</div>' + (KIOSK ? '<button class="btn" onclick="start()">Done</button>' : '') + '</div>';
+  app.innerHTML = '<div class="card"><h2>Hi ' + esc(bk.guest.first_name || 'there') + '!</h2><div class="sub">Please check your booking.</div><div style="margin-top:12px">'
+    + '<div class="sum"><span>Booking</span><b>#' + esc(bk.booking_no) + '</b></div>'
+    + (bk.room ? '<div class="sum"><span>Room</span><b>' + esc(bk.room) + '</b></div>' : '')
+    + '<div class="sum"><span>Check-in</span><b>' + esc(when(bk.check_in)) + '</b></div>'
+    + '<div class="sum"><span>Check-out</span><b>' + esc(when(bk.check_out)) + '</b></div>'
+    + '<div class="sum"><span>Guests</span><b>' + esc(bk.guests) + '</b></div>'
+    + (bk.balance > 0 ? '<div class="sum"><span>Balance to pay</span><b style="color:#C1272D">' + peso(bk.balance) + '</b></div>' : '<div class="sum"><span>Payment</span><b style="color:#2F7A52">Fully paid ✓</b></div>')
+    + '</div><div class="note">⚡<div><b>Skip the front desk.</b> All fields are required: your details, a photo of your ID, a selfie and your signature.</div></div>'
+    + '<button class="btn red" onclick="step1()">Start self check-in</button>' + (KIOSK ? '<button class="btn ghost" onclick="start()">Not my booking</button>' : '') + '</div>';
+}
+
+// ---------- step 1: details ----------
+function step1(){
+  var f = S.f, i = function(id, l, v, t, extra){ return '<label>' + l + ' <span class="req">*</span><input id="' + id + '" type="' + (t || 'text') + '" value="' + esc(v || '') + '"' + (extra || '') + '></label>'; };
+  app.innerHTML = '<div class="card">' + progress(1) + '<h2>Your details</h2>'
+    + '<div class="row">' + i('d-fn', 'First name', f.first_name, 'text', ' autocapitalize="words"') + i('d-ln', 'Last name', f.last_name, 'text', ' autocapitalize="words"') + '</div>'
+    + i('d-ph', 'Mobile number', f.phone, 'tel', ' placeholder="+63 9xx xxx xxxx"') + i('d-em', 'Email', f.email, 'email')
+    + '<div class="row"><label>Nationality <span class="req">*</span><input id="d-nat" list="natl" value="' + esc(f.nationality || '') + '"><datalist id="natl">' + CI_NAT.map(function(n){ return '<option value="' + esc(n) + '">'; }).join('') + '</datalist></label>' + i('d-dob', 'Birth date', f.date_of_birth, 'date') + '</div>'
+    + '<div class="err" id="err"></div><button class="btn" onclick="next1()">Next</button></div>';
+}
+function next1(){
+  var g = function(id){ return $(id).value.trim(); }, m = [['d-fn','first name'],['d-ln','last name'],['d-ph','mobile number'],['d-em','email'],['d-nat','nationality'],['d-dob','birth date']].filter(function(x){ return !g(x[0]); })[0];
+  if (m) return $('err').textContent = 'Please fill in your ' + m[1] + '.';
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(g('d-em'))) return $('err').textContent = 'Please check your email.';
+  Object.assign(S.f, { first_name: g('d-fn'), last_name: g('d-ln'), phone: g('d-ph'), email: g('d-em'), nationality: g('d-nat'), date_of_birth: g('d-dob') });
+  step2();
+}
+
+// ---------- step 2: ID ----------
+function pick(capture, size, done){
+  var inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.setAttribute('capture', capture);
+  inp.onchange = function(){ var f = inp.files && inp.files[0]; if (!f) return; var img = new Image(), u = URL.createObjectURL(f);
+    img.onload = function(){ var k = Math.min(1, size / Math.max(img.width, img.height)), c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(u); done(c.toDataURL('image/jpeg', 0.82)); };
+    img.onerror = function(){ alert('This picture could not be read. Please try again.'); }; img.src = u; };
+  inp.click();
+}
+function step2(){
+  var f = S.f;
+  app.innerHTML = '<div class="card">' + progress(2) + '<h2>Your ID</h2><div class="sub">Any valid government ID or passport.</div>'
+    + '<label>ID type <span class="req">*</span><select id="i-t"><option value="">— Choose —</option>' + IDS.map(function(x){ return '<option' + (f.id_type === x ? ' selected' : '') + '>' + esc(x) + '</option>'; }).join('') + '</select></label>'
+    + '<label>ID number <span class="req">*</span><input id="i-n" value="' + esc(f.id_number || '') + '" autocomplete="off"></label>'
+    + '<label>Photo of your ID <span class="req">*</span></label><div class="shot" id="i-shot">' + (S.id ? '<img src="' + S.id + '" alt="">' : '<div style="font-size:34px">🪪</div><b>Take a photo of your ID</b><span style="font-size:12.5px">Front side, all text readable</span>') + '</div>'
+    + '<div class="err" id="err"></div><button class="btn" onclick="next2()">Next</button><button class="btn ghost" onclick="step1()">Back</button></div>';
+  $('i-shot').onclick = function(){ pick('environment', 1600, function(d){ S.id = d; $('i-shot').innerHTML = '<img src="' + d + '" alt=""><span style="font-size:12.5px">Tap to retake</span>'; }); };
+}
+function next2(){
+  var t = $('i-t').value, n = $('i-n').value.trim();
+  if (!t) return $('err').textContent = 'Please choose your ID type.';
+  if (!n) return $('err').textContent = 'Please type your ID number.';
+  if (!S.id) return $('err').textContent = 'Please take a photo of your ID.';
+  S.f.id_type = t; S.f.id_number = n; step3();
+}
+
+// ---------- step 3: selfie ----------
+function step3(){
+  app.innerHTML = '<div class="card">' + progress(3) + '<h2>Selfie</h2><div class="sub">So the front desk knows it is you. Face the camera, no sunglasses.</div>'
+    + '<div class="shot round" id="s-shot">' + (S.self ? '<img src="' + S.self + '" alt="">' : '<div style="font-size:34px">🤳</div><b>Take a selfie</b>') + '</div>'
+    + '<div class="err" id="err"></div><button class="btn" onclick="next3()">Next</button><button class="btn ghost" onclick="step2()">Back</button></div>';
+  $('s-shot').onclick = function(){ pick('user', 900, function(d){ S.self = d; $('s-shot').innerHTML = '<img src="' + d + '" alt=""><span style="font-size:12.5px">Tap to retake</span>'; }); };
+}
+function next3(){ if (!S.self) return $('err').textContent = 'Please take a selfie.'; step4(); }
+
+// ---------- step 4: house rules + signature ----------
+function step4(){
+  app.innerHTML = '<div class="card">' + progress(4) + '<h2>House rules &amp; signature</h2><div class="sub">Please read before you sign.</div>'
+    + '<div class="terms">' + esc(S.bk.terms || TERMS) + '</div>'
+    + '<label>Sign here <span class="req">*</span></label><canvas id="sig"></canvas><div style="text-align:right"><a href="#" id="clr" style="font-size:13px;color:#6B6E74">Clear</a></div>'
+    + '<label class="chk"><input type="checkbox" id="agree"> I have read and accept the house rules, and my details are correct.</label>'
+    + '<div class="err" id="err"></div><button class="btn red" id="send">Complete check-in</button><button class="btn ghost" onclick="step3()">Back</button></div>';
+  var c = $('sig'), x = c.getContext('2d'), used = false, down = false, r = window.devicePixelRatio || 1;
+  c.width = c.offsetWidth * r; c.height = c.offsetHeight * r; x.scale(r, r); x.lineWidth = 2.4; x.lineCap = 'round'; x.strokeStyle = '#111';
+  var pt = function(e){ var b = c.getBoundingClientRect(), t = e.touches ? e.touches[0] : e; return [t.clientX - b.left, t.clientY - b.top]; };
+  var st = function(e){ e.preventDefault(); down = true; var p = pt(e); x.beginPath(); x.moveTo(p[0], p[1]); };
+  var mv = function(e){ if (!down) return; e.preventDefault(); var p = pt(e); x.lineTo(p[0], p[1]); x.stroke(); used = true; };
+  var en = function(){ down = false; };
+  c.addEventListener('mousedown', st); c.addEventListener('mousemove', mv); window.addEventListener('mouseup', en);
+  c.addEventListener('touchstart', st, { passive: false }); c.addEventListener('touchmove', mv, { passive: false }); c.addEventListener('touchend', en);
+  $('clr').onclick = function(e){ e.preventDefault(); x.clearRect(0, 0, c.width, c.height); used = false; };
+  $('send').onclick = async function(){
+    if (!used) return $('err').textContent = 'Please sign in the box.';
+    if (!$('agree').checked) return $('err').textContent = 'Please tick that you accept the house rules.';
+    var b = this; b.disabled = true; b.textContent = 'Sending…'; $('err').textContent = '';
+    try {
+      var j = await call(Object.assign({ action: 'sci_submit', agree: true, id_photo: S.id, selfie: S.self, signature: c.toDataURL('image/png') }, S.ref, S.f));
+      done(j);
+    } catch (e) { $('err').textContent = e.message; b.disabled = false; b.textContent = 'Complete check-in'; }
+  };
+}
+
+// ---------- done ----------
+function done(j){
+  app.innerHTML = '<div class="card" style="text-align:center"><div class="big">✓</div><h2 style="margin-top:10px">' + (j.checked_in ? 'You are checked in!' : 'Self check-in complete!') + '</h2>'
+    + '<div class="sub" style="margin-top:6px;line-height:1.55">' + (j.checked_in ? 'Welcome! Your door code works now. You can go straight to your room.' : 'You will be checked in automatically at <b>' + esc(when(j.check_in)) + '</b>. Your door code works from that time.') + '</div>'
+    + (j.balance > 0 ? '<div class="note" style="text-align:left">💳<div>Please pay your balance of <b>' + peso(j.balance) + '</b> at the front desk first.</div></div>' : '')
+    + '<div class="note" style="text-align:left;background:#F2F7F3;border-color:#CFE3D5">🔑<div>Your door code is in your email and on your guest key page.</div></div>'
+    + (KIOSK ? '<button class="btn" onclick="start()">Next guest</button><div class="sub" style="margin-top:8px">This screen clears by itself in 30 seconds.</div>' : '') + '</div>';
+  if (KIOSK) { clearTimeout(resetT); resetT = setTimeout(start, 30000); }
+}
+
+// from the email link: ?b=booking number&c=access code
+(async function(){
+  if (KIOSK) return start();
+  app.innerHTML = '<div class="card" style="text-align:center;color:#6B6E74">Loading your booking…</div>';
+  try { S.ref = { booking_no: Q.get('b'), code: Q.get('c') }; show(await call(Object.assign({ action: 'sci_find' }, S.ref))); }
+  catch (e) { KIOSK = true; start(e.message); }
+})();
+</script>
+</body>
+</html>

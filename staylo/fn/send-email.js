@@ -343,7 +343,12 @@ function manageHtml(b: any, acc: string) {
   if (!b || !b.access_code || !b.booking_no) return "";
   const u = (a: string) => `${MANAGE}?b=${encodeURIComponent(b.booking_no)}&c=${encodeURIComponent(b.access_code)}&a=${a}`;
   const L = [["dates", "Change dates"], ["room", "Change room"], ["contact", "Change contact details"], ["cancel", "Cancel booking"]];
-  return `<div style="font-size:13px;line-height:1.6;margin-top:10px">Unless it goes against your rate terms, you can:<br>${L.map((x) => `<a href="${u(x[0])}" style="color:${acc}">${x[1]}</a>`).join("<br>")}</div>`
+  const sci = (b.self_checkin_at || ["checked_in", "checked_out", "cancelled", "no_show"].includes(b.status)) ? "" :
+    `<div style="margin:14px 0 6px;padding:14px 16px;border:1px solid #F5DFA6;background:#FFF8E6;border-radius:12px">`
+    + `<div style="font-size:15px;font-weight:bold;color:#111">⚡ Self check-in in advance</div>`
+    + `<div style="font-size:13px;color:#4A4D52;line-height:1.5;margin:4px 0 10px">Skip the front desk queue: fill in your details, take a photo of your ID, a selfie and sign the house rules now (about 2 minutes). <b>Required before arrival.</b></div>`
+    + `<a href="https://book.8hostel.com/checkin.html?b=${encodeURIComponent(b.booking_no)}&c=${encodeURIComponent(b.access_code)}" style="display:inline-block;background:#111;color:#fff;text-decoration:none;font-weight:bold;font-size:14px;padding:11px 18px;border-radius:10px">Self check-in now</a></div>`;
+  return sci + `<div style="font-size:13px;line-height:1.6;margin-top:10px">Unless it goes against your rate terms, you can:<br>${L.map((x) => `<a href="${u(x[0])}" style="color:${acc}">${x[1]}</a>`).join("<br>")}</div>`
     + `<div style="font-size:12px;color:#777;margin-top:6px">Booking number <b>${esc(b.booking_no)}</b>. Your door code comes in a separate email.</div>`;
 }
 
