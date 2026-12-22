@@ -300,6 +300,11 @@ function details(){
     + '<div class="fld"><input id="f_last" autocomplete="family-name" placeholder="Last name" value="' + esc(nm.slice(1).join(' ')) + '"></div>'
     + '<div class="fld"><input id="f_email" type="email" autocomplete="email" placeholder="✉ Email" value="' + esc(MEMBER ? MEMBER.email : '') + '"' + (MEMBER ? ' readonly' : '') + '></div>'
     + '<div class="fld"><input id="f_phone" type="tel" autocomplete="tel" placeholder="Mobile number"></div></div></div>'
+    + '<div class="card"><div class="bd"><h3 style="margin:0 0 4px">Quick check-in</h3><div class="mut sm">No front desk queue. A selfie is required; a photo of your ID is optional.</div>'
+    + '<div style="display:flex;gap:10px;margin-top:12px">'
+    + '<div id="f_self" style="flex:1;min-height:130px;border:2px dashed #cfd2d6;border-radius:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;cursor:pointer;text-align:center;padding:8px;overflow:hidden"><div style="font-size:30px">🤳</div><b style="font-size:13.5px">Selfie <span style="color:#E3121B">*</span></b><span class="mut sm">Required</span></div>'
+    + '<div id="f_id" style="flex:1;min-height:130px;border:2px dashed #cfd2d6;border-radius:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;cursor:pointer;text-align:center;padding:8px;overflow:hidden"><div style="font-size:30px">🪪</div><b style="font-size:13.5px">Photo of ID</b><span class="mut sm">Optional</span></div>'
+    + '</div><div class="mut sm" style="margin-top:8px">Kept private. Only the front desk can see it.</div></div></div>'
     + '<div class="card"><div class="bd"><h3 style="margin:0 0 6px">Payment</h3>'
     + '<div class="pay on" data-pay="online"><b>Pay online now</b><div class="mut sm">GCash, card or bank. Your door code is emailed right after payment.</div></div>'
     + '<div class="pay" data-pay="desk"><b>Pay at the front desk</b><div class="mut sm">Your door code is emailed right after you pay.</div></div>'
@@ -309,17 +314,32 @@ function details(){
     document.getElementById('f_go').textContent = (Q.pay === 'online' ? 'Book and pay ' : 'Book — pay at desk ') + peso(x.total); }; });
   document.getElementById('bk').onclick = function(){ render(); window.scrollTo(0, 0); };
   document.getElementById('f_go').onclick = book;
+  Q.self = ''; Q.idp = '';
+  var snap = function(box, cap, size, key, round){ document.getElementById(box).onclick = function(){
+    var inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.setAttribute('capture', cap);
+    inp.onchange = function(){ var f = inp.files && inp.files[0]; if (!f) return; var img = new Image(), u = URL.createObjectURL(f);
+      img.onload = function(){ var k = Math.min(1, size / Math.max(img.width, img.height)), c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(u); Q[key] = c.toDataURL('image/jpeg', 0.82);
+        var el = document.getElementById(box); el.style.borderStyle = 'solid'; el.style.borderColor = '#2F7A52';
+        el.innerHTML = '<img src="' + Q[key] + '" alt="" style="width:' + (round ? '96px;height:96px;object-fit:cover;border-radius:999px' : '100%;max-height:110px;object-fit:contain;border-radius:10px') + '"><span class="mut sm">✓ Tap to retake</span>'; };
+      img.src = u; };
+    inp.click(); }; };
+  snap('f_self', 'user', 900, 'self', true); snap('f_id', 'environment', 1600, 'idp', false);
 }
 
 async function book(){
   var x = current(), v = function(id){ return document.getElementById(id).value.trim(); }, er = document.getElementById('f_err'), b = document.getElementById('f_go'), lbl = b.textContent;
   er.innerHTML = '';
   if (!v('f_first') || !v('f_email') || !v('f_phone')) { er.innerHTML = '<div class="err">Please fill in your name, email and mobile.</div>'; return; }
+  if (!Q.self) { er.innerHTML = '<div class="err">Please take a selfie (tap the Selfie box). It is required for check-in.</div>'; return; }
   b.disabled = true; b.textContent = 'Booking…';
   var r = await sb.rpc('public_short_book', { p_property: P.property_id, p_room_type: x.room_type_id, p_plan: x.rate_plan_id, p_start: startDate().toISOString(), p_adults: Q.adults,
     p_first: v('f_first'), p_last: v('f_last'), p_email: v('f_email'), p_phone: v('f_phone'), p_token: TOK || null, p_code: Q.code || null });
   if (r.error) { b.disabled = false; b.textContent = lbl; er.innerHTML = '<div class="err">' + msg(r.error) + '</div>'; return; }
   var bk = r.data;
+  b.textContent = 'Saving check-in…';
+  await fetch(URL_ + '/functions/v1/staylock-sync', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: KEY },
+    body: JSON.stringify({ action: 'sci_short', booking_id: bk.booking_id, selfie: Q.self, id_photo: Q.idp || null }) }).catch(function(){});
   fetch(URL_ + '/functions/v1/staylock-sync', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: KEY }, keepalive: true,
     body: JSON.stringify({ action: 'short_confirm', booking_id: bk.booking_id, pay: Q.pay }) }).catch(function(){});
   var ok = function(t){ M.innerHTML = head() + '<div class="okb"><b style="font-size:18px">Booked! #' + esc(bk.booking_no) + '</b><div style="margin-top:8px">' + t + '</div></div>'; window.scrollTo(0, 0); };

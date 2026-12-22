@@ -487,6 +487,27 @@ Deno.serve(async (req) => {
     }
 
     // ---------- guest SELF CHECK-IN (staylo/checkin.html): from the email link (booking no + access code) or at the desk (booking no + last name) ----------
+    // walk-in (short stay QR page): selfie required, ID photo optional, only right after booking
+    if (action === "sci_short") {
+      const { data: bk } = await sb.from("bookings").select("id,property_id,guest_id,source,booked_at,self_checkin_at").eq("id", body.booking_id).maybeSingle();
+      const fresh = !!bk?.booked_at && Date.now() - new Date(bk.booked_at).getTime() <= 20 * 60 * 1000;
+      if (!bk || bk.source !== "walk_in" || !fresh || bk.self_checkin_at) return reply({ error: "Check-in photos can only be added right after booking." }, 403);
+      const img = (v: unknown, max: number) => { const m = /^data:image\/jpeg;base64,([A-Za-z0-9+/=]+)$/.exec(String(v || "")); if (!m || m[1].length < 1500) return null; const b = Uint8Array.from(atob(m[1]), (c) => c.charCodeAt(0)); return b.length <= max ? b : null; };
+      const self = img(body.selfie, 3e6), idp = img(body.id_photo, 4e6);
+      if (!self) return reply({ error: "Please take a selfie." }, 400);
+      const t = Date.now(), selfPath = bk.property_id + "/selfie/" + bk.id + "-" + t + ".jpg";
+      const r1 = await sb.storage.from("staylo-private").upload(selfPath, self, { contentType: "image/jpeg", upsert: true });
+      if (r1.error) return reply({ error: "Upload failed: " + r1.error.message }, 500);
+      if (idp && bk.guest_id) {
+        const idPath = bk.property_id + "/ids/" + bk.guest_id + "-" + t + ".jpg";
+        const r2 = await sb.storage.from("staylo-private").upload(idPath, idp, { contentType: "image/jpeg", upsert: true });
+        if (!r2.error) await sb.from("guests").update({ id_photo_path: idPath }).eq("id", bk.guest_id);
+      }
+      // checked in by the 5-minute job as soon as the stay has started and it is paid
+      await sb.from("bookings").update({ self_checkin_at: new Date().toISOString(), selfie_path: selfPath }).eq("id", bk.id);
+      return reply({ ok: true });
+    }
+
     if (action === "sci_find" || action === "sci_submit") {
       const no = String(body.booking_no || "").trim().replace(/^#/, ""), code = String(body.code || "").trim(), last = String(body.ref_last || body.last_name || "").trim().toLowerCase();
       if (!no || (!code && !last)) return reply({ error: "Type your booking number and last name." }, 400);
