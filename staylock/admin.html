@@ -2623,7 +2623,7 @@ if (STAFF) (function(){
         };
       }
       var ok = document.getElementById('tin-ok'); if (ok) ok.onclick = tinClose;
-    } catch (e) { if (!auto && read(TK)) uiAlert(e.message); }
+    } catch (e) { if (read(TK) && (!auto || /unknown/i.test(e.message))) uiAlert(/unknown/i.test(e.message) ? 'Time in is not ready yet. Ask the admin to update the StayLock server (staylock-sync).' : e.message); }
     window._tinBusy = false;
   };
   document.addEventListener('visibilitychange', function(){ if (!document.hidden && read(TK)) staffLoad(); });
