@@ -1898,7 +1898,7 @@ function confirmLogout(){
 
 /* Already signed in (e.g. from Staylo on this phone)? Skip the login screen. */
 (async function(){
-  if (!window.supabase) return;
+  if (!window.supabase || /[?&]staff\b/.test(location.search)) return;
   liveInit();
   var s = await LIVE.sb.auth.getSession();
   if (s.data && s.data.session) await liveLoad(s.data.session.user);
@@ -2287,7 +2287,7 @@ function openStaffForm(id){
     + '<label style="' + lab + '">Name<input id="sf-name" style="' + inp + '" value="' + pinEsc(st.name) + '" placeholder="e.g. Maria Santos"></label>'
     + '<label style="' + lab + '">Email (they sign in with this)<input id="sf-email" type="email" style="' + inp + '" value="' + pinEsc(st.email) + '" placeholder="name@gmail.com"></label>'
     + '<label style="' + lab + '">Phone (optional)<input id="sf-phone" type="tel" style="' + inp + '" value="' + pinEsc(st.phone || '') + '"></label>'
-    + '<div style="' + lab + '">Work time (signed out when it ends)</div><div style="display:flex;gap:6px;margin-top:6px">'
+    + '<div style="' + lab + '">Work time (for attendance)</div><div style="display:flex;gap:6px;margin-top:6px">'
     + SL_SHIFTS.map(function(x){ return '<button type="button" data-sh="' + x[0] + '" onclick="staffPickShift(this)" style="flex:1;padding:10px 4px;border-radius:12px;font-size:12.5px;font-weight:700;border:1px solid ' + (st.shift === x[0] ? '#111;background:#111;color:#FFF' : '#E4E5E8;background:#FFF;color:#111') + '">' + x[1] + '</button>'; }).join('') + '</div>'
     + '<div style="' + lab + '">Doors this staff can open</div>';
   staffGroups().forEach(function(gr, gi){
@@ -2331,6 +2331,133 @@ async function deleteStaff(){
   if (r.error) return uiAlert(r.error.message);
   closeStaffForm(); loadStaff();
 }
+
+/* ===== StayLock Staff mode (admin.html?staff=1): same door screens, open only ===== */
+var STAFF = /[?&]staff\b/.test(location.search) ? { token: null, expires: null, timer: null, doors: {} } : null;
+if (STAFF) (function(){
+  var API = SUPABASE_URL + '/functions/v1/staylock-sync', TK = 'sl_staff_token', EX = 'sl_staff_expires';
+  function keep(k, v){ try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) {} }
+  function read(k){ try { return localStorage.getItem(k); } catch (e) { return null; } }
+  async function call(body){
+    var r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY }, body: JSON.stringify(body) });
+    var j = {}; try { j = await r.json(); } catch (e) {}
+    if (j.ended) { staffEnded(); throw new Error(j.error); }
+    if (!r.ok || j.error) throw new Error(j.error || ('Error ' + r.status));
+    return j;
+  }
+  document.title = 'StayLock Staff';
+  // hide everything a staff should not use: add door, pairing, PIN tab, lock settings, other menu items, other tabs
+  var css = document.createElement('style');
+  css.textContent = '.fab,#unpaired-section,#tab-keys,#tab-pins,#lock-chips,#sl-badge,button[onclick="showScreen(\'settings\')"]{display:none!important}'
+    + '#tab-keys{pointer-events:none}#drawer .drawer-item:not(.staff-keep){display:none!important}#lock-status{pointer-events:none}'
+    + '#screen-rooms .navbtn{display:none!important}#screen-rooms .navbtn:first-child{display:flex!important}';
+  document.head.appendChild(css);
+  window.swipeWrap = function(front){ return front; };     // no swipe-to-PIN
+  window.openConnSheet = function(){};
+  var out = document.querySelector('#drawer .drawer-item[onclick*="confirmLogout"]'); if (out) out.classList.add('staff-keep');
+  window.confirmLogout = function(){ showInfoSheet('Sign out?', 'The next staff can sign in on this phone.', { confirmLabel: 'Sign out', danger: true, onConfirm: function(){ staffSignOut(); } }); };
+
+  // login card: email + password, first time = code by email
+  var box = document.querySelector('#sl-login .box');
+  box.innerHTML = '<div style="width:52px;height:52px;border-radius:14px;background:#111;display:flex;align-items:center;justify-content:center"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></div>'
+    + '<h1>StayLock Staff</h1><p id="sf-intro">Sign in with the email your admin added.</p>'
+    + '<div id="sf-a"><label>EMAIL</label><input id="sf-em" type="email" autocomplete="username" placeholder="you@example.com">'
+    + '<label>PASSWORD</label><input id="sf-pw" type="password" autocomplete="current-password" placeholder="••••••••">'
+    + '<button class="pri" id="sf-go" onclick="staffLogin()">Sign in</button>'
+    + '<button class="sec" onclick="staffCodeView(true)">First time here, or forgot password?</button></div>'
+    + '<div id="sf-b" style="display:none"><label>EMAIL</label><input id="sf-em2" type="email" autocomplete="username">'
+    + '<button class="sec" id="sf-send" onclick="staffSendCode()">Send code to my email</button>'
+    + '<div id="sf-b2" style="display:none"><label>CODE FROM YOUR EMAIL</label><input id="sf-code" inputmode="numeric" maxlength="6" autocomplete="one-time-code">'
+    + '<label>NEW PASSWORD (6+ CHARACTERS)</label><input id="sf-pw2" type="password" autocomplete="new-password">'
+    + '<button class="pri" id="sf-save" onclick="staffSetPass()">Save password and sign in</button></div>'
+    + '<button class="sec" onclick="staffCodeView(false)">Back to sign in</button></div>'
+    + '<div class="err" id="sl-err"></div><div class="foot">You are signed out by yourself at each duty change<br>(6 AM, 2 PM, 10 PM).</div>';
+  document.getElementById('sf-pw').addEventListener('keydown', function(e){ if (e.key === 'Enter') staffLogin(); });
+
+  function btn(id, on, t){ var b = document.getElementById(id); b.disabled = on; if (t) b.textContent = t; }
+  window.staffCodeView = function(on){
+    slErr(''); document.getElementById('sf-a').style.display = on ? 'none' : 'block'; document.getElementById('sf-b').style.display = on ? 'block' : 'none';
+    document.getElementById('sf-intro').textContent = on ? 'We will email you a 6-digit code. Then make your own password.' : 'Sign in with the email your admin added.';
+    if (on) document.getElementById('sf-em2').value = document.getElementById('sf-em').value;
+  };
+  window.staffLogin = async function(){
+    slErr(''); btn('sf-go', true, 'Signing in…');
+    try { staffStart(await call({ action: 'sl_login', email: document.getElementById('sf-em').value, password: document.getElementById('sf-pw').value })); }
+    catch (e) { slErr(e.message); }
+    btn('sf-go', false, 'Sign in');
+  };
+  window.staffSendCode = async function(){
+    slErr(''); btn('sf-send', true, 'Sending…');
+    try { await call({ action: 'sl_code', email: document.getElementById('sf-em2').value }); document.getElementById('sf-b2').style.display = 'block'; slErr('Code sent. Check your email (also spam).'); }
+    catch (e) { slErr(e.message); }
+    btn('sf-send', false, 'Send code again');
+  };
+  window.staffSetPass = async function(){
+    slErr(''); btn('sf-save', true, 'Saving…');
+    try { staffStart(await call({ action: 'sl_setpass', email: document.getElementById('sf-em2').value, code: document.getElementById('sf-code').value, password: document.getElementById('sf-pw2').value })); }
+    catch (e) { slErr(e.message); }
+    btn('sf-save', false, 'Save password and sign in');
+  };
+  function staffStart(j){ keep(TK, j.token); keep(EX, j.expires); document.getElementById('sf-pw').value = ''; staffLoad(); }
+  window.staffSignOut = async function(){ var t = read(TK); keep(TK, null); keep(EX, null); try { if (t) await call({ action: 'sl_logout', token: t }); } catch (e) {} location.reload(); };
+  window.staffEnded = function(){
+    keep(TK, null); keep(EX, null); if (STAFF.timer) clearInterval(STAFF.timer);
+    LIVE.mode = 'preview'; rooms.length = 0; renderRooms(); showScreen('rooms'); staffCodeView(false);
+    document.getElementById('sl-login').style.display = 'flex';
+    slErr('Duty changed, so you were signed out. Sign in again to keep working.');
+  };
+  function floorShort(f){ f = (f || '').trim(); if (!f) return ''; if (/^ground/i.test(f) || /^g$/i.test(f)) return 'G'; var m = /(\d+)/.exec(f); return m ? m[1] : f; }
+  async function staffLoad(){
+    STAFF.token = read(TK); STAFF.expires = read(EX);
+    if (!STAFF.token || !(Date.parse(STAFF.expires || 0) > Date.now())) { keep(TK, null); document.getElementById('sl-login').style.display = 'flex'; return; }
+    try {
+      var j = await call({ action: 'sl_me', token: STAFF.token });
+      document.getElementById('drawer-profile-name').textContent = j.name;
+      var pl = document.getElementById('drawer-property-line'); if (pl) pl.textContent = j.email;
+      rooms.length = 0; STAFF.doors = {};
+      j.doors.forEach(function(d, i){
+        STAFF.doors[d.id] = d;
+        var r = { doorId: d.id, name: d.name, floor: floorShort(d.floor), order: String(i + 1), common: d.common, lockType: d.model === 'keypad' ? 'keypad' : undefined, paired: d.lock };
+        if (!d.lock) { r.sub = 'No lock yet'; r.badge = 'Not ready'; r.badgeBg = '#EFEFF1'; r.badgeColor = '#6B6E74'; }
+        else if (d.common) { r.sub = d.gateway ? 'Opens from this phone' : '15-minute PIN'; r.badge = 'Common'; r.badgeBg = '#EFEFF1'; r.badgeColor = '#4A4D52'; }
+        else if (d.stay) { r.sub = d.gateway ? 'Opens from this phone' : '15-minute PIN'; r.badge = 'Guest stay'; r.badgeBg = '#FBEFE3'; r.badgeColor = '#B5651D'; }
+        else { r.sub = d.gateway ? 'Opens from this phone' : '15-minute PIN'; r.badge = 'Free'; r.badgeBg = '#E7F0EA'; r.badgeColor = '#2F7A52'; }
+        rooms.push(r);
+      });
+      LIVE.mode = 'live'; renderRooms();
+      document.getElementById('sl-login').style.display = 'none';
+      var clock = function(){
+        var ms = Date.parse(STAFF.expires) - Date.now(); if (!(ms > 0)) return staffEnded();
+        var ds = document.getElementById('doors-sub'); if (ds) ds.textContent = j.name + ' · signs out at ' + new Date(STAFF.expires).toLocaleTimeString('en-PH', { hour: 'numeric', minute: '2-digit' });
+      };
+      if (STAFF.timer) clearInterval(STAFF.timer); clock(); STAFF.timer = setInterval(clock, 20000);
+      if (!j.doors.length) uiAlert('No doors yet. Ask the admin to tick your doors.');
+    } catch (e) { if (read(TK)) uiAlert(e.message); }
+  }
+  // OPEN button: remote open (StayLock Air) or a 15-minute PIN. Blocked when the guest is already inside.
+  var shownToggle = toggleUnlock;
+  toggleUnlock = async function(){
+    var b = document.getElementById('unlock-btn'), label = document.getElementById('unlock-label');
+    if (b.classList.contains('unlocked')) return shownToggle();
+    if (unlockBusy || !currentRoom) return;
+    var d = STAFF.doors[currentRoom.doorId] || {};
+    if (!d.lock) return uiAlert('This door has no lock linked yet.');
+    if (Date.parse(STAFF.expires || 0) <= Date.now()) return staffEnded();
+    unlockBusy = true; setLockStatus('opening'); label.textContent = d.gateway ? 'OPENING' : 'GETTING PIN';
+    try {
+      var j = await call({ action: 'sl_open', token: STAFF.token, door_id: currentRoom.doorId });
+      unlockBusy = false;
+      if (j.opened) { applyUnlockToggle(); setLockStatus('open'); setTimeout(function(){ if (b.classList.contains('unlocked')) { applyUnlockToggle(); setLockStatus('idle'); } }, 5000); }
+      else { setLockStatus('idle'); label.textContent = 'OPEN'; uiAlert('PIN for ' + j.door + ':\n\n' + j.pin + '\n\nType it on the lock, then press #. Works until ' + new Date(j.until).toLocaleTimeString('en-PH', { hour: 'numeric', minute: '2-digit' }) + '.'); }
+    } catch (e) {
+      unlockBusy = false; setLockStatus('failed'); label.textContent = 'LOCKED';
+      if (read(TK)) uiAlert(e.message);
+      setTimeout(function(){ setLockStatus('idle'); label.textContent = 'OPEN'; }, 2600);
+    }
+  };
+  document.addEventListener('visibilitychange', function(){ if (!document.hidden && read(TK)) staffLoad(); });
+  staffLoad();
+})();
 </script>
 
 </body>

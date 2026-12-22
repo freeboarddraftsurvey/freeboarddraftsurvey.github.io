@@ -243,20 +243,16 @@ Deno.serve(async (req) => {
     // ---------- short stay website: send a 6-digit login code by email ----------
     // ================= StayLock staff app (staylock/staff.html) =================
     // Staff are added by the admin (table sl_staff). They sign in with email + password (first time: code by email),
-    // only during their shift; the session ends by itself when the shift ends.
+    // any time; the session ends by itself at the next duty change (6 AM / 2 PM / 10 PM).
     if (action.startsWith("sl_")) {
-      const SHIFTS: Record<string, [number, number]> = { A: [6, 14], B: [14, 22], C: [22, 30] }; // Manila hours (C ends 6:00 next day)
       const NAME: Record<string, string> = { A: "6 AM – 2 PM", B: "2 PM – 10 PM", C: "10 PM – 6 AM" };
       const MNL = 8 * 3600e3;
       // the shift window that "now" belongs to (from 30 minutes before the start), or null
-      const shiftNow = (sh: string) => {
-        const w = SHIFTS[sh]; if (!w) return null;
-        const t = Date.now(), dayStart = Math.floor((t + MNL) / 864e5) * 864e5 - MNL; // Manila midnight today
-        for (const base of [dayStart - 864e5, dayStart]) {
-          const a = base + w[0] * 3600e3, b = base + w[1] * 3600e3;
-          if (t >= a - 30 * 60e3 && t < b) return { start: a, end: b };
-        }
-        return null;
+      // sessions end at the next duty change (6 AM, 2 PM, 10 PM Manila), so each shift signs in fresh
+      const nextChange = () => {
+        const t = Date.now(), day = Math.floor((t + MNL) / 864e5) * 864e5 - MNL, h = (t - day) / 3600e3;
+        for (const b of [6, 14, 22, 30]) if (h < b) return day + b * 3600e3;
+        return day + 30 * 3600e3;
       };
       const em = String(body.email || "").trim().toLowerCase();
       const enc = new TextEncoder(), hex = (b: ArrayBuffer) => Array.from(new Uint8Array(b)).map((x) => x.toString(16).padStart(2, "0")).join("");
@@ -264,8 +260,7 @@ Deno.serve(async (req) => {
       const sha = async (x: string) => hex(await crypto.subtle.digest("SHA-256", enc.encode(x)));
       const staffBy = async (e: string) => (await sb.from("sl_staff").select("*").eq("email", e).eq("active", true).limit(1).maybeSingle()).data;
       const startSession = async (st: Record<string, any>) => {
-        const win = shiftNow(st.shift);
-        if (!win) return reply({ error: "Your shift (" + (NAME[st.shift] || "not set") + ") has not started. You can sign in 30 minutes before it starts." }, 403);
+        const win = { end: nextChange() };
         const tok = crypto.randomUUID() + crypto.randomUUID();
         await sb.from("sl_sessions").delete().lt("expires_at", new Date().toISOString());
         await sb.from("sl_sessions").insert({ token_hash: await sha(tok), staff_id: st.id, expires_at: new Date(win.end).toISOString() });
@@ -346,14 +341,16 @@ Deno.serve(async (req) => {
 
       if (action === "sl_me") {
         const ids: string[] = me.door_ids || [];
-        const { data: doors } = ids.length ? await sb.from("doors").select("id,name,kind,lock_id,locks(ttlock_lock_id,has_gateway)").in("id", ids).order("name") : { data: [] };
+        const { data: doors } = ids.length ? await sb.from("doors").select("id,name,kind,lock_id,location_id,locks(ttlock_lock_id,has_gateway,battery,model)").in("id", ids).order("name") : { data: [] };
+        const { data: locs } = await sb.from("locations").select("id,floor_label");
+        const floorOf: Record<string, string> = {}; (locs ?? []).forEach((l: Record<string, any>) => { floorOf[l.id] = l.floor_label || ""; });
         const list = [];
         for (const d of (doors ?? []) as Record<string, any>[]) {
           const nowIso = new Date().toISOString();
           const { data: g } = await sb.from("guest_access").select("id,bookings!inner(status)").eq("door_id", d.id).not("booking_id", "is", null)
             .in("status", ["active", "pending", "failed"]).lte("valid_from", nowIso).gt("valid_to", nowIso).limit(5);
           const stay = (g ?? []).some((x: Record<string, any>) => !["checked_out", "cancelled", "no_show"].includes(x.bookings?.status));
-          list.push({ id: d.id, name: d.name, common: d.kind === "common", lock: !!d.locks?.ttlock_lock_id, gateway: !!d.locks?.has_gateway, stay });
+          list.push({ id: d.id, name: d.name, common: d.kind === "common", floor: floorOf[d.location_id] || "", lock: !!d.locks?.ttlock_lock_id, gateway: !!d.locks?.has_gateway, battery: d.locks?.battery ?? null, model: d.locks?.model || null, stay });
         }
         return reply({ ok: true, name: me.name, email: me.email, shift: NAME[me.shift] || "", expires: me.expires_at, doors: list });
       }
