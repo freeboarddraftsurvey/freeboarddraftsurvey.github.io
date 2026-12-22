@@ -347,11 +347,8 @@ function uiPrompt(t, v){ return uiDialog({ text: t, input: true, value: v, cance
     </div>
 
     <div id="pins-pane" style="display:none;flex:1;flex-direction:column;position:relative;min-height:0">
-      <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:30px;text-align:center">
-        <div style="font-size:16px;font-weight:700;color:#111111">No PINs yet</div>
-        <div style="font-size:13px;color:#6B6E74;line-height:1.5;max-width:270px">Guest PINs live on the lock itself, so this list fills in once the lock is connected at 8 Hostel.</div>
-      </div>
-      <button onclick="showInfoSheet('New PIN', 'Creating a PIN writes it to the lock, so it needs the lock connected. Ready once you are back at 8 Hostel.')" style="position:absolute;right:18px;bottom:22px;width:56px;height:56px;border-radius:999px;background:#111111;border:none;color:#FFFFFF;font-size:28px;line-height:1;box-shadow:0 8px 20px rgba(0,0,0,.25);cursor:pointer">+</button>
+      <div id="pins-list" style="flex:1;overflow:auto;padding:12px 16px 96px"></div>
+      <button onclick="openNewPin()" aria-label="New PIN" style="position:absolute;right:18px;bottom:22px;width:56px;height:56px;border-radius:999px;background:#111111;color:#FFFFFF;border:none;font-size:30px;line-height:1;box-shadow:0 8px 20px rgba(0,0,0,.25);cursor:pointer">+</button>
     </div>
 
     <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:10px 12px 14px 12px;min-height:0" id="lock-area">
@@ -2001,6 +1998,87 @@ toggleUnlock = async function(){
 
 /* ---------- Disconnect (reset) a paired lock ---------- */
 var RESET = null;
+
+/* ---------- PIN codes on a door (admin): list, make, remove ---------- */
+async function pinCall(body){
+  var ss = await LIVE.sb.auth.getSession(), tok = ss.data && ss.data.session && ss.data.session.access_token;
+  var r = await fetch(SUPABASE_URL + '/functions/v1/staylock-sync', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: SUPABASE_KEY, Authorization: 'Bearer ' + (tok || SUPABASE_KEY) }, body: JSON.stringify(body) });
+  var j = {}; try { j = await r.json(); } catch (e) {} if (!r.ok || j.error) throw new Error(j.error || ('Error ' + r.status)); return j;
+}
+function pinEsc(s){ return String(s == null ? '' : s).replace(/[&<>"]/g, function(c){ return { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c]; }); }
+function pinWhen(d){ return new Date(d).toLocaleString('en-PH', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }); }
+async function loadPins(){
+  var box = document.getElementById('pins-list'); if (!box) return;
+  if (LIVE.mode !== 'live' || !currentRoom || !currentRoom.doorId) { box.innerHTML = '<div style="padding:40px 10px;text-align:center;color:#6B6E74;font-size:14px">Sign in with Staylo to see and make PIN codes.</div>'; return; }
+  if (!currentRoom.paired) { box.innerHTML = '<div style="padding:40px 10px;text-align:center;color:#6B6E74;font-size:14px;line-height:1.5"><b style="color:#111">No lock on this door yet</b><br>Pair a lock first, then you can make PIN codes here.</div>'; return; }
+  box.innerHTML = '<div style="padding:30px;text-align:center;color:#6B6E74">Loading…</div>';
+  try {
+    var j = await pinCall({ action: 'pin_list', door_id: currentRoom.doorId }), L = j.pins || [], now = Date.now();
+    if (!L.length) { box.innerHTML = '<div style="padding:40px 10px;text-align:center"><div style="font-size:16px;font-weight:700;color:#111">No PIN codes yet</div><div style="font-size:13px;color:#6B6E74;margin-top:6px;line-height:1.5">Tap <b>+</b> to make a PIN for staff, a cleaner or a visitor.<br>Guest PINs from bookings show here too.</div></div>'; return; }
+    box.innerHTML = L.map(function(p){
+      var on = new Date(p.valid_from).getTime() <= now && new Date(p.valid_to).getTime() > now, ended = new Date(p.valid_to).getTime() <= now;
+      var st = p.status === 'active' ? (ended ? ['Ended', '#EFEFF1', '#6B6E74'] : on ? ['Works now', '#E7F0EA', '#2F7A52'] : ['Starts later', '#E8EEF8', '#2F5A9E']) : p.status === 'failed' ? ['Not on lock yet', '#FBEAE6', '#C1472B'] : ['Sending…', '#FBF3DE', '#8A6A12'];
+      var guest = !!p.booking_id;
+      return '<div style="background:#FFFFFF;border:1px solid #ECEDEF;border-radius:16px;padding:14px 14px 12px;margin-bottom:10px">'
+        + '<div style="display:flex;align-items:center;gap:8px"><div style="flex:1;min-width:0;font-weight:700;color:#111;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + pinEsc(p.label || (guest ? 'Guest' : 'PIN')) + '</div>'
+        + '<span style="font-size:12px;font-weight:700;padding:4px 9px;border-radius:999px;background:' + st[1] + ';color:' + st[2] + '">' + st[0] + '</span></div>'
+        + '<div style="font:700 26px/1.2 ui-monospace,monospace;letter-spacing:5px;margin:8px 0 4px;color:#111">' + pinEsc(p.pin || '—') + '</div>'
+        + '<div style="font-size:13px;color:#6B6E74">' + pinEsc(pinWhen(p.valid_from)) + ' → ' + pinEsc(pinWhen(p.valid_to)) + '</div>'
+        + (p.status === 'failed' && p.last_error ? '<div style="font-size:12px;color:#C1472B;margin-top:4px">' + pinEsc(p.last_error) + ' · trying again by itself</div>' : '')
+        + '<div style="display:flex;align-items:center;gap:8px;margin-top:10px"><span style="font-size:12px;color:#8A8D93;flex:1">' + (guest ? 'Guest key · booking #' + pinEsc((p.bookings || {}).booking_no || '') : 'Made in StayLock') + '</span>'
+        + (guest ? '' : '<button data-pdel="' + p.id + '" style="border:1px solid #E4E5E8;background:#FFF;color:#C1472B;border-radius:999px;padding:7px 14px;font-weight:600;cursor:pointer">Remove</button>') + '</div></div>';
+    }).join('');
+    Array.prototype.forEach.call(box.querySelectorAll('[data-pdel]'), function(b){ b.onclick = async function(){
+      if (!(await uiConfirm('Remove this PIN from the lock? It stops working right away.'))) return;
+      b.disabled = true; b.textContent = 'Removing…';
+      try { await pinCall({ action: 'pin_delete', id: b.getAttribute('data-pdel') }); } catch (e) { uiAlert(e.message); }
+      loadPins(); }; });
+  } catch (e) { box.innerHTML = '<div style="padding:30px;text-align:center;color:#C1472B">' + pinEsc(e.message) + '</div>'; }
+}
+function openNewPin(){
+  if (LIVE.mode !== 'live' || !currentRoom || !currentRoom.doorId) { showInfoSheet('Sign in first', 'Sign in with Staylo to make PIN codes.'); return; }
+  if (!currentRoom.paired) { showInfoSheet('No lock yet', 'Pair a lock on this door first.'); return; }
+  var pad = function(n){ return String(n).padStart(2, '0'); }, loc = function(d){ return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + 'T' + pad(d.getHours()) + ':' + pad(d.getMinutes()); };
+  var rnd = function(){ var a = new Uint32Array(1); crypto.getRandomValues(a); return String(100000 + a[0] % 900000); };
+  var d = document.createElement('div');
+  d.setAttribute('style', 'position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center');
+  var lbl = 'display:block;font-size:12px;font-weight:700;letter-spacing:.06em;color:#8A8D93;margin:14px 0 6px', inp = 'width:100%;box-sizing:border-box;padding:13px 14px;border:1.5px solid #E4E5E8;border-radius:12px;font:16px inherit;color:#111;background:#FFF';
+  var chip = function(k, t){ return '<button type="button" data-pr="' + k + '" style="border:1.5px solid #E4E5E8;background:#FFF;color:#111;border-radius:999px;padding:8px 13px;font-weight:600;font-size:14px;cursor:pointer">' + t + '</button>'; };
+  d.innerHTML = '<div style="background:#F6F6F7;width:100%;max-width:520px;border-radius:22px 22px 0 0;padding:18px 18px 24px;max-height:92vh;overflow:auto">'
+    + '<div style="display:flex;align-items:center"><div style="flex:1;font-size:20px;font-weight:800;color:#111">New PIN · ' + pinEsc(currentRoom.name) + '</div><button data-x style="border:none;background:#E9EAEC;width:34px;height:34px;border-radius:999px;font-size:16px;cursor:pointer">✕</button></div>'
+    + '<label style="' + lbl + '">WHO IS IT FOR</label><input id="np_l" style="' + inp + '" placeholder="e.g. Housekeeping Maria" maxlength="30">'
+    + '<label style="' + lbl + '">PIN CODE</label><div style="display:flex;gap:8px"><input id="np_p" inputmode="numeric" maxlength="9" style="' + inp + ';font:700 22px ui-monospace,monospace;letter-spacing:5px" value="' + rnd() + '"><button type="button" id="np_r" style="flex:none;border:1.5px solid #E4E5E8;background:#FFF;border-radius:12px;padding:0 14px;font-weight:600;cursor:pointer">New</button></div>'
+    + '<div style="font-size:12px;color:#8A8D93;margin-top:6px">4 to 9 numbers. On a lock without StayLock Air the lock picks the code.</div>'
+    + '<label style="' + lbl + '">HOW LONG</label><div style="display:flex;gap:6px;flex-wrap:wrap">' + chip('1h', '1 hour') + chip('3h', '3 hours') + chip('today', 'Until midnight') + chip('1d', '24 hours') + chip('7d', '1 week') + chip('30d', '30 days') + '</div>'
+    + '<div style="display:grid;grid-template-columns:1fr;gap:0"><div><label style="' + lbl + '">STARTS</label><input id="np_f" type="datetime-local" style="' + inp + ';font-size:14px"></div><div><label style="' + lbl + '">ENDS</label><input id="np_t" type="datetime-local" style="' + inp + ';font-size:14px"></div></div>'
+    + '<div id="np_e" style="color:#C1472B;font-size:14px;margin-top:10px"></div>'
+    + '<button id="np_go" style="width:100%;margin-top:16px;border:none;background:#111;color:#FFF;border-radius:999px;padding:15px;font-size:16px;font-weight:700;cursor:pointer">Make PIN</button></div>';
+  document.body.appendChild(d);
+  var q = function(i){ return d.querySelector('#' + i); }, now = new Date(); now.setSeconds(0, 0);
+  var setP = function(k){ var a = new Date(), b = new Date(a); a.setSeconds(0, 0);
+    if (k === 'today') { b = new Date(a); b.setHours(23, 59, 0, 0); } else { var m = /^(\d+)([hd])$/.exec(k); b = new Date(a.getTime() + (+m[1]) * (m[2] === 'h' ? 3600e3 : 86400e3)); }
+    q('np_f').value = loc(a); q('np_t').value = loc(b);
+    Array.prototype.forEach.call(d.querySelectorAll('[data-pr]'), function(c){ var on = c.getAttribute('data-pr') === k; c.style.background = on ? '#111' : '#FFF'; c.style.color = on ? '#FFF' : '#111'; c.style.borderColor = on ? '#111' : '#E4E5E8'; }); };
+  setP('1h');
+  Array.prototype.forEach.call(d.querySelectorAll('[data-pr]'), function(c){ c.onclick = function(){ setP(c.getAttribute('data-pr')); }; });
+  ['np_f', 'np_t'].forEach(function(i){ q(i).onchange = function(){ Array.prototype.forEach.call(d.querySelectorAll('[data-pr]'), function(c){ c.style.background = '#FFF'; c.style.color = '#111'; c.style.borderColor = '#E4E5E8'; }); }; });
+  q('np_r').onclick = function(){ q('np_p').value = rnd(); };
+  d.onclick = function(e){ if (e.target === d || e.target.hasAttribute('data-x')) d.remove(); };
+  q('np_go').onclick = async function(){
+    var b = this, pin = q('np_p').value.replace(/\D/g, ''), f = new Date(q('np_f').value), t = new Date(q('np_t').value);
+    q('np_e').textContent = '';
+    if (pin.length < 4 || pin.length > 9) { q('np_e').textContent = 'The PIN must be 4 to 9 numbers.'; return; }
+    if (isNaN(f) || isNaN(t) || t <= f) { q('np_e').textContent = 'The end must be after the start.'; return; }
+    b.disabled = true; b.textContent = 'Sending to the lock…';
+    try {
+      var j = await pinCall({ action: 'pin_create', door_id: currentRoom.doorId, label: q('np_l').value.trim() || 'Staff', pin: pin, from: f.toISOString(), to: t.toISOString() });
+      d.remove(); await loadPins();
+      if (j.failed) uiAlert('The PIN is saved. The lock did not answer yet, so StayLock keeps trying by itself every 2 minutes.');
+    } catch (e) { b.disabled = false; b.textContent = 'Make PIN'; q('np_e').textContent = e.message; }
+  };
+}
+(function(){ var _lt = lockTab; lockTab = function(t){ _lt(t); if (t === 'pins') loadPins(); }; })();
+
 async function disconnectLock(){
   if (!NATIVE || LIVE.mode !== 'live' || !currentRoom || !currentRoom.paired) {
     showInfoSheet('Disconnect this lock?', 'This removes the lock from StayLock and cancels every key and PIN on it. Open the StayLock app (signed in with Staylo) next to the lock to do it.'); return; }

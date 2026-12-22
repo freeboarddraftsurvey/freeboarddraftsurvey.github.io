@@ -376,6 +376,37 @@ Deno.serve(async (req) => {
     const propId = property_id && propIds.includes(property_id) ? property_id : propIds[0];
     const at = await token();
 
+    // ---------- PIN codes made in StayLock admin (staff, cleaner, visitor) ----------
+    if (action === "pin_list") {
+      const { data: d } = await sb.from("doors").select("id,property_id").eq("id", body.door_id).maybeSingle();
+      if (!d || !propIds.includes(d.property_id)) return reply({ error: "Door not found." }, 404);
+      const { data: rows } = await sb.from("guest_access").select("id,label,pin,valid_from,valid_to,status,last_error,booking_id,bookings(booking_no)")
+        .eq("door_id", d.id).neq("status", "deleted").gt("valid_to", new Date(Date.now() - 86400e3).toISOString()).order("valid_from").limit(100);
+      return reply({ ok: true, pins: rows ?? [] });
+    }
+    if (action === "pin_create") {
+      const { data: d } = await sb.from("doors").select("id,name,property_id,lock_id").eq("id", body.door_id).maybeSingle();
+      if (!d || !propIds.includes(d.property_id)) return reply({ error: "Door not found." }, 404);
+      if (!d.lock_id) return reply({ error: "This door has no lock linked yet." }, 400);
+      const pin = String(body.pin ?? "").replace(/\D/g, ""), from = Date.parse(String(body.from ?? "")), to = Date.parse(String(body.to ?? ""));
+      if (pin.length < 4 || pin.length > 9) return reply({ error: "The PIN must be 4 to 9 numbers." }, 400);
+      if (!isFinite(from) || !isFinite(to) || to <= from) return reply({ error: "Please check the start and end time." }, 400);
+      if (to < Date.now()) return reply({ error: "The end time is already past." }, 400);
+      const label = String(body.label ?? "").trim().slice(0, 30) || "Staff";
+      const ins = await sb.from("guest_access").insert({ property_id: d.property_id, door_id: d.id, label, kind: "pin", pin, valid_from: new Date(from).toISOString(), valid_to: new Date(to).toISOString(), status: "pending", needs_sync: true }).select("id").single();
+      if (ins.error) return reply({ error: "Saving the PIN failed: " + ins.error.message }, 500);
+      try { await sb.from("door_logs").insert({ property_id: d.property_id, door_id: d.id, who: userEmail || "Admin", method: "pin", detail: "PIN made for " + label, success: true }); } catch (_) { /* log is optional */ }
+      // goes on below: the new PIN is sent to the lock right now
+    }
+    if (action === "pin_delete") {
+      const { data: g } = await sb.from("guest_access").select("id,property_id,booking_id,label,door_id").eq("id", body.id).maybeSingle();
+      if (!g || !propIds.includes(g.property_id)) return reply({ error: "PIN not found." }, 404);
+      if (g.booking_id) return reply({ error: "This is a guest key. Change the booking in Staylo instead." }, 400);
+      await sb.from("guest_access").update({ status: "deleted", needs_sync: true }).eq("id", g.id);
+      try { await sb.from("door_logs").insert({ property_id: g.property_id, door_id: g.door_id, who: userEmail || "Admin", method: "pin", detail: "PIN removed: " + (g.label || ""), success: true }); } catch (_) { /* log is optional */ }
+      // goes on below: removed from the lock right now
+    }
+
     // ---------- import locks from the TTLock account ----------
     if (action === "import_locks") {
       let page = 1, saved = 0;
