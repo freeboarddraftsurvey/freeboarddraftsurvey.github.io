@@ -75,6 +75,39 @@ async function token(): Promise<string> {
 
 // ---------- key email to the guest (Brevo, same secrets as send-email) ----------
 const TZ = "Asia/Manila";
+// ---------- staff <-> admin messages (StayLock Staff) ----------
+// deno-lint-ignore no-explicit-any
+async function chatSave(sb: any, b: Record<string, any>, propertyId: string) {
+  const kind = ["text", "photo", "file", "voice"].includes(b.kind) ? b.kind : "text";
+  const out: Record<string, unknown> = { kind, body: String(b.body || "").slice(0, 4000) || null };
+  if (kind !== "text") {
+    const m = /^data:([\w.+\/-]+)(;[^,]*)?;base64,([A-Za-z0-9+/=]+)$/.exec(String(b.file || ""));
+    if (!m) throw new Error("The file did not come through. Try again.");
+    const bytes = Uint8Array.from(atob(m[3]), (c) => c.charCodeAt(0));
+    if (bytes.length > 8 * 1024 * 1024) throw new Error("The file is too big (8 MB at most).");
+    const name = String(b.name || kind).replace(/[^\w. -]/g, "_").slice(0, 80) || kind;
+    const path = `${propertyId}/${new Date().toISOString().slice(0, 10)}/${crypto.randomUUID()}-${name}`;
+    const up = await sb.storage.from("staff-chat").upload(path, bytes, { contentType: m[1], upsert: false });
+    if (up.error) throw new Error("Upload failed: " + up.error.message);
+    Object.assign(out, { file_path: path, file_name: name, file_type: m[1] });
+  } else if (!out.body) throw new Error("Type a message first.");
+  return out;
+}
+// deno-lint-ignore no-explicit-any
+async function chatRows(sb: any, staffId: string, markFromAdmin: boolean) {
+  const { data } = await sb.from("sl_messages").select("id,from_admin,sender,kind,body,file_path,file_name,file_type,read_at,created_at")
+    .eq("staff_id", staffId).order("created_at", { ascending: false }).limit(80);
+  const rows = (data ?? []).reverse();
+  const paths = rows.filter((r: Record<string, any>) => r.file_path).map((r: Record<string, any>) => r.file_path);
+  if (paths.length) {
+    const { data: urls } = await sb.storage.from("staff-chat").createSignedUrls(paths, 3600);
+    const map: Record<string, string> = {}; (urls ?? []).forEach((u: Record<string, any>) => { if (u.signedUrl) map[u.path] = u.signedUrl; });
+    rows.forEach((r: Record<string, any>) => { if (r.file_path) r.url = map[r.file_path] || null; });
+  }
+  // the other side's messages are now read
+  await sb.from("sl_messages").update({ read_at: new Date().toISOString() }).eq("staff_id", staffId).eq("from_admin", markFromAdmin).is("read_at", null);
+  return rows;
+}
 const escH = (x: unknown) => String(x ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c] as string));
 const fmtW = (d: string) => new Date(d).toLocaleString("en-GB", { timeZone: TZ, weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 // ---------- SMS through your own Android phone (SMS Gate app, cloud mode) ----------
@@ -396,6 +429,24 @@ Deno.serve(async (req) => {
         if (ins.error) return reply({ error: /duplicate|unique/i.test(ins.error.message) ? "You already timed in for this shift." : ins.error.message }, 400);
         return reply({ ok: true, shift: NAME[sh.code], time_in: new Date(now).toISOString(), late_min: late, deduction: ded });
       }
+      // ---------- messages + new booking alerts (staff side) ----------
+      if (action === "sl_poll") {
+        const { count } = await sb.from("sl_messages").select("id", { count: "exact", head: true }).eq("staff_id", me.id).eq("from_admin", true).is("read_at", null);
+        const since = String(body.since || "") || new Date(Date.now() - 60e3).toISOString();
+        const { data: bks } = await sb.from("bookings").select("id,booking_no,status,created_at,guests(first_name,last_name),booking_rooms(check_in,check_out,units(name))")
+          .eq("property_id", me.property_id).gt("created_at", since).order("created_at", { ascending: false }).limit(5);
+        return reply({ ok: true, unread: count ?? 0, now: new Date().toISOString(), bookings: bks ?? [] });
+      }
+      if (action === "sl_chat") {
+        const { data: set } = await sb.from("sl_settings").select("admin_phone").eq("property_id", me.property_id).maybeSingle();
+        return reply({ ok: true, admin_phone: set?.admin_phone || null, messages: await chatRows(sb, me.id, true) });
+      }
+      if (action === "sl_chat_send") {
+        let row; try { row = await chatSave(sb, body, me.property_id); } catch (e) { return reply({ error: (e as Error).message }, 400); }
+        const ins = await sb.from("sl_messages").insert({ ...row, property_id: me.property_id, staff_id: me.id, from_admin: false, sender: me.name });
+        if (ins.error) return reply({ error: ins.error.message }, 500);
+        return reply({ ok: true });
+      }
       if (action === "sl_open") {
         if (!(me.door_ids || []).includes(body.door_id)) return reply({ error: "You have no access to this door." }, 403);
         const { data: d } = await sb.from("doors").select("id,name,kind,property_id,locks(ttlock_lock_id,has_gateway)").eq("id", body.door_id).maybeSingle();
@@ -562,6 +613,35 @@ Deno.serve(async (req) => {
     if (cronSecret && action !== "sync" && action !== "monitor") return reply({ error: "Not allowed." }, 403);
 
     const propId = property_id && propIds.includes(property_id) ? property_id : propIds[0];
+    // ---------- messages (admin side) ----------
+    if (action === "chat_threads") {
+      const { data: staff } = await sb.from("sl_staff").select("id,name,phone,active").in("property_id", propIds).order("name");
+      const { data: last } = await sb.from("sl_messages").select("staff_id,from_admin,kind,body,read_at,created_at").in("property_id", propIds).order("created_at", { ascending: false }).limit(500);
+      const { data: set } = await sb.from("sl_settings").select("admin_phone").eq("property_id", propId).maybeSingle();
+      let total = 0;
+      const threads = (staff ?? []).map((st: Record<string, any>) => {
+        const mine = (last ?? []).filter((m: Record<string, any>) => m.staff_id === st.id);
+        const unread = mine.filter((m: Record<string, any>) => !m.from_admin && !m.read_at).length; total += unread;
+        return { ...st, unread, last: mine[0] || null };
+      }).sort((a: Record<string, any>, b: Record<string, any>) => String(b.last?.created_at || "").localeCompare(String(a.last?.created_at || "")));
+      return reply({ ok: true, threads, unread: total, admin_phone: set?.admin_phone || null });
+    }
+    if (action === "chat_list" || action === "chat_send") {
+      const { data: st } = await sb.from("sl_staff").select("id,property_id,name,phone").eq("id", body.staff_id).maybeSingle();
+      if (!st || !propIds.includes(st.property_id)) return reply({ error: "Staff not found." }, 404);
+      if (action === "chat_send") {
+        let row; try { row = await chatSave(sb, body, st.property_id); } catch (e) { return reply({ error: (e as Error).message }, 400); }
+        const ins = await sb.from("sl_messages").insert({ ...row, property_id: st.property_id, staff_id: st.id, from_admin: true, sender: "Admin" });
+        if (ins.error) return reply({ error: ins.error.message }, 500);
+      }
+      return reply({ ok: true, staff: st, messages: await chatRows(sb, st.id, false) });
+    }
+    if (action === "chat_settings") {
+      const ph = String(body.admin_phone || "").replace(/[^\d+]/g, "").slice(0, 20) || null;
+      const up = await sb.from("sl_settings").upsert({ property_id: propId, admin_phone: ph });
+      if (up.error) return reply({ error: up.error.message }, 500);
+      return reply({ ok: true, admin_phone: ph });
+    }
     const at = await token();
 
     // ---------- PIN codes made in StayLock admin (staff, cleaner, visitor) ----------
