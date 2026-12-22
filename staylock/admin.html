@@ -60,6 +60,7 @@
   .sheet-backdrop.open{opacity:1;pointer-events:auto}
   .sheet-card{position:absolute;left:20px;right:20px;bottom:-100%;background:#F5F5F6;border-radius:20px;padding:24px 22px;z-index:41;transition:bottom .25s ease;box-shadow:0 -8px 24px rgba(0,0,0,.25)}
   .sheet-card.open{bottom:28px}
+  #staff-sheet.open{bottom:0}
   /* Neural core unlock */
   .nlock{position:relative;height:100%;max-height:520px;width:auto;max-width:100%;aspect-ratio:320/440;cursor:pointer;-webkit-tap-highlight-color:transparent}
   .nlock > svg{position:absolute;inset:0;width:100%;height:100%}
@@ -204,6 +205,7 @@ function uiPrompt(t, v){ return uiDialog({ text: t, input: true, value: v, cance
       <div class="drawer-item" onclick="closeMenu();openPairSelect()" style="padding:0 0 0 20px;gap:18px"><div style="width:26px;display:flex;justify-content:center;flex:0 0 auto"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/><circle cx="12" cy="15.5" r="1" fill="#111111"/></svg></div><div style="flex:1;padding:18px 16px 18px 0;border-bottom:1px solid #EFEFF1"><div style="font-size:16px;color:#111111">Add Device</div></div></div>
       <div class="drawer-item" onclick="closeMenu();showInfoSheet('Tags &amp; Cards', 'Key fobs and cards are read by the lock itself, so this turns on once a lock is paired to a door.')" style="padding:0 0 0 20px;gap:18px"><div style="width:26px;display:flex;justify-content:center;flex:0 0 auto"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M7 15a3 3 0 0 1 3 3M7 12a6 6 0 0 1 6 6"/><circle cx="7.5" cy="17.5" r=".8" fill="#111111"/></svg></div><div style="flex:1;padding:18px 16px 18px 0;border-bottom:1px solid #EFEFF1"><div style="font-size:16px;color:#111111">Tags &amp; Cards</div></div></div>
       <div class="drawer-item" onclick="closeMenu();openAirList()" style="padding:0 0 0 20px;gap:18px"><div style="width:26px;display:flex;justify-content:center;flex:0 0 auto"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="13" rx="1.5"/><path d="M8 21h8"/><path d="M9.5 9a3.5 3.5 0 0 1 5 0"/><circle cx="12" cy="11.5" r=".8" fill="#111111"/></svg></div><div style="flex:1;padding:18px 16px 18px 0;border-bottom:1px solid #EFEFF1"><div style="font-size:16px;color:#111111">StayLock Air</div></div></div>
+      <div class="drawer-item" onclick="closeMenu();openStaffAdmin()" style="padding:0 0 0 20px;gap:18px"><div style="width:26px;display:flex;justify-content:center;flex:0 0 auto"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 010 7M18.5 14.8c1.7.8 2.7 2.6 3 5.2"/></svg></div><span style="font-size:15.5px;color:#111111">Staff</span></div>
       <div class="drawer-item" onclick="closeMenu();showScreen('preferences')" style="padding:0 0 0 20px;gap:18px"><div style="width:26px;display:flex;justify-content:center;flex:0 0 auto"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.6 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.6-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></div><div style="flex:1;padding:18px 16px 18px 0;border-bottom:1px solid #EFEFF1"><div style="font-size:16px;color:#111111">Preferences</div></div></div>
       <div class="drawer-item" onclick="closeMenu();confirmLogout()" style="padding:0 0 0 20px;gap:18px"><div style="width:26px;display:flex;justify-content:center;flex:0 0 auto"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10 4H4v16h6"/><rect x="4" y="4" width="8" height="16" rx="1"/><path d="M14 12h7M18 9l3 3-3 3"/><circle cx="9" cy="12" r=".8" fill="#111111"/></svg></div><div style="flex:1;padding:18px 16px 18px 0;"><div style="font-size:16px;color:#111111">Log Out</div></div></div>
     </div>
@@ -637,6 +639,18 @@ function uiPrompt(t, v){ return uiDialog({ text: t, input: true, value: v, cance
   </div>
 
   <!-- PREFERENCES -->
+  <!-- STAFF (StayLock Staff app users) -->
+  <div class="screen" id="screen-staff" style="background:#F5F5F6">
+    <div style="padding:20px;display:flex;align-items:center;gap:12px;border-bottom:1px solid #E4E5E8;background:#FFFFFF">
+      <button onclick="showScreen('rooms')" style="width:36px;height:36px;border-radius:10px;background:#F5F5F6;border:none;display:flex;align-items:center;justify-content:center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg></button>
+      <div style="flex:1"><div style="font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:18px;color:#111111">Staff</div><div style="font-size:12px;color:#6B6E74">Who can open doors with StayLock Staff</div></div>
+    </div>
+    <div id="staff-list" style="padding:16px 16px 110px"></div>
+    <button onclick="openStaffForm(null)" aria-label="Add staff" style="position:absolute;right:20px;bottom:24px;width:58px;height:58px;border-radius:999px;background:#E3121B;border:none;box-shadow:0 6px 18px rgba(227,18,27,.35);display:flex;align-items:center;justify-content:center"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
+  </div>
+  <div id="staff-sheet-backdrop" class="sheet-backdrop" onclick="closeStaffForm()"></div>
+  <div id="staff-sheet" class="sheet-card" style="max-height:88vh;overflow-y:auto;left:0;right:0;border-radius:20px 20px 0 0"></div>
+
   <div class="screen" id="screen-preferences" style="background:#FFFFFF">
     <div style="padding:20px;display:flex;align-items:center;gap:12px;border-bottom:1px solid #E4E5E8">
       <button onclick="showScreen('rooms')" style="width:36px;height:36px;border-radius:10px;background:#F5F5F6;border:none;display:flex;align-items:center;justify-content:center">
@@ -2232,6 +2246,91 @@ window.StayLockEvent = function(json){
     pairUpload(ev);
   }
 };
+
+/* ===== Staff (StayLock Staff app) ===== */
+var SL_SHIFTS = [['A','6 AM – 2 PM'],['B','2 PM – 10 PM'],['C','10 PM – 6 AM']];
+var staffRows = [], staffEdit = null;
+function openStaffAdmin(){ showScreen('staff'); loadStaff(); }
+async function loadStaff(){
+  var box = document.getElementById('staff-list');
+  if (LIVE.mode !== 'live') { box.innerHTML = '<div style="padding:40px 10px;text-align:center;color:#6B6E74;font-size:14px">Sign in with Staylo to manage staff.</div>'; return; }
+  box.innerHTML = '<div style="padding:30px;text-align:center;color:#6B6E74">Loading…</div>';
+  var r = await LIVE.sb.from('sl_staff').select('id,name,email,phone,shift,door_ids,active').order('name');
+  if (r.error) { box.innerHTML = '<div style="padding:30px 10px;text-align:center;color:#C1472B;font-size:14px;line-height:1.5">Staff list is not set up yet.<br><span style="color:#6B6E74">Run staylock_staff_app.sql in Supabase.</span></div>'; return; }
+  staffRows = r.data || [];
+  var link = location.href.replace(/admin\.html.*$/, 'staff.html');
+  var h = '<div style="background:#111111;color:#FFFFFF;border-radius:16px;padding:14px 16px;margin-bottom:14px;font-size:13px;line-height:1.5">Staff open this page on their phone and sign in with the email you add here:<div style="display:flex;gap:8px;align-items:center;margin-top:8px"><div style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700">' + pinEsc(link) + '</div><button onclick="navigator.clipboard&&navigator.clipboard.writeText(\'' + pinEsc(link) + '\');uiAlert(\'Link copied.\')" style="background:#FFFFFF;color:#111;border:none;border-radius:10px;padding:7px 12px;font-weight:700">Copy</button></div></div>';
+  if (!staffRows.length) h += '<div style="padding:40px 10px;text-align:center;color:#6B6E74;font-size:14px">No staff yet. Tap + to add one.</div>';
+  staffRows.forEach(function(st){
+    var sh = (SL_SHIFTS.filter(function(x){ return x[0] === st.shift; })[0] || ['', '—'])[1];
+    var n = (st.door_ids || []).length;
+    h += '<div onclick="openStaffForm(\'' + st.id + '\')" style="background:#FFFFFF;border:1px solid #E4E5E8;border-radius:16px;padding:14px 16px;margin-bottom:10px;cursor:pointer;opacity:' + (st.active ? 1 : .55) + '">'
+      + '<div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><div style="font-weight:700;font-size:15.5px;color:#111">' + pinEsc(st.name) + '</div>'
+      + '<span style="font-size:11.5px;font-weight:700;padding:4px 9px;border-radius:999px;background:' + (st.active ? '#E7F0EA;color:#2F7A52' : '#EFEFF1;color:#6B6E74') + '">' + (st.active ? 'Active' : 'Off') + '</span></div>'
+      + '<div style="font-size:13px;color:#4A4D52;margin-top:4px">' + pinEsc(st.email) + '</div>'
+      + '<div style="font-size:12.5px;color:#6B6E74;margin-top:6px">Shift ' + sh + ' · ' + n + ' door' + (n === 1 ? '' : 's') + '</div></div>';
+  });
+  box.innerHTML = h;
+}
+function staffGroups(){
+  var g = {}, order = [];
+  rooms.forEach(function(r){ if (!r.doorId) return; var k = r.common ? 'Common doors' : ('Floor ' + (r.floor || '?') + ' rooms'); if (!g[k]) { g[k] = []; order.push(k); } g[k].push(r); });
+  order.sort(function(a, b){ return a === 'Common doors' ? -1 : b === 'Common doors' ? 1 : a.localeCompare(b, undefined, { numeric: true }); });
+  return order.map(function(k){ return [k, g[k]]; });
+}
+function openStaffForm(id){
+  staffEdit = id ? staffRows.filter(function(x){ return x.id === id; })[0] : { name: '', email: '', phone: '', shift: 'A', door_ids: [], active: true };
+  var st = staffEdit, sel = {}; (st.door_ids || []).forEach(function(d){ sel[d] = 1; });
+  var inp = 'width:100%;box-sizing:border-box;border:1px solid #E4E5E8;border-radius:12px;padding:12px;font-size:15px;background:#FFFFFF;margin-top:6px';
+  var lab = 'display:block;font-size:12.5px;font-weight:700;color:#4A4D52;margin-top:14px';
+  var h = '<div style="font-family:\'Space Grotesk\',sans-serif;font-weight:700;font-size:18px;color:#111">' + (id ? 'Edit staff' : 'Add staff') + '</div>'
+    + '<label style="' + lab + '">Name<input id="sf-name" style="' + inp + '" value="' + pinEsc(st.name) + '" placeholder="e.g. Maria Santos"></label>'
+    + '<label style="' + lab + '">Email (they sign in with this)<input id="sf-email" type="email" style="' + inp + '" value="' + pinEsc(st.email) + '" placeholder="name@gmail.com"></label>'
+    + '<label style="' + lab + '">Phone (optional)<input id="sf-phone" type="tel" style="' + inp + '" value="' + pinEsc(st.phone || '') + '"></label>'
+    + '<div style="' + lab + '">Work time (signed out when it ends)</div><div style="display:flex;gap:6px;margin-top:6px">'
+    + SL_SHIFTS.map(function(x){ return '<button type="button" data-sh="' + x[0] + '" onclick="staffPickShift(this)" style="flex:1;padding:10px 4px;border-radius:12px;font-size:12.5px;font-weight:700;border:1px solid ' + (st.shift === x[0] ? '#111;background:#111;color:#FFF' : '#E4E5E8;background:#FFF;color:#111') + '">' + x[1] + '</button>'; }).join('') + '</div>'
+    + '<div style="' + lab + '">Doors this staff can open</div>';
+  staffGroups().forEach(function(gr, gi){
+    var all = gr[1].every(function(r){ return sel[r.doorId]; });
+    h += '<div style="background:#FFFFFF;border:1px solid #E4E5E8;border-radius:14px;margin-top:8px;overflow:hidden">'
+      + '<label style="display:flex;align-items:center;gap:10px;padding:12px 14px;font-weight:700;font-size:14.5px;border-bottom:1px solid #EFEFF1"><input type="checkbox" data-grp="' + gi + '" onchange="staffGroupTick(this)" ' + (all ? 'checked' : '') + ' style="width:20px;height:20px;accent-color:#E3121B">' + pinEsc(gr[0]) + ' <span style="font-weight:400;color:#6B6E74;font-size:12.5px">(' + gr[1].length + ')</span></label>'
+      + '<div style="display:flex;flex-wrap:wrap;gap:6px;padding:10px 12px">'
+      + gr[1].map(function(r){ return '<label style="display:flex;align-items:center;gap:6px;border:1px solid #E4E5E8;border-radius:10px;padding:6px 10px;font-size:13px"><input type="checkbox" class="sf-door" data-g="' + gi + '" value="' + r.doorId + '" ' + (sel[r.doorId] ? 'checked' : '') + ' style="accent-color:#E3121B">' + pinEsc(r.name) + '</label>'; }).join('')
+      + '</div></div>';
+  });
+  if (!rooms.some(function(r){ return r.doorId; })) h += '<div style="font-size:13px;color:#6B6E74;margin-top:8px">No doors yet.</div>';
+  h += '<label style="display:flex;align-items:center;gap:10px;margin-top:16px;font-size:14.5px;font-weight:700"><input id="sf-active" type="checkbox" ' + (st.active ? 'checked' : '') + ' style="width:20px;height:20px;accent-color:#E3121B">Active (can sign in)</label>'
+    + '<div style="font-size:12px;color:#6B6E74;margin-top:10px;line-height:1.5">Staff cannot open a room after the guest has come in with their key. Only you (admin) can. After check-out in Staylo, staff can open it again.</div>'
+    + '<button onclick="saveStaff()" id="sf-save" style="width:100%;margin-top:16px;padding:15px;border:none;border-radius:14px;background:#E3121B;color:#FFF;font-weight:700;font-size:15.5px">Save</button>'
+    + (id ? '<button onclick="deleteStaff()" style="width:100%;margin-top:8px;padding:13px;border:none;border-radius:14px;background:none;color:#C1472B;font-weight:700;font-size:14.5px">Remove staff</button>' : '')
+    + '<button onclick="closeStaffForm()" style="width:100%;margin-top:4px;padding:13px;border:none;background:none;color:#6B6E74;font-weight:700">Cancel</button>';
+  var sh = document.getElementById('staff-sheet'); sh.innerHTML = h; sh.dataset.shift = st.shift;
+  document.getElementById('staff-sheet-backdrop').classList.add('open'); sh.classList.add('open');
+}
+function closeStaffForm(){ document.getElementById('staff-sheet-backdrop').classList.remove('open'); document.getElementById('staff-sheet').classList.remove('open'); }
+function staffPickShift(b){
+  var sh = document.getElementById('staff-sheet'); sh.dataset.shift = b.dataset.sh;
+  sh.querySelectorAll('[data-sh]').forEach(function(x){ var on = x === b; x.style.background = on ? '#111' : '#FFF'; x.style.color = on ? '#FFF' : '#111'; x.style.borderColor = on ? '#111' : '#E4E5E8'; });
+}
+function staffGroupTick(cb){ document.querySelectorAll('.sf-door[data-g="' + cb.dataset.grp + '"]').forEach(function(x){ x.checked = cb.checked; }); }
+async function saveStaff(){
+  var name = document.getElementById('sf-name').value.trim(), email = document.getElementById('sf-email').value.trim().toLowerCase();
+  if (!name) return uiAlert('Please type the name.');
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return uiAlert('Please type a valid email.');
+  var row = { name: name, email: email, phone: document.getElementById('sf-phone').value.trim() || null, shift: document.getElementById('staff-sheet').dataset.shift || 'A',
+    door_ids: Array.prototype.map.call(document.querySelectorAll('.sf-door:checked'), function(x){ return x.value; }), active: document.getElementById('sf-active').checked };
+  var b = document.getElementById('sf-save'); b.disabled = true; b.textContent = 'Saving…';
+  var r = staffEdit.id ? await LIVE.sb.from('sl_staff').update(row).eq('id', staffEdit.id) : await LIVE.sb.from('sl_staff').insert(Object.assign({ property_id: LIVE.prop && LIVE.prop.id }, row));
+  b.disabled = false; b.textContent = 'Save';
+  if (r.error) return uiAlert(/duplicate|unique/i.test(r.error.message) ? 'This email is already on the staff list.' : r.error.message);
+  closeStaffForm(); loadStaff();
+}
+async function deleteStaff(){
+  if (!(await uiConfirm('Remove ' + staffEdit.name + '? They can no longer sign in. Their past door log stays.'))) return;
+  var r = await LIVE.sb.from('sl_staff').delete().eq('id', staffEdit.id);
+  if (r.error) return uiAlert(r.error.message);
+  closeStaffForm(); loadStaff();
+}
 </script>
 
 </body>

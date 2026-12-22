@@ -241,6 +241,155 @@ Deno.serve(async (req) => {
     }
 
     // ---------- short stay website: send a 6-digit login code by email ----------
+    // ================= StayLock staff app (staylock/staff.html) =================
+    // Staff are added by the admin (table sl_staff). They sign in with email + password (first time: code by email),
+    // only during their shift; the session ends by itself when the shift ends.
+    if (action.startsWith("sl_")) {
+      const SHIFTS: Record<string, [number, number]> = { A: [6, 14], B: [14, 22], C: [22, 30] }; // Manila hours (C ends 6:00 next day)
+      const NAME: Record<string, string> = { A: "6 AM – 2 PM", B: "2 PM – 10 PM", C: "10 PM – 6 AM" };
+      const MNL = 8 * 3600e3;
+      // the shift window that "now" belongs to (from 30 minutes before the start), or null
+      const shiftNow = (sh: string) => {
+        const w = SHIFTS[sh]; if (!w) return null;
+        const t = Date.now(), dayStart = Math.floor((t + MNL) / 864e5) * 864e5 - MNL; // Manila midnight today
+        for (const base of [dayStart - 864e5, dayStart]) {
+          const a = base + w[0] * 3600e3, b = base + w[1] * 3600e3;
+          if (t >= a - 30 * 60e3 && t < b) return { start: a, end: b };
+        }
+        return null;
+      };
+      const em = String(body.email || "").trim().toLowerCase();
+      const enc = new TextEncoder(), hex = (b: ArrayBuffer) => Array.from(new Uint8Array(b)).map((x) => x.toString(16).padStart(2, "0")).join("");
+      const hashPass = async (pw: string, salt: string) => hex(await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt: enc.encode(salt), iterations: 100000 }, await crypto.subtle.importKey("raw", enc.encode(pw), "PBKDF2", false, ["deriveBits"]), 256));
+      const sha = async (x: string) => hex(await crypto.subtle.digest("SHA-256", enc.encode(x)));
+      const staffBy = async (e: string) => (await sb.from("sl_staff").select("*").eq("email", e).eq("active", true).limit(1).maybeSingle()).data;
+      const startSession = async (st: Record<string, any>) => {
+        const win = shiftNow(st.shift);
+        if (!win) return reply({ error: "Your shift (" + (NAME[st.shift] || "not set") + ") has not started. You can sign in 30 minutes before it starts." }, 403);
+        const tok = crypto.randomUUID() + crypto.randomUUID();
+        await sb.from("sl_sessions").delete().lt("expires_at", new Date().toISOString());
+        await sb.from("sl_sessions").insert({ token_hash: await sha(tok), staff_id: st.id, expires_at: new Date(win.end).toISOString() });
+        try { await sb.from("door_logs").insert({ property_id: st.property_id, who: st.name, method: "staff_login", detail: "Signed in · shift " + (NAME[st.shift] || ""), success: true }); } catch (_) { /* optional */ }
+        return reply({ ok: true, token: tok, expires: new Date(win.end).toISOString(), name: st.name, shift: NAME[st.shift] || "" });
+      };
+      const who = async () => {
+        const tok = String(body.token || ""); if (!tok) return null;
+        const { data: ss } = await sb.from("sl_sessions").select("staff_id,expires_at").eq("token_hash", await sha(tok)).maybeSingle();
+        if (!ss || Date.parse(ss.expires_at) <= Date.now()) return null;
+        const { data: st } = await sb.from("sl_staff").select("*").eq("id", ss.staff_id).eq("active", true).maybeSingle();
+        return st ? { ...st, expires_at: ss.expires_at } : null;
+      };
+
+      if (action === "sl_code") {
+        if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)) return reply({ error: "Please enter a valid email." }, 400);
+        const st = await staffBy(em);
+        if (!st) return reply({ error: "This email is not on the staff list. Ask the admin to add you." }, 404);
+        const { data: last } = await sb.from("sl_login_codes").select("sent_at").eq("email", em).maybeSingle();
+        if (last && Date.now() - Date.parse(last.sent_at) < 60e3) return reply({ error: "Please wait 1 minute before asking for a new code." }, 429);
+        const code = String(Math.floor(100000 + Math.random() * 900000));
+        await sb.from("sl_login_codes").upsert({ email: em, code_hash: await sha(em + ":" + code), expires: new Date(Date.now() + 10 * 60e3).toISOString(), tries: 0, sent_at: new Date().toISOString() });
+        const apiKey = Deno.env.get("BREVO_API_KEY"), from = Deno.env.get("MAIL_FROM");
+        if (!apiKey || !from) return reply({ error: "Email is not set up." }, 500);
+        const { data: pr } = await sb.from("properties").select("name").eq("id", st.property_id).maybeSingle();
+        const pname = pr?.name || "StayLock";
+        const html = `<div style="background:#F5F5F6;padding:24px 12px;font-family:Arial,Helvetica,sans-serif;color:#111"><div style="max-width:420px;margin:0 auto;background:#fff;border-radius:16px;border:1px solid #E4E5E8;padding:24px;text-align:center">
+<div style="font-size:12px;letter-spacing:2px;color:#6B6E74">${escH(pname).toUpperCase()} · STAYLOCK STAFF</div>
+<div style="font:700 36px/1 monospace;letter-spacing:8px;margin:18px 0">${code}</div>
+<div style="font-size:14px;color:#4A4D52">Hi ${escH(st.name)}, type this code in StayLock Staff to make your password. It works for 10 minutes.</div></div></div>`;
+        const r = await fetch("https://api.brevo.com/v3/smtp/email", { method: "POST", headers: { "api-key": apiKey, "Content-Type": "application/json", accept: "application/json" },
+          body: JSON.stringify({ sender: { email: from, name: pname }, to: [{ email: em }], subject: `${code} is your StayLock Staff code`, htmlContent: html }) });
+        if (!r.ok) return reply({ error: "Email failed: " + (await r.text()).slice(0, 200) }, 500);
+        return reply({ ok: true });
+      }
+      if (action === "sl_setpass") {
+        const pw = String(body.password || "");
+        if (pw.length < 6) return reply({ error: "Use at least 6 characters for the password." }, 400);
+        const { data: c } = await sb.from("sl_login_codes").select("*").eq("email", em).maybeSingle();
+        if (!c || Date.parse(c.expires) < Date.now() || c.tries >= 5) return reply({ error: "The code has expired. Ask for a new code." }, 400);
+        if (c.code_hash !== await sha(em + ":" + String(body.code || "").replace(/\D/g, ""))) { await sb.from("sl_login_codes").update({ tries: c.tries + 1 }).eq("email", em); return reply({ error: "Wrong code." }, 400); }
+        const st = await staffBy(em); if (!st) return reply({ error: "This email is not on the staff list." }, 404);
+        const salt = crypto.randomUUID();
+        await sb.from("sl_staff").update({ pass_hash: "pbkdf2$" + salt + "$" + await hashPass(pw, salt) }).eq("id", st.id);
+        await sb.from("sl_login_codes").delete().eq("email", em);
+        return await startSession(st);
+      }
+      if (action === "sl_login") {
+        const st = await staffBy(em);
+        const parts = String(st?.pass_hash || "").split("$");
+        if (!st || parts.length !== 3 || parts[2] !== await hashPass(String(body.password || ""), parts[1])) return reply({ error: "Wrong email or password." }, 401);
+        return await startSession(st);
+      }
+      const me = await who();
+      if (!me) return reply({ error: "Your session ended. Please sign in again.", ended: true }, 401);
+      if (action === "sl_logout") { await sb.from("sl_sessions").delete().eq("token_hash", await sha(String(body.token))); return reply({ ok: true }); }
+
+      // is a guest staying in this room right now and has the guest already opened the door once?
+      const guestInside = async (doorId: string, lockId: number | null) => {
+        const nowIso = new Date().toISOString();
+        const { data: keys } = await sb.from("guest_access").select("id,pin,valid_from,booking_id,bookings!inner(status)").eq("door_id", doorId)
+          .not("booking_id", "is", null).in("status", ["active", "pending", "failed"]).lte("valid_from", nowIso).gt("valid_to", nowIso);
+        const live = (keys ?? []).filter((k: Record<string, any>) => !["checked_out", "cancelled", "no_show"].includes(k.bookings?.status));
+        if (!live.length) return false;
+        if (live.some((k: Record<string, any>) => k.bookings?.status === "checked_in")) return true;
+        for (const k of live as Record<string, any>[]) {
+          const { data: used } = await sb.from("door_logs").select("id").eq("access_id", k.id).eq("success", true).limit(1);
+          if (used && used.length) return true;
+          if (lockId && k.pin) {
+            try {
+              const j = await tt("/v3/lockRecord/list", { clientId: CID, accessToken: await token(), lockId, startDate: Date.parse(k.valid_from), endDate: Date.now(), pageNo: 1, pageSize: 100, date: Date.now() });
+              if ((j.list ?? []).some((x: Record<string, any>) => String(x.keyboardPwd) === String(k.pin) && x.success === 1)) return true;
+            } catch (_) { return true; } // cannot check the lock: keep the guest safe
+          }
+        }
+        return false;
+      };
+
+      if (action === "sl_me") {
+        const ids: string[] = me.door_ids || [];
+        const { data: doors } = ids.length ? await sb.from("doors").select("id,name,kind,lock_id,locks(ttlock_lock_id,has_gateway)").in("id", ids).order("name") : { data: [] };
+        const list = [];
+        for (const d of (doors ?? []) as Record<string, any>[]) {
+          const nowIso = new Date().toISOString();
+          const { data: g } = await sb.from("guest_access").select("id,bookings!inner(status)").eq("door_id", d.id).not("booking_id", "is", null)
+            .in("status", ["active", "pending", "failed"]).lte("valid_from", nowIso).gt("valid_to", nowIso).limit(5);
+          const stay = (g ?? []).some((x: Record<string, any>) => !["checked_out", "cancelled", "no_show"].includes(x.bookings?.status));
+          list.push({ id: d.id, name: d.name, common: d.kind === "common", lock: !!d.locks?.ttlock_lock_id, gateway: !!d.locks?.has_gateway, stay });
+        }
+        return reply({ ok: true, name: me.name, email: me.email, shift: NAME[me.shift] || "", expires: me.expires_at, doors: list });
+      }
+      if (action === "sl_open") {
+        if (!(me.door_ids || []).includes(body.door_id)) return reply({ error: "You have no access to this door." }, 403);
+        const { data: d } = await sb.from("doors").select("id,name,kind,property_id,locks(ttlock_lock_id,has_gateway)").eq("id", body.door_id).maybeSingle();
+        // deno-lint-ignore no-explicit-any
+        const lk = (d as any)?.locks;
+        if (!d || !lk?.ttlock_lock_id) return reply({ error: "This door has no lock linked yet." }, 400);
+        if (d.kind !== "common" && await guestInside(d.id, lk.ttlock_lock_id)) {
+          await sb.from("door_logs").insert({ property_id: d.property_id, door_id: d.id, who: me.name, method: "staff_blocked", detail: "Blocked: guest is staying in this room", success: false });
+          return reply({ error: "A guest is staying in this room and has already come in. Only the admin can open it now. After check-out in Staylo you can open it again.", blocked: true }, 403);
+        }
+        const at = await token();
+        if (body.mode !== "pin" && lk.has_gateway) {
+          await tt("/v3/lock/unlock", { clientId: CID, accessToken: at, lockId: lk.ttlock_lock_id, date: Date.now() });
+          await sb.from("door_logs").insert({ property_id: d.property_id, door_id: d.id, who: me.name, method: "staff_remote", detail: "Opened from StayLock Staff", success: true });
+          return reply({ ok: true, opened: true, door: d.name });
+        }
+        // 15-minute PIN (works without StayLock Air too)
+        const a = Date.now() - 60e3, b = Date.now() + 15 * 60e3;
+        let pin = "";
+        if (lk.has_gateway) {
+          pin = String(Math.floor(100000 + Math.random() * 900000));
+          await tt("/v3/keyboardPwd/add", { clientId: CID, accessToken: at, lockId: lk.ttlock_lock_id, keyboardPwd: pin, keyboardPwdName: ("Staff " + me.name).slice(0, 30), startDate: a, endDate: b, addType: 2, date: Date.now() });
+        } else {
+          const j = await tt("/v3/keyboardPwd/get", { clientId: CID, accessToken: at, lockId: lk.ttlock_lock_id, keyboardPwdVersion: 4, keyboardPwdType: 3, keyboardPwdName: ("Staff " + me.name).slice(0, 30), startDate: a, endDate: b, date: Date.now() });
+          pin = String(j.keyboardPwd || "");
+        }
+        if (!pin) return reply({ error: "The lock gave no code. Try again." }, 500);
+        await sb.from("door_logs").insert({ property_id: d.property_id, door_id: d.id, who: me.name, method: "staff_pin", detail: "15-minute PIN from StayLock Staff", success: true });
+        return reply({ ok: true, pin, until: new Date(b).toISOString(), door: d.name });
+      }
+      return reply({ error: "Unknown staff action." }, 400);
+    }
+
     if (action === "short_code") {
       const em = String(body.email || "").trim().toLowerCase();
       if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)) return reply({ error: "Please enter a valid email." }, 400);
