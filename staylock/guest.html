@@ -308,7 +308,7 @@
         <div id="gd-kind" style="font-size:11px;font-weight:600;color:#8A8D93;letter-spacing:.08em;text-transform:uppercase">Your room</div>
         <div id="gd-name" style="font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:19px;color:#111111;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Room 806</div>
       </div>
-      <div style="width:40px"></div>
+      <button onclick="gdWaysOpen()" aria-label="Ways to open" style="width:40px;height:40px;border:none;background:none;display:flex;align-items:center;justify-content:center;cursor:pointer"><svg width="22" height="22" viewBox="0 0 24 24" fill="#111111"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button>
     </div>
     <div class="gd-stage">
       <div class="gd-type" id="gd-type">Smart lever lock · keypad + app</div>
@@ -332,7 +332,6 @@
       <div class="gd-chip" onclick="gdShowPin()" style="cursor:pointer;flex:0 0 auto"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#8A8D93" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M8 8h.01M12 8h.01M16 8h.01M8 12h.01M12 12h.01M16 12h.01M12 16h.01"/></svg><b id="gd-pin">PIN ••••</b></div>
       <div class="gd-chip"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#8A8D93" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><b id="gd-valid">Until Dec 9, 11 AM</b></div>
     </div>
-    <div id="gd-ways" style="margin:14px 16px 24px;padding:12px 14px 4px;background:#FFFFFF;border:1px solid #EFEFF1;border-radius:16px"></div>
   </div>
 
   <div class="screen" id="screen-common" style="background:#FFFFFF">
@@ -1000,6 +999,16 @@
       + '<button type="button" data-a="no" style="margin-top:8px;width:100%;padding:13px;border:1px solid #ccc;border-radius:12px;background:#fff;color:#333;font-size:15px">Not now</button></div>';
     d.onclick = function(e){ var a = e.target.getAttribute && e.target.getAttribute('data-a'); if (e.target === d || a) d.remove(); if (a === 'on') { try { localStorage.setItem('sl_auto', '1'); } catch (er) {} gdWays(); gdAutoArm(); } };
     document.body.appendChild(d);
+  };
+  // "Ways to open" sheet (from the ··· button on the door screen)
+  window.gdWaysOpen = function(){
+    var d = document.getElementById('gd-ways-sheet'); if (d) d.remove();
+    d = document.createElement('div'); d.id = 'gd-ways-sheet';
+    d.style.cssText = 'position:fixed;inset:0;z-index:9998;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center';
+    d.innerHTML = '<div style="background:#fff;width:100%;max-width:480px;border-radius:22px 22px 0 0;padding:14px 18px calc(18px + env(safe-area-inset-bottom))"><div style="width:40px;height:4px;border-radius:2px;background:#DDD;margin:0 auto 12px"></div><div id="gd-ways"></div>'
+      + '<button type="button" data-x="1" style="margin-top:14px;width:100%;padding:13px;border:0;border-radius:12px;background:#111;color:#fff;font-weight:700;font-size:15px">Done</button></div>';
+    d.onclick = function(e){ if (e.target === d || (e.target.getAttribute && e.target.getAttribute('data-x'))) d.remove(); };
+    document.body.appendChild(d); gdWays();
   };
   function gdWays(){
     var el = document.getElementById('gd-ways'); if (!el) return;
