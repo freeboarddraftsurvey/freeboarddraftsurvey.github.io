@@ -47,6 +47,8 @@
   <div id="app"></div>
   <div class="foot">Your ID, selfie and signature are kept private and only seen by the front desk.</div>
 </div>
+<script src="assets/contact-rule.js"></script>
+<script src="assets/vision-check.js"></script>
 <script>
 var API = 'https://lerjwmbhxqnmzfqndqwq.supabase.co/functions/v1/staylock-sync', KEY = 'sb_publishable_66Ftw7Bsu58mQR0I0npN1g_lPArAoKF';
 var IDS = ['Passport','PhilSys National ID','Driver\'s license','UMID','SSS ID','Postal ID','PRC ID','Voter\'s ID','Senior citizen ID','Student ID','Company ID','Other'];
@@ -98,16 +100,19 @@ function step1(){
   var f = S.f, i = function(id, l, v, t, extra){ return '<label>' + l + ' <span class="req">*</span><input id="' + id + '" type="' + (t || 'text') + '" value="' + esc(v || '') + '"' + (extra || '') + '></label>'; };
   app.innerHTML = '<div class="card">' + progress(1) + '<h2>Your details</h2>'
     + '<div class="row">' + i('d-fn', 'First name', f.first_name, 'text', ' autocapitalize="words"') + i('d-ln', 'Last name', f.last_name, 'text', ' autocapitalize="words"') + '</div>'
-    + i('d-ph', 'Mobile number', f.phone, 'tel', ' placeholder="+63 9xx xxx xxxx"') + i('d-em', 'Email', f.email, 'email')
+    + i('d-ph', 'Mobile number', f.phone, 'tel', ' placeholder="+63 9xx xxx xxxx"') + '<label>Email <span style="font-weight:400;color:#888;font-size:12.5px">(required for foreign guests, optional for Filipinos)</span><input id="d-em" type="email" value="' + esc(f.email || '') + '"></label>'
     + '<div class="row"><label>Nationality <span class="req">*</span><input id="d-nat" list="natl" value="' + esc(f.nationality || '') + '"><datalist id="natl">' + CI_NAT.map(function(n){ return '<option value="' + esc(n) + '">'; }).join('') + '</datalist></label>' + i('d-dob', 'Birth date', f.date_of_birth, 'date') + '</div>'
     + '<div class="err" id="err"></div><button class="btn" onclick="next1()">Next</button></div>';
 }
 function next1(){
-  var g = function(id){ return $(id).value.trim(); }, m = [['d-fn','first name'],['d-ln','last name'],['d-ph','mobile number'],['d-em','email'],['d-nat','nationality'],['d-dob','birth date']].filter(function(x){ return !g(x[0]); })[0];
+  var g = function(id){ return $(id).value.trim(); }, m = [['d-fn','first name'],['d-ln','last name'],['d-ph','mobile number'],['d-nat','nationality'],['d-dob','birth date']].filter(function(x){ return !g(x[0]); })[0];
   if (m) return $('err').textContent = 'Please fill in your ' + m[1] + '.';
-  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(g('d-em'))) return $('err').textContent = 'Please check your email.';
-  Object.assign(S.f, { first_name: g('d-fn'), last_name: g('d-ln'), phone: g('d-ph'), email: g('d-em'), nationality: g('d-nat'), date_of_birth: g('d-dob') });
-  step2();
+  var ph = CR.isPHNation(g('d-nat')), bad = CR.check(ph, g('d-ph'), g('d-em'));
+  if (bad) return $('err').textContent = bad;
+  var go = function(){ Object.assign(S.f, { first_name: g('d-fn'), last_name: g('d-ln'), phone: g('d-ph'), email: g('d-em'), nationality: g('d-nat'), date_of_birth: g('d-dob') }); step2(); };
+  VisionCheck.preload();
+  if (!g('d-em')) return CR.askNoEmail(go, function(){ $('d-em').focus(); });
+  go();
 }
 
 // ---------- step 2: ID ----------
@@ -119,6 +124,15 @@ function pick(capture, size, done){
     img.onerror = function(){ alert('This picture could not be read. Please try again.'); }; img.src = u; };
   inp.click();
 }
+// take a photo, then check it (kind = 'idCard' or 'selfie'); a bad photo is not kept
+function snapCheck(box, capture, size, kind, keep){
+  pick(capture, size, async function(d){
+    var el = $(box); el.innerHTML = '<img src="' + d + '" alt="" style="opacity:.5"><span style="font-size:12.5px">Checking photo…</span>'; $('err').textContent = '';
+    var r = await VisionCheck[kind](d);
+    if (!r.ok) { keep(''); el.innerHTML = '<div style="font-size:34px">⚠️</div><b>Please try again</b><span style="font-size:12.5px">Tap to take a new photo</span>'; $('err').textContent = r.msg; return; }
+    keep(d); el.innerHTML = '<img src="' + d + '" alt=""><span style="font-size:12.5px">✓ Tap to retake</span>';
+  });
+}
 function step2(){
   var f = S.f;
   app.innerHTML = '<div class="card">' + progress(2) + '<h2>Your ID</h2><div class="sub">Any valid government ID or passport.</div>'
@@ -126,7 +140,7 @@ function step2(){
     + '<label>ID number <span class="req">*</span><input id="i-n" value="' + esc(f.id_number || '') + '" autocomplete="off"></label>'
     + '<label>Photo of your ID <span class="req">*</span></label><div class="shot" id="i-shot">' + (S.id ? '<img src="' + S.id + '" alt="">' : '<div style="font-size:34px">🪪</div><b>Take a photo of your ID</b><span style="font-size:12.5px">Front side, all text readable</span>') + '</div>'
     + '<div class="err" id="err"></div><button class="btn" onclick="next2()">Next</button><button class="btn ghost" onclick="step1()">Back</button></div>';
-  $('i-shot').onclick = function(){ pick('environment', 1600, function(d){ S.id = d; $('i-shot').innerHTML = '<img src="' + d + '" alt=""><span style="font-size:12.5px">Tap to retake</span>'; }); };
+  $('i-shot').onclick = function(){ snapCheck('i-shot', 'environment', 1600, 'idCard', function(d){ S.id = d; }); };
 }
 function next2(){
   var t = $('i-t').value, n = $('i-n').value.trim();
@@ -141,7 +155,7 @@ function step3(){
   app.innerHTML = '<div class="card">' + progress(3) + '<h2>Selfie</h2><div class="sub">So the front desk knows it is you. Face the camera, no sunglasses.</div>'
     + '<div class="shot round" id="s-shot">' + (S.self ? '<img src="' + S.self + '" alt="">' : '<div style="font-size:34px">🤳</div><b>Take a selfie</b>') + '</div>'
     + '<div class="err" id="err"></div><button class="btn" onclick="next3()">Next</button><button class="btn ghost" onclick="step2()">Back</button></div>';
-  $('s-shot').onclick = function(){ pick('user', 900, function(d){ S.self = d; $('s-shot').innerHTML = '<img src="' + d + '" alt=""><span style="font-size:12.5px">Tap to retake</span>'; }); };
+  $('s-shot').onclick = function(){ snapCheck('s-shot', 'user', 900, 'selfie', function(d){ S.self = d; }); };
 }
 function next3(){ if (!S.self) return $('err').textContent = 'Please take a selfie.'; step4(); }
 

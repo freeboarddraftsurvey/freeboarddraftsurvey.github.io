@@ -154,6 +154,8 @@ body.t-cinema:not(.lt) .sbox2,body.t-cinema:not(.lt) .mini2{background:#141416;b
 <div class="top"><div class="in"><a class="b" id="brand" href="site.html">8 Hostel</a><a class="back" href="site.html">← Website</a></div></div>
 <div class="wrap" id="m"><div class="pw">Loading…</div></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="assets/contact-rule.js"></script>
+<script src="assets/vision-check.js"></script>
 <script>
 // Short stay booking page (3 / 6 / 12 hours). Same look as the booking engine (book.html).
 var URL_ = 'https://lerjwmbhxqnmzfqndqwq.supabase.co', KEY = 'sb_publishable_66Ftw7Bsu58mQR0I0npN1g_lPArAoKF';
@@ -295,7 +297,8 @@ function details(){
     + '<div style="margin-top:12px">' + k('Check-in', esc(fmtT(st))) + k('Check-out', esc(fmtT(end))) + (Number(x.pct) > 0 && x.base > x.total ? k('Price before discount', '<s>' + peso(Math.round(x.base)) + '</s>') + k('Discount', dscBtn(x)) : '')
     + k('<b>Total</b>', '<b style="font-size:20px">' + peso(x.total) + '</b>') + '</div>'
     + (LOY && Number(x.loyalty_pct) > 0 ? '<div class="okn">🎉 Welcome back! <b>' + esc(LOY.name) + '</b> member price applied: −' + (+x.loyalty_pct) + '%</div>' : '') + '</div></div>'
-    + '<div class="card"><div class="bd"><h3 style="margin:0 0 4px">Your details</h3><div class="mut sm">Your door code is sent to your email.</div>'
+    + '<div class="card"><div class="bd"><h3 style="margin:0 0 4px">Your details</h3><div class="mut sm" id="f_crn"></div>'
+    + '<div class="fld"><select id="f_c"><option>🇵🇭 Philippines</option><option>Other country</option></select></div>'
     + '<div class="fld"><input id="f_first" autocomplete="given-name" placeholder="First name" value="' + esc(nm[0] || '') + '"></div>'
     + '<div class="fld"><input id="f_last" autocomplete="family-name" placeholder="Last name" value="' + esc(nm.slice(1).join(' ')) + '"></div>'
     + '<div class="fld"><input id="f_email" type="email" autocomplete="email" placeholder="✉ Email" value="' + esc(MEMBER ? MEMBER.email : '') + '"' + (MEMBER ? ' readonly' : '') + '><div id="f_eh" class="sm" style="margin-top:4px"></div></div>'
@@ -306,8 +309,8 @@ function details(){
     + '<div id="f_id" style="flex:1;min-height:130px;border:2px dashed #cfd2d6;border-radius:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;cursor:pointer;text-align:center;padding:8px;overflow:hidden"><div style="font-size:30px">🪪</div><b style="font-size:13.5px">Photo of ID</b><span class="mut sm">Optional</span></div>'
     + '</div><div class="mut sm" style="margin-top:8px">Kept private. Only the front desk can see it.</div></div></div>'
     + '<div class="card"><div class="bd"><h3 style="margin:0 0 6px">Payment</h3>'
-    + '<div class="pay on" data-pay="online"><b>Pay online now</b><div class="mut sm">GCash, card or bank. Your door code is emailed right after payment.</div></div>'
-    + '<div class="pay" data-pay="desk"><b>Pay at the front desk</b><div class="mut sm">Your door code is emailed right after you pay.</div></div>'
+    + '<div class="pay on" data-pay="online"><b>Pay online now</b><div class="mut sm">GCash, card or bank. Your door code is sent right after payment.</div></div>'
+    + '<div class="pay" data-pay="desk"><b>Pay at the front desk</b><div class="mut sm">Your door code is sent right after you pay.</div></div>'
     + '<div id="f_err"></div><button class="sel" id="f_go">Book and pay ' + peso(x.total) + '</button></div></div><div class="pw">© Staylo Booking Engine</div>';
   window.scrollTo(0, 0); Q.pay = 'online';
   M.querySelectorAll('[data-pay]').forEach(function(b){ b.onclick = function(){ Q.pay = b.dataset.pay; M.querySelectorAll('[data-pay]').forEach(function(o){ o.classList.toggle('on', o === b); });
@@ -315,13 +318,24 @@ function details(){
   document.getElementById('bk').onclick = function(){ render(); window.scrollTo(0, 0); };
   document.getElementById('f_go').onclick = book;
   emhWire('f_email', 'f_eh');
+  var cr = function(){ var ph = document.getElementById('f_c').selectedIndex === 0;
+    document.getElementById('f_phone').placeholder = ph ? '📞 Mobile number 09XX XXX XXXX (required)' : '📞 Phone / WhatsApp';
+    if (!MEMBER) document.getElementById('f_email').placeholder = ph ? '✉ Email (optional)' : '✉ Email (required)';
+    document.getElementById('f_crn').textContent = ph ? 'Your door code is sent by SMS to your mobile (and by email if you give one).' : 'Your door code is sent to your email. We cannot text foreign numbers.'; };
+  document.getElementById('f_c').onchange = cr; cr();
+  VisionCheck.preload();
   Q.self = ''; Q.idp = '';
   var snap = function(box, cap, size, key, round){ document.getElementById(box).onclick = function(){
     var inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.setAttribute('capture', cap);
     inp.onchange = function(){ var f = inp.files && inp.files[0]; if (!f) return; var img = new Image(), u = URL.createObjectURL(f);
-      img.onload = function(){ var k = Math.min(1, size / Math.max(img.width, img.height)), c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
-        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(u); Q[key] = c.toDataURL('image/jpeg', 0.82);
-        var el = document.getElementById(box); el.style.borderStyle = 'solid'; el.style.borderColor = '#2F7A52';
+      img.onload = async function(){ var k = Math.min(1, size / Math.max(img.width, img.height)), c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(u); var d = c.toDataURL('image/jpeg', 0.82), er = document.getElementById('f_err');
+        var el = document.getElementById(box); Q[key] = ''; el.style.borderStyle = 'dashed'; el.style.borderColor = '#cfd2d6'; er.innerHTML = '';
+        el.innerHTML = '<img src="' + d + '" alt="" style="max-height:90px;opacity:.5;border-radius:10px"><span class="mut sm">Checking photo…</span>';
+        var r = await VisionCheck[key === 'self' ? 'selfie' : 'idCard'](d);
+        if (!r.ok) { el.innerHTML = '<div style="font-size:30px">⚠️</div><b style="font-size:13.5px">Try again</b><span class="mut sm">Tap to retake</span>'; el.style.borderColor = '#E3121B';
+          er.innerHTML = '<div class="err">' + esc(r.msg) + '</div>'; er.scrollIntoView({ block: 'center' }); return; }
+        Q[key] = d; el.style.borderStyle = 'solid'; el.style.borderColor = '#2F7A52';
         el.innerHTML = '<img src="' + Q[key] + '" alt="" style="width:' + (round ? '96px;height:96px;object-fit:cover;border-radius:999px' : '100%;max-height:110px;object-fit:contain;border-radius:10px') + '"><span class="mut sm">✓ Tap to retake</span>'; };
       img.src = u; };
     inp.click(); }; };
@@ -331,8 +345,11 @@ function details(){
 async function book(){
   var x = current(), v = function(id){ return document.getElementById(id).value.trim(); }, er = document.getElementById('f_err'), b = document.getElementById('f_go'), lbl = b.textContent;
   er.innerHTML = '';
-  if (!v('f_first') || !v('f_email') || !v('f_phone')) { er.innerHTML = '<div class="err">Please fill in your name, email and mobile.</div>'; return; }
+  var ph = document.getElementById('f_c').selectedIndex === 0;
+  if (!v('f_first')) { er.innerHTML = '<div class="err">Please fill in your name.</div>'; return; }
+  var bad = CR.check(ph, v('f_phone'), v('f_email')); if (bad) { er.innerHTML = '<div class="err">' + esc(bad) + '</div>'; return; }
   if (!Q.self) { er.innerHTML = '<div class="err">Please take a selfie (tap the Selfie box). It is required for check-in.</div>'; return; }
+  if (ph && !v('f_email') && !Q.noEmOk) { CR.askNoEmail(function(){ Q.noEmOk = true; book().finally(function(){ Q.noEmOk = false; }); }, function(){ document.getElementById('f_email').focus(); }); return; }
   b.disabled = true; b.textContent = 'Booking…';
   var r = await sb.rpc('public_short_book', { p_property: P.property_id, p_room_type: x.room_type_id, p_plan: x.rate_plan_id, p_start: startDate().toISOString(), p_adults: Q.adults,
     p_first: v('f_first'), p_last: v('f_last'), p_email: v('f_email'), p_phone: v('f_phone'), p_token: TOK || null, p_code: Q.code || null });
@@ -345,14 +362,14 @@ async function book(){
     body: JSON.stringify({ action: 'short_confirm', booking_id: bk.booking_id, pay: Q.pay }) }).catch(function(){});
   var LG = { l: v('f_last'), p: v('f_phone'), e: v('f_email') };
   var ok = function(t){ M.innerHTML = head() + '<div class="okb"><b style="font-size:18px">Booked! #' + esc(bk.booking_no) + '</b><div style="margin-top:8px">' + t + '</div>' + emhFixBox(bk.booking_no, LG.l, LG.p, LG.e) + '</div>'; window.scrollTo(0, 0); };
-  if (Q.pay === 'desk') { ok('Total <b>' + peso(bk.total) + '</b>. Please pay at the front desk — show this number. Your door code is emailed right after you pay.'); return; }
+  if (Q.pay === 'desk') { ok('Total <b>' + peso(bk.total) + '</b>. Please pay at the front desk — show this number. Your door code is sent (email / SMS) right after you pay.'); return; }
   M.innerHTML = head() + '<div class="pw">Opening payment…</div>';
   try {
     var f = await fetch(URL_ + '/functions/v1/xendit-invoice', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: KEY },
       body: JSON.stringify({ booking_id: bk.booking_id, return_url: location.origin + location.pathname + '?done=' + bk.booking_no }) });
     var j = await f.json(); if (j.invoice_url) { location.href = j.invoice_url; return; }
     throw new Error(j.error || 'No payment link');
-  } catch (e) { ok('Total ' + peso(bk.total) + '. Online payment is not available right now — please pay at the front desk. Your door code is emailed after payment.'); }
+  } catch (e) { ok('Total ' + peso(bk.total) + '. Online payment is not available right now — please pay at the front desk. Your door code is sent (email / SMS) after payment.'); }
 }
 
 /* ---------- member sign-in (same look as the booking engine) ---------- */
