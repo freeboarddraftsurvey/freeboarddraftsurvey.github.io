@@ -103,7 +103,7 @@
   .st-open text{fill:#9BFFB4}
   .st-failed #lockRing{stroke:#FF3B30;filter:drop-shadow(0 0 3px #FF3B30)}
   .lock-type{font-size:11px;color:#6B6E74;letter-spacing:.04em;margin-top:-2px}
-  .bt-toast{position:absolute;left:14px;right:14px;top:14px;background:#E3261B;color:#FFF;border-radius:12px;padding:14px 16px;font-size:14px;font-weight:600;display:flex;align-items:center;justify-content:space-between;transform:translateY(-160%);transition:transform .3s ease;z-index:30;box-shadow:0 8px 20px rgba(0,0,0,.35)}
+  .bt-toast:not(.show){transform:translateY(-300%)!important;box-shadow:none!important}.bt-toast{position:absolute;left:14px;right:14px;top:14px;background:#E3261B;color:#FFF;border-radius:12px;padding:14px 16px;font-size:14px;font-weight:600;display:flex;align-items:center;justify-content:space-between;transform:translateY(-160%);transition:transform .3s ease;z-index:30;box-shadow:0 8px 20px rgba(0,0,0,.35)}
   .bt-toast.show{transform:none}
   .bt-toast a{color:#FFF;font-size:12px;font-weight:800;letter-spacing:.06em;text-decoration:underline;cursor:pointer}
   .nlock{max-height:160px}
@@ -415,21 +415,21 @@ function uiPrompt(t, v){ return uiDialog({ text: t, input: true, value: v, cance
     </div>
     <div style="flex:1;overflow-y:auto;padding:6px 0 24px 0">
       <div class="opt-row" onclick="openCustomization()" style="display:flex;align-items:center;gap:18px;padding:0 0 0 20px;cursor:pointer"><div style="width:26px;display:flex;justify-content:center;flex:0 0 auto"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.6 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.6-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></div><div style="flex:1;display:flex;align-items:center;gap:10px;padding:16px 18px 16px 0;border-bottom:1px solid #EFEFF1;min-height:28px"><div style="flex:1"><div style="font-size:16px;color:#111111">Customization</div></div><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#A3A6AB" stroke-width="1.8"><path d="M9 6l6 6-6 6"/></svg></div></div>
-      <div class="opt-row" onclick="showScreen('logs')" style="display:flex;align-items:center;gap:18px;padding:0 0 0 20px;cursor:pointer"><div style="width:26px;display:flex;justify-content:center;flex:0 0 auto"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="14" height="16" rx="1.5"/><path d="M5 21h14"/><circle cx="12" cy="10" r="3.5"/><path d="M12 8.5V10l1 1"/></svg></div><div style="flex:1;display:flex;align-items:center;gap:10px;padding:16px 18px 16px 0;border-bottom:1px solid #EFEFF1;min-height:28px"><div style="flex:1"><div style="font-size:16px;color:#111111">Logs</div><div style="font-size:13.5px;color:#8A8D93;margin-top:3px">See who has access to the door</div></div><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#A3A6AB" stroke-width="1.8"><path d="M9 6l6 6-6 6"/></svg></div></div>
+      <div class="opt-row" onclick="optLogs()" style="display:flex;align-items:center;gap:18px;padding:0 0 0 20px;cursor:pointer"><div style="width:26px;display:flex;justify-content:center;flex:0 0 auto"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="14" height="16" rx="1.5"/><path d="M5 21h14"/><circle cx="12" cy="10" r="3.5"/><path d="M12 8.5V10l1 1"/></svg></div><div style="flex:1;display:flex;align-items:center;gap:10px;padding:16px 18px 16px 0;border-bottom:1px solid #EFEFF1;min-height:28px"><div style="flex:1"><div style="font-size:16px;color:#111111">Logs</div><div style="font-size:13.5px;color:#8A8D93;margin-top:3px">See who has access to the door</div></div><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#A3A6AB" stroke-width="1.8"><path d="M9 6l6 6-6 6"/></svg></div></div>
       <div class="opt-row" onclick="openAdminPin()" style="display:flex;align-items:center;gap:18px;padding:0 0 0 20px;cursor:pointer"><div style="width:26px;display:flex;justify-content:center;flex:0 0 auto"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="7.5" r="3.5"/><path d="M10 10l9 9M15.5 15.5l2-2M18 18l1.5-1.5"/></svg></div><div style="flex:1;display:flex;align-items:center;gap:10px;padding:16px 18px 16px 0;border-bottom:1px solid #EFEFF1;min-height:28px"><div style="flex:1"><div style="font-size:16px;color:#111111">Admin PIN</div></div><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#A3A6AB" stroke-width="1.8"><path d="M9 6l6 6-6 6"/></svg></div></div>
-      <div class="opt-row" onclick="showInfoSheet('Passage Mode', 'Keeping the lock open for a set time is a setting written to the lock, so it needs the lock connected. Ready once you are back at 8 Hostel.')" style="display:flex;align-items:center;gap:18px;padding:0 0 0 20px;cursor:pointer"><div style="width:26px;display:flex;justify-content:center;flex:0 0 auto"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 12l3 3 5-6"/></svg></div><div style="flex:1;display:flex;align-items:center;gap:10px;padding:16px 18px 16px 0;border-bottom:1px solid #EFEFF1;min-height:28px"><div style="flex:1"><div style="font-size:16px;color:#111111">Passage Mode</div><div style="font-size:13.5px;color:#8A8D93;margin-top:3px">Set the lock to be open for the chosen duration</div></div><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#A3A6AB" stroke-width="1.8"><path d="M9 6l6 6-6 6"/></svg></div></div>
-      <div class="opt-row" onclick="openConnSheet()" style="display:flex;align-items:center;gap:18px;padding:0 0 0 20px;cursor:pointer"><div style="width:26px;display:flex;justify-content:center;flex:0 0 auto"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 8.8a15 15 0 0 1 20 0"/><path d="M5.5 12.4a10 10 0 0 1 13 0"/><path d="M9 15.9a5 5 0 0 1 6 0"/><circle cx="12" cy="19.4" r=".8" fill="#111111"/></svg></div><div style="flex:1;display:flex;align-items:center;gap:10px;padding:16px 18px 16px 0;border-bottom:1px solid #EFEFF1;min-height:28px"><div style="flex:1"><div style="font-size:16px;color:#111111">Connection Status</div><div style="font-size:13.5px;color:#8A8D93;margin-top:3px">Check remote connectivity</div></div><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#A3A6AB" stroke-width="1.8"><path d="M9 6l6 6-6 6"/></svg></div></div>
-      <div class="opt-row" onclick="showInfoSheet('Adjust Time', 'Setting the lock\'s clock needs the lock connected. Ready once you are back at 8 Hostel.')" style="display:flex;align-items:center;gap:18px;padding:0 0 0 20px;cursor:pointer"><div style="width:26px;display:flex;justify-content:center;flex:0 0 auto"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4M10 2h4M19 5l1 1"/></svg></div><div style="flex:1;display:flex;align-items:center;gap:10px;padding:16px 18px 16px 0;border-bottom:1px solid #EFEFF1;min-height:28px"><div style="flex:1"><div style="font-size:16px;color:#111111">Adjust Time</div><div style="font-size:13.5px;color:#8A8D93;margin-top:3px">Synchronize and correct the time</div></div><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#A3A6AB" stroke-width="1.8"><path d="M9 6l6 6-6 6"/></svg></div></div>
+      <div class="opt-row" onclick="optPassage()" style="display:flex;align-items:center;gap:18px;padding:0 0 0 20px;cursor:pointer"><div style="width:26px;display:flex;justify-content:center;flex:0 0 auto"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 12l3 3 5-6"/></svg></div><div style="flex:1;display:flex;align-items:center;gap:10px;padding:16px 18px 16px 0;border-bottom:1px solid #EFEFF1;min-height:28px"><div style="flex:1"><div style="font-size:16px;color:#111111">Passage Mode</div><div style="font-size:13.5px;color:#8A8D93;margin-top:3px">Set the lock to be open for the chosen duration</div></div><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#A3A6AB" stroke-width="1.8"><path d="M9 6l6 6-6 6"/></svg></div></div>
+      <div class="opt-row" onclick="optConn()" style="display:flex;align-items:center;gap:18px;padding:0 0 0 20px;cursor:pointer"><div style="width:26px;display:flex;justify-content:center;flex:0 0 auto"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 8.8a15 15 0 0 1 20 0"/><path d="M5.5 12.4a10 10 0 0 1 13 0"/><path d="M9 15.9a5 5 0 0 1 6 0"/><circle cx="12" cy="19.4" r=".8" fill="#111111"/></svg></div><div style="flex:1;display:flex;align-items:center;gap:10px;padding:16px 18px 16px 0;border-bottom:1px solid #EFEFF1;min-height:28px"><div style="flex:1"><div style="font-size:16px;color:#111111">Connection Status</div><div style="font-size:13.5px;color:#8A8D93;margin-top:3px">Check remote connectivity</div></div><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#A3A6AB" stroke-width="1.8"><path d="M9 6l6 6-6 6"/></svg></div></div>
+      <div class="opt-row" onclick="optTime()" style="display:flex;align-items:center;gap:18px;padding:0 0 0 20px;cursor:pointer"><div style="width:26px;display:flex;justify-content:center;flex:0 0 auto"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4M10 2h4M19 5l1 1"/></svg></div><div style="flex:1;display:flex;align-items:center;gap:10px;padding:16px 18px 16px 0;border-bottom:1px solid #EFEFF1;min-height:28px"><div style="flex:1"><div style="font-size:16px;color:#111111">Adjust Time</div><div style="font-size:13.5px;color:#8A8D93;margin-top:3px">Synchronize and correct the time</div></div><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#A3A6AB" stroke-width="1.8"><path d="M9 6l6 6-6 6"/></svg></div></div>
       <div class="opt-row" onclick="lockRefresh()" style="display:flex;align-items:center;gap:18px;padding:0 0 0 20px;cursor:pointer"><div style="width:26px;display:flex;justify-content:center;flex:0 0 auto"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="7" width="17" height="10" rx="2"/><path d="M22 10.5v3"/><rect x="4.5" y="9" width="4" height="6" rx=".5" fill="#111111"/></svg></div><div style="flex:1;display:flex;align-items:center;gap:10px;padding:16px 18px 16px 0;border-bottom:1px solid #EFEFF1;min-height:28px"><div style="flex:1"><div style="font-size:16px;color:#111111">Sync Battery</div></div></div></div>
-      <div class="opt-row" style="display:flex;align-items:center;gap:18px;padding:0 0 0 20px;cursor:default"><div style="width:26px;display:flex;justify-content:center;flex:0 0 auto"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5h3l5-4v13l-5-4H4z"/><path d="M16 9.5a3.5 3.5 0 0 1 0 5"/></svg></div><div style="flex:1;display:flex;align-items:center;gap:10px;padding:16px 18px 16px 0;border-bottom:1px solid #EFEFF1;min-height:28px"><div style="flex:1"><div style="font-size:16px;color:#111111">Sound</div><div style="font-size:13.5px;color:#8A8D93;margin-top:3px">Beeping sound</div></div><div class="toggle on" onclick="event.stopPropagation();this.classList.toggle('on');this.classList.toggle('off')"><div class="knob"></div></div></div></div>
-      <div class="opt-row" style="display:flex;align-items:center;gap:18px;padding:0 0 0 20px;cursor:default"><div style="width:26px;display:flex;justify-content:center;flex:0 0 auto"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="13" rx="1.5"/><path d="M8 21h8"/><path d="M9.5 9a3.5 3.5 0 0 1 5 0"/><circle cx="12" cy="11.5" r=".8" fill="#111111"/></svg></div><div style="flex:1;display:flex;align-items:center;gap:10px;padding:16px 18px 16px 0;border-bottom:1px solid #EFEFF1;min-height:28px"><div style="flex:1"><div style="font-size:16px;color:#111111">Remote Unlock</div><div style="font-size:13.5px;color:#8A8D93;margin-top:3px">Allow remote unlock</div></div><div class="toggle on" onclick="event.stopPropagation();this.classList.toggle('on');this.classList.toggle('off')"><div class="knob"></div></div></div></div>
-      <div class="opt-row" onclick="showInfoSheet('Tags', 'Tags (key fobs and cards) are added on the lock itself, so this needs the lock connected.')" style="display:flex;align-items:center;gap:18px;padding:0 0 0 20px;cursor:pointer"><div style="width:26px;display:flex;justify-content:center;flex:0 0 auto"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M7 15a3 3 0 0 1 3 3M7 12a6 6 0 0 1 6 6"/><circle cx="7.5" cy="17.5" r=".8" fill="#111111"/></svg></div><div style="flex:1;display:flex;align-items:center;gap:10px;padding:16px 18px 16px 0;border-bottom:1px solid #EFEFF1;min-height:28px"><div style="flex:1"><div style="font-size:16px;color:#111111">Tags</div><div style="font-size:13.5px;color:#8A8D93;margin-top:3px">Not connected</div></div><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#A3A6AB" stroke-width="1.8"><path d="M9 6l6 6-6 6"/></svg></div></div>
+      <div class="opt-row" style="display:flex;align-items:center;gap:18px;padding:0 0 0 20px;cursor:default"><div style="width:26px;display:flex;justify-content:center;flex:0 0 auto"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5h3l5-4v13l-5-4H4z"/><path d="M16 9.5a3.5 3.5 0 0 1 0 5"/></svg></div><div style="flex:1;display:flex;align-items:center;gap:10px;padding:16px 18px 16px 0;border-bottom:1px solid #EFEFF1;min-height:28px"><div style="flex:1"><div style="font-size:16px;color:#111111">Sound</div><div style="font-size:13.5px;color:#8A8D93;margin-top:3px">Beeping sound</div></div><div class="toggle on" onclick="event.stopPropagation();optBtOnly(this)"><div class="knob"></div></div></div></div>
+      <div class="opt-row" style="display:flex;align-items:center;gap:18px;padding:0 0 0 20px;cursor:default"><div style="width:26px;display:flex;justify-content:center;flex:0 0 auto"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="13" rx="1.5"/><path d="M8 21h8"/><path d="M9.5 9a3.5 3.5 0 0 1 5 0"/><circle cx="12" cy="11.5" r=".8" fill="#111111"/></svg></div><div style="flex:1;display:flex;align-items:center;gap:10px;padding:16px 18px 16px 0;border-bottom:1px solid #EFEFF1;min-height:28px"><div style="flex:1"><div style="font-size:16px;color:#111111">Remote Unlock</div><div style="font-size:13.5px;color:#8A8D93;margin-top:3px">Allow remote unlock</div></div><div class="toggle on" onclick="event.stopPropagation();optBtOnly(this)"><div class="knob"></div></div></div></div>
+      <div class="opt-row" onclick="optTags()" style="display:flex;align-items:center;gap:18px;padding:0 0 0 20px;cursor:pointer"><div style="width:26px;display:flex;justify-content:center;flex:0 0 auto"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M7 15a3 3 0 0 1 3 3M7 12a6 6 0 0 1 6 6"/><circle cx="7.5" cy="17.5" r=".8" fill="#111111"/></svg></div><div style="flex:1;display:flex;align-items:center;gap:10px;padding:16px 18px 16px 0;border-bottom:1px solid #EFEFF1;min-height:28px"><div style="flex:1"><div style="font-size:16px;color:#111111">Tags</div><div style="font-size:13.5px;color:#8A8D93;margin-top:3px">Not connected</div></div><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#A3A6AB" stroke-width="1.8"><path d="M9 6l6 6-6 6"/></svg></div></div>
       <div class="section-label" style="padding:26px 20px 6px 20px">Other</div>
-      <div class="opt-row" onclick="showInfoSheet('Sync System Information', 'Pulls the latest settings from the lock. Needs the lock connected.')" style="display:flex;align-items:center;gap:18px;padding:0 0 0 20px;cursor:pointer"><div style="width:26px;display:flex;justify-content:center;flex:0 0 auto"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><path d="M8 10.5a4.5 4.5 0 0 1 8-1.5M16 13.5a4.5 4.5 0 0 1-8 1.5"/><path d="M16 6.5V9h-2.5M8 17.5V15h2.5"/></svg></div><div style="flex:1;display:flex;align-items:center;gap:10px;padding:16px 18px 16px 0;border-bottom:1px solid #EFEFF1;min-height:28px"><div style="flex:1"><div style="font-size:16px;color:#111111">Sync System Information</div></div></div></div>
-      <div class="opt-row" onclick="showInfoSheet('Lock Diagnosis', 'Runs a check on the lock (motor, battery, signal). Needs the lock connected.')" style="display:flex;align-items:center;gap:18px;padding:0 0 0 20px;cursor:pointer"><div style="width:26px;display:flex;justify-content:center;flex:0 0 auto"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 11l2-5h10l2 5"/><circle cx="7" cy="15" r="3"/><circle cx="17" cy="15" r="3"/><path d="M10 15h4M3 11h18"/></svg></div><div style="flex:1;display:flex;align-items:center;gap:10px;padding:16px 18px 16px 0;border-bottom:1px solid #EFEFF1;min-height:28px"><div style="flex:1"><div style="font-size:16px;color:#111111">Lock Diagnosis</div></div><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#A3A6AB" stroke-width="1.8"><path d="M9 6l6 6-6 6"/></svg></div></div>
-      <div class="opt-row" onclick="showInfoSheet('Update Firmware', 'Checks for and installs lock firmware updates. Needs the lock connected.')" style="display:flex;align-items:center;gap:18px;padding:0 0 0 20px;cursor:pointer"><div style="width:26px;display:flex;justify-content:center;flex:0 0 auto"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17a4.5 4.5 0 0 1-.5-9 5.5 5.5 0 0 1 10.6 1.5A3.8 3.8 0 0 1 17 17"/><path d="M12 11v10M9 18l3 3 3-3"/></svg></div><div style="flex:1;display:flex;align-items:center;gap:10px;padding:16px 18px 16px 0;border-bottom:1px solid #EFEFF1;min-height:28px"><div style="flex:1"><div style="font-size:16px;color:#111111">Update Firmware (Beta)</div></div><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#A3A6AB" stroke-width="1.8"><path d="M9 6l6 6-6 6"/></svg></div></div>
+      <div class="opt-row" onclick="optSysInfo()" style="display:flex;align-items:center;gap:18px;padding:0 0 0 20px;cursor:pointer"><div style="width:26px;display:flex;justify-content:center;flex:0 0 auto"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><path d="M8 10.5a4.5 4.5 0 0 1 8-1.5M16 13.5a4.5 4.5 0 0 1-8 1.5"/><path d="M16 6.5V9h-2.5M8 17.5V15h2.5"/></svg></div><div style="flex:1;display:flex;align-items:center;gap:10px;padding:16px 18px 16px 0;border-bottom:1px solid #EFEFF1;min-height:28px"><div style="flex:1"><div style="font-size:16px;color:#111111">Sync System Information</div></div></div></div>
+      <div class="opt-row" onclick="optDiag()" style="display:flex;align-items:center;gap:18px;padding:0 0 0 20px;cursor:pointer"><div style="width:26px;display:flex;justify-content:center;flex:0 0 auto"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 11l2-5h10l2 5"/><circle cx="7" cy="15" r="3"/><circle cx="17" cy="15" r="3"/><path d="M10 15h4M3 11h18"/></svg></div><div style="flex:1;display:flex;align-items:center;gap:10px;padding:16px 18px 16px 0;border-bottom:1px solid #EFEFF1;min-height:28px"><div style="flex:1"><div style="font-size:16px;color:#111111">Lock Diagnosis</div></div><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#A3A6AB" stroke-width="1.8"><path d="M9 6l6 6-6 6"/></svg></div></div>
+      <div class="opt-row" onclick="optFirmware()" style="display:flex;align-items:center;gap:18px;padding:0 0 0 20px;cursor:pointer"><div style="width:26px;display:flex;justify-content:center;flex:0 0 auto"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17a4.5 4.5 0 0 1-.5-9 5.5 5.5 0 0 1 10.6 1.5A3.8 3.8 0 0 1 17 17"/><path d="M12 11v10M9 18l3 3 3-3"/></svg></div><div style="flex:1;display:flex;align-items:center;gap:10px;padding:16px 18px 16px 0;border-bottom:1px solid #EFEFF1;min-height:28px"><div style="flex:1"><div style="font-size:16px;color:#111111">Update Firmware (Beta)</div></div><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#A3A6AB" stroke-width="1.8"><path d="M9 6l6 6-6 6"/></svg></div></div>
       <div class="opt-row" onclick="disconnectLock()" style="display:flex;align-items:center;gap:18px;padding:0 0 0 20px;cursor:pointer"><div style="width:26px;display:flex;justify-content:center;flex:0 0 auto"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10 4H4v16h6"/><rect x="4" y="4" width="8" height="16" rx="1"/><path d="M14 12h7M18 9l3 3-3 3"/><circle cx="9" cy="12" r=".8" fill="#111111"/></svg></div><div style="flex:1;display:flex;align-items:center;gap:10px;padding:16px 18px 16px 0;border-bottom:1px solid #EFEFF1;min-height:28px"><div style="flex:1"><div style="font-size:16px;color:#111111">Disconnect</div><div style="font-size:13.5px;color:#8A8D93;margin-top:3px">Revoke all accesses</div></div><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#A3A6AB" stroke-width="1.8"><path d="M9 6l6 6-6 6"/></svg></div></div>
-      <div class="opt-row" style="display:flex;align-items:center;gap:18px;padding:0 0 0 20px;cursor:default"><div style="width:26px;display:flex;justify-content:center;flex:0 0 auto"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><path d="M12 11v6"/><circle cx="12" cy="7.5" r=".8" fill="#111111"/></svg></div><div style="flex:1;display:flex;align-items:center;gap:10px;padding:16px 18px 16px 0;border-bottom:1px solid #EFEFF1;min-height:28px"><div style="flex:1"><div style="font-size:16px;color:#111111">About</div><div style="font-size:13.5px;color:#8A8D93;margin-top:3px">Device ID shows here once the lock is paired</div></div></div></div>
+      <div class="opt-row" onclick="optAbout()" style="display:flex;align-items:center;gap:18px;padding:0 0 0 20px;cursor:pointer"><div style="width:26px;display:flex;justify-content:center;flex:0 0 auto"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><path d="M12 11v6"/><circle cx="12" cy="7.5" r=".8" fill="#111111"/></svg></div><div style="flex:1;display:flex;align-items:center;gap:10px;padding:16px 18px 16px 0;border-bottom:1px solid #EFEFF1;min-height:28px"><div style="flex:1"><div style="font-size:16px;color:#111111">About</div><div style="font-size:13.5px;color:#8A8D93;margin-top:3px" id="about-sub">Device ID shows here once the lock is paired</div></div></div></div>
     </div>
   </div>
 
@@ -1183,6 +1183,7 @@ function uiPrompt(t, v){ return uiDialog({ text: t, input: true, value: v, cance
     }
     document.getElementById('lock-room-name').textContent = name;
     renderRooms();
+    if (optLive()) optSaveDoor(name, currentRoom.common);
     showScreen('settings');
   }
 
@@ -1228,9 +1229,10 @@ function uiPrompt(t, v){ return uiDialog({ text: t, input: true, value: v, cance
   function saveAdminPin(){
     var a = document.getElementById('pin-new').value;
     var b = document.getElementById('pin-confirm').value;
-    var ok = /^\d{4}$/.test(a) && a === b;
+    var ok = /^\d{4,9}$/.test(a) && a === b;
     document.getElementById('pin-error').style.display = ok ? 'none' : 'block';
     if (!ok) return;
+    if (optLive()) return optAdminPin(a);
     showScreen('settings');
   }
 
@@ -2075,6 +2077,159 @@ async function pairUpload(ev){
 async function liveReloadDoors(){
   if (LIVE.mode === 'live') { var built = await liveDoors(); rooms.length = 0; built.forEach(function(r){ rooms.push(r); }); }
   renderRooms(); showScreen('rooms');
+}
+
+/* ---------- lock Options menu (3 dots): real lock through the gateway ---------- */
+function optLive(){ return !!(typeof LIVE !== 'undefined' && LIVE.mode === 'live' && LIVE.sb && currentRoom && currentRoom.doorId && currentRoom.paired); }
+function optNotLive(t){ showInfoSheet(t, currentRoom && currentRoom.doorId && !currentRoom.paired ? 'This door has no lock linked yet. Pair the lock first.' : 'Sample door. Sign in with Staylo to use this on a real lock.'); }
+async function lockOpt(op, extra){
+  var ss = await LIVE.sb.auth.getSession(), tok = ss.data && ss.data.session && ss.data.session.access_token;
+  var r = await fetch(SUPABASE_URL + '/functions/v1/staylock-sync', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: SUPABASE_KEY, Authorization: 'Bearer ' + (tok || SUPABASE_KEY) },
+    body: JSON.stringify(Object.assign({ action: 'lock_opt', op: op, door_id: currentRoom.doorId }, extra || {})) });
+  var j = {}; try { j = await r.json(); } catch (e) {}
+  if (!r.ok || j.error) throw new Error(j.error || ('Error ' + r.status));
+  return j;
+}
+// bottom sheet with our own content
+function optSheet(title, html, btns){
+  var old = document.getElementById('opt-sheet'); if (old) old.remove();
+  var d = document.createElement('div'); d.id = 'opt-sheet';
+  d.style.cssText = 'position:fixed;inset:0;z-index:9990;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center';
+  d.innerHTML = '<div style="background:#fff;width:100%;max-width:420px;border-radius:22px 22px 0 0;padding:20px 20px calc(20px + env(safe-area-inset-bottom));max-height:88dvh;overflow:auto;font-family:Inter,system-ui,sans-serif;color:#111">'
+    + '<div style="font:700 19px \'Space Grotesk\',sans-serif;margin-bottom:12px">' + title + '</div><div id="opt-body" style="font-size:14.5px;line-height:1.55">' + html + '</div>'
+    + '<div id="opt-btns" style="display:flex;gap:10px;margin-top:18px"></div></div>';
+  var bx = d.querySelector('#opt-btns');
+  (btns || [['Close']]).forEach(function(b){ var e = document.createElement('button'); e.textContent = b[0];
+    e.style.cssText = 'flex:1;padding:14px;border-radius:12px;border:none;font:700 14px Inter,sans-serif;cursor:pointer;' + (b[1] ? 'background:#111;color:#fff' : 'background:#E4E5E8;color:#111');
+    e.onclick = function(){ if (b[1]) b[1](e); else d.remove(); }; bx.appendChild(e); });
+  d.onclick = function(ev){ if (ev.target === d) d.remove(); };
+  document.body.appendChild(d); return d;
+}
+function optBusy(title, txt){ return optSheet(title, '<div style="display:flex;align-items:center;gap:10px;color:#6B6E74"><span class="opt-spin" style="width:18px;height:18px;border:2.5px solid #DDD;border-top-color:#111;border-radius:50%;display:inline-block;animation:optspin .8s linear infinite"></span>' + txt + '</div><style>@keyframes optspin{to{transform:rotate(360deg)}}</style>', []); }
+function optErr(title, e){ optSheet(title, '<div style="color:#C1472B">' + esc2(String(e && e.message || e)) + '</div>'); }
+function optRow(k, v, col){ return '<div style="display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid #EFEFF1"><span style="color:#6B6E74">' + k + '</span><b style="text-align:right;color:' + (col || '#111') + '">' + v + '</b></div>'; }
+function optRssi(r){ return r == null ? ['Unknown', '#6B6E74'] : r > -75 ? ['Strong', '#2F7A52'] : r >= -85 ? ['Medium', '#B5651D'] : ['Weak', '#C1472B']; }
+function optWhen(ms){ return ms ? new Date(ms).toLocaleString('en-PH', { timeZone: 'Asia/Manila', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }) : '—'; }
+var OPT_INFO = {};
+async function optInfo(){ var j = await lockOpt('info'); OPT_INFO[currentRoom.doorId] = j; currentRoom.battery = j.battery; currentRoom.syncedAt = j.synced_at; currentRoom.hasGateway = (j.gateways || []).length > 0; lockChips(currentRoom);
+  var a = document.getElementById('about-sub'); if (a) a.textContent = 'Lock ID ' + j.lockId + (j.mac ? ' · ' + j.mac : ''); return j; }
+// Connection Status: gateways that reach this lock and their signal
+async function optConn(){
+  if (!optLive()) return openConnSheet();
+  optBusy('Connection Status', 'Checking the gateways…');
+  try { var j = await optInfo(), g = j.gateways || [];
+    optSheet('Connection Status', (g.length ? g.map(function(x, i){ var q = optRssi(x.rssi); return optRow('Gateway ' + (i + 1) + (x.mac ? ' <span style="font-size:12px">(' + esc2(x.mac.slice(-5)) + ')</span>' : ''), q[0] + (x.rssi != null ? ' · ' + x.rssi + ' dBm' : ''), q[1]); }).join('')
+        + '<div style="font-size:12.5px;color:#8A8D93;margin-top:8px">Remote open, PINs from Staylo and lock settings go through the gateway.</div>'
+      : '<div style="color:#C1472B;font-weight:600">No gateway reaches this lock.</div><div style="margin-top:6px;color:#6B6E74">Remote open and remote settings do not work. PINs made in advance still work. Put a gateway closer, or use the StayLock app next to the lock (Bluetooth).</div>'));
+  } catch (e) { optErr('Connection Status', e); }
+}
+// Adjust Time: compare the lock clock with the real time and correct it
+async function optTime(){
+  if (!optLive()) return optNotLive('Adjust Time');
+  optBusy('Adjust Time', 'Reading the lock clock…');
+  try { var j = await optInfo(), diff = j.lockTime ? Math.round((j.lockTime - Date.now()) / 1000) : null;
+    optSheet('Adjust Time', optRow('Lock time', optWhen(j.lockTime)) + optRow('Real time', optWhen(Date.now()))
+      + optRow('Difference', diff == null ? 'Unknown' : Math.abs(diff) < 60 ? 'OK (' + diff + ' s)' : Math.round(diff / 60) + ' min', diff != null && Math.abs(diff) >= 60 ? '#C1472B' : '#2F7A52')
+      + '<div style="font-size:12.5px;color:#8A8D93;margin-top:8px">A wrong lock clock makes guest PINs start or stop at the wrong time.</div>',
+      [['Close'], ['Synchronize time', async function(b){ b.textContent = 'Synchronizing…'; b.disabled = true;
+        try { var r = await lockOpt('time'); currentRoom.syncedAt = new Date().toISOString(); lockChips(currentRoom);
+          optSheet('Adjust Time', '<div style="color:#2F7A52;font-weight:700">✓ Time synchronized</div>' + optRow('Lock time now', optWhen(r.lockTime))); }
+        catch (e) { optErr('Adjust Time', e); } }]]);
+  } catch (e) { optErr('Adjust Time', e); }
+}
+// Passage Mode: lock stays open all day or between two times
+function optPassage(){
+  if (!optLive()) return optNotLive('Passage Mode');
+  var i = 'style="width:100%;padding:12px;border:1px solid #DDD;border-radius:10px;font:inherit;margin-top:4px;box-sizing:border-box"';
+  var d = optSheet('Passage Mode', '<div style="color:#6B6E74;margin-bottom:10px">The lock stays open (no code needed) for the time you choose. Use for common areas, not guest rooms.</div>'
+    + '<label style="display:flex;gap:8px;align-items:center;padding:6px 0"><input type="radio" name="pm" value="off" checked> Off (normal locking)</label>'
+    + '<label style="display:flex;gap:8px;align-items:center;padding:6px 0"><input type="radio" name="pm" value="all"> On, all day</label>'
+    + '<label style="display:flex;gap:8px;align-items:center;padding:6px 0"><input type="radio" name="pm" value="hours"> On, between times (every day)</label>'
+    + '<div style="display:flex;gap:10px;margin-top:6px"><label style="flex:1;font-size:13px;color:#6B6E74">From<input id="pm-s" type="time" value="08:00" ' + i + '></label><label style="flex:1;font-size:13px;color:#6B6E74">To<input id="pm-e" type="time" value="18:00" ' + i + '></label></div>'
+    + '<label style="display:flex;gap:8px;align-items:center;padding:10px 0 0"><input type="checkbox" id="pm-a"> Unlock right away when it starts</label>',
+    [['Cancel'], ['Save', async function(b){ var v = (d.querySelector('input[name=pm]:checked') || {}).value;
+      b.textContent = 'Saving…'; b.disabled = true;
+      try { await lockOpt('passage', { on: v !== 'off', all_day: v === 'all', start: d.querySelector('#pm-s').value, end: d.querySelector('#pm-e').value, auto_unlock: d.querySelector('#pm-a').checked });
+        optSheet('Passage Mode', '<div style="color:#2F7A52;font-weight:700">✓ Saved on the lock</div><div style="color:#6B6E74;margin-top:4px">' + (v === 'off' ? 'Passage mode is off.' : v === 'all' ? 'The lock stays open all day.' : 'Open every day ' + d.querySelector('#pm-s').value + ' to ' + d.querySelector('#pm-e').value + '.') + '</div>'); }
+      catch (e) { optErr('Passage Mode', e); } }]]);
+}
+async function optAdminPin(pin){
+  optBusy('Admin PIN', 'Sending the new admin PIN to the lock…');
+  try { await lockOpt('admin_pin', { pin: pin }); showScreen('settings');
+    optSheet('Admin PIN', '<div style="color:#2F7A52;font-weight:700">✓ Admin PIN changed on the lock</div><div style="color:#6B6E74;margin-top:4px">It is not saved in Staylo. Keep it somewhere safe.</div>'); }
+  catch (e) { optErr('Admin PIN', e); }
+}
+async function optSaveDoor(name, common){
+  var r = await LIVE.sb.from('doors').update({ name: name, kind: common ? 'common' : 'room' }).eq('id', currentRoom.doorId);
+  if (r.error) optErr('Customization', 'Not saved in Staylo: ' + r.error.message);
+}
+// Sync System Information / About / Update Firmware / Diagnosis use the same read
+async function optSysInfo(){
+  if (!optLive()) return optNotLive('Sync System Information');
+  optBusy('Sync System Information', 'Reading the lock…');
+  try { var j = await optInfo();
+    optSheet('System Information', '<div style="color:#2F7A52;font-weight:700;margin-bottom:6px">✓ Synced ' + syncClock(j.synced_at) + '</div>' + optRow('Battery', j.battery == null ? '—' : j.battery + '%')
+      + optRow('Model', esc2(j.model || '—')) + optRow('Firmware', esc2(j.firmware || '—')) + optRow('Hardware', esc2(j.hardware || '—')) + optRow('Gateway', (j.gateways || []).length ? 'Connected' : 'None', (j.gateways || []).length ? '#2F7A52' : '#C1472B'));
+  } catch (e) { optErr('Sync System Information', e); }
+}
+async function optAbout(){
+  if (!optLive()) return optNotLive('About');
+  optBusy('About', 'Reading the lock…');
+  try { var j = await optInfo();
+    optSheet('About this lock', optRow('Door', esc2(currentRoom.name)) + optRow('Lock ID', esc2(String(j.lockId))) + optRow('MAC', esc2(j.mac || '—')) + optRow('Model', esc2(j.model || '—')) + optRow('Firmware', esc2(j.firmware || '—')) + optRow('Type', currentRoom.lockType === 'keypad' ? 'Square keypad (press #)' : 'Lever lock (press ✓)'));
+  } catch (e) { optErr('About', e); }
+}
+async function optFirmware(){
+  if (!optLive()) return optNotLive('Update Firmware');
+  optBusy('Update Firmware', 'Checking for updates…');
+  try { var j = await optInfo(), u = j.upgrade || { need: 2 };
+    optSheet('Update Firmware', optRow('Installed', esc2(j.firmware || '—')) + optRow('Latest', esc2(u.version || '—'))
+      + (u.need === 1 ? '<div style="margin-top:10px;color:#B5651D;font-weight:700">Update available.</div><div style="color:#6B6E74">Installing firmware is done next to the lock with the StayLock app (Bluetooth), with good batteries. Do it when no guest needs the door.</div>'
+        : u.need === 0 ? '<div style="margin-top:10px;color:#2F7A52;font-weight:700">✓ The lock is up to date.</div>' : '<div style="margin-top:10px;color:#6B6E74">The lock cloud does not know the version yet. Open the lock once with the StayLock app next to it, then check again.</div>'));
+  } catch (e) { optErr('Update Firmware', e); }
+}
+async function optDiag(){
+  if (!optLive()) return optNotLive('Lock Diagnosis');
+  optBusy('Lock Diagnosis', 'Checking battery, gateway signal and clock…');
+  try { var j = await optInfo(), g = j.gateways || [], best = g.reduce(function(m, x){ return x.rssi != null && (m == null || x.rssi > m) ? x.rssi : m; }, null), q = optRssi(best);
+    var diff = j.lockTime ? Math.abs(Math.round((j.lockTime - Date.now()) / 1000)) : null, ok = function(b){ return b ? '✓ OK' : '⚠ Check'; };
+    var logs = await LIVE.sb.from('door_logs').select('success,method,at').eq('door_id', currentRoom.doorId).gt('at', new Date(Date.now() - 7 * 864e5).toISOString()).limit(500);
+    var L = logs.data || [], bad = L.filter(function(x){ return x.success === false; }).length;
+    optSheet('Lock Diagnosis', optRow('Battery ' + (j.battery == null ? '—' : j.battery + '%'), ok(j.battery != null && j.battery >= 20), j.battery != null && j.battery >= 20 ? '#2F7A52' : '#C1472B')
+      + optRow('Gateway signal · ' + q[0], ok(g.length && best != null && best >= -85), g.length && best != null && best >= -85 ? '#2F7A52' : '#C1472B')
+      + optRow('Lock clock' + (diff != null ? ' · ' + diff + ' s off' : ''), ok(diff != null && diff < 60), diff != null && diff < 60 ? '#2F7A52' : '#C1472B')
+      + optRow('Opens last 7 days', String(L.length - bad)) + optRow('Failed / blocked tries', String(bad), bad > 5 ? '#C1472B' : '#111')
+      + '<div style="font-size:12.5px;color:#8A8D93;margin-top:8px">Motor and sensor tests are done next to the lock with the StayLock app.</div>'
+      + (diff != null && diff >= 60 ? '<div style="margin-top:8px"><a href="#" onclick="optTime();return false" style="color:#111;font-weight:700">Fix the lock clock →</a></div>' : ''));
+  } catch (e) { optErr('Lock Diagnosis', e); }
+}
+async function optTags(){
+  if (!optLive()) return optNotLive('Tags');
+  optBusy('Tags', 'Reading cards from the lock cloud…');
+  try { var j = await lockOpt('cards'), c = j.cards || [];
+    optSheet('Tags (cards)', c.length ? c.map(function(x){ return optRow(esc2(x.name), '•••• ' + esc2(x.number)); }).join('') : '<div style="color:#6B6E74">No cards on this lock. Cards are added next to the lock with the StayLock app (Bluetooth).</div>');
+  } catch (e) { optErr('Tags', e); }
+}
+// Sound and Remote Unlock switches are written to the lock only by Bluetooth
+function optBtOnly(el){
+  optSheet(el.closest('.opt-row') && /Sound/.test(el.closest('.opt-row').textContent) ? 'Sound' : 'Remote Unlock',
+    '<div style="color:#6B6E74">This switch is saved inside the lock and can only be changed next to it with the StayLock app (Bluetooth). It cannot be changed through the gateway.</div>'
+    + (/Remote/.test(el.closest('.opt-row').textContent) ? '<div style="margin-top:8px">Keep <b>Remote Unlock ON</b>, or OPEN from Staylo and the guest app will not work.</div>' : ''));
+}
+// Logs: real history of this door
+async function optLogs(){
+  showScreen('logs');
+  if (!optLive()) return;
+  var el = document.getElementById('logs-list'); el.innerHTML = '<div style="text-align:center;color:#8A8D93;font-size:13px;padding:40px 20px">Loading…</div>';
+  var r = await LIVE.sb.from('door_logs').select('who,method,detail,success,at').eq('door_id', currentRoom.doorId).order('at', { ascending: false }).limit(150);
+  if (r.error) { el.innerHTML = '<div style="text-align:center;color:#C1472B;font-size:13px;padding:40px 20px">' + esc2(r.error.message) + '</div>'; return; }
+  var day = function(x){ return new Date(x).toLocaleDateString('en-PH', { timeZone: 'Asia/Manila', weekday: 'short', month: 'short', day: 'numeric' }); }, today = day(Date.now()), groups = {};
+  logDays = [];
+  (r.data || []).forEach(function(x){ var k = day(x.at), lab = k === today ? 'Today' : k;
+    if (!groups[lab]) { groups[lab] = { label: lab, entries: [] }; logDays.push(groups[lab]); }
+    var m = String(x.method || ''), t = x.success === false ? 'denied' : /pin|card|code/.test(m) ? 'pin' : /remote/.test(m) ? 'remote' : /auto|lock$/.test(m) ? 'auto' : 'app';
+    groups[lab].entries.push({ time: new Date(x.at).toLocaleTimeString('en-PH', { timeZone: 'Asia/Manila', hour: 'numeric', minute: '2-digit' }), who: esc2(x.detail || m || 'Activity'), sub: esc2(x.who || ''), type: t }); });
+  renderLogs();
 }
 
 /* ---------- real Bluetooth OPEN for paired doors (Android app) ---------- */

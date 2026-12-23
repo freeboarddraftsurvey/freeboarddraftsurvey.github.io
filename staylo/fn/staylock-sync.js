@@ -852,7 +852,7 @@ Deno.serve(async (req) => {
       });
       asUserDb = asUser;
       // door PINs, lock keys, gateways, staff messages: owner/manager only (not reception)
-      const BOSS_ONLY = ["lock_refresh", "pin_list", "pin_create", "pin_delete", "lock_key", "init_lock", "import_locks", "delete_lock", "gw_cred", "gw_delete", "gw_done", "gw_list", "gw_locks", "chat_threads", "chat_list", "chat_send", "chat_settings", "staff_settings", "shout_preview", "shout_send", "shout_list", "shout_auto_save", "shout_ai", "test_sms"];
+      const BOSS_ONLY = ["lock_refresh", "lock_opt", "pin_list", "pin_create", "pin_delete", "lock_key", "init_lock", "import_locks", "delete_lock", "gw_cred", "gw_delete", "gw_done", "gw_list", "gw_locks", "chat_threads", "chat_list", "chat_send", "chat_settings", "staff_settings", "shout_preview", "shout_send", "shout_list", "shout_auto_save", "shout_ai", "test_sms"];
       if (BOSS_ONLY.includes(action)) {
         const { data: boss } = await sb.from("staff").select("role,active").eq("id", who.user.id).maybeSingle();
         if (!boss || boss.active === false || !["owner", "manager"].includes(boss.role)) return reply({ error: "Only the owner or a manager can do this." }, 403);
@@ -1205,6 +1205,77 @@ Deno.serve(async (req) => {
       if (det.hasGateway !== undefined) up.has_gateway = det.hasGateway === 1;
       await sb.from("locks").update(up).eq("id", lk.id);
       return reply({ ok: true, battery: det.electricQuantity ?? null, synced_at: nowIso, gateway: det.hasGateway === 1 });
+    }
+
+    // ---------- lock Options menu (3 dots): everything the lock cloud can do through the gateway ----------
+    // op: info | time | passage | admin_pin | cards | autolock
+    if (action === "lock_opt") {
+      const { data: d } = await sb.from("doors").select("id,property_id,lock_id,locks(id,ttlock_lock_id,has_gateway,model)").eq("id", body.door_id).maybeSingle();
+      if (!d || !propIds.includes(d.property_id)) return reply({ error: "Door not found." }, 404);
+      // deno-lint-ignore no-explicit-any
+      const lk = (d as any).locks, op = String(body.op || "");
+      if (!lk?.ttlock_lock_id) return reply({ error: "This door has no lock linked yet." }, 400);
+      const base = { clientId: CID, accessToken: at, lockId: lk.ttlock_lock_id };
+      const call = (path: string, extra: Record<string, string | number> = {}) => tt(path, { ...base, ...extra, date: Date.now() } as Record<string, string | number>);
+      const NOGW = "This lock has no gateway, so it cannot be changed from far away. Stand next to the lock and use the StayLock app (Bluetooth).";
+      try {
+        if (op === "info") {
+          // deno-lint-ignore no-explicit-any
+          const [det, gws, tm, up]: any[] = await Promise.all([
+            call("/v3/lock/detail"),
+            call("/v3/gateway/listByLock").catch(() => ({ list: [] })),
+            call("/v3/lock/queryDate").catch(() => null),
+            call("/v3/lock/upgradeCheck").catch(() => null),
+          ]);
+          // deno-lint-ignore no-explicit-any
+          const gw = ((gws?.list) || []).map((g: any) => ({ mac: g.gatewayMac || "", rssi: g.rssi ?? null, at: g.rssiUpdateDate || null }));
+          const nowIso = new Date().toISOString();
+          await sb.from("locks").update({ battery: det.electricQuantity ?? null, battery_at: nowIso, synced_at: nowIso, has_gateway: gw.length > 0, firmware: det.firmwareRevision || null }).eq("id", lk.id);
+          return reply({ ok: true, battery: det.electricQuantity ?? null, synced_at: nowIso, lockId: lk.ttlock_lock_id, mac: det.lockMac || "", model: det.modelNum || "", hardware: det.hardwareRevision || "",
+            firmware: det.firmwareRevision || "", name: det.lockAlias || det.lockName || "", gateways: gw, lockTime: tm?.date ?? null,
+            upgrade: up ? { need: up.needUpgrade ?? 2, version: up.version || "" } : null });
+        }
+        if (op === "cards") {
+          const j = await call("/v3/identityCard/list", { pageNo: 1, pageSize: 100 });
+          // deno-lint-ignore no-explicit-any
+          return reply({ ok: true, cards: (j?.list || []).map((c: any) => ({ name: c.cardName || "Card", number: String(c.cardNumber || "").slice(-4), from: c.startDate, to: c.endDate })) });
+        }
+        // everything below writes to the lock: needs the gateway
+        if (!lk.has_gateway) {
+          const g = await call("/v3/gateway/listByLock").catch(() => ({ list: [] }));
+          if (!(g?.list || []).length) return reply({ error: NOGW }, 400);
+          await sb.from("locks").update({ has_gateway: true }).eq("id", lk.id);
+        }
+        if (op === "time") {
+          const r = await call("/v3/lock/updateDate");
+          await sb.from("locks").update({ synced_at: new Date().toISOString() }).eq("id", lk.id);
+          return reply({ ok: true, lockTime: r?.date ?? Date.now() });
+        }
+        if (op === "passage") {
+          const on = !!body.on, allDay = body.all_day !== false;
+          const toMin = (t: unknown) => { const m = /^(\d{1,2}):(\d{2})$/.exec(String(t || "")); return m ? +m[1] * 60 + +m[2] : null; };
+          const st = toMin(body.start), en = toMin(body.end);
+          if (on && !allDay && (st === null || en === null || st >= en)) return reply({ error: "Please choose a start time before the end time." }, 400);
+          await call("/v3/lock/configPassageMode", { passageMode: on ? 1 : 2, type: 2, isAllDay: allDay ? 1 : 2, weekDays: JSON.stringify([1, 2, 3, 4, 5, 6, 7]),
+            autoUnlock: body.auto_unlock ? 1 : 2, ...(on && !allDay ? { startDate: st, endDate: en } : {}) });
+          await sb.from("locks").update({ passage_mode: on, passage_from: on && !allDay ? body.start : null, passage_to: on && !allDay ? body.end : null }).eq("id", lk.id);
+          return reply({ ok: true });
+        }
+        if (op === "admin_pin") {
+          const pw = String(body.pin || "");
+          if (!/^\d{4,9}$/.test(pw)) return reply({ error: "The admin PIN must be 4 to 9 numbers." }, 400);
+          await call("/v3/lock/changeAdminKeyboardPwd", { password: pw, changeType: 2 });   // the PIN is never saved in Staylo
+          await sb.from("locks").update({ admin_pin_set: true }).eq("id", lk.id);
+          return reply({ ok: true });
+        }
+        if (op === "autolock") {
+          const sec = Math.round(Number(body.seconds));
+          if (!(sec >= 0 && sec <= 900)) return reply({ error: "Auto-lock time must be 0 to 900 seconds." }, 400);
+          await call("/v3/lock/setAutoLockTime", { seconds: sec, type: 2 });
+          return reply({ ok: true });
+        }
+        return reply({ error: "Unknown option." }, 400);
+      } catch (e) { return reply({ error: "The lock did not answer: " + (e as Error).message }, 502); }
     }
 
     if (action === "delete_lock") {
