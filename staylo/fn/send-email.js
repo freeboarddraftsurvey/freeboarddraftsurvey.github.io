@@ -355,6 +355,42 @@ function priceLines(ctx: any, stay: string) {
   return L;
 }
 
+
+// ---------- payment receipt (acknowledgement receipt) emailed to the guest after every payment ----------
+const PAY_NAMES: Record<string, string> = { cash: "Cash", gcash: "GCash", maya: "Maya", card: "Card", bank: "Bank transfer", xendit: "Online payment", ota: "Paid to OTA" };
+// deno-lint-ignore no-explicit-any
+async function sendReceipt(sb: any, paymentId: string) {
+  const { data: pay } = await sb.from("payments").select("*").eq("id", paymentId).maybeSingle();
+  if (!pay || !pay.booking_id || !Number(pay.amount)) return { skipped: "no payment" };
+  if (pay.method === "ota") return { skipped: "paid to the OTA, not to the hostel" };
+  const ctx = await context(sb, pay.booking_id), b = ctx.b, g = ctx.g || {};
+  if (!g.email) return { skipped: "no guest email" };
+  const { data: pays } = await sb.from("payments").select("amount,status").eq("booking_id", b.id);
+  // deno-lint-ignore no-explicit-any
+  const sum = (pays || []).filter((x: any) => x.status !== "void").reduce((a: number, x: any) => a + Number(x.amount || 0), 0);
+  const paidAll = Math.max(Number(b.paid || 0), sum), bal = Math.max(0, Number(b.total || 0) - paidAll);
+  const refund = Number(pay.amount) < 0, when = pay.paid_at || pay.created_at || new Date().toISOString();
+  const no = "AR-" + String(when).slice(0, 10).replace(/-/g, "") + "-" + String(pay.id).slice(0, 4).toUpperCase();
+  const pm = ctx.st.pmain || {}, name = ctx.p.name || "8 Hostel";
+  const addr = [pm.street, pm.city || ctx.p.city].filter(Boolean).join(", "), phone = ((pm.phones || [])[0] || {}).n || "", mail = pm.email_guest || "";
+  const row = (a: string, v: string, bold?: boolean) => `<tr><td style="padding:8px 0;color:#555;border-bottom:1px solid #eee">${a}</td><td style="padding:8px 0;text-align:right;border-bottom:1px solid #eee;${bold ? "font-weight:bold;font-size:17px;color:#111" : ""}">${v}</td></tr>`;
+  const html = `<!doctype html><html><body style="margin:0;background:#f4f4f5;font-family:Arial,Helvetica,sans-serif;color:#111"><div style="max-width:560px;margin:0 auto;padding:18px 12px"><div style="background:#fff;border-radius:12px;padding:24px 22px">`
+    + `<table style="width:100%;border-collapse:collapse"><tr><td style="vertical-align:top"><div style="font-size:20px;font-weight:bold">${esc(name)}</div><div style="font-size:12px;color:#666;line-height:1.5;margin-top:4px">${esc(addr)}${phone || mail ? "<br>" + esc([phone, mail].filter(Boolean).join(" · ")) : ""}${pm.tin ? "<br>TIN " + esc(pm.tin) : ""}</div></td>`
+    + `<td style="text-align:right;vertical-align:top"><div style="font-size:11px;letter-spacing:2px;color:#666">${refund ? "REFUND RECEIPT" : "ACKNOWLEDGEMENT RECEIPT"}</div><div style="font-size:16px;font-weight:bold;margin-top:4px">${esc(no)}</div><div style="font-size:12px;color:#666;margin-top:2px">${esc(new Date(when).toLocaleString("en-PH", { timeZone: "Asia/Manila", year: "numeric", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }))}</div></td></tr></table>`
+    + `<table style="width:100%;border-collapse:collapse;margin:14px 0 0"><tr><td style="width:70px;height:3px;background:#c8102e;font-size:0">&nbsp;</td><td style="height:3px;background:#111;font-size:0">&nbsp;</td></tr></table>`
+    + `<table style="width:100%;border-collapse:collapse;font-size:14px;margin-top:12px">`
+    + row("Received from", "<b>" + esc([g.first_name, g.last_name].filter(Boolean).join(" ") || "Guest") + "</b>")
+    + row("Booking No.", esc(String(b.booking_no || "")))
+    + row("Payment method", esc(PAY_NAMES[pay.method] || pay.method || "") + (pay.provider_ref ? " · " + esc(pay.provider_ref) : ""))
+    + row(refund ? "Amount refunded" : "Amount received", peso(Math.abs(Number(pay.amount))), true)
+    + row("Booking total", peso(b.total))
+    + row("Total paid", peso(paidAll))
+    + row(bal > 0 ? "Remaining balance" : "Balance", bal > 0 ? `<b style="color:#c8102e">${peso(bal)}</b>` : "Paid in full ✓")
+    + `</table><div style="font-size:12px;color:#777;margin-top:16px;line-height:1.5">This is an acknowledgement receipt for your payment. Thank you for staying with ${esc(name)}!</div></div></div></body></html>`;
+  await brevo(g.email, [g.first_name, g.last_name].filter(Boolean).join(" "), (refund ? "Refund receipt " : "Payment receipt ") + no + " · " + name, html, name, mail || null, []);
+  return { sent: g.email, no };
+}
+
 // "Manage my booking" links (staylo/manage.html, checked with booking number + access code)
 const MANAGE = "https://book.8hostel.com/manage.html";
 // deno-lint-ignore no-explicit-any
@@ -469,6 +505,13 @@ Deno.serve(async (req) => {
         + `<div style="font-size:13px;color:#666;margin-top:14px">The code works for 10 minutes. If you did not ask for it, you can ignore this email.</div></div></body></html>`;
       await brevo(String(body.to), "", `${code} is your ${name} sign-in code`, html, name);
       return ok({ sent: true });
+    }
+    // payment receipt: called by the database right after a payment is saved (staylo_receipts.sql)
+    if (syncSec && body.type === "receipt" && body.payment_id) {
+      if (!sb) return bad("Server key not available");
+      const { data: sec } = await sb.from("staylock_private").select("v").eq("k", "cron_secret").maybeSingle();
+      if (!sec?.v || sec.v !== syncSec) return bad("forbidden", 403);
+      return ok(await sendReceipt(sb, String(body.payment_id)));
     }
     if (syncSec && body.booking_id) {
       if (!sb) return bad("Server key not available");
