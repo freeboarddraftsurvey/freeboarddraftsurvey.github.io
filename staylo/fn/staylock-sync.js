@@ -88,7 +88,7 @@ const SHOUT_DEFAULT: Record<string, string> = {
 // deno-lint-ignore no-explicit-any
 async function shoutRows(sb: any, propIds: string[], who: string, roomType: string | null) {
   const now = Date.now(), d0 = mnlDay(now), iso = (t: number) => new Date(t).toISOString();
-  let q = sb.from("booking_rooms").select("id,check_in,check_out,room_type_id,active,units(name),room_types(name),bookings!inner(id,booking_no,status,property_id,guest_id,guests(first_name,last_name,email))")
+  let q = sb.from("booking_rooms").select("id,check_in,check_out,room_type_id,active,units(name),room_types(name),bookings!inner(id,booking_no,status,property_id,guest_id,discreet,guests(first_name,last_name,email))")
     .in("property_id", propIds).not("bookings.status", "in", "(cancelled,no_show)");
   if (who === "arriving") q = q.gte("check_in", iso(d0)).lt("check_in", iso(d0 + 864e5));
   else if (who === "leaving") q = q.gte("check_out", iso(d0)).lt("check_out", iso(d0 + 864e5));
@@ -97,7 +97,7 @@ async function shoutRows(sb: any, propIds: string[], who: string, roomType: stri
   if (roomType) q = q.eq("room_type_id", roomType);
   const { data } = await q.limit(500);
   // deno-lint-ignore no-explicit-any
-  let rows = (data ?? []).filter((r: any) => r.active !== false && r.bookings);
+  let rows = (data ?? []).filter((r: any) => r.active !== false && r.bookings && !r.bookings.discreet);   // private bookings get no ShoutOut
   if (who === "returning") {
     // deno-lint-ignore no-explicit-any
     const gids = [...new Set(rows.map((r: any) => r.bookings.guest_id).filter(Boolean))];
@@ -200,10 +200,10 @@ async function wifiFor(sb: any, bookingId: string): Promise<{ code: string; ssid
 
 // deno-lint-ignore no-explicit-any
 async function sendKeyEmail(sb: any, bookingId: string, force: boolean) {
-  const { data: bk, error: bkErr } = await sb.from("bookings").select("id,booking_no,property_id,guests(first_name,last_name,email,phone)").eq("id", bookingId).maybeSingle();
+  const { data: bk, error: bkErr } = await sb.from("bookings").select("id,booking_no,property_id,discreet,guests(first_name,last_name,email,phone)").eq("id", bookingId).maybeSingle();
   if (bkErr) throw new Error("Could not read the booking: " + bkErr.message);
   if (!bk) throw new Error("Booking not found");
-  const g = bk.guests || {};
+  const g = bk.discreet ? { ...(bk.guests || {}), email: "" } : (bk.guests || {});   // private booking: never email
   if (!g.email && !g.phone) { if (force) throw new Error("This guest has no email or mobile number."); return null; }
   const { data: keys } = await sb.from("guest_access").select("id,pin,status,valid_from,valid_to,notified_at,doors(name,kind)")
     .eq("booking_id", bookingId).eq("status", "active");
@@ -276,7 +276,9 @@ ${wifiHtml}
     const pins = [...new Set(list.map((k: any) => k.pin))];
     // deno-lint-ignore no-explicit-any
     const codeTxt = pins.length === 1 ? `Door code: ${pins[0]}# (all your doors)` : "Door codes: " + list.map((k: any) => `${k.doors?.name || "Door"} ${k.pin}#`).join(", ");
-    const sms = `${pname}: Booking #${bk.booking_no} confirmed. ${fmtS(from0)} to ${fmtS(to0)}. ${codeTxt}.${wifi.length ? ` WiFi ${wifi[0].ssid} code: ${wifi.map((w) => w.code).join(" then ")}.` : ""} Works only from check-in time.${g.email ? " Your key app link is in your email." : ""} Automatic message, please do not reply.`;
+    // private (discreet) booking: no hostel name, no booking number, no WiFi name
+    const sms = bk.discreet ? `Your code: ${pins.length === 1 ? pins[0] + "#" : list.map((k: any) => k.pin + "#").join(", ")} valid ${fmtS(from0)} to ${fmtS(to0)}.`
+      : `${pname}: Booking #${bk.booking_no} confirmed. ${fmtS(from0)} to ${fmtS(to0)}. ${codeTxt}.${wifi.length ? ` WiFi ${wifi[0].ssid} code: ${wifi.map((w) => w.code).join(" then ")}.` : ""} Works only from check-in time.${g.email ? " Your key app link is in your email." : ""} Automatic message, please do not reply.`;
     if (await sendSms(g.phone, sms)) sentTo = sentTo ? sentTo + " + SMS" : "SMS " + g.phone;
   }
   if (!sentTo) { if (force) throw new Error("Email/SMS is not set up."); return null; }
@@ -615,7 +617,23 @@ Deno.serve(async (req) => {
       }
       // checked in by the 5-minute job as soon as the stay has started and it is paid
       await sb.from("bookings").update({ self_checkin_at: new Date().toISOString(), selfie_path: selfPath }).eq("id", bk.id);
+      if (body.discreet) {   // private (discreet) booking: no email, no promos, SMS without the hostel name
+        const { data: nb } = await sb.from("bookings").select("notes").eq("id", bk.id).maybeSingle();
+        const up = await sb.from("bookings").update({ discreet: true, notes: ["🔒 PRIVATE booking: no email, no promo, SMS code only", nb?.notes].filter(Boolean).join(" | ") }).eq("id", bk.id);
+        if (up.error) console.error("discreet:", up.error.message);
+      }
       return reply({ ok: true });
+    }
+
+    // ---------- private short stay: show the door code on the guest's screen (only the browser that booked knows the booking id) ----------
+    if (action === "short_pin") {
+      const { data: bk } = await sb.from("bookings").select("id,source,booked_at,discreet,status").eq("id", body.booking_id).maybeSingle();
+      const fresh = !!bk?.booked_at && Date.now() - new Date(bk.booked_at).getTime() <= 12 * 3600e3;
+      if (!bk || bk.source !== "walk_in" || !bk.discreet || !fresh || ["cancelled", "no_show"].includes(bk.status)) return reply({ error: "Not available." }, 403);
+      const { data: keys } = await sb.from("guest_access").select("pin,valid_from,valid_to,doors(name,kind)").eq("booking_id", bk.id).eq("status", "active");
+      if (!keys?.length) return reply({ wait: true });
+      // deno-lint-ignore no-explicit-any
+      return reply({ keys: keys.map((k: any) => ({ door: k.doors?.name || "Door", pin: k.pin, common: k.doors?.kind === "common" })), from: keys[0].valid_from, to: keys[0].valid_to });
     }
 
     if (action === "sci_find" || action === "sci_submit") {
@@ -790,11 +808,11 @@ Deno.serve(async (req) => {
         for (const st of (sets ?? []) as Record<string, any>[]) {
           const cfg = st.shout_auto || {}; if (!Object.keys(cfg).some((k) => cfg[k]?.on)) continue;
           const { data: pr } = await sb.from("properties").select("name").eq("id", st.property_id).maybeSingle(); const pname = pr?.name || "8 Hostel";
-          const { data: rows } = await sb.from("booking_rooms").select("id,check_in,check_out,active,units(name),room_types(name),bookings!inner(id,status,guest_id,guests(first_name,email))")
+          const { data: rows } = await sb.from("booking_rooms").select("id,check_in,check_out,active,units(name),room_types(name),bookings!inner(id,status,guest_id,discreet,guests(first_name,email))")
             .eq("property_id", st.property_id).not("bookings.status", "in", "(cancelled,no_show)")
             .or(`and(check_in.gte.${iso(now - 3 * H)},check_in.lte.${iso(now + 26 * H)}),and(check_out.gte.${iso(now - 26 * H)},check_out.lte.${iso(now + 4 * H)})`).limit(400);
           for (const r of (rows ?? []) as Record<string, any>[]) {
-            const b = r.bookings, email = b?.guests?.email || ""; if (r.active === false || !b) continue;
+            const b = r.bookings, email = b?.guests?.email || ""; if (r.active === false || !b || b.discreet) continue;
             const ci = Date.parse(r.check_in), co = Date.parse(r.check_out), want: string[] = [];
             const started = ci <= now && ci > now - 3 * H && b.status !== "checked_out";
             if (cfg.rules?.on && started) want.push("rules");

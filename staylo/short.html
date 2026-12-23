@@ -139,6 +139,7 @@ body.t-cinema:not(.lt) .sbox2,body.t-cinema:not(.lt) .mini2{background:#141416;b
 .sumk{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid var(--line)}.sumk:last-child{border:0}
 .gsb select{color-scheme:dark}
 .avh{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:10px}.avh .sm{width:100%}.avh button{border:1.5px solid var(--line);background:var(--bg);color:var(--tx);border-radius:10px;padding:6px 10px;font:600 13px var(--font),system-ui;cursor:pointer}.avh button small{font-weight:600;opacity:.75;margin-left:2px}.avh button.ok small{color:#0f8f5e;opacity:1}.avh button.no{opacity:.55}.avh button.on{border-color:var(--p);box-shadow:0 0 0 1px var(--p)}
+.btype{flex:1;position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;padding:12px;border:1.5px solid #d6d6d6;border-radius:14px;background:#fff;color:#111;font:inherit;cursor:pointer}.btype.on{border-color:#E3121B;background:#FFF4F4}.btype i{position:absolute;top:8px;right:10px;font-style:normal;color:#E3121B;font-weight:800}
 </style><link rel="icon" type="image/png" href="assets/8-icon-64.png"><link rel="apple-touch-icon" href="assets/8-icon-192.png"><meta name="theme-color" content="#ffffff">
 <style>#ldr{position:fixed;inset:0;z-index:100000;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;transition:opacity .35s}#ldr.off{opacity:0;pointer-events:none}#ldr img{width:92px;height:auto;animation:ldrp 1.2s ease-in-out infinite}#ldr .t{font:600 14px system-ui,sans-serif;color:#444;min-height:20px;text-align:center;padding:0 20px;transition:opacity .3s}#ldr .d{display:flex;gap:6px}#ldr .d i{width:8px;height:8px;border-radius:50%;background:#e3121b;animation:ldrb 1s infinite}#ldr .d i:nth-child(2){animation-delay:.15s}#ldr .d i:nth-child(3){animation-delay:.3s}@keyframes ldrp{50%{transform:scale(1.08)}}@keyframes ldrb{0%,80%,100%{opacity:.25;transform:translateY(0)}40%{opacity:1;transform:translateY(-5px)}}</style>
 </head><body>
@@ -297,11 +298,16 @@ function details(){
     + '<div style="margin-top:12px">' + k('Check-in', esc(fmtT(st))) + k('Check-out', esc(fmtT(end))) + (Number(x.pct) > 0 && x.base > x.total ? k('Price before discount', '<s>' + peso(Math.round(x.base)) + '</s>') + k('Discount', dscBtn(x)) : '')
     + k('<b>Total</b>', '<b style="font-size:20px">' + peso(x.total) + '</b>') + '</div>'
     + (LOY && Number(x.loyalty_pct) > 0 ? '<div class="okn">🎉 Welcome back! <b>' + esc(LOY.name) + '</b> member price applied: −' + (+x.loyalty_pct) + '%</div>' : '') + '</div></div>'
-    + '<div class="card"><div class="bd"><h3 style="margin:0 0 4px">Your details</h3><div class="mut sm" id="f_crn"></div>'
-    + '<div class="fld"><select id="f_c"><option>🇵🇭 Philippines</option><option>Other country</option></select></div>'
+    + '<div class="card"><div class="bd"><h3 style="margin:0 0 4px">Your details</h3>'
+    + '<div style="font-weight:600;margin:10px 0 8px">Booking type</div><div style="display:flex;gap:10px">'
+    + '<button type="button" class="btype on" data-bt="normal"><span style="font-size:22px">🧾</span><b>Normal</b><span class="mut sm">Receipt and door code by email and SMS</span><i>✓</i></button>'
+    + '<button type="button" class="btype" data-bt="private"><span style="font-size:22px">🔒</span><b>Private</b><span class="mut sm">No email. SMS code only, no hostel name</span><i></i></button></div>'
+    + '<a href="#" id="f_btw" class="sm" style="display:inline-block;margin:8px 0 4px">What is a Private booking?</a>'
+    + '<div class="mut sm" id="f_crn" style="margin:6px 0 2px"></div>'
+    + '<div class="fld" id="f_cw"><select id="f_c"><option>🇵🇭 Philippines</option><option>Other country</option></select></div>'
     + '<div class="fld"><input id="f_first" autocomplete="given-name" placeholder="First name" value="' + esc(nm[0] || '') + '"></div>'
     + '<div class="fld"><input id="f_last" autocomplete="family-name" placeholder="Last name" value="' + esc(nm.slice(1).join(' ')) + '"></div>'
-    + '<div class="fld"><input id="f_email" type="email" autocomplete="email" placeholder="✉ Email" value="' + esc(MEMBER ? MEMBER.email : '') + '"' + (MEMBER ? ' readonly' : '') + '><div id="f_eh" class="sm" style="margin-top:4px"></div></div>'
+    + '<div class="fld" id="f_emw"><input id="f_email" type="email" autocomplete="email" placeholder="✉ Email" value="' + esc(MEMBER ? MEMBER.email : '') + '"' + (MEMBER ? ' readonly' : '') + '><div id="f_eh" class="sm" style="margin-top:4px"></div></div>'
     + '<div class="fld"><input id="f_phone" type="tel" autocomplete="tel" placeholder="Mobile number"></div></div></div>'
     + '<div class="card"><div class="bd"><h3 style="margin:0 0 4px">Quick check-in</h3><div class="mut sm">No front desk queue. A selfie is required; a photo of your ID is optional.</div>'
     + '<div style="display:flex;gap:10px;margin-top:12px">'
@@ -318,7 +324,14 @@ function details(){
   document.getElementById('bk').onclick = function(){ render(); window.scrollTo(0, 0); };
   document.getElementById('f_go').onclick = book;
   emhWire('f_email', 'f_eh');
+  Q.disc = false;
+  var btSet = function(priv){ Q.disc = priv; M.querySelectorAll('[data-bt]').forEach(function(o){ var on = (o.dataset.bt === 'private') === priv; o.classList.toggle('on', on); o.querySelector('i').textContent = on ? '✓' : ''; });
+    document.getElementById('f_emw').style.display = priv ? 'none' : ''; document.getElementById('f_cw').style.display = priv ? 'none' : '';
+    if (priv) document.getElementById('f_c').selectedIndex = 0; cr(); };
+  M.querySelectorAll('[data-bt]').forEach(function(o){ o.onclick = function(){ if (o.dataset.bt === 'normal') return btSet(false); if (!Q.disc) privNotice(function(){ btSet(true); }); }; });
+  document.getElementById('f_btw').onclick = function(e){ e.preventDefault(); privNotice(Q.disc ? null : function(){ btSet(true); }); };
   var cr = function(){ var ph = document.getElementById('f_c').selectedIndex === 0;
+    if (Q.disc) { document.getElementById('f_phone').placeholder = '📞 Mobile number 09XX XXX XXXX'; document.getElementById('f_crn').textContent = '🔒 Private: your door code is shown on screen and sent by SMS to this mobile, without the hostel name.'; return; }
     document.getElementById('f_phone').placeholder = ph ? '📞 Mobile number 09XX XXX XXXX' : '📞 Phone / WhatsApp';
     document.getElementById('f_crn').textContent = ph ? 'Your door code is sent to your email and by SMS.' : 'Your door code is sent to your email.'; };
   document.getElementById('f_c').onchange = cr; cr();
@@ -341,21 +354,23 @@ async function book(){
   er.innerHTML = '';
   var ph = document.getElementById('f_c').selectedIndex === 0;
   if (!v('f_first')) { er.innerHTML = '<div class="err">Please fill in your name.</div>'; return; }
-  var bad = CR.check(ph, v('f_phone'), v('f_email')); if (bad) { er.innerHTML = '<div class="err">' + esc(bad) + '</div>'; return; }
+  var bad = Q.disc ? (CR.isPHMobile(v('f_phone')) ? '' : 'Private booking needs a Philippine mobile number (09XX XXX XXXX). Your door code is sent there by SMS.') : CR.check(ph, v('f_phone'), v('f_email'));
+  if (bad) { er.innerHTML = '<div class="err">' + esc(bad) + '</div>'; return; }
   if (!Q.self) { er.innerHTML = '<div class="err">Please take a selfie (tap the Selfie box). It is required for check-in.</div>'; return; }
   b.disabled = true; b.textContent = 'Booking…';
   var r = await sb.rpc('public_short_book', { p_property: P.property_id, p_room_type: x.room_type_id, p_plan: x.rate_plan_id, p_start: startDate().toISOString(), p_adults: Q.adults,
-    p_first: v('f_first'), p_last: v('f_last'), p_email: v('f_email'), p_phone: v('f_phone'), p_token: TOK || null, p_code: Q.code || null });
+    p_first: v('f_first'), p_last: v('f_last'), p_email: Q.disc ? '' : v('f_email'), p_phone: v('f_phone'), p_token: Q.disc ? null : (TOK || null), p_code: Q.code || null });
   if (r.error) { b.disabled = false; b.textContent = lbl; er.innerHTML = '<div class="err">' + msg(r.error) + '</div>'; return; }
   var bk = r.data;
   b.textContent = 'Saving check-in…';
   await fetch(URL_ + '/functions/v1/staylock-sync', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: KEY },
-    body: JSON.stringify({ action: 'sci_short', booking_id: bk.booking_id, selfie: Q.self, id_photo: Q.idp || null }) }).catch(function(){});
+    body: JSON.stringify({ action: 'sci_short', booking_id: bk.booking_id, selfie: Q.self, id_photo: Q.idp || null, discreet: Q.disc }) }).catch(function(){});
+  if (Q.disc) try { sessionStorage.setItem('sl_disc', JSON.stringify({ id: bk.booking_id, no: String(bk.booking_no) })); } catch (e) {}
   fetch(URL_ + '/functions/v1/staylock-sync', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: KEY }, keepalive: true,
     body: JSON.stringify({ action: 'short_confirm', booking_id: bk.booking_id, pay: Q.pay }) }).catch(function(){});
   var LG = { l: v('f_last'), p: v('f_phone'), e: v('f_email') };
-  var ok = function(t){ M.innerHTML = head() + '<div class="okb"><b style="font-size:18px">Booked! #' + esc(bk.booking_no) + '</b><div style="margin-top:8px">' + t + '</div>' + emhFixBox(bk.booking_no, LG.l, LG.p, LG.e) + '</div>'; window.scrollTo(0, 0); };
-  if (Q.pay === 'desk') { ok('Total <b>' + peso(bk.total) + '</b>. Please pay at the front desk — show this number. Your door code is sent (email / SMS) right after you pay.'); return; }
+  var ok = function(t){ M.innerHTML = head() + '<div class="okb"><b style="font-size:18px">Booked! #' + esc(bk.booking_no) + '</b><div style="margin-top:8px">' + t + '</div>' + (Q.disc ? pinBox(bk.booking_id) : emhFixBox(bk.booking_no, LG.l, LG.p, LG.e)) + '</div>'; window.scrollTo(0, 0); };
+  if (Q.pay === 'desk') { ok('Total <b>' + peso(bk.total) + '</b>. Please pay at the front desk — show this number. Your door code is ' + (Q.disc ? 'shown below and sent by SMS' : 'sent (email / SMS)') + ' right after you pay.'); return; }
   M.innerHTML = head() + '<div class="pw">Opening payment…</div>';
   try {
     var f = await fetch(URL_ + '/functions/v1/xendit-invoice', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: KEY },
@@ -395,7 +410,40 @@ async function accountModal(){
   d.querySelector('#go_out').onclick = function(){ setTok(''); MEMBER = null; LOY = null; d.remove(); search(); };
 }
 
+// ---------- Private (discreet) booking ----------
+function privNotice(onYes){
+  var d = document.createElement('div');
+  d.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:9999;display:flex;align-items:flex-end;justify-content:center';
+  d.innerHTML = '<div style="background:#fff;width:100%;max-width:480px;border-radius:20px 20px 0 0;padding:20px 18px 22px;box-sizing:border-box;color:#1d1d1f;font-size:15px;line-height:1.55;max-height:92vh;overflow:auto">'
+    + '<div style="font-size:30px">🔒</div><b style="font-size:18px">Private booking (discreet)</b>'
+    + '<div style="margin-top:8px">Your short stay is <b>confidential</b>.</div>'
+    + '<div style="margin:8px 0 0 2px">✅ <b>No email needed</b>, only your mobile number.<br>✅ Your <b>door code is shown on this screen</b> after payment.<br>✅ You also get <b>one SMS</b> with only the code and time. <b>No hostel name</b>, no booking details.<br>✅ <b>No promos</b>, no newsletters, no review requests.<br>✅ Your selfie and ID are seen only by the front desk.</div>'
+    + '<div style="margin-top:10px;background:#FFF7E6;border-radius:12px;padding:10px 12px;color:#7A4B00;font-size:14px">Please note: we cannot send you a receipt or booking details by email. Take a screenshot of your door code. A receipt is available at the front desk if you ask. You need a Philippine mobile number (09XX).</div>'
+    + (onYes ? '<button type="button" data-a="yes" style="margin-top:14px;width:100%;padding:14px;border:0;border-radius:12px;background:#111;color:#fff;font-weight:700;font-size:15px">I understand, book Private</button>' : '')
+    + '<button type="button" data-a="no" style="margin-top:8px;width:100%;padding:13px;border:1px solid #ccc;border-radius:12px;background:#fff;color:#333;font-size:15px">' + (onYes ? 'Keep Normal booking' : 'Close') + '</button></div>';
+  d.onclick = function(e){ var a = e.target.getAttribute && e.target.getAttribute('data-a'); if (e.target === d || a) d.remove(); if (a === 'yes' && onYes) onYes(); };
+  document.body.appendChild(d);
+}
+// shows the door code on screen as soon as the key is ready (after payment)
+function pinBox(id){
+  setTimeout(function(){ var n = 0, t = function(){ var box = document.getElementById('pinbox'); if (!box) return;
+    fetch(URL_ + '/functions/v1/staylock-sync', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: KEY }, body: JSON.stringify({ action: 'short_pin', booking_id: id }) })
+      .then(function(r){ return r.json(); }).then(function(j){
+        if (j.keys && j.keys.length) {
+          var f = function(x){ return x ? new Date(x).toLocaleString('en-PH', { timeZone: 'Asia/Manila', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : ''; };
+          var pins = j.keys.filter(function(k, i, a){ return a.findIndex(function(z){ return z.pin === k.pin; }) === i; });
+          box.innerHTML = '<div class="mut sm">Your door code</div>' + pins.map(function(k){ return '<div style="font:800 40px/1.2 monospace;letter-spacing:6px;margin:6px 0">' + esc(k.pin) + '#</div>' + (pins.length > 1 ? '<div class="mut sm">' + esc(k.door) + '</div>' : ''); }).join('')
+            + '<div class="sm" style="margin-top:6px">Valid ' + esc(f(j.from)) + ' to ' + esc(f(j.to)) + '</div><div class="mut sm" style="margin-top:6px">📸 Take a screenshot. Type the code, then press #.</div>';
+          return;
+        }
+        if (j.error) { box.innerHTML = '<div class="mut sm">Your door code is sent by SMS after payment. Questions? Ask the front desk.</div>'; return; }
+        if (++n < 300) setTimeout(t, 6000);
+      }).catch(function(){ if (++n < 300) setTimeout(t, 8000); }); }; t(); }, 300);
+  return '<div id="pinbox" style="margin-top:14px;background:#fff;border:1px solid #e5e5e5;border-radius:14px;padding:16px;text-align:center"><div class="mut sm">🔒 Your door code will appear here after payment…</div></div>';
+}
 function doneScreen(no){
+  var dsc = null; try { dsc = JSON.parse(sessionStorage.getItem('sl_disc') || 'null'); } catch (e) {}
+  if (dsc && dsc.no === String(no)) { M.innerHTML = head() + '<div class="okb"><b style="font-size:18px">Thank you!</b><div style="margin-top:8px">Booking #' + esc(no) + ' (Private). As soon as your payment is confirmed, your door code shows here.</div>' + pinBox(dsc.id) + '</div>'; return; }
   M.innerHTML = head() + '<div class="okb"><b style="font-size:18px">Thank you!</b><div style="margin-top:8px">Booking #' + esc(no) + '. As soon as your payment is confirmed, your <b>door code</b> is sent to your email.</div></div>'
     + '<a class="sel" style="display:block;text-align:center;text-decoration:none" href="../staylock/guest.html?code=' + encodeURIComponent(no) + '">Open my key</a>';
 }
