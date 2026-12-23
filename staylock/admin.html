@@ -393,11 +393,11 @@ function uiPrompt(t, v){ return uiDialog({ text: t, input: true, value: v, cance
     </div>
 
     <div id="lock-chips" style="display:flex;gap:10px;padding:0 20px 20px 20px">
-      <div style="flex:1;background:#EFEFF1;border-radius:14px;padding:12px 14px;display:flex;align-items:center;gap:8px">
+      <div onclick="lockRefresh()" style="flex:1;background:#EFEFF1;border-radius:14px;padding:12px 14px;display:flex;align-items:center;gap:8px;cursor:pointer">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#8A8D93" stroke-width="2"><rect x="2" y="7" width="18" height="10" rx="2"/><path d="M22 10v4" stroke-linecap="round"/></svg>
-        <div style="color:#111111;font-size:13px;font-weight:600">70% battery</div>
+        <div style="color:#111111;font-size:13px;font-weight:600" id="bat-txt">Battery —</div>
       </div>
-      <div style="flex:1;background:#EFEFF1;border-radius:14px;padding:12px 14px;display:flex;align-items:center;gap:8px">
+      <div onclick="lockRefresh()" style="flex:1;background:#EFEFF1;border-radius:14px;padding:12px 14px;display:flex;align-items:center;gap:8px;cursor:pointer">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#8A8D93" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
         <div style="color:#111111;font-size:13px;font-weight:600" id="sync-time">Synced —</div>
       </div>
@@ -420,7 +420,7 @@ function uiPrompt(t, v){ return uiDialog({ text: t, input: true, value: v, cance
       <div class="opt-row" onclick="showInfoSheet('Passage Mode', 'Keeping the lock open for a set time is a setting written to the lock, so it needs the lock connected. Ready once you are back at 8 Hostel.')" style="display:flex;align-items:center;gap:18px;padding:0 0 0 20px;cursor:pointer"><div style="width:26px;display:flex;justify-content:center;flex:0 0 auto"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 12l3 3 5-6"/></svg></div><div style="flex:1;display:flex;align-items:center;gap:10px;padding:16px 18px 16px 0;border-bottom:1px solid #EFEFF1;min-height:28px"><div style="flex:1"><div style="font-size:16px;color:#111111">Passage Mode</div><div style="font-size:13.5px;color:#8A8D93;margin-top:3px">Set the lock to be open for the chosen duration</div></div><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#A3A6AB" stroke-width="1.8"><path d="M9 6l6 6-6 6"/></svg></div></div>
       <div class="opt-row" onclick="openConnSheet()" style="display:flex;align-items:center;gap:18px;padding:0 0 0 20px;cursor:pointer"><div style="width:26px;display:flex;justify-content:center;flex:0 0 auto"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 8.8a15 15 0 0 1 20 0"/><path d="M5.5 12.4a10 10 0 0 1 13 0"/><path d="M9 15.9a5 5 0 0 1 6 0"/><circle cx="12" cy="19.4" r=".8" fill="#111111"/></svg></div><div style="flex:1;display:flex;align-items:center;gap:10px;padding:16px 18px 16px 0;border-bottom:1px solid #EFEFF1;min-height:28px"><div style="flex:1"><div style="font-size:16px;color:#111111">Connection Status</div><div style="font-size:13.5px;color:#8A8D93;margin-top:3px">Check remote connectivity</div></div><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#A3A6AB" stroke-width="1.8"><path d="M9 6l6 6-6 6"/></svg></div></div>
       <div class="opt-row" onclick="showInfoSheet('Adjust Time', 'Setting the lock\'s clock needs the lock connected. Ready once you are back at 8 Hostel.')" style="display:flex;align-items:center;gap:18px;padding:0 0 0 20px;cursor:pointer"><div style="width:26px;display:flex;justify-content:center;flex:0 0 auto"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4M10 2h4M19 5l1 1"/></svg></div><div style="flex:1;display:flex;align-items:center;gap:10px;padding:16px 18px 16px 0;border-bottom:1px solid #EFEFF1;min-height:28px"><div style="flex:1"><div style="font-size:16px;color:#111111">Adjust Time</div><div style="font-size:13.5px;color:#8A8D93;margin-top:3px">Synchronize and correct the time</div></div><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#A3A6AB" stroke-width="1.8"><path d="M9 6l6 6-6 6"/></svg></div></div>
-      <div class="opt-row" onclick="showInfoSheet('Sync Battery', 'Reading the battery level from the lock needs the lock connected. The % shown now is sample data.')" style="display:flex;align-items:center;gap:18px;padding:0 0 0 20px;cursor:pointer"><div style="width:26px;display:flex;justify-content:center;flex:0 0 auto"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="7" width="17" height="10" rx="2"/><path d="M22 10.5v3"/><rect x="4.5" y="9" width="4" height="6" rx=".5" fill="#111111"/></svg></div><div style="flex:1;display:flex;align-items:center;gap:10px;padding:16px 18px 16px 0;border-bottom:1px solid #EFEFF1;min-height:28px"><div style="flex:1"><div style="font-size:16px;color:#111111">Sync Battery</div></div></div></div>
+      <div class="opt-row" onclick="lockRefresh()" style="display:flex;align-items:center;gap:18px;padding:0 0 0 20px;cursor:pointer"><div style="width:26px;display:flex;justify-content:center;flex:0 0 auto"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="7" width="17" height="10" rx="2"/><path d="M22 10.5v3"/><rect x="4.5" y="9" width="4" height="6" rx=".5" fill="#111111"/></svg></div><div style="flex:1;display:flex;align-items:center;gap:10px;padding:16px 18px 16px 0;border-bottom:1px solid #EFEFF1;min-height:28px"><div style="flex:1"><div style="font-size:16px;color:#111111">Sync Battery</div></div></div></div>
       <div class="opt-row" style="display:flex;align-items:center;gap:18px;padding:0 0 0 20px;cursor:default"><div style="width:26px;display:flex;justify-content:center;flex:0 0 auto"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5h3l5-4v13l-5-4H4z"/><path d="M16 9.5a3.5 3.5 0 0 1 0 5"/></svg></div><div style="flex:1;display:flex;align-items:center;gap:10px;padding:16px 18px 16px 0;border-bottom:1px solid #EFEFF1;min-height:28px"><div style="flex:1"><div style="font-size:16px;color:#111111">Sound</div><div style="font-size:13.5px;color:#8A8D93;margin-top:3px">Beeping sound</div></div><div class="toggle on" onclick="event.stopPropagation();this.classList.toggle('on');this.classList.toggle('off')"><div class="knob"></div></div></div></div>
       <div class="opt-row" style="display:flex;align-items:center;gap:18px;padding:0 0 0 20px;cursor:default"><div style="width:26px;display:flex;justify-content:center;flex:0 0 auto"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="13" rx="1.5"/><path d="M8 21h8"/><path d="M9.5 9a3.5 3.5 0 0 1 5 0"/><circle cx="12" cy="11.5" r=".8" fill="#111111"/></svg></div><div style="flex:1;display:flex;align-items:center;gap:10px;padding:16px 18px 16px 0;border-bottom:1px solid #EFEFF1;min-height:28px"><div style="flex:1"><div style="font-size:16px;color:#111111">Remote Unlock</div><div style="font-size:13.5px;color:#8A8D93;margin-top:3px">Allow remote unlock</div></div><div class="toggle on" onclick="event.stopPropagation();this.classList.toggle('on');this.classList.toggle('off')"><div class="knob"></div></div></div></div>
       <div class="opt-row" onclick="showInfoSheet('Tags', 'Tags (key fobs and cards) are added on the lock itself, so this needs the lock connected.')" style="display:flex;align-items:center;gap:18px;padding:0 0 0 20px;cursor:pointer"><div style="width:26px;display:flex;justify-content:center;flex:0 0 auto"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M7 15a3 3 0 0 1 3 3M7 12a6 6 0 0 1 6 6"/><circle cx="7.5" cy="17.5" r=".8" fill="#111111"/></svg></div><div style="flex:1;display:flex;align-items:center;gap:10px;padding:16px 18px 16px 0;border-bottom:1px solid #EFEFF1;min-height:28px"><div style="flex:1"><div style="font-size:16px;color:#111111">Tags</div><div style="font-size:13.5px;color:#8A8D93;margin-top:3px">Not connected</div></div><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#A3A6AB" stroke-width="1.8"><path d="M9 6l6 6-6 6"/></svg></div></div>
@@ -1605,7 +1605,6 @@ function uiPrompt(t, v){ return uiDialog({ text: t, input: true, value: v, cance
     var label = document.getElementById('unlock-label');
     var icon = document.getElementById('neuralIcon');
     var now = new Date();
-    document.getElementById('sync-time').textContent = 'Synced ' + now.toTimeString().slice(0,5);
     btn.classList.remove('burst'); void btn.offsetWidth; btn.classList.add('burst');
     btn.classList.toggle('unlocked');
     var unlocked = btn.classList.contains('unlocked');
@@ -1624,6 +1623,34 @@ function uiPrompt(t, v){ return uiDialog({ text: t, input: true, value: v, cance
     document.getElementById('lockSvg').style.display = keypad ? 'none' : '';
     document.getElementById('lockSvgK').style.display = keypad ? '' : 'none';
     document.getElementById('lockTypeLabel').textContent = keypad ? 'Smart keypad lock · glass door' : 'Smart lever lock · keypad + app';
+    lockChips(r);
+  }
+  // battery + last sync on the lock screen (from the lock cloud; the 15-minute job keeps it fresh, tap a chip to read it now)
+  function agoTxt(iso){ if (!iso) return '—'; var m = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
+    if (m < 1) return 'just now'; if (m < 60) return m + ' min ago'; if (m < 1440) return Math.round(m / 60) + ' h ago';
+    return new Date(iso).toLocaleDateString('en-PH', { month: 'short', day: 'numeric' }) + ' ' + new Date(iso).toLocaleTimeString('en-PH', { hour: 'numeric', minute: '2-digit' }); }
+  function lockChips(r){
+    var b = document.getElementById('bat-txt'), t = document.getElementById('sync-time'); if (!b || !t) return; r = r || {};
+    if (!r.doorId) { b.textContent = '70% battery'; t.textContent = 'Synced (sample)'; b.style.color = '#111111'; return; }
+    if (!r.paired) { b.textContent = 'No lock yet'; t.textContent = 'Not synced'; b.style.color = '#6B6E74'; return; }
+    b.textContent = r.battery == null ? 'Battery —' : r.battery + '% battery';
+    b.style.color = r.battery == null ? '#6B6E74' : r.battery < 20 ? '#C1472B' : r.battery < 40 ? '#B5651D' : '#2F7A52';
+    t.textContent = r.syncedAt ? 'Synced ' + agoTxt(r.syncedAt) : 'Not synced yet';
+  }
+  async function lockRefresh(){
+    var r = currentRoom || {};
+    if (!r.doorId || !r.paired || !(LIVE && LIVE.sb)) return showInfoSheet('Battery', r.doorId ? 'This door has no lock linked yet.' : 'Sample door. Log in to see the real battery.');
+    var t = document.getElementById('sync-time'); t.textContent = 'Syncing…';
+    try {
+      var ss = await LIVE.sb.auth.getSession(), tok = ss.data && ss.data.session && ss.data.session.access_token;
+      var res = await fetch(SUPABASE_URL + '/functions/v1/staylock-sync', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: SUPABASE_KEY, Authorization: 'Bearer ' + (tok || SUPABASE_KEY) },
+        body: JSON.stringify({ action: 'lock_refresh', door_id: r.doorId }) });
+      var j = {}; try { j = await res.json(); } catch (e) {}
+      if (!res.ok || j.error) throw new Error(j.error || ('Error ' + res.status));
+      r.battery = j.battery; r.syncedAt = j.synced_at;
+      if (r.battery != null) { r.badge = r.battery < 20 ? 'Low battery' : r.battery + '%'; }
+      lockChips(r);
+    } catch (e) { lockChips(r); showInfoSheet('Sync failed', String(e.message || e) + '\n\nThe battery shown is from the last sync.'); }
   }
   function setLockStatus(st){ document.getElementById('lockSvg').setAttribute('class', 'lock-svg st-' + st); document.getElementById('lockSvgK').setAttribute('class', 'lock-svg st-' + st); var b = document.querySelector('.nlock'); if (b) b.setAttribute('data-st', st); }
   function showBtToast(){
@@ -1840,7 +1867,7 @@ var LIVE = { sb: null, user: null, staff: null, prop: null, mode: 'preview' };
     '#sl-login .pri{background:#111;color:#fff}#sl-login .sec{background:#fff;color:#111;border:1px solid #E4E5E8;margin-top:10px}' +
     '#sl-login .err{color:#C1472B;font-size:13px;margin-top:12px;min-height:18px}' +
     '#sl-login .foot{font-size:12px;color:#8A8D93;margin-top:18px;text-align:center;line-height:1.5}' +
-    '#sl-badge{position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:9998;background:#111;color:#fff;font:600 11px Inter,sans-serif;letter-spacing:.06em;padding:5px 10px;border-radius:999px;opacity:.85;pointer-events:none}';
+    '#sl-badge{position:fixed;bottom:calc(6px + env(safe-area-inset-bottom));left:8px;z-index:9998;background:#111;color:#fff;font:600 11px Inter,sans-serif;letter-spacing:.06em;padding:5px 10px;border-radius:999px;opacity:.85;pointer-events:none}';
   document.head.appendChild(css);
   var d = document.createElement('div');
   d.id = 'sl-login';
@@ -1931,13 +1958,13 @@ async function liveDoors(){
     var m = /(\d+)/.exec(f); if (m) return m[1];
     return f.replace(/\s*floor\s*/i, '').trim() || f;
   }
-  var dr = await sb.from('doors').select('id,name,kind,location_id,lock_id,locks(battery,model)').order('name');
+  var dr = await sb.from('doors').select('id,name,kind,location_id,lock_id,locks(battery,model,synced_at,battery_at)').order('name');
   if (!dr.error && dr.data && dr.data.length) {
     dr.data.forEach(function(d, i){
       var loc = locById[d.location_id] || {};
       var lk = d.locks || null;
       var bat = lk && lk.battery != null ? lk.battery : null;
-      var r = { doorId: d.id, name: d.name, floor: floorShort(loc.floor_label), order: String(i + 1), common: d.kind === 'common', lockType: lk && lk.model === 'keypad' ? 'keypad' : undefined, paired: !!d.lock_id };
+      var r = { doorId: d.id, name: d.name, floor: floorShort(loc.floor_label), order: String(i + 1), common: d.kind === 'common', lockType: lk && lk.model === 'keypad' ? 'keypad' : undefined, paired: !!d.lock_id, battery: bat, syncedAt: lk && (lk.synced_at || lk.battery_at) || null };
       if (bat === null) { r.sub = d.lock_id ? 'Battery unknown' : 'No lock yet'; r.badge = d.lock_id ? '—' : 'Not paired'; r.badgeBg = '#EFEFF1'; r.badgeColor = '#6B6E74'; }
       else if (bat < 20) { r.sub = 'Needs attention'; r.badge = 'Low battery'; r.badgeBg = '#FBEAE6'; r.badgeColor = '#C1472B'; }
       else if (bat < 40) { r.sub = 'Battery low soon'; r.badge = bat + '%'; r.badgeBg = '#FBEFE3'; r.badgeColor = '#B5651D'; }

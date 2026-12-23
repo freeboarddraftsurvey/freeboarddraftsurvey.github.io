@@ -852,7 +852,7 @@ Deno.serve(async (req) => {
       });
       asUserDb = asUser;
       // door PINs, lock keys, gateways, staff messages: owner/manager only (not reception)
-      const BOSS_ONLY = ["pin_list", "pin_create", "pin_delete", "lock_key", "init_lock", "import_locks", "delete_lock", "gw_cred", "gw_delete", "gw_done", "gw_list", "gw_locks", "chat_threads", "chat_list", "chat_send", "chat_settings", "staff_settings", "shout_preview", "shout_send", "shout_list", "shout_auto_save", "shout_ai", "test_sms"];
+      const BOSS_ONLY = ["lock_refresh", "pin_list", "pin_create", "pin_delete", "lock_key", "init_lock", "import_locks", "delete_lock", "gw_cred", "gw_delete", "gw_done", "gw_list", "gw_locks", "chat_threads", "chat_list", "chat_send", "chat_settings", "staff_settings", "shout_preview", "shout_send", "shout_list", "shout_auto_save", "shout_ai", "test_sms"];
       if (BOSS_ONLY.includes(action)) {
         const { data: boss } = await sb.from("staff").select("role,active").eq("id", who.user.id).maybeSingle();
         if (!boss || boss.active === false || !["owner", "manager"].includes(boss.role)) return reply({ error: "Only the owner or a manager can do this." }, 403);
@@ -1190,6 +1190,23 @@ Deno.serve(async (req) => {
     }
 
     // ---------- disconnect: remove the lock from the cloud + StayLock ----------
+    // ---------- one lock: read battery from the lock cloud now (lock detail screen "Sync now") ----------
+    if (action === "lock_refresh") {
+      const { data: d } = await sb.from("doors").select("id,property_id,lock_id,locks(id,ttlock_lock_id)").eq("id", body.door_id).maybeSingle();
+      if (!d || !propIds.includes(d.property_id)) return reply({ error: "Door not found." }, 404);
+      // deno-lint-ignore no-explicit-any
+      const lk = (d as any).locks;
+      if (!lk?.ttlock_lock_id) return reply({ error: "This door has no lock linked yet." }, 400);
+      let det;
+      try { det = await tt("/v3/lock/detail", { clientId: CID, accessToken: at, lockId: lk.ttlock_lock_id, date: Date.now() }); }
+      catch (e) { return reply({ error: "Could not reach the lock: " + (e as Error).message }, 502); }
+      const nowIso = new Date().toISOString();
+      const up: Record<string, unknown> = { battery: det.electricQuantity ?? null, battery_at: nowIso, synced_at: nowIso };
+      if (det.hasGateway !== undefined) up.has_gateway = det.hasGateway === 1;
+      await sb.from("locks").update(up).eq("id", lk.id);
+      return reply({ ok: true, battery: det.electricQuantity ?? null, synced_at: nowIso, gateway: det.hasGateway === 1 });
+    }
+
     if (action === "delete_lock") {
       if (cronSecret) return reply({ error: "Not allowed." }, 403);
       const { data: d } = await sb.from("doors").select("id,property_id,lock_id,locks(ttlock_lock_id)").eq("id", body.door_id).maybeSingle();
