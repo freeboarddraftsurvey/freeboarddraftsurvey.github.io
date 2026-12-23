@@ -97,7 +97,7 @@ async function shoutRows(sb: any, propIds: string[], who: string, roomType: stri
   if (roomType) q = q.eq("room_type_id", roomType);
   const { data } = await q.limit(500);
   // deno-lint-ignore no-explicit-any
-  let rows = (data ?? []).filter((r: any) => r.active !== false && r.bookings?.guests?.email);
+  let rows = (data ?? []).filter((r: any) => r.active !== false && r.bookings);
   if (who === "returning") {
     // deno-lint-ignore no-explicit-any
     const gids = [...new Set(rows.map((r: any) => r.bookings.guest_id).filter(Boolean))];
@@ -298,6 +298,24 @@ Deno.serve(async (req) => {
     let asUserDb: any = null;
 
     // ---------- guest app: open my door over the internet (doors with a StayLock Air) ----------
+    // guest key app: ShoutOut pop-ups for this booking (same check as opening a door: booking code + email/mobile)
+    if (action === "guest_news" || action === "guest_news_seen") {
+      const code = String(body.code ?? "").trim(), email = String(body.email ?? "").trim().toLowerCase();
+      if (!code || !email) return reply({ ok: true, news: [] });
+      const { data: bks } = await sb.from("bookings").select("id,status,property_id,guests(email,phone)").eq("booking_no", code).limit(5);
+      const d10 = (v: string) => String(v ?? "").replace(/\D/g, "").slice(-10);
+      // deno-lint-ignore no-explicit-any
+      const bk = (bks ?? []).find((x: any) => String(x.guests?.email ?? "").trim().toLowerCase() === email || (d10(email).length === 10 && d10(x.guests?.phone) === d10(email))) as any;
+      if (!bk) return reply({ ok: true, news: [] });
+      if (action === "guest_news_seen") {
+        const ids = (Array.isArray(body.ids) ? body.ids : []).filter((x: unknown) => /^[0-9a-f-]{36}$/i.test(String(x))).slice(0, 50);
+        if (ids.length) await sb.from("sl_shout_inbox").update({ seen_at: new Date().toISOString() }).eq("booking_id", bk.id).in("id", ids);
+        return reply({ ok: true });
+      }
+      const { data: news } = await sb.from("sl_shout_inbox").select("id,subject,message,created_at").eq("booking_id", bk.id).is("seen_at", null).order("created_at").limit(10);
+      const { data: pr } = await sb.from("properties").select("name").eq("id", bk.property_id).maybeSingle();
+      return reply({ ok: true, property: pr?.name || "", news: news ?? [] });
+    }
     if (action === "guest_open") {
       const code = String(body.code ?? "").trim(), email = String(body.email ?? "").trim().toLowerCase(), door = String(body.door ?? "");
       if (!code || !email || !door) return reply({ error: "Missing booking code, email/mobile or door." }, 400);
@@ -750,7 +768,7 @@ Deno.serve(async (req) => {
             .eq("property_id", st.property_id).not("bookings.status", "in", "(cancelled,no_show)")
             .or(`and(check_in.gte.${iso(now - 3 * H)},check_in.lte.${iso(now + 26 * H)}),and(check_out.gte.${iso(now - 26 * H)},check_out.lte.${iso(now + 4 * H)})`).limit(400);
           for (const r of (rows ?? []) as Record<string, any>[]) {
-            const b = r.bookings, email = b?.guests?.email; if (r.active === false || !email) continue;
+            const b = r.bookings, email = b?.guests?.email || ""; if (r.active === false || !b) continue;
             const ci = Date.parse(r.check_in), co = Date.parse(r.check_out), want: string[] = [];
             const started = ci <= now && ci > now - 3 * H && b.status !== "checked_out";
             if (cfg.rules?.on && started) want.push("rules");
@@ -762,7 +780,9 @@ Deno.serve(async (req) => {
               const ins = await sb.from("sl_shout_sent").insert({ booking_id: b.id, kind });
               if (ins.error) continue;   // already sent
               const subj = { rules: "Welcome! Our house rules", returning: "Welcome back!", extend: "Stay a little longer?", loyalty: "Thank you for staying with us", promo: "See you tomorrow!" }[kind] || pname;
-              if (await shoutMail(email, subj + " · " + pname, shoutFill(cfg[kind]?.text || SHOUT_DEFAULT[kind], r, pname), pname)) sent++;
+              const txt = shoutFill(cfg[kind]?.text || SHOUT_DEFAULT[kind], r, pname);
+              if (kind !== "loyalty") await sb.from("sl_shout_inbox").insert({ booking_id: b.id, property_id: st.property_id, subject: subj, message: txt });
+              if (await shoutMail(email, subj + " · " + pname, txt, pname)) sent++;
             }
           }
           if (sent) await sb.from("sl_shoutouts").insert({ property_id: st.property_id, kind: "auto", message: "Automatic messages", emails: sent });
@@ -832,12 +852,15 @@ Deno.serve(async (req) => {
       if (!rows.length) return reply({ error: "No guests match. Change who gets it." }, 400);
       const { data: pr } = await sb.from("properties").select("name").eq("id", propId).maybeSingle(); const pname = pr?.name || "8 Hostel";
       const subject = String(body.subject || "").trim().slice(0, 120) || ("Message from " + pname);
-      let n = 0; for (const r of rows) if (await shoutMail(r.bookings.guests.email, subject, shoutFill(msg, r, pname), pname)) n++;
-      await sb.from("sl_shoutouts").insert({ property_id: propId, kind: "manual", audience: { who, room_type: body.room_type || null }, subject, message: msg, emails: n });
-      return reply({ ok: true, sent: n, of: rows.length });
+      let n = 0; for (const r of rows) if (r.bookings.guests?.email && await shoutMail(r.bookings.guests.email, subject, shoutFill(msg, r, pname), pname)) n++;
+      // also a pop-up in each guest's key app
+      // deno-lint-ignore no-explicit-any
+      await sb.from("sl_shout_inbox").insert(rows.map((r: any) => ({ booking_id: r.bookings.id, property_id: propId, subject, message: shoutFill(msg, r, pname) })));
+      await sb.from("sl_shoutouts").insert({ property_id: propId, kind: "manual", audience: { who, room_type: body.room_type || null }, subject, message: msg, emails: n, apps: rows.length });
+      return reply({ ok: true, sent: n, of: rows.length, apps: rows.length });
     }
     if (action === "shout_list") {
-      const { data: hist } = await sb.from("sl_shoutouts").select("id,kind,audience,subject,message,emails,created_at").eq("property_id", propId).order("created_at", { ascending: false }).limit(30);
+      const { data: hist } = await sb.from("sl_shoutouts").select("id,kind,audience,subject,message,emails,apps,created_at").eq("property_id", propId).order("created_at", { ascending: false }).limit(30);
       const { data: set } = await sb.from("sl_settings").select("shout_auto").eq("property_id", propId).maybeSingle();
       return reply({ ok: true, history: hist ?? [], auto: set?.shout_auto || {}, defaults: SHOUT_DEFAULT });
     }

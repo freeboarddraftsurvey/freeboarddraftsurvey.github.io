@@ -1,5 +1,5 @@
 -- =====================================================================
--- StayLock: staff permissions (Team page) + ShoutOut messages to guests (manual, automatic, AI).
+-- StayLock: staff permissions (Team page) + ShoutOut messages to guests (email + pop-up in the guest key app, manual, automatic, AI).
 -- Run after staylock_staff_app.sql and staylock_staff_chat.sql. Supabase > SQL Editor > paste ALL > Run. Safe to run again.
 -- =====================================================================
 
@@ -29,6 +29,20 @@ create table if not exists sl_shout_sent (            -- each automatic message 
   primary key (booking_id, kind)
 );
 alter table sl_settings add column if not exists shout_auto jsonb not null default '{}';
+alter table sl_shoutouts add column if not exists apps int not null default 0;
+-- pop-ups in the guest key app (one row per booking, shown until the guest taps OK)
+create table if not exists sl_shout_inbox (
+  id          uuid primary key default gen_random_uuid(),
+  booking_id  uuid not null,
+  property_id uuid not null,
+  subject     text,
+  message     text not null,
+  seen_at     timestamptz,
+  created_at  timestamptz not null default now()
+);
+create index if not exists sl_shout_inbox_bk on sl_shout_inbox (booking_id, created_at);
+alter table sl_shout_inbox enable row level security;
+grant all on sl_shout_inbox to service_role;
 alter table sl_shoutouts enable row level security;
 alter table sl_shout_sent enable row level security;
 grant all on sl_shoutouts, sl_shout_sent to service_role;

@@ -2513,7 +2513,7 @@ async function shoutRender(){
     + SHOUT_TOPICS.map(function(t){ return '<button onclick="shoutAi(\'' + t[0] + '\',\'sh-msg\',this)" style="border:1px solid #E4E5E8;background:#F7F7F8;border-radius:999px;padding:7px 12px;font-size:13px;font-weight:600">' + t[1] + '</button>'; }).join('') + '</div>'
     + '<input id="sh-notes" placeholder="Details for AI, e.g. 10% off 12-hour stays this weekend" style="width:100%;box-sizing:border-box;border:1px dashed #DADCE0;border-radius:12px;padding:10px;font-size:13px;margin-top:8px">'
     + '<button id="sh-go" onclick="shoutSend()" disabled style="width:100%;margin-top:14px;padding:15px;border:none;border-radius:14px;background:#111;color:#FFF;font-weight:700;font-size:15.5px;opacity:.4">Shout Out</button>'
-    + '<div style="font-size:11.5px;color:#8A8D93;margin-top:8px;text-align:center">Sent by email to each guest.</div></div>';
+    + '<div style="font-size:11.5px;color:#8A8D93;margin-top:8px;text-align:center">Sent by email and as a pop-up in each guest&#39;s key app.</div></div>';
   // automatic
   h += '<div style="font-size:12px;font-weight:700;letter-spacing:.08em;color:#6B6E74;margin:20px 4px 10px">AUTOMATIC MESSAGES</div>';
   SHOUT_AUTO.forEach(function(a){
@@ -2531,7 +2531,7 @@ async function shoutRender(){
   if (!L.history.length) h += '<div style="padding:16px;text-align:center;color:#8A8D93;font-size:13px">Nothing sent yet.</div>';
   L.history.forEach(function(x){
     var w = (SHOUT_WHO.filter(function(z){ return x.audience && z[0] === x.audience.who; })[0] || [0, x.kind === 'auto' ? 'Automatic' : 'Guests'])[1];
-    h += '<div style="background:#FFF;border:1px solid #E4E5E8;border-radius:14px;padding:12px 14px;margin-bottom:8px"><div style="display:flex;justify-content:space-between;gap:8px;font-size:12.5px"><b>' + new Date(x.created_at).toLocaleString('en-PH', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) + '</b><span style="color:#6B6E74">✉ ' + x.emails + ' email' + (x.emails === 1 ? '' : 's') + '</span></div>'
+    h += '<div style="background:#FFF;border:1px solid #E4E5E8;border-radius:14px;padding:12px 14px;margin-bottom:8px"><div style="display:flex;justify-content:space-between;gap:8px;font-size:12.5px"><b>' + new Date(x.created_at).toLocaleString('en-PH', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) + '</b><span style="color:#6B6E74">✉ ' + x.emails + ' email' + (x.emails === 1 ? '' : 's') + (x.apps ? ' · 📱 ' + x.apps + ' app' + (x.apps === 1 ? '' : 's') : '') + '</span></div>'
       + '<div style="font-size:12px;color:#8A8D93;margin-top:2px">' + pinEsc(w) + '</div><div style="font-size:13.5px;font-style:italic;color:#333;margin-top:6px;white-space:pre-wrap">' + pinEsc(String(x.message || '').slice(0, 220)) + '</div></div>';
   });
   box.innerHTML = h; shoutPreview();
@@ -2558,7 +2558,7 @@ async function shoutSend(){
   var msg = document.getElementById('sh-msg').value.trim(), who = SHOUT_WHO.filter(function(w){ return w[0] === SHOUT.who; })[0][1];
   if (!(await uiConfirm('Send this message by email to: ' + who + (SHOUT.room ? ' (one room type)' : '') + '?'))) return;
   var b = document.getElementById('sh-go'); b.disabled = true; b.textContent = 'Sending…';
-  try { var j = await pinCall({ action: 'shout_send', who: SHOUT.who, room_type: SHOUT.room || null, subject: document.getElementById('sh-subj').value, message: msg }); uiAlert('Sent to ' + j.sent + ' of ' + j.of + ' guests.'); shoutRender(); }
+  try { var j = await pinCall({ action: 'shout_send', who: SHOUT.who, room_type: SHOUT.room || null, subject: document.getElementById('sh-subj').value, message: msg }); uiAlert('Sent: ' + j.sent + ' email' + (j.sent === 1 ? '' : 's') + ' and ' + (j.apps || 0) + ' pop-up' + (j.apps === 1 ? '' : 's') + ' in the guest key app.'); shoutRender(); }
   catch (e) { uiAlert(e.message); b.disabled = false; b.textContent = 'Shout Out'; }
 }
 async function shoutAutoSave(tell){
