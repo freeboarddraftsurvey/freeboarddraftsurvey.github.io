@@ -370,6 +370,8 @@ Deno.serve(async (req) => {
       if (!me) return reply({ error: "Your session ended. Please sign in again.", ended: true }, 401);
       if (action === "sl_logout") { await sb.from("sl_sessions").delete().eq("token_hash", await sha(String(body.token))); return reply({ ok: true }); }
 
+      // shared rooms (dorm / capsule pods): admin lets staff open them even while guests stay inside
+      const sharedDoors = async (pid: string) => { const { data } = await sb.from("sl_settings").select("shared_doors").eq("property_id", pid).maybeSingle(); return (data?.shared_doors || []) as string[]; };
       // is a guest staying in this room right now and has the guest already opened the door once?
       const guestInside = async (doorId: string, lockId: number | null) => {
         const nowIso = new Date().toISOString();
@@ -396,13 +398,13 @@ Deno.serve(async (req) => {
         const { data: doors } = ids.length ? await sb.from("doors").select("id,name,kind,lock_id,location_id,locks(ttlock_lock_id,has_gateway,battery,model)").in("id", ids).order("name") : { data: [] };
         const { data: locs } = await sb.from("locations").select("id,floor_label");
         const floorOf: Record<string, string> = {}; (locs ?? []).forEach((l: Record<string, any>) => { floorOf[l.id] = l.floor_label || ""; });
-        const list = [];
+        const list = [], shared = await sharedDoors(me.property_id).catch(() => [] as string[]);
         for (const d of (doors ?? []) as Record<string, any>[]) {
           const nowIso = new Date().toISOString();
           const { data: g } = await sb.from("guest_access").select("id,bookings!inner(status)").eq("door_id", d.id).not("booking_id", "is", null)
             .in("status", ["active", "pending", "failed"]).lte("valid_from", nowIso).gt("valid_to", nowIso).limit(5);
           const stay = (g ?? []).some((x: Record<string, any>) => !["checked_out", "cancelled", "no_show"].includes(x.bookings?.status));
-          list.push({ id: d.id, name: d.name, common: d.kind === "common", floor: floorOf[d.location_id] || "", lock: !!d.locks?.ttlock_lock_id, gateway: !!d.locks?.has_gateway, battery: d.locks?.battery ?? null, model: d.locks?.model || null, stay });
+          list.push({ id: d.id, name: d.name, common: d.kind === "common", shared: shared.includes(d.id), floor: floorOf[d.location_id] || "", lock: !!d.locks?.ttlock_lock_id, gateway: !!d.locks?.has_gateway, battery: d.locks?.battery ?? null, model: d.locks?.model || null, stay });
         }
         let staylo = false; try { staylo = !!(await stayloUser(me)); } catch (_) { /* unknown */ }
         return reply({ ok: true, name: me.name, email: me.email, shift: NAME[me.shift] || "", expires: me.expires_at, doors: list, staylo });
@@ -459,14 +461,15 @@ Deno.serve(async (req) => {
         // deno-lint-ignore no-explicit-any
         const lk = (d as any)?.locks;
         if (!d || !lk?.ttlock_lock_id) return reply({ error: "This door has no lock linked yet." }, 400);
-        if (d.kind !== "common" && await guestInside(d.id, lk.ttlock_lock_id)) {
+        const isShared = (await sharedDoors(d.property_id).catch(() => [] as string[])).includes(d.id);
+        if (d.kind !== "common" && !isShared && await guestInside(d.id, lk.ttlock_lock_id)) {
           await sb.from("door_logs").insert({ property_id: d.property_id, door_id: d.id, who: me.name, method: "staff_blocked", detail: "Blocked: guest is staying in this room", success: false });
           return reply({ error: "A guest is staying in this room and has already come in. Only the admin can open it now. After check-out in Staylo you can open it again.", blocked: true }, 403);
         }
         const at = await token();
         if (body.mode !== "pin" && lk.has_gateway) {
           await tt("/v3/lock/unlock", { clientId: CID, accessToken: at, lockId: lk.ttlock_lock_id, date: Date.now() });
-          await sb.from("door_logs").insert({ property_id: d.property_id, door_id: d.id, who: me.name, method: "staff_remote", detail: "Opened from StayLock Staff", success: true });
+          await sb.from("door_logs").insert({ property_id: d.property_id, door_id: d.id, who: me.name, method: "staff_remote", detail: isShared ? "Opened shared room from StayLock Staff (guests may be inside)" : "Opened from StayLock Staff", success: true });
           return reply({ ok: true, opened: true, door: d.name });
         }
         // 15-minute PIN (works without StayLock Air too)
@@ -480,7 +483,7 @@ Deno.serve(async (req) => {
           pin = String(j.keyboardPwd || "");
         }
         if (!pin) return reply({ error: "The lock gave no code. Try again." }, 500);
-        await sb.from("door_logs").insert({ property_id: d.property_id, door_id: d.id, who: me.name, method: "staff_pin", detail: "15-minute PIN from StayLock Staff", success: true });
+        await sb.from("door_logs").insert({ property_id: d.property_id, door_id: d.id, who: me.name, method: "staff_pin", detail: (isShared ? "Shared room · " : "") + "15-minute PIN from StayLock Staff", success: true });
         return reply({ ok: true, pin, until: new Date(b).toISOString(), door: d.name });
       }
       return reply({ error: "Unknown staff action." }, 400);
@@ -688,7 +691,7 @@ Deno.serve(async (req) => {
       });
       asUserDb = asUser;
       // door PINs, lock keys, gateways, staff messages: owner/manager only (not reception)
-      const BOSS_ONLY = ["pin_list", "pin_create", "pin_delete", "lock_key", "init_lock", "import_locks", "delete_lock", "gw_cred", "gw_delete", "gw_done", "gw_list", "gw_locks", "chat_threads", "chat_list", "chat_send", "chat_settings", "test_sms"];
+      const BOSS_ONLY = ["pin_list", "pin_create", "pin_delete", "lock_key", "init_lock", "import_locks", "delete_lock", "gw_cred", "gw_delete", "gw_done", "gw_list", "gw_locks", "chat_threads", "chat_list", "chat_send", "chat_settings", "staff_settings", "test_sms"];
       if (BOSS_ONLY.includes(action)) {
         const { data: boss } = await sb.from("staff").select("role,active").eq("id", who.user.id).maybeSingle();
         if (!boss || boss.active === false || !["owner", "manager"].includes(boss.role)) return reply({ error: "Only the owner or a manager can do this." }, 403);
@@ -723,6 +726,15 @@ Deno.serve(async (req) => {
         if (ins.error) return reply({ error: ins.error.message }, 500);
       }
       return reply({ ok: true, staff: st, messages: await chatRows(sb, st.id, false) });
+    }
+    if (action === "staff_settings") {
+      if (Array.isArray(body.shared_doors)) {
+        const ids = body.shared_doors.filter((x: unknown) => /^[0-9a-f-]{36}$/i.test(String(x))).slice(0, 200);
+        const up = await sb.from("sl_settings").upsert({ property_id: propId, shared_doors: ids });
+        if (up.error) return reply({ error: up.error.message }, 500);
+      }
+      const { data } = await sb.from("sl_settings").select("shared_doors").eq("property_id", propId).maybeSingle();
+      return reply({ ok: true, shared_doors: data?.shared_doors || [] });
     }
     if (action === "chat_settings") {
       const ph = String(body.admin_phone || "").replace(/[^\d+]/g, "").slice(0, 20) || null;

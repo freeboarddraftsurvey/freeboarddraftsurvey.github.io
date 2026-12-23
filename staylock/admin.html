@@ -2318,6 +2318,7 @@ async function loadStaff(){
   staffRows = r.data || [];
   var link = 'https://book.8hostel.com/staylock/staff.html';
   var h = '<div style="background:#111111;color:#FFFFFF;border-radius:16px;padding:14px 16px;margin-bottom:14px;font-size:13px;line-height:1.5">Staff open this page on their phone and sign in with the email you add here:<div style="display:flex;gap:8px;align-items:center;margin-top:8px"><div style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700">' + pinEsc(link) + '</div><button onclick="navigator.clipboard&&navigator.clipboard.writeText(\'' + pinEsc(link) + '\');uiAlert(\'Link copied.\')" style="background:#FFFFFF;color:#111;border:none;border-radius:10px;padding:7px 12px;font-weight:700">Copy</button></div></div>';
+  h += '<div id="shared-card"></div>';
   if (!staffRows.length) h += '<div style="padding:40px 10px;text-align:center;color:#6B6E74;font-size:14px">No staff yet. Tap + to add one.</div>';
   staffRows.forEach(function(st){
     var sh = (SL_SHIFTS.filter(function(x){ return x[0] === st.shift; })[0] || ['', '—'])[1];
@@ -2329,6 +2330,7 @@ async function loadStaff(){
       + '<div style="font-size:12.5px;color:#6B6E74;margin-top:6px">Shift ' + sh + ' · ' + n + ' door' + (n === 1 ? '' : 's') + '</div></div>';
   });
   box.innerHTML = h;
+  loadShared();
 }
 function staffGroups(){
   var g = {}, order = [];
@@ -2393,6 +2395,25 @@ async function deleteStaff(){
 }
 
 
+
+/* shared rooms: staff may open them even while guests stay inside (dorm, capsule pods) */
+var sharedSel = {};
+async function loadShared(){
+  var c = document.getElementById('shared-card'); if (!c) return;
+  try { var j = await pinCall({ action: 'staff_settings' }); sharedSel = {}; (j.shared_doors || []).forEach(function(d){ sharedSel[d] = 1; }); }
+  catch (e) { c.innerHTML = '<div style="font-size:12.5px;color:#6B6E74;margin:0 4px 12px">Shared rooms: run staylock_staff_shared.sql and update staylock-sync.</div>'; return; }
+  var doors = rooms.filter(function(r){ return r.doorId && !r.common; });
+  c.innerHTML = '<div style="background:#FFFFFF;border:1px solid #E4E5E8;border-radius:16px;padding:14px 16px;margin-bottom:14px">'
+    + '<div style="font-weight:700;font-size:15px">Shared rooms</div><div style="font-size:12.5px;color:#6B6E74;margin-top:2px;line-height:1.45">Staff can open these even while guests are inside (for cleaning and helping new guests). Every opening is saved with the staff name and time. All other rooms stay blocked after the guest comes in.</div>'
+    + '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:10px">' + (doors.length ? doors.map(function(r){ var on = !!sharedSel[r.doorId];
+        return '<button data-sh="' + r.doorId + '" onclick="toggleShared(this)" style="border-radius:999px;padding:7px 12px;font-size:13px;font-weight:700;border:1px solid ' + (on ? '#111;background:#111;color:#FFF' : '#E4E5E8;background:#FFF;color:#111') + '">' + (on ? '✓ ' : '') + pinEsc(r.name) + '</button>'; }).join('') : '<span style="font-size:13px;color:#6B6E74">No rooms yet.</span>') + '</div></div>';
+}
+async function toggleShared(b){
+  var id = b.dataset.sh; if (sharedSel[id]) delete sharedSel[id]; else sharedSel[id] = 1;
+  b.disabled = true;
+  try { await pinCall({ action: 'staff_settings', shared_doors: Object.keys(sharedSel) }); } catch (e) { uiAlert(e.message); }
+  loadShared();
+}
 /* ===== Attendance (admin) ===== */
 var attRows = [], SHIFT_NAME = { A: '6 AM – 2 PM', B: '2 PM – 10 PM', C: '10 PM – 6 AM' };
 function mnlDay(d){ return new Date(new Date(d).getTime() + 8 * 3600e3).toISOString().slice(0, 10); }
@@ -2703,6 +2724,7 @@ if (STAFF) (function(){
         var r = { doorId: d.id, name: d.name, floor: floorShort(d.floor), order: String(i + 1), common: d.common, lockType: d.model === 'keypad' ? 'keypad' : undefined, paired: d.lock };
         if (!d.lock) { r.sub = 'No lock yet'; r.badge = 'Not ready'; r.badgeBg = '#EFEFF1'; r.badgeColor = '#6B6E74'; }
         else if (d.common) { r.sub = d.gateway ? 'Opens from this phone' : '15-minute PIN'; r.badge = 'Common'; r.badgeBg = '#EFEFF1'; r.badgeColor = '#4A4D52'; }
+        else if (d.shared) { r.sub = 'Shared room · staff can open anytime'; r.badge = d.stay ? 'Guests in' : 'Shared'; r.badgeBg = '#EEF1FB'; r.badgeColor = '#2F4AA8'; }
         else if (d.stay) { r.sub = d.gateway ? 'Opens from this phone' : '15-minute PIN'; r.badge = 'Guest stay'; r.badgeBg = '#FBEFE3'; r.badgeColor = '#B5651D'; }
         else { r.sub = d.gateway ? 'Opens from this phone' : '15-minute PIN'; r.badge = 'Free'; r.badgeBg = '#E7F0EA'; r.badgeColor = '#2F7A52'; }
         rooms.push(r);
