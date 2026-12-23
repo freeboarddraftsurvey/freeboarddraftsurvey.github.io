@@ -319,9 +319,8 @@ function details(){
   document.getElementById('f_go').onclick = book;
   emhWire('f_email', 'f_eh');
   var cr = function(){ var ph = document.getElementById('f_c').selectedIndex === 0;
-    document.getElementById('f_phone').placeholder = ph ? '📞 Mobile number 09XX XXX XXXX (required)' : '📞 Phone / WhatsApp';
-    if (!MEMBER) document.getElementById('f_email').placeholder = ph ? '✉ Email (optional)' : '✉ Email (required)';
-    document.getElementById('f_crn').textContent = ph ? 'Your door code is sent by SMS to your mobile (and by email if you give one).' : 'Your door code is sent to your email. We cannot text foreign numbers.'; };
+    document.getElementById('f_phone').placeholder = ph ? '📞 Mobile number 09XX XXX XXXX' : '📞 Phone / WhatsApp';
+    document.getElementById('f_crn').textContent = ph ? 'Your door code is sent to your email and by SMS.' : 'Your door code is sent to your email.'; };
   document.getElementById('f_c').onchange = cr; cr();
   if (window.VisionCheck) VisionCheck.preload();
   Q.self = ''; Q.idp = '';
@@ -344,7 +343,6 @@ async function book(){
   if (!v('f_first')) { er.innerHTML = '<div class="err">Please fill in your name.</div>'; return; }
   var bad = CR.check(ph, v('f_phone'), v('f_email')); if (bad) { er.innerHTML = '<div class="err">' + esc(bad) + '</div>'; return; }
   if (!Q.self) { er.innerHTML = '<div class="err">Please take a selfie (tap the Selfie box). It is required for check-in.</div>'; return; }
-  if (ph && !v('f_email') && !Q.noEmOk) { CR.askNoEmail(function(){ Q.noEmOk = true; book().finally(function(){ Q.noEmOk = false; }); }, function(){ document.getElementById('f_email').focus(); }); return; }
   b.disabled = true; b.textContent = 'Booking…';
   var r = await sb.rpc('public_short_book', { p_property: P.property_id, p_room_type: x.room_type_id, p_plan: x.rate_plan_id, p_start: startDate().toISOString(), p_adults: Q.adults,
     p_first: v('f_first'), p_last: v('f_last'), p_email: v('f_email'), p_phone: v('f_phone'), p_token: TOK || null, p_code: Q.code || null });

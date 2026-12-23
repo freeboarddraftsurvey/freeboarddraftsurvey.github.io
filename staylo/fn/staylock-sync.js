@@ -641,12 +641,8 @@ Deno.serve(async (req) => {
       }
       // submit: every field is required
       const f = (k: string) => String(body[k] || "").trim().slice(0, 120);
-      for (const [k, l] of [["first_name", "first name"], ["last_name", "last name"], ["phone", "mobile number"], ["nationality", "nationality"], ["date_of_birth", "birth date"], ["id_type", "ID type"], ["id_number", "ID number"]]) if (!f(k)) return reply({ error: "Please fill in your " + l + "." }, 400);
-      // Filipino guests may have no email (they get the SMS); everyone else needs an email
-      const isPH = /^(filipin|philippin|pinoy)/i.test(f("nationality"));
-      if (!f("email") && !isPH) return reply({ error: "Please fill in your email. We send your booking details there." }, 400);
-      if (f("email") && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(f("email"))) return reply({ error: "Please check your email." }, 400);
-      if (isPH && !/^(\+?63|0)?9\d{9}$/.test(f("phone").replace(/[\s\-().]/g, ""))) return reply({ error: "Please type a Philippine mobile number (09XX XXX XXXX). We text your door code there." }, 400);
+      for (const [k, l] of [["first_name", "first name"], ["last_name", "last name"], ["phone", "mobile number"], ["email", "email"], ["nationality", "nationality"], ["date_of_birth", "birth date"], ["id_type", "ID type"], ["id_number", "ID number"]]) if (!f(k)) return reply({ error: "Please fill in your " + l + "." }, 400);
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(f("email"))) return reply({ error: "Please check your email." }, 400);
       if (!body.agree) return reply({ error: "Please read and accept the house rules." }, 400);
       const pic = (k: string, type: string, max: number) => {
         const m = new RegExp("^data:" + type + ";base64,([A-Za-z0-9+/=]+)$").exec(String(body[k] || ""));
@@ -664,7 +660,7 @@ Deno.serve(async (req) => {
         selfPath = await put(base + "selfie/" + bk.id + "-" + t + ".jpg", self, "image/jpeg");
         sigPath = await put(base + "sign/" + bk.id + ".png", sig, "image/png");
       } catch (e) { return reply({ error: (e as Error).message }, 500); }
-      const gv = { first_name: f("first_name"), last_name: f("last_name"), phone: f("phone"), ...(f("email") ? { email: f("email") } : {}), nationality: f("nationality"), date_of_birth: f("date_of_birth"), id_type: f("id_type"), id_number: f("id_number"), id_photo_path: idPath };
+      const gv = { first_name: f("first_name"), last_name: f("last_name"), phone: f("phone"), email: f("email"), nationality: f("nationality"), date_of_birth: f("date_of_birth"), id_type: f("id_type"), id_number: f("id_number"), id_photo_path: idPath };
       if (bk.guest_id) await sb.from("guests").update(gv).eq("id", bk.guest_id);
       else { const gi = await sb.from("guests").insert({ ...gv, property_id: bk.property_id }).select("id").single(); if (!gi.error) await sb.from("bookings").update({ guest_id: gi.data.id }).eq("id", bk.id); }
       // checked in now if the stay has started; otherwise the system checks the guest in at check-in time (staylo_self_checkin.sql)

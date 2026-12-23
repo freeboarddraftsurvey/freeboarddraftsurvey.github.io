@@ -100,18 +100,17 @@ function step1(){
   var f = S.f, i = function(id, l, v, t, extra){ return '<label>' + l + ' <span class="req">*</span><input id="' + id + '" type="' + (t || 'text') + '" value="' + esc(v || '') + '"' + (extra || '') + '></label>'; };
   app.innerHTML = '<div class="card">' + progress(1) + '<h2>Your details</h2>'
     + '<div class="row">' + i('d-fn', 'First name', f.first_name, 'text', ' autocapitalize="words"') + i('d-ln', 'Last name', f.last_name, 'text', ' autocapitalize="words"') + '</div>'
-    + i('d-ph', 'Mobile number', f.phone, 'tel', ' placeholder="+63 9xx xxx xxxx"') + '<label>Email <span style="font-weight:400;color:#888;font-size:12.5px">(required for foreign guests, optional for Filipinos)</span><input id="d-em" type="email" value="' + esc(f.email || '') + '"></label>'
+    + i('d-ph', 'Mobile number', f.phone, 'tel', ' placeholder="+63 9xx xxx xxxx"') + i('d-em', 'Email', f.email, 'email')
     + '<div class="row"><label>Nationality <span class="req">*</span><input id="d-nat" list="natl" value="' + esc(f.nationality || '') + '"><datalist id="natl">' + CI_NAT.map(function(n){ return '<option value="' + esc(n) + '">'; }).join('') + '</datalist></label>' + i('d-dob', 'Birth date', f.date_of_birth, 'date') + '</div>'
     + '<div class="err" id="err"></div><button class="btn" onclick="next1()">Next</button></div>';
 }
 function next1(){
-  var g = function(id){ return $(id).value.trim(); }, m = [['d-fn','first name'],['d-ln','last name'],['d-ph','mobile number'],['d-nat','nationality'],['d-dob','birth date']].filter(function(x){ return !g(x[0]); })[0];
+  var g = function(id){ return $(id).value.trim(); }, m = [['d-fn','first name'],['d-ln','last name'],['d-ph','mobile number'],['d-em','email'],['d-nat','nationality'],['d-dob','birth date']].filter(function(x){ return !g(x[0]); })[0];
   if (m) return $('err').textContent = 'Please fill in your ' + m[1] + '.';
-  var ph = CR.isPHNation(g('d-nat')), bad = CR.check(ph, g('d-ph'), g('d-em'));
+  var bad = CR.check(CR.isPHNation(g('d-nat')), g('d-ph'), g('d-em'));
   if (bad) return $('err').textContent = bad;
   var go = function(){ Object.assign(S.f, { first_name: g('d-fn'), last_name: g('d-ln'), phone: g('d-ph'), email: g('d-em'), nationality: g('d-nat'), date_of_birth: g('d-dob') }); step2(); };
   if (window.VisionCheck) VisionCheck.preload();
-  if (!g('d-em')) return CR.askNoEmail(go, function(){ $('d-em').focus(); });
   go();
 }
 
