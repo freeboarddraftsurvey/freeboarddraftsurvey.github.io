@@ -50,9 +50,11 @@ Deno.serve(async (req) => {
 
   const g = b.guests || {}, name = (b.properties && b.properties.name) || "8 Hostel";
   const ext = "staylo_" + b.booking_no + "_" + Date.now();
-  const inv = { external_id: ext, amount: due, currency: b.currency || "PHP", description: name + " booking #" + b.booking_no, invoice_duration: 86400,
+  const inv = { external_id: ext, amount: due, currency: b.currency || "PHP", description: "Room booking #" + b.booking_no + " · " + name, invoice_duration: 86400,
+    // Xendit's own "complete your order" emails are off: the guest gets 8 Hostel's emails (booking + confirmation) instead
+    customer_notification_preference: { invoice_created: [], invoice_reminder: [], invoice_paid: [] },
     customer: { given_names: g.first_name || "Guest", surname: g.last_name || undefined, email: g.email || undefined, mobile_number: g.phone && /^\+?\d{10,15}$/.test(String(g.phone).replace(/[\s-]/g, "")) ? String(g.phone).replace(/[\s-]/g, "") : undefined },
-    payer_email: g.email || undefined, items: [{ name: "Booking #" + b.booking_no, quantity: 1, price: due }] };
+    payer_email: g.email || undefined, items: [{ name: "Room booking #" + b.booking_no, quantity: 1, price: due }] };
   if (back) { inv.success_redirect_url = back; inv.failure_redirect_url = back.replace("done=", "failed="); }
   const r = await fetch("https://api.xendit.co/v2/invoices", { method: "POST", headers: { Authorization: "Basic " + btoa(key + ":"), "Content-Type": "application/json" }, body: JSON.stringify(inv) });
   const j = await r.json().catch(() => ({}));
