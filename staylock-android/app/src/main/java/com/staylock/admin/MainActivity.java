@@ -10,6 +10,11 @@ import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceError;
+import android.content.SharedPreferences;
+import android.net.ConnectivityManager;
+import android.net.NetworkCapabilities;
 
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
@@ -63,6 +68,7 @@ public class MainActivity extends AppCompatActivity {
 
     private static final String APP_URL = BuildConfig.APP_URL;   // admin app or guest app (StayLock Key), see build.gradle
     private static final int REQ_BT = 41;
+    private static final String OFFLINE_URL = "file:///android_asset/offline.html";
 
     private WebView web;
     private final Map<String, ExtendedBluetoothDevice> found = new HashMap<>();
@@ -85,10 +91,16 @@ public class MainActivity extends AppCompatActivity {
         s.setDatabaseEnabled(true);
         s.setCacheMode(WebSettings.LOAD_NO_CACHE);
         s.setUserAgentString(s.getUserAgentString() + " StayLockApp/" + BuildConfig.VERSION_NAME);
-        web.setWebViewClient(new WebViewClient());
+        // no internet: show the built-in offline door page (opens with the keys saved on this phone, by Bluetooth)
+        web.setWebViewClient(new WebViewClient() {
+            @Override
+            public void onReceivedError(WebView v, WebResourceRequest req, WebResourceError err) {
+                if (req != null && req.isForMainFrame()) v.loadUrl(OFFLINE_URL);
+            }
+        });
         web.setWebChromeClient(new WebChromeClient());
         web.addJavascriptInterface(new Bridge(), "StayLockNative");
-        web.loadUrl(APP_URL + "&t=" + System.currentTimeMillis());
+        web.loadUrl(online() ? APP_URL + "&t=" + System.currentTimeMillis() : OFFLINE_URL);
     }
 
     @Override
@@ -104,6 +116,16 @@ public class MainActivity extends AppCompatActivity {
         try { GatewayClient.getDefault().stopScanGateway(); } catch (Exception ignored) {}
         super.onDestroy();
     }
+
+    private boolean online() {
+        try {
+            ConnectivityManager cm = (ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE);
+            NetworkCapabilities nc = cm == null ? null : cm.getNetworkCapabilities(cm.getActiveNetwork());
+            return nc != null && nc.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET);
+        } catch (Exception e) { return true; }
+    }
+    // keys saved on this phone for offline Bluetooth open (private to this app)
+    private SharedPreferences keyStore() { return getSharedPreferences("staylock_keys", MODE_PRIVATE); }
 
     // ---------- send an event to the page ----------
     private void emit(JSONObject o) {
@@ -251,6 +273,28 @@ public class MainActivity extends AppCompatActivity {
 
         @JavascriptInterface
         public String version() { return BuildConfig.VERSION_NAME; }
+
+        @JavascriptInterface
+        public String appKind() { return BuildConfig.GUEST ? "guest" : "admin"; }
+
+        // keys for offline use: kind = "guest" | "admin" | "staff"; json = [{door, lockData, to, model, pin}]
+        @JavascriptInterface
+        public void saveKeys(String kind, String json) { keyStore().edit().putString("k_" + kind, json == null ? "[]" : json).apply(); }
+
+        @JavascriptInterface
+        public String getKeys() {
+            try {
+                JSONObject o = new JSONObject();
+                for (String k : new String[]{"guest", "admin", "staff"}) o.put(k, new JSONArray(keyStore().getString("k_" + k, "[]")));
+                return o.toString();
+            } catch (Exception e) { return "{}"; }
+        }
+
+        @JavascriptInterface
+        public void clearKeys(String kind) { keyStore().edit().remove("k_" + kind).apply(); }
+
+        @JavascriptInterface
+        public void goOnline() { runOnUiThread(() -> web.loadUrl(online() ? APP_URL + "&t=" + System.currentTimeMillis() : OFFLINE_URL)); }
 
         @JavascriptInterface
         public void startScan() {

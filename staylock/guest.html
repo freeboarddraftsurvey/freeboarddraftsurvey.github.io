@@ -938,14 +938,32 @@
   var KEY_APK = 'https://github.com/freeboarddraftsurvey/freeboarddraftsurvey.github.io/releases/latest/download/StayLock-Key.apk';
   var gdBtWait = null, gdPrevEvt = window.StayLockEvent;
   window.StayLockEvent = function(json){ var ev = json; if (typeof json === 'string') { try { ev = JSON.parse(json); } catch (e) { ev = {}; } } if (ev && ev.type === 'unlock' && gdBtWait) { var w = gdBtWait; gdBtWait = null; ev.ok ? w.ok() : w.no(new Error(ev.error || 'Could not open')); } if (gdPrevEvt) try { gdPrevEvt(json); } catch (e) {} };
+  // StayLock Key app: keep each door's phone key on the phone, so OPEN works later without internet
+  var GD_SAVED = {}; try { if (IN_APP) (JSON.parse(StayLockNative.getKeys() || '{}').guest || []).forEach(function(k){ GD_SAVED[k.door] = k; }); } catch (e) {}
+  async function gdSaveOffline(keys){
+    if (!IN_APP || !navigator.onLine || !LIVE.code) return;
+    var mark = LIVE.code + '|' + keys.map(function(k){ return k.name + k.pin; }).join(','), last = {}; try { last = JSON.parse(localStorage.getItem('sl_off') || '{}'); } catch (e) {}
+    if (last.m === mark && Date.now() - (last.t || 0) < 3 * 3600e3) return;
+    var out = [];
+    for (var i = 0; i < keys.length; i++) { var k = keys[i]; if (!k.pin || k.pin === '····') continue;
+      try { var r = await fetch(SUPABASE_URL + '/functions/v1/staylock-sync', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY },
+          body: JSON.stringify({ action: 'guest_ekey', code: LIVE.code, email: LIVE.email, door: k.name }) });
+        var j = await r.json(); if (j.lockData) out.push({ door: k.name, lockData: j.lockData, to: j.to || k.to, model: j.model || k.lockType, pin: k.pin }); } catch (e) {} }
+    if (out.length) { try { StayLockNative.saveKeys('guest', JSON.stringify(out)); out.forEach(function(x){ GD_SAVED[x.door] = x; }); localStorage.setItem('sl_off', JSON.stringify({ m: mark, t: Date.now() })); } catch (e) {} }
+  }
   async function gdBluetooth(door){
+    var saved = GD_SAVED[door];
+    if (!navigator.onLine && saved && saved.lockData) return gdBtOpen(saved.lockData, door, true);   // no internet: the key saved on the phone
     var r = await fetch(SUPABASE_URL + '/functions/v1/staylock-sync', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY },
       body: JSON.stringify({ action: 'guest_ekey', code: LIVE.code, email: LIVE.email, door: door }) });
     var j = {}; try { j = await r.json(); } catch (e) {}
     if (!r.ok || j.error || !j.lockData) throw new Error(j.error || 'phone key not ready');
-    var log = function(ok, err){ fetch(SUPABASE_URL + '/functions/v1/staylock-sync', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY }, body: JSON.stringify({ action: 'guest_bt_log', code: LIVE.code, door: door, ok: ok, error: err || '' }) }).catch(function(){}); };
+    return gdBtOpen(j.lockData, door, false);
+  }
+  async function gdBtOpen(lockData, door, offline){
+    var log = function(ok, err){ if (offline) return; fetch(SUPABASE_URL + '/functions/v1/staylock-sync', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY }, body: JSON.stringify({ action: 'guest_bt_log', code: LIVE.code, door: door, ok: ok, error: err || '' }) }).catch(function(){}); };
     try {
-      await new Promise(function(ok, no){ gdBtWait = { ok: ok, no: no }; setTimeout(function(){ if (gdBtWait) { gdBtWait = null; no(new Error('the lock did not answer (stand closer)')); } }, 20000); StayLockNative.unlock(j.lockData); });
+      await new Promise(function(ok, no){ gdBtWait = { ok: ok, no: no }; setTimeout(function(){ if (gdBtWait) { gdBtWait = null; no(new Error('the lock did not answer (stand closer)')); } }, 20000); StayLockNative.unlock(lockData); });
       log(true);
     } catch (e) { log(false, e.message); throw e; }
   }
@@ -960,7 +978,14 @@
   }
   async function gdOpen(){
     if (gdBusy) return;
-    if (LIVE.stay && LIVE.code && !navigator.onLine) { gdOfflineView(); return; }
+    if (LIVE.stay && LIVE.code && !navigator.onLine) {
+      var sv = IN_APP && GD_SAVED[(stayKeys[gdIdx] || {}).name];
+      if (!sv) { gdOfflineView(); return; }
+      gdBusy = true; gdState('opening');
+      try { await gdBtOpen(sv.lockData, sv.door, true); gdBusy = false; gdState('open'); document.getElementById('gd-note').textContent = 'Door is open (phone key, no internet).'; gdTimer = setTimeout(function(){ gdState(''); }, 6000); }
+      catch (e) { gdBusy = false; gdState('failed'); document.getElementById('gd-note').textContent = 'Phone key: ' + e.message + '. You can also type your PIN.'; }
+      return;
+    }
     if (LIVE.stay && LIVE.code) {
       var b0 = document.getElementById('gd-btn');
       if (b0.classList.contains('unlocked')) { clearTimeout(gdTimer); gdState(''); return; }
@@ -1263,10 +1288,11 @@ function liveApplyStay(s){
     reservation.validUntilLabel = 'Starts ' + vd.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) + ', ' + vd.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) + ' (check-in)';
   }
   var keys = (s.keys || []).map(function(k){
-    return { name: k.door, lockType: k.model === 'keypad' ? 'keypad' : 'lever', pin: k.status === 'active' && k.pin ? k.pin : '····', common: k.kind === 'common' };
+    return { name: k.door, lockType: k.model === 'keypad' ? 'keypad' : 'lever', pin: k.status === 'active' && k.pin ? k.pin : '····', common: k.kind === 'common', to: k.valid_to || null };
   });
   if (keys.length) {
     LIVE_KEYS = keys;
+    if (typeof gdSaveOffline === 'function') gdSaveOffline(keys);
     commonDoors = keys.filter(function(k){ return k.common; }).map(function(k){ return { name: k.name, sub: 'Shared door', lockType: k.lockType }; });
   } else {
     LIVE_KEYS = [{ name: roomName, lockType: 'lever', pin: '····' }];

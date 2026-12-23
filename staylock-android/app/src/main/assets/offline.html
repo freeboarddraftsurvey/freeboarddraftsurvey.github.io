@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>StayLock · offline</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#F4F5F7;color:#111;font-family:-apple-system,Roboto,"Segoe UI",Arial,sans-serif;-webkit-font-smoothing:antialiased}
+.top{background:#111;color:#fff;padding:18px 18px 16px}
+.top b{font-size:19px;display:block}.top span{font-size:13px;color:#C9CCD1}
+.bar{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:12.5px;color:#FFB020;font-weight:700;letter-spacing:.03em}
+.wrap{padding:14px}
+.card{background:#fff;border-radius:18px;padding:16px;margin-bottom:12px;box-shadow:0 1px 3px rgba(0,0,0,.06);display:flex;align-items:center;gap:14px}
+.card .t{flex:1;min-width:0}.card b{font-size:16px;display:block}.card small{color:#8A8D93;font-size:12.5px;display:block;margin-top:2px}
+.pin{font:700 15px ui-monospace,monospace;letter-spacing:2px;color:#111;margin-top:6px}
+.open{width:86px;height:86px;border-radius:50%;border:0;background:#111;color:#fff;font-weight:800;letter-spacing:.08em;font-size:13px;flex:0 0 auto;box-shadow:0 6px 16px rgba(0,0,0,.25)}
+.open.busy{background:#2A2C30}.open.ok{background:#2F9E55}.open.bad{background:#C1472B}
+.empty{background:#fff;border-radius:18px;padding:22px 18px;text-align:center;color:#4A4D52;font-size:14.5px;line-height:1.55}
+.msg{font-size:13px;color:#4A4D52;text-align:center;min-height:20px;margin:6px 4px 12px}
+.retry{display:block;width:100%;padding:14px;border-radius:14px;border:1px solid #D6D7DB;background:#fff;font-weight:700;font-size:15px;color:#111}
+.tip{font-size:12.5px;color:#8A8D93;line-height:1.5;margin-top:14px;text-align:center}
+</style>
+</head>
+<body>
+<div class="top"><b>Open with your phone</b><span>Bluetooth · no internet needed</span><div class="bar">📵 NO INTERNET · USING KEYS SAVED ON THIS PHONE</div></div>
+<div class="wrap">
+  <div class="msg" id="msg">Stand next to the door, then tap OPEN.</div>
+  <div id="list"></div>
+  <button class="retry" onclick="StayLockNative.goOnline()">↻ Try again with internet</button>
+  <div class="tip">Bluetooth must be ON. Touch the lock keypad to wake it up if it does not answer.<br>Your PIN also works on the keypad.</div>
+</div>
+<script>
+(function(){
+  var guestApp = false, all = {}, keys = [], waiting = null;
+  try { guestApp = StayLockNative.appKind() === 'guest'; all = JSON.parse(StayLockNative.getKeys() || '{}'); } catch (e) {}
+  var now = Date.now();
+  var take = function(kind){ return (all[kind] || []).filter(function(k){ return k && k.lockData && (!k.to || new Date(k.to).getTime() > now); }).map(function(k){ k.kind = kind; return k; }); };
+  keys = guestApp ? take('guest') : take('admin').concat(take('staff'));
+  var esc = function(t){ return String(t == null ? '' : t).replace(/[&<>"]/g, function(c){ return { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c]; }); };
+  var endKey = function(m){ return m === 'keypad' ? 'then #' : 'then ✓ (middle)'; };
+  var until = function(t){ return t ? 'Until ' + new Date(t).toLocaleString('en-PH', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : 'Admin key'; };
+  var list = document.getElementById('list'), msg = document.getElementById('msg');
+  if (!keys.length) {
+    list.innerHTML = '<div class="empty"><b style="font-size:16px">No saved key on this phone yet</b><br><br>' + (guestApp
+      ? 'Open the app once with internet after your key is ready. Then it works here even without internet.'
+      : 'Sign in once with internet and open your doors. Admin keys are then saved for offline use. Staff keys need internet.') + '</div>';
+  } else {
+    list.innerHTML = keys.map(function(k, i){
+      return '<div class="card"><div class="t"><b>' + esc(k.door) + '</b><small>' + (k.model === 'keypad' ? 'Square keypad' : 'Lever lock') + ' · ' + esc(until(k.to)) + '</small>'
+        + (k.pin ? '<div class="pin">PIN ' + esc(k.pin) + ' <span style="font:400 12px Arial;letter-spacing:0;color:#8A8D93">' + endKey(k.model) + '</span></div>' : '') + '</div>'
+        + '<button class="open" id="b' + i + '" data-i="' + i + '">OPEN</button></div>';
+    }).join('');
+  }
+  window.StayLockEvent = function(json){
+    var ev = json; if (typeof json === 'string') { try { ev = JSON.parse(json); } catch (e) { ev = {}; } }
+    if (!ev || ev.type !== 'unlock' || !waiting) return;
+    var b = waiting; waiting = null; b.classList.remove('busy');
+    if (ev.ok) { b.classList.add('ok'); b.textContent = 'OPENED'; msg.textContent = 'Door is open: push or turn the handle.'; }
+    else { b.classList.add('bad'); b.textContent = 'FAILED'; msg.textContent = (ev.error || 'Could not open') + '. Stand closer, touch the keypad, try again.'; }
+    setTimeout(function(){ b.className = 'open'; b.textContent = 'OPEN'; }, 5000);
+  };
+  list.addEventListener('click', function(e){
+    var b = e.target.closest('.open'); if (!b || waiting) return;
+    var k = keys[+b.getAttribute('data-i')]; waiting = b; b.className = 'open busy'; b.textContent = '···'; msg.textContent = 'Opening ' + k.door + '…';
+    setTimeout(function(){ if (waiting === b) window.StayLockEvent(JSON.stringify({ type: 'unlock', ok: false, error: 'The lock did not answer' })); }, 20000);
+    try { StayLockNative.unlock(k.lockData); } catch (err) { window.StayLockEvent(JSON.stringify({ type: 'unlock', ok: false, error: String(err) })); }
+  });
+})();
+</script>
+</body>
+</html>
