@@ -96,7 +96,7 @@ async function ttUser(sb: any, kind: "g" | "s", ref: string) {
 }
 // make sure the person has a key for this lock for [start, end], then give back its lockData for the phone app
 // deno-lint-ignore no-explicit-any
-async function ekeyData(sb: any, adminAt: string, kind: "g" | "s", ref: string, lockId: number, doorId: string, keyName: string, start: number, end: number) {
+async function ekeyData(sb: any, adminAt: string, kind: "g" | "s", ref: string, lockId: number, doorId: string, keyName: string, start: number, end: number, out?: { mac?: string }) {
   const u = await ttUser(sb, kind, ref);
   const { data: ex } = await sb.from("sl_ekeys").select("key_id,start_at,end_at").eq("username", u.username).eq("lock_id", lockId).maybeSingle();
   const s0 = ex ? new Date(ex.start_at).getTime() : 0, e0 = ex ? new Date(ex.end_at).getTime() : 0;
@@ -111,6 +111,7 @@ async function ekeyData(sb: any, adminAt: string, kind: "g" | "s", ref: string, 
   // deno-lint-ignore no-explicit-any
   const k = (list?.list || []).find((x: any) => Number(x.lockId) === Number(lockId));
   if (!k?.lockData) throw new Error("Your phone key is not ready yet. Please try again in a minute.");
+  if (out) out.mac = String(k.lockMac || "");   // the app uses it to find this lock for auto-unlock
   return String(k.lockData);
 }
 
@@ -383,8 +384,9 @@ Deno.serve(async (req) => {
       if (!lk?.ttlock_lock_id) return reply({ error: "This door opens with your PIN on the keypad." }, 400);
       if (end < Date.now()) return reply({ error: "Your key has ended." }, 400);
       try {
-        const lockData = await ekeyData(sb, await token(), "g", bk.id, lk.ttlock_lock_id, k.door_id, "Guest " + code + " " + door, start, end);
-        return reply({ ok: true, lockData, from: k.valid_from, to: k.valid_to, model: lk.model || "lever" });
+        const o: { mac?: string } = {};
+        const lockData = await ekeyData(sb, await token(), "g", bk.id, lk.ttlock_lock_id, k.door_id, "Guest " + code + " " + door, start, end, o);
+        return reply({ ok: true, lockData, lockMac: o.mac || "", from: k.valid_from, to: k.valid_to, model: lk.model || "lever" });
       } catch (e) { return reply({ error: (e as Error).message }, 502); }
     }
     // log a Bluetooth open done by the guest app (the lock itself also keeps its own record)

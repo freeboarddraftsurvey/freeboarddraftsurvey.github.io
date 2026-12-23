@@ -83,6 +83,11 @@ public class MainActivity extends AppCompatActivity {
     private final Map<String, ExtendedBluetoothDevice> gwFound = new HashMap<>();
     private boolean scanAfterPermission = false, gwScanAfterPermission = false, gwIniting = false;
     private String unlockAfterPermission = null;   // guest/staff tapped OPEN before allowing Bluetooth
+    // auto-unlock: only while the app is open on that door, phone very close, once per approach
+    private String autoMac = null, autoData = null;
+    private int autoRssi = -62;
+    private boolean autoArmed = true, autoBusy = false, autoScanning = false;
+    private final android.os.Handler ui = new android.os.Handler(android.os.Looper.getMainLooper());
 
     @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
     @Override
@@ -122,6 +127,12 @@ public class MainActivity extends AppCompatActivity {
         if (web != null && web.canGoBack()) web.goBack();
         else super.onBackPressed();
     }
+
+    @Override
+    protected void onPause() { super.onPause(); autoStop(); }   // never scan when the app is not on screen
+
+    @Override
+    protected void onResume() { super.onResume(); if (autoMac != null) autoScan(); }
 
     @Override
     protected void onDestroy() {
@@ -204,6 +215,7 @@ public class MainActivity extends AppCompatActivity {
             if (scanAfterPermission) doScan();
             if (gwScanAfterPermission) doGwScan();
             if (unlockAfterPermission != null) doUnlock(unlockAfterPermission);
+            if (autoMac != null) autoScan();
         } else {
             emitError(unlockAfterPermission != null ? "unlock" : gwScanAfterPermission ? "gwscan" : "scan", "Bluetooth permission was not allowed. Allow 'Nearby devices' for this app in phone Settings.");
         }
@@ -228,6 +240,42 @@ public class MainActivity extends AppCompatActivity {
                 emitError("unlock", error == null ? "Could not open. Stand closer to the door and try again." : error.getDescription());
             }
         });
+    }
+
+    // ---------- auto-unlock (guest app): open when the phone comes very close to this lock ----------
+    private void autoScan() {
+        if (autoMac == null || autoScanning || autoBusy || !hasPerms() || !TTLockClient.getDefault().isBLEEnabled(this)) return;
+        autoScanning = true;
+        TTLockClient.getDefault().startScanLock(new ScanLockCallback() {
+            @Override
+            public void onScanLockSuccess(ExtendedBluetoothDevice device) {
+                if (autoMac == null || autoBusy || device == null || device.getAddress() == null || !autoMac.equalsIgnoreCase(device.getAddress())) return;
+                int rssi = device.getRssi();
+                if (!autoArmed) { if (rssi < autoRssi - 15) autoArmed = true; return; }   // must walk away before it opens again
+                if (rssi < autoRssi) return;
+                autoBusy = true; autoArmed = false; autoStop();
+                final String data = autoData;
+                TTLockClient.getDefault().controlLock(ControlAction.UNLOCK, data, new ControlLockCallback() {
+                    @Override
+                    public void onControlLockSuccess(ControlLockResult result) {
+                        autoBusy = false;
+                        try { JSONObject o = new JSONObject(); o.put("type", "auto_unlock"); o.put("ok", true); emit(o); } catch (Exception ignored) {}
+                        ui.postDelayed(() -> autoScan(), 4000);
+                    }
+                    @Override
+                    public void onFail(LockError error) {
+                        autoBusy = false; autoArmed = true;
+                        try { JSONObject o = new JSONObject(); o.put("type", "auto_unlock"); o.put("ok", false); o.put("error", error == null ? "Could not open" : error.getDescription()); emit(o); } catch (Exception ignored) {}
+                        ui.postDelayed(() -> autoScan(), 6000);
+                    }
+                });
+            }
+            @Override
+            public void onFail(LockError error) { autoScanning = false; ui.postDelayed(() -> autoScan(), 8000); }
+        });
+    }
+    private void autoStop() {
+        if (autoScanning) { try { TTLockClient.getDefault().stopScanLock(); } catch (Exception ignored) {} autoScanning = false; }
     }
 
     // ---------- StayLock Air (gateway) ----------
@@ -338,6 +386,22 @@ public class MainActivity extends AppCompatActivity {
 
         @JavascriptInterface
         public void clearKeys(String kind) { keyStore().edit().remove("k_" + kind).apply(); }
+
+        // auto-unlock on/off for one door. rssi: how close (-62 = about 1 metre)
+        @JavascriptInterface
+        public void startAutoUnlock(final String mac, final String lockData, final int rssi) {
+            runOnUiThread(() -> {
+                if (mac == null || mac.isEmpty() || lockData == null) return;
+                boolean same = mac.equalsIgnoreCase(autoMac);
+                autoMac = mac; autoData = lockData; autoRssi = rssi == 0 ? -62 : rssi; if (!same) autoArmed = true;
+                if (!hasPerms()) { ActivityCompat.requestPermissions(MainActivity.this, neededPerms(), REQ_BT); return; }
+                if (!TTLockClient.getDefault().isBLEEnabled(MainActivity.this)) { TTLockClient.getDefault().requestBleEnable(MainActivity.this); return; }
+                autoScan();
+            });
+        }
+
+        @JavascriptInterface
+        public void stopAutoUnlock() { runOnUiThread(() -> { autoMac = null; autoData = null; autoStop(); }); }
 
         @JavascriptInterface
         public void goOnline() { runOnUiThread(() -> web.loadUrl(APP_URL + "&t=" + System.currentTimeMillis())); }

@@ -470,6 +470,7 @@
   ];
 
   function showScreen(name){
+    if (name !== 'gdoor' && typeof gdAutoStop === 'function') gdAutoStop();   // auto-unlock only on the door screen
     document.querySelectorAll('.screen').forEach(function(s){ s.classList.remove('active'); });
     document.getElementById('screen-'+name).classList.add('active');
   }
@@ -895,7 +896,7 @@
     document.getElementById('gd-pin').textContent = 'PIN ••••';
     document.getElementById('gd-valid').textContent = (reservation.validUntilLabel || '').replace('Valid until ', 'Until ').replace(':00 ', ' ');
     clearTimeout(gdTimer); gdState('');
-    gdOfflineView(); gdWays();
+    gdOfflineView(); gdWays(); gdAutoArm();
     showScreen('gdoor');
   }
   // no internet: replace the OPEN button with the big PIN and simple steps (easy for every guest)
@@ -937,18 +938,18 @@
   var IN_APP = false; try { IN_APP = !!(window.StayLockNative && StayLockNative.isNative && StayLockNative.isNative() === '1'); } catch (e) {}
   var KEY_APK = 'https://github.com/freeboarddraftsurvey/freeboarddraftsurvey.github.io/releases/latest/download/StayLock-Key.apk';
   var gdBtWait = null, gdPrevEvt = window.StayLockEvent;
-  window.StayLockEvent = function(json){ var ev = json; if (typeof json === 'string') { try { ev = JSON.parse(json); } catch (e) { ev = {}; } } if (ev && ev.type === 'unlock' && gdBtWait) { var w = gdBtWait; gdBtWait = null; ev.ok ? w.ok() : w.no(new Error(ev.error || 'Could not open')); } if (gdPrevEvt) try { gdPrevEvt(json); } catch (e) {} };
+  window.StayLockEvent = function(json){ var ev = json; if (typeof json === 'string') { try { ev = JSON.parse(json); } catch (e) { ev = {}; } } if (ev && ev.type === 'auto_unlock') gdAutoDone(ev); if (ev && ev.type === 'unlock' && gdBtWait) { var w = gdBtWait; gdBtWait = null; ev.ok ? w.ok() : w.no(new Error(ev.error || 'Could not open')); } if (gdPrevEvt) try { gdPrevEvt(json); } catch (e) {} };
   // StayLock Key app: keep each door's phone key on the phone, so OPEN works later without internet
   var GD_SAVED = {}; try { if (IN_APP) (JSON.parse(StayLockNative.getKeys() || '{}').guest || []).forEach(function(k){ GD_SAVED[k.door] = k; }); } catch (e) {}
-  async function gdSaveOffline(keys){
+  async function gdSaveOffline(keys, force){
     if (!IN_APP || !navigator.onLine || !LIVE.code) return;
     var mark = LIVE.code + '|' + keys.map(function(k){ return k.name + k.pin; }).join(','), last = {}; try { last = JSON.parse(localStorage.getItem('sl_off') || '{}'); } catch (e) {}
-    if (last.m === mark && Date.now() - (last.t || 0) < 3 * 3600e3) return;
+    if (!force && last.m === mark && Date.now() - (last.t || 0) < 3 * 3600e3) return;
     var out = [];
     for (var i = 0; i < keys.length; i++) { var k = keys[i]; if (!k.pin || k.pin === '····') continue;
       try { var r = await fetch(SUPABASE_URL + '/functions/v1/staylock-sync', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY },
           body: JSON.stringify({ action: 'guest_ekey', code: LIVE.code, email: LIVE.email, door: k.name }) });
-        var j = await r.json(); if (j.lockData) out.push({ door: k.name, lockData: j.lockData, to: j.to || k.to, model: j.model || k.lockType, pin: k.pin }); } catch (e) {} }
+        var j = await r.json(); if (j.lockData) out.push({ door: k.name, lockData: j.lockData, mac: j.lockMac || '', to: j.to || k.to, model: j.model || k.lockType, pin: k.pin }); } catch (e) {} }
     if (out.length) { try { StayLockNative.saveKeys('guest', JSON.stringify(out)); out.forEach(function(x){ GD_SAVED[x.door] = x; }); localStorage.setItem('sl_off', JSON.stringify({ m: mark, t: Date.now() })); } catch (e) {} }
   }
   async function gdBluetooth(door){
@@ -967,12 +968,46 @@
       log(true);
     } catch (e) { log(false, e.message); throw e; }
   }
+  // ---------- auto-unlock (StayLock Key app): opens by itself when the phone is about 1 metre from this door ----------
+  var CAN_AUTO = IN_APP && !!(window.StayLockNative && StayLockNative.startAutoUnlock);
+  function gdAutoOn(){ try { return localStorage.getItem('sl_auto') === '1'; } catch (e) { return false; } }
+  async function gdAutoArm(){
+    if (!CAN_AUTO) return;
+    var k = stayKeys[gdIdx] || {};
+    if (!gdAutoOn() || !k.name || !k.pin || k.pin === '····') { try { StayLockNative.stopAutoUnlock(); } catch (e) {} return; }
+    var sv = GD_SAVED[k.name];
+    if ((!sv || !sv.mac) && navigator.onLine) { try { await gdSaveOffline(stayKeys, true); } catch (e) {} sv = GD_SAVED[k.name]; }
+    if (sv && sv.mac && sv.lockData && (!sv.to || Date.parse(sv.to) > Date.now())) { try { StayLockNative.startAutoUnlock(sv.mac, sv.lockData, -62); } catch (e) {} }
+  }
+  function gdAutoStop(){ if (CAN_AUTO) try { StayLockNative.stopAutoUnlock(); } catch (e) {} }
+  function gdAutoDone(ev){
+    var k = stayKeys[gdIdx] || {}, note = document.getElementById('gd-note');
+    if (ev.ok) { gdState('open'); if (note) note.textContent = 'Opened automatically — push or turn the handle.'; clearTimeout(gdTimer); gdTimer = setTimeout(function(){ gdState(''); }, 6000);
+      if (navigator.vibrate) try { navigator.vibrate(120); } catch (e) {}
+      if (navigator.onLine && LIVE.code) fetch(SUPABASE_URL + '/functions/v1/staylock-sync', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY }, body: JSON.stringify({ action: 'guest_bt_log', code: LIVE.code, door: k.name, ok: true, error: '' }) }).catch(function(){});
+    } else if (note) note.textContent = 'Auto-unlock: ' + (ev.error || 'could not open') + '. Tap OPEN.';
+  }
+  window.gdAutoToggle = function(el){
+    if (gdAutoOn()) { try { localStorage.setItem('sl_auto', '0'); } catch (e) {} gdAutoStop(); gdWays(); return; }
+    var d = document.createElement('div');
+    d.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.5);display:flex;align-items:flex-end;justify-content:center';
+    d.innerHTML = '<div style="background:#fff;width:100%;max-width:480px;border-radius:22px 22px 0 0;padding:20px 20px calc(20px + env(safe-area-inset-bottom));font-size:14.5px;line-height:1.55;color:#111">'
+      + '<div style="font-size:28px">✨</div><b style="font-size:18px">Auto-unlock</b>'
+      + '<div style="margin-top:8px">Your door opens <b>by itself</b> when your phone is about <b>1 metre</b> from the lock. No need to tap OPEN.</div>'
+      + '<div style="margin-top:8px;color:#4A4D52">• Works only while this app is <b>open on your door</b> (screen on).<br>• Opens <b>once</b> each time you come to the door. Walk away and come back to open again.<br>• Bluetooth must be ON. Works without internet.<br>• Only your own door, only during your stay.</div>'
+      + '<div style="margin-top:10px;background:#FFF7E6;border-radius:12px;padding:10px 12px;color:#7A4B00;font-size:13.5px">Close the app when you are inside your room, so the door does not open while you are near it.</div>'
+      + '<button type="button" data-a="on" style="margin-top:14px;width:100%;padding:14px;border:0;border-radius:12px;background:#111;color:#fff;font-weight:700;font-size:15px">Turn on Auto-unlock</button>'
+      + '<button type="button" data-a="no" style="margin-top:8px;width:100%;padding:13px;border:1px solid #ccc;border-radius:12px;background:#fff;color:#333;font-size:15px">Not now</button></div>';
+    d.onclick = function(e){ var a = e.target.getAttribute && e.target.getAttribute('data-a'); if (e.target === d || a) d.remove(); if (a === 'on') { try { localStorage.setItem('sl_auto', '1'); } catch (er) {} gdWays(); gdAutoArm(); } };
+    document.body.appendChild(d);
+  };
   function gdWays(){
     var el = document.getElementById('gd-ways'); if (!el) return;
     var android = /Android/i.test(navigator.userAgent), k = stayKeys[gdIdx] || {};
     var row = function(ic, t, sub, act){ return '<div style="display:flex;align-items:center;gap:12px;padding:11px 0;border-bottom:1px solid #EFEFF1"><div style="width:34px;height:34px;border-radius:10px;background:#F1F2F4;display:flex;align-items:center;justify-content:center;font-size:17px;flex:0 0 auto">' + ic + '</div><div style="flex:1;min-width:0"><div style="font-size:14px;font-weight:600;color:#111">' + t + '</div><div style="font-size:12px;color:#8A8D93">' + sub + '</div></div>' + (act || '') + '</div>'; };
-    el.innerHTML = '<div style="font-size:11px;letter-spacing:.08em;color:#8A8D93;font-weight:700;margin-bottom:2px">3 WAYS TO OPEN</div>'
+    el.innerHTML = '<div style="font-size:11px;letter-spacing:.08em;color:#8A8D93;font-weight:700;margin-bottom:2px">WAYS TO OPEN</div>'
       + row('📱', 'App · phone key', IN_APP ? 'You are using it: tap OPEN near the door (Bluetooth, works even if the Wi-Fi is down)' : 'StayLock Key app opens the door with Bluetooth', IN_APP ? '<span style="color:#2F9E55;font-weight:700;font-size:13px">✓ On</span>' : android ? '<a href="' + KEY_APK + '" style="font-size:13px;font-weight:700;color:#111;text-decoration:none;border:1px solid #DDD;border-radius:999px;padding:6px 12px">Get app</a>' : '<span style="font-size:12px;color:#8A8D93">Android</span>')
+      + (CAN_AUTO ? row('✨', 'Auto-unlock', gdAutoOn() ? 'On: opens by itself about 1 m from the door (app open)' : 'Opens by itself when you come to the door', '<button type="button" onclick="gdAutoToggle(this)" style="width:50px;height:30px;border-radius:999px;border:0;position:relative;cursor:pointer;background:' + (gdAutoOn() ? '#2F9E55' : '#D6D7DB') + '"><span style="position:absolute;top:3px;' + (gdAutoOn() ? 'right:3px' : 'left:3px') + ';width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25)"></span></button>') : '')
       + row('🌐', 'Web key', 'This OPEN button · needs internet')
       + row('🔢', 'PIN', 'Type it on the keypad, ' + (k.lockType === 'keypad' ? 'then # (lower right)' : 'then ✓ (middle button)'), '<a href="#" onclick="gdShowPin();return false" style="font-size:13px;font-weight:700;color:#111;text-decoration:none;border:1px solid #DDD;border-radius:999px;padding:6px 12px">Show</a>');
   }
