@@ -13,6 +13,14 @@ import android.webkit.WebViewClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceError;
 import android.content.SharedPreferences;
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
 import android.net.ConnectivityManager;
 import android.net.NetworkCapabilities;
 
@@ -95,12 +103,18 @@ public class MainActivity extends AppCompatActivity {
         web.setWebViewClient(new WebViewClient() {
             @Override
             public void onReceivedError(WebView v, WebResourceRequest req, WebResourceError err) {
-                if (req != null && req.isForMainFrame()) v.loadUrl(OFFLINE_URL);
+                if (req != null && req.isForMainFrame()) { if (!loadSavedPage()) v.loadUrl(OFFLINE_URL); }
+            }
+            @Override
+            public void onPageFinished(WebView v, String url) {
+                // online: keep a copy of the app page on the phone, so the same screens open with no internet
+                if (url != null && url.startsWith("https://") && (url.contains("admin.html") || url.contains("guest.html")) && online()) savePage(url);
             }
         });
         web.setWebChromeClient(new WebChromeClient());
         web.addJavascriptInterface(new Bridge(), "StayLockNative");
-        web.loadUrl(APP_URL + "&t=" + System.currentTimeMillis());   // offline: the page saved by the service worker
+        if (!online() && loadSavedPage()) return;   // no internet: the same app screens, saved on this phone
+        web.loadUrl(APP_URL + "&t=" + System.currentTimeMillis());
     }
 
     @Override
@@ -124,6 +138,38 @@ public class MainActivity extends AppCompatActivity {
             return nc != null && nc.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET);
         } catch (Exception e) { return true; }
     }
+    // ---------- the app page saved on this phone (for no internet) ----------
+    private File pageFile() { return new File(getFilesDir(), "app_page.html"); }
+    private void savePage(final String url) {
+        final String clean = url.replaceAll("[&?]t=\\d+", "");
+        keyStore().edit().putString("last_url", clean).apply();
+        new Thread(() -> {
+            try {
+                HttpURLConnection c = (HttpURLConnection) new URL(clean).openConnection();
+                c.setConnectTimeout(8000); c.setReadTimeout(15000); c.setUseCaches(false);
+                if (c.getResponseCode() != 200) return;
+                InputStream in = c.getInputStream(); ByteArrayOutputStream b = new ByteArrayOutputStream(); byte[] buf = new byte[16384]; int n;
+                while ((n = in.read(buf)) > 0) b.write(buf, 0, n);
+                in.close();
+                if (b.size() < 2000) return;
+                File tmp = new File(getFilesDir(), "app_page.tmp");
+                FileOutputStream out = new FileOutputStream(tmp); b.writeTo(out); out.close();
+                tmp.renameTo(pageFile());
+            } catch (Exception ignored) {}
+        }).start();
+    }
+    private boolean loadSavedPage() {
+        try {
+            File f = pageFile(); if (!f.exists()) return false;
+            FileInputStream in = new FileInputStream(f); byte[] all = new byte[(int) f.length()]; int off = 0, n;
+            while (off < all.length && (n = in.read(all, off, all.length - off)) > 0) off += n;
+            in.close();
+            String base = keyStore().getString("last_url", APP_URL);   // same address as online, so sign-in and saved data are the same
+            web.loadDataWithBaseURL(base, new String(all, StandardCharsets.UTF_8), "text/html", "UTF-8", null);
+            return true;
+        } catch (Exception e) { return false; }
+    }
+
     // keys saved on this phone for offline Bluetooth open (private to this app)
     private SharedPreferences keyStore() { return getSharedPreferences("staylock_keys", MODE_PRIVATE); }
 
