@@ -4,11 +4,28 @@ android {
     namespace 'com.staylock.admin'
     compileSdk 34
     defaultConfig {
-        applicationId "com.staylock.admin"
         minSdk 26
         targetSdk 34
         versionCode Integer.parseInt(System.getenv("BUILD_NUMBER") ?: "1")
         versionName "0.1." + (System.getenv("BUILD_NUMBER") ?: "1")
+    }
+    // two apps from one project: StayLock (admin + staff) and StayLock Key (guests)
+    flavorDimensions "app"
+    productFlavors {
+        admin {
+            dimension "app"
+            applicationId "com.staylock.admin"
+            buildConfigField "String", "APP_URL", "\"https://freeboarddraftsurvey.github.io/staylock/admin.html?app=1\""
+            buildConfigField "boolean", "GUEST", "false"
+            resValue "string", "app_name", "StayLock"
+        }
+        guest {
+            dimension "app"
+            applicationId "com.staylock.key"
+            buildConfigField "String", "APP_URL", "\"https://book.8hostel.com/staylock/guest.html?app=1\""
+            buildConfigField "boolean", "GUEST", "true"
+            resValue "string", "app_name", "StayLock Key"
+        }
     }
     buildTypes {
         debug { minifyEnabled false }

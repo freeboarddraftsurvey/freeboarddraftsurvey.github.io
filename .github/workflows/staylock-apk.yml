@@ -30,18 +30,22 @@ jobs:
         working-directory: staylock-android
         env:
           BUILD_NUMBER: ${{ github.run_number }}
-        run: gradle assembleDebug --no-daemon --stacktrace
+        run: gradle assembleAdminDebug assembleGuestDebug --no-daemon --stacktrace
 
-      - name: Rename APK
-        run: cp staylock-android/app/build/outputs/apk/debug/app-debug.apk StayLock-admin-${{ github.run_number }}.apk
+      - name: Rename APKs
+        run: |
+          cp staylock-android/app/build/outputs/apk/admin/debug/app-admin-debug.apk StayLock-admin.apk
+          cp staylock-android/app/build/outputs/apk/guest/debug/app-guest-debug.apk StayLock-Key.apk
 
       - name: Publish for download
         uses: softprops/action-gh-release@v2
         with:
           tag_name: staylock-admin-${{ github.run_number }}
-          name: StayLock admin app (build ${{ github.run_number }})
+          name: StayLock apps (build ${{ github.run_number }})
           body: |
-            StayLock admin app for Android. Download the .apk below on your phone and install it.
-            Test build - for pairing locks at 8 Hostel.
-          files: StayLock-admin-${{ github.run_number }}.apk
+            StayLock-admin.apk: admin and staff app (pair locks, open doors with Bluetooth).
+            StayLock-Key.apk: guest app (open your room with Bluetooth, web key or PIN).
+          files: |
+            StayLock-admin.apk
+            StayLock-Key.apk
           make_latest: true

@@ -73,6 +73,45 @@ async function token(): Promise<string> {
   return j.access_token;
 }
 
+// ---------- eKeys: personal Bluetooth keys for guests and staff (time-limited, never the admin key) ----------
+// every guest booking / staff member gets their own lock-cloud user; the phone app opens the lock with that user's key
+// deno-lint-ignore no-explicit-any
+async function ttUser(sb: any, kind: "g" | "s", ref: string) {
+  const SECRET = Deno.env.get("TTLOCK_CLIENT_SECRET") ?? "";
+  let { data: u } = await sb.from("sl_tt_users").select("*").eq("kind", kind).eq("ref_id", ref).maybeSingle();
+  if (!u) {
+    const pw = crypto.randomUUID().replace(/-/g, ""), name = "sl" + kind + crypto.randomUUID().replace(/-/g, "").slice(0, 14);
+    const r = await tt("/v3/user/register", { clientId: CID, clientSecret: SECRET, username: name, password: md5(pw), date: Date.now() });
+    const ins = await sb.from("sl_tt_users").insert({ kind, ref_id: ref, username: r.username || name, pwd_md5: md5(pw) }).select("*").single();
+    if (ins.error) throw new Error("Could not save the phone key user: " + ins.error.message);
+    u = ins.data;
+  }
+  if (!u.token || !u.token_exp || new Date(u.token_exp).getTime() < Date.now() + 3600e3) {
+    const j = await tt("/oauth2/token", { clientId: CID, clientSecret: SECRET, username: u.username, password: u.pwd_md5, grant_type: "password" });
+    if (!j.access_token) throw new Error("Phone key sign-in failed.");
+    u.token = j.access_token; u.token_exp = new Date(Date.now() + Number(j.expires_in || 7776000) * 1000).toISOString();
+    await sb.from("sl_tt_users").update({ token: u.token, token_exp: u.token_exp }).eq("username", u.username);
+  }
+  return u;
+}
+// make sure the person has a key for this lock for [start, end], then give back its lockData for the phone app
+// deno-lint-ignore no-explicit-any
+async function ekeyData(sb: any, adminAt: string, kind: "g" | "s", ref: string, lockId: number, doorId: string, keyName: string, start: number, end: number) {
+  const u = await ttUser(sb, kind, ref);
+  const { data: ex } = await sb.from("sl_ekeys").select("key_id,start_at,end_at").eq("username", u.username).eq("lock_id", lockId).maybeSingle();
+  const same = ex && Math.abs(new Date(ex.start_at).getTime() - start) < 60e3 && Math.abs(new Date(ex.end_at).getTime() - end) < 60e3;
+  if (!same) {   // one key per person per lock: sending a new one replaces the old one
+    const r = await tt("/v3/key/send", { clientId: CID, accessToken: adminAt, lockId, receiverUsername: u.username, keyName: keyName.slice(0, 50),
+      startDate: start, endDate: end, remoteEnable: 2, remarks: kind === "g" ? "Guest" : "Staff", date: Date.now() });
+    await sb.from("sl_ekeys").upsert({ username: u.username, lock_id: lockId, door_id: doorId, key_id: r.keyId ?? null, start_at: new Date(start).toISOString(), end_at: new Date(end).toISOString(), updated_at: new Date().toISOString() });
+  }
+  const list = await tt("/v3/key/list", { clientId: CID, accessToken: u.token, pageNo: 1, pageSize: 200, date: Date.now() });
+  // deno-lint-ignore no-explicit-any
+  const k = (list?.list || []).find((x: any) => Number(x.lockId) === Number(lockId));
+  if (!k?.lockData) throw new Error("Your phone key is not ready yet. Please try again in a minute.");
+  return String(k.lockData);
+}
+
 // ---------- key email to the guest (Brevo, same secrets as send-email) ----------
 const TZ = "Asia/Manila";
 // ---------- ShoutOut: messages to guests (manual + automatic) ----------
@@ -323,6 +362,41 @@ Deno.serve(async (req) => {
       const { data: pr } = await sb.from("properties").select("name").eq("id", bk.property_id).maybeSingle();
       return reply({ ok: true, property: pr?.name || "", news: news ?? [] });
     }
+    // guest app (StayLock Key, Bluetooth): personal key for one door, valid only for the stay
+    if (action === "guest_ekey") {
+      const code = String(body.code ?? "").trim(), email = String(body.email ?? "").trim().toLowerCase(), door = String(body.door ?? "");
+      if (!code || !email || !door) return reply({ error: "Missing booking code, email/mobile or door." }, 400);
+      const { data: bks } = await sb.from("bookings").select("id,status,guests(email,phone)").eq("booking_no", code).limit(5);
+      const d10 = (v: string) => String(v ?? "").replace(/\D/g, "").slice(-10);
+      // deno-lint-ignore no-explicit-any
+      const same = (g: any) => String(g?.email ?? "").trim().toLowerCase() === email || (d10(email).length === 10 && d10(g?.phone) === d10(email));
+      // deno-lint-ignore no-explicit-any
+      const bk = (bks ?? []).find((x: any) => same(x.guests) && !["cancelled", "no_show", "checked_out"].includes(x.status));
+      if (!bk) return reply({ error: "Booking not found or already finished." }, 404);
+      const { data: keys } = await sb.from("guest_access").select("id,pin,valid_from,valid_to,door_id,doors(id,name,property_id,locks(ttlock_lock_id,model))").eq("booking_id", bk.id).eq("status", "active");
+      // deno-lint-ignore no-explicit-any
+      const k = (keys ?? []).find((x: any) => x.doors?.name === door) as any;
+      if (!k) return reply({ error: "Your key for this door is not ready yet." }, 400);
+      const lk = k.doors?.locks, start = new Date(k.valid_from).getTime(), end = new Date(k.valid_to).getTime();
+      if (!lk?.ttlock_lock_id) return reply({ error: "This door opens with your PIN on the keypad." }, 400);
+      if (end < Date.now()) return reply({ error: "Your key has ended." }, 400);
+      try {
+        const lockData = await ekeyData(sb, await token(), "g", bk.id, lk.ttlock_lock_id, k.door_id, "Guest " + code + " " + door, start, end);
+        return reply({ ok: true, lockData, from: k.valid_from, to: k.valid_to, model: lk.model || "lever" });
+      } catch (e) { return reply({ error: (e as Error).message }, 502); }
+    }
+    // log a Bluetooth open done by the guest app (the lock itself also keeps its own record)
+    if (action === "guest_bt_log") {
+      const code = String(body.code ?? "").trim(), door = String(body.door ?? "");
+      const { data: bk } = await sb.from("bookings").select("id").eq("booking_no", code).maybeSingle();
+      if (!bk) return reply({ ok: true });
+      const { data: ga } = await sb.from("guest_access").select("id,door_id,doors(name,property_id)").eq("booking_id", bk.id).limit(20);
+      // deno-lint-ignore no-explicit-any
+      const k = (ga ?? []).find((x: any) => x.doors?.name === door) as any;
+      if (k) await sb.from("door_logs").insert({ property_id: k.doors.property_id, door_id: k.door_id, access_id: k.id, who: "Guest app", method: "app_bt", detail: body.ok ? "Opened with the phone key (Bluetooth)" : "Phone key failed: " + String(body.error || "").slice(0, 80), success: !!body.ok });
+      return reply({ ok: true });
+    }
+
     if (action === "guest_open") {
       const code = String(body.code ?? "").trim(), email = String(body.email ?? "").trim().toLowerCase(), door = String(body.door ?? "");
       if (!code || !email || !door) return reply({ error: "Missing booking code, email/mobile or door." }, 400);
@@ -334,7 +408,7 @@ Deno.serve(async (req) => {
       // deno-lint-ignore no-explicit-any
       const bk = (bks ?? []).find((x: any) => same(x.guests) && !["cancelled", "no_show", "checked_out"].includes(x.status));
       if (!bk) return reply({ error: "Booking not found or already finished." }, 404);
-      const { data: keys } = await sb.from("guest_access").select("id,pin,status,valid_from,valid_to,door_id,doors(id,name,property_id,locks(ttlock_lock_id,has_gateway))").eq("booking_id", bk.id).eq("status", "active");
+      const { data: keys } = await sb.from("guest_access").select("id,pin,status,valid_from,valid_to,door_id,doors(id,name,property_id,locks(ttlock_lock_id,has_gateway,model))").eq("booking_id", bk.id).eq("status", "active");
       // deno-lint-ignore no-explicit-any
       const k = (keys ?? []).find((x: any) => x.doors?.name === door) as any;
       if (!k) return reply({ error: "Your key for this door is not ready yet." }, 400);
@@ -342,7 +416,7 @@ Deno.serve(async (req) => {
       if (k.valid_from && new Date(k.valid_from).getTime() > now) return reply({ error: "Your key starts at " + fmtW(k.valid_from) + "." }, 400);
       if (k.valid_to && new Date(k.valid_to).getTime() < now) return reply({ error: "Your key has ended." }, 400);
       const lk = k.doors?.locks;
-      if (!lk?.ttlock_lock_id || !lk.has_gateway) return reply({ error: "This door opens with your PIN on the keypad: " + (k.pin ?? "") + " then #", pinOnly: true }, 400);
+      if (!lk?.ttlock_lock_id || !lk.has_gateway) return reply({ error: "This door opens with your PIN on the keypad: " + (k.pin ?? "") + (lk?.model === "keypad" ? " then #" : " then the ✓ button in the middle"), pinOnly: true }, 400);
       const at0 = await token();
       await tt("/v3/lock/unlock", { clientId: CID, accessToken: at0, lockId: lk.ttlock_lock_id, date: Date.now() });
       await sb.from("door_logs").insert({ property_id: k.doors.property_id, door_id: k.door_id, access_id: k.id, who: "Guest app", method: "remote", detail: "Opened from the guest app", success: true });
@@ -548,13 +622,20 @@ Deno.serve(async (req) => {
         const lk = (d as any)?.locks;
         if (!d || !lk?.ttlock_lock_id) return reply({ error: "This door has no lock linked yet." }, 400);
         if (!can(d.kind === "common" ? "common" : "rooms")) return NOPE(d.kind === "common" ? "open common doors" : "open rooms");
-        if ((body.mode === "pin" || !lk.has_gateway) && !can("pin")) return NOPE("make a 15-minute PIN");
+        if ((body.mode === "pin" || (!lk.has_gateway && body.mode !== "bt")) && !can("pin")) return NOPE("make a 15-minute PIN");
         const isShared = (await sharedDoors(d.property_id).catch(() => [] as string[])).includes(d.id);
         if (d.kind !== "common" && !isShared && await guestInside(d.id, lk.ttlock_lock_id)) {
           await sb.from("door_logs").insert({ property_id: d.property_id, door_id: d.id, who: me.name, method: "staff_blocked", detail: "Blocked: guest is staying in this room", success: false });
           return reply({ error: "A guest is staying in this room and has already come in. Only the admin can open it now. After check-out in Staylo you can open it again.", blocked: true }, 403);
         }
         const at = await token();
+        if (body.mode === "bt") {   // staff phone app: 15-minute personal Bluetooth key for this door only
+          try {
+            const now0 = Date.now(), lockData = await ekeyData(sb, at, "s", me.id, lk.ttlock_lock_id, d.id, "Staff " + me.name, now0 - 60e3, now0 + 15 * 60e3);
+            await sb.from("door_logs").insert({ property_id: d.property_id, door_id: d.id, who: me.name, method: "staff_bt", detail: "Phone key (Bluetooth) given for 15 minutes", success: true });
+            return reply({ ok: true, lockData, door: d.name, model: lk.model || "lever" });
+          } catch (e) { return reply({ error: (e as Error).message }, 502); }
+        }
         if (body.mode !== "pin" && lk.has_gateway) {
           await tt("/v3/lock/unlock", { clientId: CID, accessToken: at, lockId: lk.ttlock_lock_id, date: Date.now() });
           await sb.from("door_logs").insert({ property_id: d.property_id, door_id: d.id, who: me.name, method: "staff_remote", detail: isShared ? "Opened shared room from StayLock Staff (guests may be inside)" : "Opened from StayLock Staff", success: true });

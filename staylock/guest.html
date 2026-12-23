@@ -332,6 +332,7 @@
       <div class="gd-chip" onclick="gdShowPin()" style="cursor:pointer;flex:0 0 auto"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#8A8D93" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M8 8h.01M12 8h.01M16 8h.01M8 12h.01M12 12h.01M16 12h.01M12 16h.01"/></svg><b id="gd-pin">PIN ••••</b></div>
       <div class="gd-chip"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#8A8D93" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><b id="gd-valid">Until Dec 9, 11 AM</b></div>
     </div>
+    <div id="gd-ways" style="margin:14px 16px 24px;padding:12px 14px 4px;background:#FFFFFF;border:1px solid #EFEFF1;border-radius:16px"></div>
   </div>
 
   <div class="screen" id="screen-common" style="background:#FFFFFF">
@@ -894,7 +895,7 @@
     document.getElementById('gd-pin').textContent = 'PIN ••••';
     document.getElementById('gd-valid').textContent = (reservation.validUntilLabel || '').replace('Valid until ', 'Until ').replace(':00 ', ' ');
     clearTimeout(gdTimer); gdState('');
-    gdOfflineView();
+    gdOfflineView(); gdWays();
     showScreen('gdoor');
   }
   // no internet: replace the OPEN button with the big PIN and simple steps (easy for every guest)
@@ -932,6 +933,31 @@
                        st === 'failed' ? 'Bluetooth is OFF — turn it on, then tap again.' :
                        'Stand near the door, then tap OPEN.';
   }
+  // ---------- 3 ways to open: StayLock Key app (Bluetooth), web key (this button, internet), PIN on the keypad ----------
+  var IN_APP = false; try { IN_APP = !!(window.StayLockNative && StayLockNative.isNative && StayLockNative.isNative() === '1'); } catch (e) {}
+  var KEY_APK = 'https://github.com/freeboarddraftsurvey/freeboarddraftsurvey.github.io/releases/latest/download/StayLock-Key.apk';
+  var gdBtWait = null, gdPrevEvt = window.StayLockEvent;
+  window.StayLockEvent = function(json){ var ev = json; if (typeof json === 'string') { try { ev = JSON.parse(json); } catch (e) { ev = {}; } } if (ev && ev.type === 'unlock' && gdBtWait) { var w = gdBtWait; gdBtWait = null; ev.ok ? w.ok() : w.no(new Error(ev.error || 'Could not open')); } if (gdPrevEvt) try { gdPrevEvt(json); } catch (e) {} };
+  async function gdBluetooth(door){
+    var r = await fetch(SUPABASE_URL + '/functions/v1/staylock-sync', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY },
+      body: JSON.stringify({ action: 'guest_ekey', code: LIVE.code, email: LIVE.email, door: door }) });
+    var j = {}; try { j = await r.json(); } catch (e) {}
+    if (!r.ok || j.error || !j.lockData) throw new Error(j.error || 'phone key not ready');
+    var log = function(ok, err){ fetch(SUPABASE_URL + '/functions/v1/staylock-sync', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY }, body: JSON.stringify({ action: 'guest_bt_log', code: LIVE.code, door: door, ok: ok, error: err || '' }) }).catch(function(){}); };
+    try {
+      await new Promise(function(ok, no){ gdBtWait = { ok: ok, no: no }; setTimeout(function(){ if (gdBtWait) { gdBtWait = null; no(new Error('the lock did not answer (stand closer)')); } }, 20000); StayLockNative.unlock(j.lockData); });
+      log(true);
+    } catch (e) { log(false, e.message); throw e; }
+  }
+  function gdWays(){
+    var el = document.getElementById('gd-ways'); if (!el) return;
+    var android = /Android/i.test(navigator.userAgent), k = stayKeys[gdIdx] || {};
+    var row = function(ic, t, sub, act){ return '<div style="display:flex;align-items:center;gap:12px;padding:11px 0;border-bottom:1px solid #EFEFF1"><div style="width:34px;height:34px;border-radius:10px;background:#F1F2F4;display:flex;align-items:center;justify-content:center;font-size:17px;flex:0 0 auto">' + ic + '</div><div style="flex:1;min-width:0"><div style="font-size:14px;font-weight:600;color:#111">' + t + '</div><div style="font-size:12px;color:#8A8D93">' + sub + '</div></div>' + (act || '') + '</div>'; };
+    el.innerHTML = '<div style="font-size:11px;letter-spacing:.08em;color:#8A8D93;font-weight:700;margin-bottom:2px">3 WAYS TO OPEN</div>'
+      + row('📱', 'App · phone key', IN_APP ? 'You are using it: tap OPEN near the door (Bluetooth, works even if the Wi-Fi is down)' : 'StayLock Key app opens the door with Bluetooth', IN_APP ? '<span style="color:#2F9E55;font-weight:700;font-size:13px">✓ On</span>' : android ? '<a href="' + KEY_APK + '" style="font-size:13px;font-weight:700;color:#111;text-decoration:none;border:1px solid #DDD;border-radius:999px;padding:6px 12px">Get app</a>' : '<span style="font-size:12px;color:#8A8D93">Android</span>')
+      + row('🌐', 'Web key', 'This OPEN button · needs internet')
+      + row('🔢', 'PIN', 'Type it on the keypad, ' + (k.lockType === 'keypad' ? 'then # (lower right)' : 'then ✓ (middle button)'), '<a href="#" onclick="gdShowPin();return false" style="font-size:13px;font-weight:700;color:#111;text-decoration:none;border:1px solid #DDD;border-radius:999px;padding:6px 12px">Show</a>');
+  }
   async function gdOpen(){
     if (gdBusy) return;
     if (LIVE.stay && LIVE.code && !navigator.onLine) { gdOfflineView(); return; }
@@ -939,13 +965,19 @@
       var b0 = document.getElementById('gd-btn');
       if (b0.classList.contains('unlocked')) { clearTimeout(gdTimer); gdState(''); return; }
       gdBusy = true; gdState('opening');
+      // 1) in the StayLock Key app: open with the phone key (Bluetooth); if that fails, 2) web key (through the internet)
+      var viaWeb = '';
+      if (IN_APP) {
+        try { await gdBluetooth(stayKeys[gdIdx].name); gdBusy = false; gdState('open'); document.getElementById('gd-note').textContent = 'Door is open (phone key) — push or turn the handle.'; gdTimer = setTimeout(function(){ gdState(''); }, 6000); return; }
+        catch (e) { viaWeb = String(e && e.message || e); }
+      }
       try {
         var r = await fetch(SUPABASE_URL + '/functions/v1/staylock-sync', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY },
           body: JSON.stringify({ action: 'guest_open', code: LIVE.code, email: LIVE.email, door: stayKeys[gdIdx].name }) });
         var j = {}; try { j = await r.json(); } catch (e) {}
         gdBusy = false;
-        if (!r.ok || j.error) { gdState('failed'); document.getElementById('gd-note').textContent = j.error || ('Could not open (' + r.status + ')'); return; }
-        gdState('open'); gdTimer = setTimeout(function(){ gdState(''); }, 6000);
+        if (!r.ok || j.error) { gdState('failed'); document.getElementById('gd-note').textContent = (viaWeb ? 'Phone key: ' + viaWeb + ' · ' : '') + (j.error || ('Could not open (' + r.status + ')')); return; }
+        gdState('open'); if (viaWeb) document.getElementById('gd-note').textContent = 'Door is open (web key) — push or turn the handle.'; gdTimer = setTimeout(function(){ gdState(''); }, 6000);
       } catch (e) { gdBusy = false; gdState(''); gdNoNet = true; gdOfflineView(); }
       return;
     }

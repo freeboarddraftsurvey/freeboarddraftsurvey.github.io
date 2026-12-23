@@ -1875,8 +1875,9 @@ var LIVE = { sb: null, user: null, staff: null, prop: null, mode: 'preview' };
       '<label>PASSWORD</label><input id="sl-pass" type="password" autocomplete="current-password" placeholder="••••••••">' +
       '<button class="pri" id="sl-go" onclick="liveLogin()">Sign in</button>' +
       '<button class="sec" onclick="usePreview()">Look around with sample data</button>' +
+      '<button class="sec" onclick="location.href=\'admin.html?staff=1' + (window.StayLockNative ? '&app=1' : '') + '\'">I am staff</button>' +
       '<div class="err" id="sl-err"></div>' +
-      '<div class="foot">Same account as Staylo PMS.<br>Lock pairing and PINs are still preview only.</div>' +
+      '<div class="foot">Same account as Staylo PMS.<br>Staff: tap "I am staff" and sign in with your own email.</div>' +
     '</div>';
   document.body.appendChild(d);
   document.getElementById('sl-pass').addEventListener('keydown', function(e){ if (e.key === 'Enter') liveLogin(); });
@@ -2483,7 +2484,7 @@ window.StayLockEvent = function(json){
   } else if (ev.type === 'reset') {
     resetDone(ev);
   } else if (ev.type === 'unlock') {
-    nativeUnlockDone(ev);
+    if (window.STAFF_BT) { var sb1 = window.STAFF_BT; window.STAFF_BT = null; sb1(ev); } else nativeUnlockDone(ev);
   } else if (ev.type === 'init') {
     if (!ev.ok) { PAIR.busy = false; pairMsg('Pairing failed: ' + ev.error, true); return; }
     if (LIVE.mode !== 'live') { PAIR.busy = false; pairMsg('Paired, but you are in sample mode — sign in with Staylo to save it.', true); return; }
@@ -3086,6 +3087,18 @@ if (STAFF) (function(){
     if (!d.lock) return uiAlert('This door has no lock linked yet.');
     if (Date.parse(STAFF.expires || 0) <= Date.now()) return staffEnded();
     unlockBusy = true; setLockStatus('opening'); label.textContent = d.gateway ? 'OPENING' : 'GETTING PIN';
+    // in the StayLock app: open with a 15-minute phone key (Bluetooth) first; if it fails, open through the gateway / PIN
+    if (NATIVE) {
+      try {
+        label.textContent = 'OPENING';
+        var jb = await call({ action: 'sl_open', token: STAFF.token, door_id: currentRoom.doorId, mode: 'bt' });
+        if (jb.lockData) {
+          var bt = await new Promise(function(res){ window.STAFF_BT = res; setTimeout(function(){ if (window.STAFF_BT) { window.STAFF_BT = null; res({ ok: false, error: 'no answer from the lock' }); } }, 20000); StayLockNative.unlock(jb.lockData); });
+          if (bt.ok) { unlockBusy = false; applyUnlockToggle(); setLockStatus('open'); setTimeout(function(){ if (b.classList.contains('unlocked')) { applyUnlockToggle(); setLockStatus('idle'); } }, 5000); return; }
+        }
+      } catch (e) { if (/guest is staying|no access|not allowed/i.test(e.message || '')) { unlockBusy = false; setLockStatus('idle'); label.textContent = 'OPEN'; return uiAlert(e.message); } }
+      label.textContent = d.gateway ? 'OPENING' : 'GETTING PIN';
+    }
     try {
       var j = await call({ action: 'sl_open', token: STAFF.token, door_id: currentRoom.doorId });
       unlockBusy = false;

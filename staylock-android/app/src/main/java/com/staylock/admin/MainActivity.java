@@ -61,13 +61,14 @@ import java.util.Map;
  */
 public class MainActivity extends AppCompatActivity {
 
-    private static final String APP_URL = "https://freeboarddraftsurvey.github.io/staylock/admin.html?app=1";
+    private static final String APP_URL = BuildConfig.APP_URL;   // admin app or guest app (StayLock Key), see build.gradle
     private static final int REQ_BT = 41;
 
     private WebView web;
     private final Map<String, ExtendedBluetoothDevice> found = new HashMap<>();
     private final Map<String, ExtendedBluetoothDevice> gwFound = new HashMap<>();
     private boolean scanAfterPermission = false, gwScanAfterPermission = false, gwIniting = false;
+    private String unlockAfterPermission = null;   // guest/staff tapped OPEN before allowing Bluetooth
 
     @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
     @Override
@@ -134,12 +135,32 @@ public class MainActivity extends AppCompatActivity {
         if (hasPerms()) {
             if (scanAfterPermission) doScan();
             if (gwScanAfterPermission) doGwScan();
+            if (unlockAfterPermission != null) doUnlock(unlockAfterPermission);
         } else {
-            emitError(gwScanAfterPermission ? "gwscan" : "scan", "Bluetooth permission was not allowed. Allow 'Nearby devices' for StayLock in phone Settings.");
+            emitError(unlockAfterPermission != null ? "unlock" : gwScanAfterPermission ? "gwscan" : "scan", "Bluetooth permission was not allowed. Allow 'Nearby devices' for this app in phone Settings.");
         }
-        scanAfterPermission = false; gwScanAfterPermission = false;
+        scanAfterPermission = false; gwScanAfterPermission = false; unlockAfterPermission = null;
     }
 
+
+    // ---------- open the lock with Bluetooth (admin key, or a guest/staff personal key) ----------
+    private void doUnlock(String lockData) {
+        if (!TTLockClient.getDefault().isBLEEnabled(this)) {
+            TTLockClient.getDefault().requestBleEnable(this);
+            emitError("unlock", "Bluetooth is OFF. Turn it on, then tap OPEN again.");
+            return;
+        }
+        TTLockClient.getDefault().controlLock(ControlAction.UNLOCK, lockData, new ControlLockCallback() {
+            @Override
+            public void onControlLockSuccess(ControlLockResult result) {
+                try { JSONObject o = new JSONObject(); o.put("type", "unlock"); o.put("ok", true); emit(o); } catch (Exception ignored) {}
+            }
+            @Override
+            public void onFail(LockError error) {
+                emitError("unlock", error == null ? "Could not open. Stand closer to the door and try again." : error.getDescription());
+            }
+        });
+    }
 
     // ---------- StayLock Air (gateway) ----------
     private void doGwScan() {
@@ -250,6 +271,7 @@ public class MainActivity extends AppCompatActivity {
 
         @JavascriptInterface
         public void initLock(final String mac) {
+            if (BuildConfig.GUEST) { emitError("init", "Not available in the guest app"); return; }
             runOnUiThread(() -> {
                 ExtendedBluetoothDevice d = found.get(mac);
                 if (d == null) { emitError("init", "Lock not found. Wake the keypad and search again."); return; }
@@ -273,6 +295,7 @@ public class MainActivity extends AppCompatActivity {
 
         @JavascriptInterface
         public void startGatewayScan() {
+            if (BuildConfig.GUEST) { emitError("gwscan", "Not available in the guest app"); return; }
             runOnUiThread(() -> {
                 if (!hasPerms()) {
                     gwScanAfterPermission = true;
@@ -288,6 +311,7 @@ public class MainActivity extends AppCompatActivity {
 
         @JavascriptInterface
         public void connectGateway(final String mac) {
+            if (BuildConfig.GUEST) { emitError("gwconn", "Not available in the guest app"); return; }
             runOnUiThread(() -> {
                 ExtendedBluetoothDevice d = gwFound.get(mac);
                 if (d == null) { emitError("gwconn", "StayLock Air not found. Replug its power and search again."); return; }
@@ -308,6 +332,7 @@ public class MainActivity extends AppCompatActivity {
 
         @JavascriptInterface
         public void initGateway(final String mac, final String ssid, final String wifiPwd, final int uid, final String md5Pwd) {
+            if (BuildConfig.GUEST) { emitError("gwinit", "Not available in the guest app"); return; }
             runOnUiThread(() -> {
                 ExtendedBluetoothDevice d = gwFound.get(mac);
                 if (d == null) { emitError("gwinit", "StayLock Air not found. Search again."); return; }
@@ -341,6 +366,7 @@ public class MainActivity extends AppCompatActivity {
 
         @JavascriptInterface
         public void resetLock(final String lockData, final String mac) {
+            if (BuildConfig.GUEST) { emitError("reset", "Not available in the guest app"); return; }
             runOnUiThread(() -> TTLockClient.getDefault().resetLock(lockData, mac, new ResetLockCallback() {
                 @Override
                 public void onResetLockSuccess() {
@@ -355,16 +381,10 @@ public class MainActivity extends AppCompatActivity {
 
         @JavascriptInterface
         public void unlock(final String lockData) {
-            runOnUiThread(() -> TTLockClient.getDefault().controlLock(ControlAction.UNLOCK, lockData, new ControlLockCallback() {
-                @Override
-                public void onControlLockSuccess(ControlLockResult result) {
-                    try { JSONObject o = new JSONObject(); o.put("type", "unlock"); o.put("ok", true); emit(o); } catch (Exception ignored) {}
-                }
-                @Override
-                public void onFail(LockError error) {
-                    emitError("unlock", error == null ? "Could not open" : error.getDescription());
-                }
-            }));
+            runOnUiThread(() -> {
+                if (!hasPerms()) { unlockAfterPermission = lockData; ActivityCompat.requestPermissions(MainActivity.this, neededPerms(), REQ_BT); }
+                else doUnlock(lockData);
+            });
         }
     }
 }
