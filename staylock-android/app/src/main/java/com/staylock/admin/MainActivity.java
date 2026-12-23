@@ -100,7 +100,7 @@ public class MainActivity extends AppCompatActivity {
         });
         web.setWebChromeClient(new WebChromeClient());
         web.addJavascriptInterface(new Bridge(), "StayLockNative");
-        web.loadUrl(online() ? APP_URL + "&t=" + System.currentTimeMillis() : OFFLINE_URL);
+        web.loadUrl(APP_URL + "&t=" + System.currentTimeMillis());   // offline: the page saved by the service worker
     }
 
     @Override
@@ -294,7 +294,7 @@ public class MainActivity extends AppCompatActivity {
         public void clearKeys(String kind) { keyStore().edit().remove("k_" + kind).apply(); }
 
         @JavascriptInterface
-        public void goOnline() { runOnUiThread(() -> web.loadUrl(online() ? APP_URL + "&t=" + System.currentTimeMillis() : OFFLINE_URL)); }
+        public void goOnline() { runOnUiThread(() -> web.loadUrl(APP_URL + "&t=" + System.currentTimeMillis())); }
 
         @JavascriptInterface
         public void startScan() {

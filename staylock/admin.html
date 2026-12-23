@@ -1989,9 +1989,27 @@ function confirmLogout(){
   });
 }
 
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('guest-sw.js').catch(function(){});   // keeps this page on the phone for offline use
+/* No internet in the StayLock app: same screens, doors from the keys saved on this phone, OPEN by Bluetooth */
+function offlineBoot(){
+  var saved = []; try { saved = JSON.parse(StayLockNative.getKeys() || '{}').admin || []; } catch (e) {}
+  if (!saved.length) { var er = document.getElementById('sl-err'); if (er) er.textContent = 'No internet. Sign in once with internet, then your doors also open here without internet.'; return; }
+  rooms.length = 0;
+  saved.forEach(function(k, i){ rooms.push({ doorId: k.doorId, name: k.door, floor: k.floor || '', order: k.order || String(i + 1), common: !!k.common, lockType: k.model === 'keypad' ? 'keypad' : undefined,
+    paired: true, battery: k.battery == null ? null : k.battery, syncedAt: k.syncedAt || null, sub: 'Offline · Bluetooth', badge: k.battery != null ? k.battery + '%' : '—', badgeBg: '#EFEFF1', badgeColor: '#6B6E74' }); });
+  LIVE.mode = 'offline';
+  var lg = document.getElementById('sl-login'); if (lg) lg.style.display = 'none';
+  document.body.classList.add('sl-offline');
+  var css = document.createElement('style'); css.textContent = 'body.sl-offline #tab-pins,body.sl-offline .fab{display:none!important}body.sl-offline #sl-badge{background:#B5651D}'; document.head.appendChild(css);
+  slBadge('OFFLINE · BLUETOOTH');
+  renderRooms();
+}
+window.addEventListener('online', function(){ if (LIVE.mode === 'offline') location.reload(); });
 /* Already signed in (e.g. from Staylo on this phone)? Skip the login screen. */
 (async function(){
-  if (!window.supabase || /[?&]staff\b/.test(location.search)) return;
+  if (/[?&]staff\b/.test(location.search)) return;
+  if (window.StayLockNative && (!navigator.onLine || !window.supabase)) { setTimeout(offlineBoot, 0); return; }
+  if (!window.supabase) return;
   liveInit();
   var s = await LIVE.sb.auth.getSession();
   if (s.data && s.data.session) await liveLoad(s.data.session.user);
@@ -2071,7 +2089,7 @@ async function liveReloadDoors(){
 
 /* ---------- lock Options menu (3 dots): real lock through the gateway ---------- */
 function optLive(){ return !!(typeof LIVE !== 'undefined' && LIVE.mode === 'live' && LIVE.sb && currentRoom && currentRoom.doorId && currentRoom.paired); }
-function optNotLive(t){ showInfoSheet(t, currentRoom && currentRoom.doorId && !currentRoom.paired ? 'This door has no lock linked yet. Pair the lock first.' : 'Sample door. Sign in with Staylo to use this on a real lock.'); }
+function optNotLive(t){ if (LIVE.mode === 'offline') return showInfoSheet(t, 'No internet. Only OPEN (Bluetooth) works offline. Connect to the internet for this.'); showInfoSheet(t, currentRoom && currentRoom.doorId && !currentRoom.paired ? 'This door has no lock linked yet. Pair the lock first.' : 'Sample door. Sign in with Staylo to use this on a real lock.'); }
 async function lockOpt(op, extra){
   var ss = await LIVE.sb.auth.getSession(), tok = ss.data && ss.data.session && ss.data.session.access_token;
   var r = await fetch(SUPABASE_URL + '/functions/v1/staylock-sync', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: SUPABASE_KEY, Authorization: 'Bearer ' + (tok || SUPABASE_KEY) },
@@ -2230,12 +2248,14 @@ function adminKeySave(doorId, lockData){
   if (!NATIVE || !StayLockNative.saveKeys) return;
   var r = (rooms || []).find(function(x){ return x.doorId === doorId; }) || {};
   var L = adminKeysSaved().filter(function(k){ return k.doorId !== doorId; });
-  L.push({ doorId: doorId, door: r.name || 'Door', lockData: lockData, model: r.lockType === 'keypad' ? 'keypad' : 'lever', to: null });
+  L.push({ doorId: doorId, door: r.name || 'Door', lockData: lockData, model: r.lockType === 'keypad' ? 'keypad' : 'lever', to: null, floor: r.floor || '', order: r.order || '', common: !!r.common, battery: r.battery == null ? null : r.battery, syncedAt: r.syncedAt || null });
   try { StayLockNative.saveKeys('admin', JSON.stringify(L)); } catch (e) {}
 }
 // after sign-in in the app: save the key of every paired door once a day (background)
 async function adminKeysPrefetch(){
   if (!NATIVE || !StayLockNative.saveKeys || LIVE.mode !== 'live') return;
+  // refresh names, floors and battery of keys already saved
+  try { var S0 = adminKeysSaved(); if (S0.length) StayLockNative.saveKeys('admin', JSON.stringify(S0.map(function(k){ var r = rooms.find(function(x){ return x.doorId === k.doorId; }); return r ? Object.assign(k, { door: r.name, floor: r.floor || '', order: r.order || '', common: !!r.common, model: r.lockType === 'keypad' ? 'keypad' : 'lever', battery: r.battery == null ? null : r.battery, syncedAt: r.syncedAt || null }) : k; }))); } catch (e) {}
   var t = 0; try { t = +localStorage.getItem('sl_adm_keys') || 0; } catch (e) {}
   if (Date.now() - t < 864e5 && adminKeysSaved().length) return;
   for (var i = 0; i < rooms.length; i++) { if (rooms[i].doorId && rooms[i].paired) { try { await lockKeyFor(rooms[i].doorId); } catch (e) {} } }
@@ -2265,7 +2285,7 @@ function nativeUnlockDone(ev){
 var demoToggleUnlock = toggleUnlock;
 toggleUnlock = async function(){
   var btn = document.getElementById('unlock-btn');
-  if (!NATIVE || LIVE.mode !== 'live' || !currentRoom || !currentRoom.paired || btn.classList.contains('unlocked')) return demoToggleUnlock();
+  if (!NATIVE || (LIVE.mode !== 'live' && LIVE.mode !== 'offline') || !currentRoom || !currentRoom.paired || btn.classList.contains('unlocked')) return demoToggleUnlock();
   if (unlockBusy) return;
   unlockBusy = true; setLockStatus('opening'); document.getElementById('unlock-label').textContent = 'OPENING';
   try {
