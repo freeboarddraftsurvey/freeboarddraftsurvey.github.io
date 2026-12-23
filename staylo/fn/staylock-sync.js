@@ -99,7 +99,9 @@ async function ttUser(sb: any, kind: "g" | "s", ref: string) {
 async function ekeyData(sb: any, adminAt: string, kind: "g" | "s", ref: string, lockId: number, doorId: string, keyName: string, start: number, end: number) {
   const u = await ttUser(sb, kind, ref);
   const { data: ex } = await sb.from("sl_ekeys").select("key_id,start_at,end_at").eq("username", u.username).eq("lock_id", lockId).maybeSingle();
-  const same = ex && Math.abs(new Date(ex.start_at).getTime() - start) < 60e3 && Math.abs(new Date(ex.end_at).getTime() - end) < 60e3;
+  const s0 = ex ? new Date(ex.start_at).getTime() : 0, e0 = ex ? new Date(ex.end_at).getTime() : 0;
+  // guests: exactly their stay (an early check-out must shorten it); staff: any key that already covers the time asked
+  const same = ex && (kind === "s" ? s0 <= start + 60e3 && e0 >= end - 60e3 : Math.abs(s0 - start) < 60e3 && Math.abs(e0 - end) < 60e3);
   if (!same) {   // one key per person per lock: sending a new one replaces the old one
     const r = await tt("/v3/key/send", { clientId: CID, accessToken: adminAt, lockId, receiverUsername: u.username, keyName: keyName.slice(0, 50),
       startDate: start, endDate: end, remoteEnable: 2, remarks: kind === "g" ? "Guest" : "Staff", date: Date.now() });
@@ -613,6 +615,22 @@ Deno.serve(async (req) => {
         const ins = await sb.from("sl_messages").insert({ ...row, property_id: me.property_id, staff_id: me.id, from_admin: false, sender: me.name });
         if (ins.error) return reply({ error: ins.error.message }, 500);
         return reply({ ok: true });
+      }
+      // staff app: keys for offline use until the end of this shift, only for common and shared doors
+      // (private rooms need internet, so "guest already inside" is always checked)
+      if (action === "sl_offline_keys") {
+        const ids: string[] = me.door_ids || [];
+        if (!ids.length || (!can("rooms") && !can("common"))) return reply({ ok: true, keys: [] });
+        const { data: doors } = await sb.from("doors").select("id,name,kind,location_id,locks(ttlock_lock_id,model,battery)").in("id", ids);
+        const shared = await sharedDoors(me.property_id).catch(() => [] as string[]), at = await token(), out = [];
+        const now0 = Date.now(), end = Date.parse(me.expires_at);
+        for (const d of (doors ?? []) as Record<string, any>[]) {
+          const isCommon = d.kind === "common", isShared = shared.includes(d.id);
+          if (!d.locks?.ttlock_lock_id || !(isCommon || isShared) || !can(isCommon ? "common" : "rooms")) continue;
+          try { out.push({ doorId: d.id, door: d.name, common: isCommon, shared: isShared, model: d.locks.model || "lever", battery: d.locks.battery ?? null, to: me.expires_at,
+            lockData: await ekeyData(sb, at, "s", me.id, d.locks.ttlock_lock_id, d.id, "Staff " + me.name, now0 - 60e3, end) }); } catch (_) { /* skip this door */ }
+        }
+        return reply({ ok: true, keys: out });
       }
       if (action === "sl_open") {
         if (!(me.door_ids || []).includes(body.door_id)) return reply({ error: "You have no access to this door." }, 403);

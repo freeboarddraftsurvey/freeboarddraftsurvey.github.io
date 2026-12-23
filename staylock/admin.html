@@ -2008,6 +2008,7 @@ window.addEventListener('online', function(){ if (LIVE.mode === 'offline') locat
 /* Already signed in (e.g. from Staylo on this phone)? Skip the login screen. */
 (async function(){
   if (/[?&]staff\b/.test(location.search)) return;
+  try { if (window.StayLockNative && localStorage.getItem('sl_last_mode') === 'staff') { location.replace('admin.html?staff=1&app=1'); return; } } catch (e) {}
   if (window.StayLockNative && (!navigator.onLine || !window.supabase)) { setTimeout(offlineBoot, 0); return; }
   if (!window.supabase) return;
   liveInit();
@@ -3071,17 +3072,38 @@ if (STAFF) (function(){
     btn('sf-save', false, 'Save password and sign in');
   };
   function staffStart(j){ keep(TK, j.token); keep(EX, j.expires); ['sf-em', 'sf-pw', 'sf-em2', 'sf-code', 'sf-pw2'].forEach(function(id){ document.getElementById(id).value = ''; }); staffLoad(); }
-  window.staffSignOut = async function(){ var t = read(TK); keep(TK, null); keep(EX, null); try { if (t) await call({ action: 'sl_logout', token: t }); } catch (e) {} location.reload(); };
+  window.staffSignOut = async function(){ var t = read(TK); keep(TK, null); keep(EX, null); keep('sl_last_mode', null); try { if (window.StayLockNative && StayLockNative.clearKeys) StayLockNative.clearKeys('staff'); } catch (e) {} try { if (t) await call({ action: 'sl_logout', token: t }); } catch (e) {} location.reload(); };
   window.staffEnded = function(){
     keep(TK, null); keep(EX, null); if (STAFF.timer) clearInterval(STAFF.timer);
+    try { if (window.StayLockNative && StayLockNative.clearKeys) StayLockNative.clearKeys('staff'); } catch (e) {}
     LIVE.mode = 'preview'; rooms.length = 0; renderRooms(); showScreen('rooms'); staffCodeView(false);
     document.getElementById('sl-login').style.display = 'flex';
     slErr('Duty changed, so you were signed out. Sign in again to keep working.');
   };
   function floorShort(f){ f = (f || '').trim(); if (!f) return ''; if (/^ground/i.test(f) || /^g$/i.test(f)) return 'G'; var m = /(\d+)/.exec(f); return m ? m[1] : f; }
+  // keys saved on the phone for this shift (common + shared doors): open by Bluetooth with no internet
+  function staffSaved(){ try { return (JSON.parse(StayLockNative.getKeys() || '{}').staff || []).filter(function(k){ return Date.parse(k.to || 0) > Date.now(); }); } catch (e) { return []; } }
+  async function staffSaveOffline(){
+    if (!NATIVE || !StayLockNative.saveKeys) return;
+    try { var k = await call({ action: 'sl_offline_keys', token: STAFF.token }); StayLockNative.saveKeys('staff', JSON.stringify((k.keys || []).map(function(x){ var r = rooms.find(function(y){ return y.doorId === x.doorId; }) || {}; x.floor = r.floor || ''; return x; }))); } catch (e) {}
+  }
+  function staffOfflineBoot(){
+    var S = staffSaved();
+    rooms.length = 0;
+    S.forEach(function(k, i){ rooms.push({ doorId: k.doorId, name: k.door, floor: k.floor || '', order: String(i + 1), common: !!k.common, lockType: k.model === 'keypad' ? 'keypad' : undefined, paired: true,
+      battery: k.battery == null ? null : k.battery, sub: 'Offline · Bluetooth', badge: k.common ? 'Common' : 'Shared', badgeBg: '#EFEFF1', badgeColor: '#4A4D52' }); });
+    LIVE.mode = 'offline'; renderRooms();
+    document.getElementById('sl-login').style.display = 'none';
+    slBadge('OFFLINE · BLUETOOTH'); var b = document.getElementById('sl-badge'); if (b) b.style.background = '#B5651D';
+    var ds = document.getElementById('doors-sub'); if (ds) ds.textContent = S.length ? 'No internet · common and shared doors' : 'No internet · no doors saved for this shift';
+    if (!S.length) uiAlert('No internet.\n\nOnly common and shared doors open offline, after you signed in once with internet this shift. Private rooms need internet (or a PIN from the admin).');
+    window.addEventListener('online', function(){ location.reload(); });
+  }
   async function staffLoad(){
     STAFF.token = read(TK); STAFF.expires = read(EX);
-    if (!STAFF.token || !(Date.parse(STAFF.expires || 0) > Date.now())) { keep(TK, null); document.getElementById('sl-login').style.display = 'flex'; return; }
+    if (!STAFF.token || !(Date.parse(STAFF.expires || 0) > Date.now())) { keep(TK, null); try { if (window.StayLockNative) StayLockNative.clearKeys('staff'); } catch (e) {} document.getElementById('sl-login').style.display = 'flex'; return; }
+    if (NATIVE && !navigator.onLine) return staffOfflineBoot();
+    keep('sl_last_mode', 'staff');
     try {
       var j = await call({ action: 'sl_me', token: STAFF.token });
       document.getElementById('drawer-profile-name').textContent = j.name;
@@ -3099,6 +3121,7 @@ if (STAFF) (function(){
       });
       LIVE.mode = 'live'; renderRooms();
       document.getElementById('sl-login').style.display = 'none';
+      setTimeout(staffSaveOffline, 2000);
       var sl = document.querySelector('#drawer a[href*="/staylo/"]');
       if (sl) {
         sl.href = 'https://freeboarddraftsurvey.github.io/staylo/?email=' + encodeURIComponent(j.email);
@@ -3124,8 +3147,18 @@ if (STAFF) (function(){
     if (b.classList.contains('unlocked')) return shownToggle();
     if (unlockBusy || !currentRoom) return;
     var d = STAFF.doors[currentRoom.doorId] || {};
-    if (!d.lock) return uiAlert('This door has no lock linked yet.');
+    if (!d.lock && LIVE.mode !== 'offline') return uiAlert('This door has no lock linked yet.');
     if (Date.parse(STAFF.expires || 0) <= Date.now()) return staffEnded();
+    if (LIVE.mode === 'offline') {
+      var sk = staffSaved().find(function(k){ return k.doorId === currentRoom.doorId; });
+      if (!sk) return uiAlert('No internet. This door needs internet.');
+      unlockBusy = true; setLockStatus('opening'); label.textContent = 'OPENING';
+      var ob = await new Promise(function(res){ window.STAFF_BT = res; setTimeout(function(){ if (window.STAFF_BT) { window.STAFF_BT = null; res({ ok: false, error: 'no answer from the lock' }); } }, 20000); StayLockNative.unlock(sk.lockData); });
+      unlockBusy = false;
+      if (ob.ok) { applyUnlockToggle(); setLockStatus('open'); setTimeout(function(){ if (b.classList.contains('unlocked')) { applyUnlockToggle(); setLockStatus('idle'); } }, 5000); }
+      else { setLockStatus('failed'); label.textContent = 'FAILED'; uiAlert('Could not open: ' + (ob.error || '') + '\n\nStand close, touch the keypad to wake the lock, then tap OPEN again.'); setTimeout(function(){ setLockStatus('idle'); label.textContent = 'OPEN'; }, 2600); }
+      return;
+    }
     unlockBusy = true; setLockStatus('opening'); label.textContent = d.gateway ? 'OPENING' : 'GETTING PIN';
     // in the StayLock app: open with a 15-minute phone key (Bluetooth) first; if it fails, open through the gateway / PIN
     if (NATIVE) {
