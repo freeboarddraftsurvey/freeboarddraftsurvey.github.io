@@ -97,6 +97,8 @@ function proConfirm(d) {
     o += h("Your stay") + '<table style="width:100%;border-collapse:collapse"><tr>' + box("\u2198", "Check-in", E(d.ciD), "from " + E(d.ciT)) + box("\u2197", "Check-out", E(d.coD), "until " + E(d.coT)) + box("\u263E", E(d.unitsLabel), E(d.units), d.unitsLabel === "Hours" ? "hours" : (Number(d.units) === 1 ? "night" : "nights")) + "</tr></table>";
     o += h("Booking details") + '<table style="width:100%;border-collapse:collapse">' + row("\u263A", "Guest", E(d.guest)) + row("\u2302", "Room", E(d.room)) + (d.plan ? row("\u2605", "Rate plan", E(d.plan)) : "") + row("\u263B", "Guests", E(d.guests)) + (d.booked ? row("\u270E", "Booked on", E(d.booked)) : "") + "</table>";
     o += h("Payment") + '<table style="width:100%;border-collapse:collapse;font-size:14px">'
+      + (d.lines || []).map(function (l) { return '<tr><td style="padding:6px 0;color:#333333">' + E(l[0]) + '</td><td style="padding:6px 0;text-align:right;' + (l[2] ? "color:#1a7f45;" : "") + '">' + E(l[1]) + "</td></tr>"; }).join("")
+      + (d.lines && d.lines.length ? '<tr><td colspan="2" style="padding:0;border-bottom:1px solid #eeeeee;font-size:0;line-height:0">&nbsp;</td></tr>' : "")
       + '<tr><td style="padding:7px 0;color:' + G + '">Total</td><td style="padding:7px 0;text-align:right;font-weight:bold">' + E(d.total) + "</td></tr>"
       + '<tr><td style="padding:7px 0;color:' + G + ';border-bottom:1px solid #eeeeee">Paid</td><td style="padding:7px 0;text-align:right;border-bottom:1px solid #eeeeee">' + E(d.paid) + "</td></tr>"
       + '<tr><td style="padding:12px 0 12px 12px;border-left:3px solid ' + R + ';font-weight:bold;font-size:15px">' + (d.paidFull ? "Paid in full" : "Balance due") + '</td><td style="padding:12px 0;text-align:right;font-weight:bold;font-size:20px;color:' + (d.paidFull ? K : R) + '">' + E(d.bal) + "</td></tr></table>";
@@ -156,6 +158,7 @@ function render(type, ctx) {
       guest: `${g.first_name || ""} ${g.last_name || ""}`.trim() || "Guest", room: ctx.rt?.name || "Room", plan: ctx.rp?.name || "", guests: String(br.adults || 1),
       booked: b.created_at ? fmtD(b.created_at) : "",
       total: peso(b.total), paid: peso(b.paid), bal: peso(Math.max(0, due)), paidFull: due <= 0 && Number(b.total) > 0,
+      lines: priceLines(ctx, isShort ? hrs + " hours" : nights + " night" + (Number(nights) === 1 ? "" : "s")),
       showPay: sec("pay").on !== false, payMethod: pm ? pm[1].trim() : "Pay at the hostel",
       showCanc: sec("canc").on !== false, cancTitle: ctx.cp?.name || "", cancLines: ctx.cp?.description ? [] : cancelLines(ctx.cp, ctx.st), cancDesc: ctx.cp?.description || "",
       ...cmFor(ctx.st, pm ? pm[1].trim() : ""),
@@ -235,11 +238,12 @@ async function context(sb, bookingId) {
   const { data: b } = await sb.from("bookings").select("*").eq("id", bookingId).single();
   if (!b) throw new Error("Booking not found");
   if (!b.property_id) throw new Error("Booking has no property");
-  const [{ data: p }, { data: g }, { data: brs }, { data: ps }] = await Promise.all([
+  const [{ data: p }, { data: g }, { data: brs }, { data: ps }, { data: svc }] = await Promise.all([
     sb.from("properties").select("*").eq("id", b.property_id).single(),
     b.guest_id ? sb.from("guests").select("*").eq("id", b.guest_id).single() : Promise.resolve({ data: null }),
     sb.from("booking_rooms").select("*").eq("booking_id", b.id).order("check_in"),
     sb.from("property_settings").select("settings").eq("property_id", b.property_id),
+    sb.from("booking_services").select("description,quantity,amount").eq("booking_id", b.id),
   ]);
   const br = (brs || [])[0] || {};
   const [{ data: rt }, { data: rp }] = await Promise.all([
@@ -248,7 +252,7 @@ async function context(sb, bookingId) {
   ]);
   const { data: cp } = rp?.cancellation_policy_id ? await sb.from("cancellation_policies").select("*").eq("id", rp.cancellation_policy_id).single() : { data: null };
   const st = pickSettings(ps);
-  return { b, p, g, br, rt, rp, cp, st, site: "https://book.8hostel.com/" };
+  return { b, p, g, br, brs: brs || [], svc: svc || [], rt, rp, cp, st, site: "https://book.8hostel.com/" };
 }
 
 function rowFor(st, type) { const R = st.ae_rows || []; return R.find((r) => r.t === type) || (type === "confirm" ? { t: "confirm", pos: { be: true } } : null); }
@@ -334,6 +338,21 @@ async function admin() {
     if (!error && data && data.length) { ADMIN = c; return c; }
   }
   return null;
+}
+
+// price breakdown for the guest: room, each extra (early check-in, services, transfer), discounts, taxes
+// deno-lint-ignore no-explicit-any
+function priceLines(ctx: any, stay: string) {
+  // deno-lint-ignore no-explicit-any
+  const room = (ctx.brs || []).filter((r: any) => r.active !== false).reduce((a: number, r: any) => a + Number(r.price || 0), 0);
+  const L: [string, string, boolean?][] = [];
+  if (room > 0) L.push([(ctx.rt?.name || "Room") + " (" + stay + ")", peso(room)]);
+  // deno-lint-ignore no-explicit-any
+  (ctx.svc || []).forEach((x: any) => { const a = Number(x.amount || 0); if (!a) return;   // amount is already the line total
+    L.push([String(x.description || "Extra") + (Number(x.quantity) > 1 ? " × " + x.quantity : ""), a < 0 ? "−" + peso(-a) : peso(a), a < 0]); });
+  if (ctx.b?.promo_code) L.push(["Promo code " + ctx.b.promo_code, "applied", true]);
+  if (L.length) L.push(["Taxes and fees", "Included in the price"]);
+  return L;
 }
 
 // "Manage my booking" links (staylo/manage.html, checked with booking number + access code)
