@@ -110,25 +110,18 @@ function next1(){
   var ph = CR.isPHNation(g('d-nat')), bad = CR.check(ph, g('d-ph'), g('d-em'));
   if (bad) return $('err').textContent = bad;
   var go = function(){ Object.assign(S.f, { first_name: g('d-fn'), last_name: g('d-ln'), phone: g('d-ph'), email: g('d-em'), nationality: g('d-nat'), date_of_birth: g('d-dob') }); step2(); };
-  VisionCheck.preload();
+  if (window.VisionCheck) VisionCheck.preload();
   if (!g('d-em')) return CR.askNoEmail(go, function(){ $('d-em').focus(); });
   go();
 }
 
 // ---------- step 2: ID ----------
-function pick(capture, size, done){
-  var inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.setAttribute('capture', capture);
-  inp.onchange = function(){ var f = inp.files && inp.files[0]; if (!f) return; var img = new Image(), u = URL.createObjectURL(f);
-    img.onload = function(){ var k = Math.min(1, size / Math.max(img.width, img.height)), c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
-      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(u); done(c.toDataURL('image/jpeg', 0.82)); };
-    img.onerror = function(){ alert('This picture could not be read. Please try again.'); }; img.src = u; };
-  inp.click();
-}
+function pick(capture, size, done){ CR.photo(capture, size, done); }
 // take a photo, then check it (kind = 'idCard' or 'selfie'); a bad photo is not kept
 function snapCheck(box, capture, size, kind, keep){
   pick(capture, size, async function(d){
     var el = $(box); el.innerHTML = '<img src="' + d + '" alt="" style="opacity:.5"><span style="font-size:12.5px">Checking photo…</span>'; $('err').textContent = '';
-    var r = await VisionCheck[kind](d);
+    var r = window.VisionCheck ? await VisionCheck[kind](d) : { ok: true };
     if (!r.ok) { keep(''); el.innerHTML = '<div style="font-size:34px">⚠️</div><b>Please try again</b><span style="font-size:12.5px">Tap to take a new photo</span>'; $('err').textContent = r.msg; return; }
     keep(d); el.innerHTML = '<img src="' + d + '" alt=""><span style="font-size:12.5px">✓ Tap to retake</span>';
   });

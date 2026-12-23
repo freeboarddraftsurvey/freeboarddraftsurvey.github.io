@@ -9,10 +9,11 @@
   var P = null;
   function load(){
     if (P) return P;
+    if (!window.WebAssembly) return Promise.reject(new Error('old phone'));  // too old for the checker: front desk checks the photo
     P = Promise.race([
       (async function(){ var m = await import(BASE + '/vision_bundle.mjs'); var fs = await m.FilesetResolver.forVisionTasks(BASE + '/wasm');
         return m.FaceDetector.createFromOptions(fs, { baseOptions: { modelAssetPath: MODEL, delegate: 'CPU' }, runningMode: 'IMAGE', minDetectionConfidence: 0.5 }); })(),
-      new Promise(function(_, no){ setTimeout(function(){ no(new Error('timeout')); }, 25000); })
+      new Promise(function(_, no){ setTimeout(function(){ no(new Error('timeout')); }, 15000); })
     ]);
     P.catch(function(){ P = null; });
     return P;

@@ -323,22 +323,17 @@ function details(){
     if (!MEMBER) document.getElementById('f_email').placeholder = ph ? '✉ Email (optional)' : '✉ Email (required)';
     document.getElementById('f_crn').textContent = ph ? 'Your door code is sent by SMS to your mobile (and by email if you give one).' : 'Your door code is sent to your email. We cannot text foreign numbers.'; };
   document.getElementById('f_c').onchange = cr; cr();
-  VisionCheck.preload();
+  if (window.VisionCheck) VisionCheck.preload();
   Q.self = ''; Q.idp = '';
   var snap = function(box, cap, size, key, round){ document.getElementById(box).onclick = function(){
-    var inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.setAttribute('capture', cap);
-    inp.onchange = function(){ var f = inp.files && inp.files[0]; if (!f) return; var img = new Image(), u = URL.createObjectURL(f);
-      img.onload = async function(){ var k = Math.min(1, size / Math.max(img.width, img.height)), c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
-        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(u); var d = c.toDataURL('image/jpeg', 0.82), er = document.getElementById('f_err');
-        var el = document.getElementById(box); Q[key] = ''; el.style.borderStyle = 'dashed'; el.style.borderColor = '#cfd2d6'; er.innerHTML = '';
-        el.innerHTML = '<img src="' + d + '" alt="" style="max-height:90px;opacity:.5;border-radius:10px"><span class="mut sm">Checking photo…</span>';
-        var r = await VisionCheck[key === 'self' ? 'selfie' : 'idCard'](d);
-        if (!r.ok) { el.innerHTML = '<div style="font-size:30px">⚠️</div><b style="font-size:13.5px">Try again</b><span class="mut sm">Tap to retake</span>'; el.style.borderColor = '#E3121B';
-          er.innerHTML = '<div class="err">' + esc(r.msg) + '</div>'; er.scrollIntoView({ block: 'center' }); return; }
-        Q[key] = d; el.style.borderStyle = 'solid'; el.style.borderColor = '#2F7A52';
-        el.innerHTML = '<img src="' + Q[key] + '" alt="" style="width:' + (round ? '96px;height:96px;object-fit:cover;border-radius:999px' : '100%;max-height:110px;object-fit:contain;border-radius:10px') + '"><span class="mut sm">✓ Tap to retake</span>'; };
-      img.src = u; };
-    inp.click(); }; };
+    CR.photo(cap, size, async function(d){ var er = document.getElementById('f_err');
+      var el = document.getElementById(box); Q[key] = ''; el.style.borderStyle = 'dashed'; el.style.borderColor = '#cfd2d6'; er.innerHTML = '';
+      el.innerHTML = '<img src="' + d + '" alt="" style="max-height:90px;opacity:.5;border-radius:10px"><span class="mut sm">Checking photo…</span>';
+      var r = window.VisionCheck ? await VisionCheck[key === 'self' ? 'selfie' : 'idCard'](d) : { ok: true };
+      if (!r.ok) { el.innerHTML = '<div style="font-size:30px">⚠️</div><b style="font-size:13.5px">Try again</b><span class="mut sm">Tap to retake</span>'; el.style.borderColor = '#E3121B';
+        er.innerHTML = '<div class="err">' + esc(r.msg) + '</div>'; er.scrollIntoView({ block: 'center' }); return; }
+      Q[key] = d; el.style.borderStyle = 'solid'; el.style.borderColor = '#2F7A52';
+      el.innerHTML = '<img src="' + Q[key] + '" alt="" style="width:' + (round ? '96px;height:96px;object-fit:cover;border-radius:999px' : '100%;max-height:110px;object-fit:contain;border-radius:10px') + '"><span class="mut sm">✓ Tap to retake</span>'; }); }; };
   snap('f_self', 'user', 900, 'self', true); snap('f_id', 'environment', 1600, 'idp', false);
 }
 
