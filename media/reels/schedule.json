@@ -371,8 +371,13 @@
     "file": "media/reels/DraftSurvey_Reel_Tip11.mp4",
     "raw": "https://raw.githubusercontent.com/freeboarddraftsurvey/freeboarddraftsurvey.github.io/main/media/reels/DraftSurvey_Reel_Tip11.mp4",
     "caption": "📐 Draft Survey | Tip 11 · Common mistake: Forgetting dock water density\n\nFree draft survey app on your phone — works offline. Made by a ship master ⚓\nfreeboarddraftsurvey.github.io\n\n#seafarer #maritime #chiefofficer #cargosurveyor #pinoyseaman #hydrometer #density #cargosurvey #freeboard",
-    "posted": false,
-    "batch": 2
+    "posted": true,
+    "batch": 2,
+    "links": {
+      "youtube": "https://youtube.com/shorts/wPg6uMxntyo",
+      "facebook": "https://www.facebook.com/reel/1695733551917136",
+      "instagram": "https://www.instagram.com/reel/DhSedRZRecT/"
+    }
   },
   {
     "app": "Port to Port",
