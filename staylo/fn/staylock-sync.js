@@ -75,6 +75,57 @@ async function token(): Promise<string> {
 
 // ---------- key email to the guest (Brevo, same secrets as send-email) ----------
 const TZ = "Asia/Manila";
+// ---------- ShoutOut: messages to guests (manual + automatic) ----------
+const MNL_MS = 8 * 3600e3;
+const mnlDay = (t: number) => Math.floor((t + MNL_MS) / 864e5) * 864e5 - MNL_MS;   // Manila midnight
+const SHOUT_DEFAULT: Record<string, string> = {
+  rules: "Hi {name}, welcome to {property}! A quick reminder of our house rules: no smoking anywhere inside (it sets off the alarm), quiet hours 10 PM to 7 AM, and no visitors in the rooms. Thank you and enjoy your stay!",
+  returning: "Welcome back, {name}! It is great to see you again at {property}. Ask us about our loyalty card: members get a discount on every stay.",
+  extend: "Hi {name}, your check-out is today at {checkout}. Want to stay longer? Reply to this email or ask the front desk to extend your stay.",
+  loyalty: "Thank you for staying at {property}, {name}! Join our loyalty program and get a discount on your next stay. Book directly at book.8hostel.com for the best price.",
+  promo: "Hi {name}, we look forward to welcoming you tomorrow at {property}! Book an early check-in or late check-out online, or ask us about our current promo.",
+};
+// deno-lint-ignore no-explicit-any
+async function shoutRows(sb: any, propIds: string[], who: string, roomType: string | null) {
+  const now = Date.now(), d0 = mnlDay(now), iso = (t: number) => new Date(t).toISOString();
+  let q = sb.from("booking_rooms").select("id,check_in,check_out,room_type_id,active,units(name),room_types(name),bookings!inner(id,booking_no,status,property_id,guest_id,guests(first_name,last_name,email))")
+    .in("property_id", propIds).not("bookings.status", "in", "(cancelled,no_show)");
+  if (who === "arriving") q = q.gte("check_in", iso(d0)).lt("check_in", iso(d0 + 864e5));
+  else if (who === "leaving") q = q.gte("check_out", iso(d0)).lt("check_out", iso(d0 + 864e5));
+  else if (who === "upcoming") q = q.gte("check_in", iso(now)).lt("check_in", iso(now + 7 * 864e5));
+  else q = q.lte("check_in", iso(now)).gt("check_out", iso(now)).neq("bookings.status", "checked_out");   // in house now
+  if (roomType) q = q.eq("room_type_id", roomType);
+  const { data } = await q.limit(500);
+  // deno-lint-ignore no-explicit-any
+  let rows = (data ?? []).filter((r: any) => r.active !== false && r.bookings?.guests?.email);
+  if (who === "returning") {
+    // deno-lint-ignore no-explicit-any
+    const gids = [...new Set(rows.map((r: any) => r.bookings.guest_id).filter(Boolean))];
+    const { data: past } = gids.length ? await sb.from("bookings").select("guest_id").in("guest_id", gids).eq("status", "checked_out") : { data: [] };
+    // deno-lint-ignore no-explicit-any
+    const back = new Set((past ?? []).map((x: any) => x.guest_id)); rows = rows.filter((r: any) => back.has(r.bookings.guest_id));
+  }
+  // one per booking
+  const seen = new Set<string>();
+  // deno-lint-ignore no-explicit-any
+  return rows.filter((r: any) => { if (seen.has(r.bookings.id)) return false; seen.add(r.bookings.id); return true; });
+}
+// deno-lint-ignore no-explicit-any
+function shoutFill(text: string, r: any, pname: string) {
+  const g = r.bookings?.guests || {};
+  return text.replaceAll("{name}", g.first_name || "guest").replaceAll("{property}", pname).replaceAll("{room}", r.units?.name || r.room_types?.name || "your room")
+    .replaceAll("{checkout}", r.check_out ? new Date(r.check_out).toLocaleTimeString("en-PH", { hour: "numeric", minute: "2-digit", timeZone: "Asia/Manila" }) : "");
+}
+async function shoutMail(to: string, subject: string, text: string, pname: string) {
+  const apiKey = Deno.env.get("BREVO_API_KEY"), from = Deno.env.get("MAIL_FROM");
+  if (!apiKey || !from || !to) return false;
+  const html = `<div style="background:#F5F5F6;padding:24px 12px;font-family:Arial,Helvetica,sans-serif;color:#111"><div style="max-width:520px;margin:0 auto;background:#fff;border-radius:16px;border:1px solid #E4E5E8;padding:24px">
+<div style="font-size:12px;letter-spacing:2px;color:#6B6E74">${escH(pname).toUpperCase()}</div><div style="font-size:15px;line-height:1.6;margin-top:12px;white-space:pre-wrap">${escH(text)}</div></div></div>`;
+  const r = await fetch("https://api.brevo.com/v3/smtp/email", { method: "POST", headers: { "api-key": apiKey, "Content-Type": "application/json", accept: "application/json" },
+    body: JSON.stringify({ sender: { email: from, name: pname }, to: [{ email: to }], subject, htmlContent: html }) });
+  return r.ok;
+}
+
 // ---------- staff <-> admin messages (StayLock Staff) ----------
 // deno-lint-ignore no-explicit-any
 async function chatSave(sb: any, b: Record<string, any>, propertyId: string) {
@@ -297,6 +348,7 @@ Deno.serve(async (req) => {
         const tok = crypto.randomUUID() + crypto.randomUUID();
         await sb.from("sl_sessions").delete().lt("expires_at", new Date().toISOString());
         await sb.from("sl_sessions").insert({ token_hash: await sha(tok), staff_id: st.id, expires_at: new Date(win.end).toISOString() });
+        await sb.from("sl_staff").update({ last_login: new Date().toISOString() }).eq("id", st.id);
         try { await sb.from("door_logs").insert({ property_id: st.property_id, who: st.name, method: "staff_login", detail: "Signed in · shift " + (NAME[st.shift] || ""), success: true }); } catch (_) { /* optional */ }
         return reply({ ok: true, token: tok, expires: new Date(win.end).toISOString(), name: st.name, shift: NAME[st.shift] || "" });
       };
@@ -368,6 +420,10 @@ Deno.serve(async (req) => {
       }
       const me = await who();
       if (!me) return reply({ error: "Your session ended. Please sign in again.", ended: true }, 401);
+      // what this staff may do (set by the admin in Staff > Permissions; empty list = nothing, not set = everything)
+      const PERMS = ["rooms", "common", "pin", "attendance", "messages", "alerts", "staylo"];
+      const can = (k: string) => !Array.isArray(me.perms) || me.perms.includes(k);
+      const NOPE = (what: string) => reply({ error: "You have no permission to " + what + ". Ask the admin." }, 403);
       if (action === "sl_logout") { await sb.from("sl_sessions").delete().eq("token_hash", await sha(String(body.token))); return reply({ ok: true }); }
 
       // shared rooms (dorm / capsule pods): admin lets staff open them even while guests stay inside
@@ -407,7 +463,7 @@ Deno.serve(async (req) => {
           list.push({ id: d.id, name: d.name, common: d.kind === "common", shared: shared.includes(d.id), floor: floorOf[d.location_id] || "", lock: !!d.locks?.ttlock_lock_id, gateway: !!d.locks?.has_gateway, battery: d.locks?.battery ?? null, model: d.locks?.model || null, stay });
         }
         let staylo = false; try { staylo = !!(await stayloUser(me)); } catch (_) { /* unknown */ }
-        return reply({ ok: true, name: me.name, email: me.email, shift: NAME[me.shift] || "", expires: me.expires_at, doors: list, staylo });
+        return reply({ ok: true, name: me.name, email: me.email, shift: NAME[me.shift] || "", expires: me.expires_at, doors: list, staylo: staylo && can("staylo"), perms: PERMS.filter(can) });
       }
       // ---------- attendance: time in with a selfie (the shift is the one nearest to now) ----------
       const shiftFor = (t: number) => {
@@ -419,11 +475,13 @@ Deno.serve(async (req) => {
         return best!;
       };
       if (action === "sl_att_me") {
+        if (!can("attendance")) return NOPE("time in");
         const sh = shiftFor(Date.now());
         const { data: a } = await sb.from("sl_attendance").select("time_in,late_min,deduction,shift").eq("staff_id", me.id).eq("shift_start", new Date(sh.start).toISOString()).maybeSingle();
         return reply({ ok: true, shift: NAME[sh.code], shift_start: new Date(sh.start).toISOString(), done: a || null });
       }
       if (action === "sl_timein") {
+        if (!can("attendance")) return NOPE("time in");
         const pic = String(body.selfie || "");
         if (!/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(pic) || pic.length < 2000) return reply({ error: "Please take a selfie first." }, 400);
         if (pic.length > 300000) return reply({ error: "The picture is too big. Try again." }, 400);
@@ -439,17 +497,19 @@ Deno.serve(async (req) => {
       }
       // ---------- messages + new booking alerts (staff side) ----------
       if (action === "sl_poll") {
-        const { count } = await sb.from("sl_messages").select("id", { count: "exact", head: true }).eq("staff_id", me.id).eq("from_admin", true).is("read_at", null);
+        const { count } = can("messages") ? await sb.from("sl_messages").select("id", { count: "exact", head: true }).eq("staff_id", me.id).eq("from_admin", true).is("read_at", null) : { count: 0 };
         const since = String(body.since || "") || new Date(Date.now() - 60e3).toISOString();
         const { data: bks } = await sb.from("bookings").select("id,booking_no,status,created_at,guests(first_name,last_name),booking_rooms(check_in,check_out,units(name))")
           .eq("property_id", me.property_id).gt("created_at", since).order("created_at", { ascending: false }).limit(5);
-        return reply({ ok: true, unread: count ?? 0, now: new Date().toISOString(), bookings: bks ?? [] });
+        return reply({ ok: true, unread: count ?? 0, now: new Date().toISOString(), bookings: can("alerts") ? (bks ?? []) : [] });
       }
       if (action === "sl_chat") {
+        if (!can("messages")) return NOPE("send messages");
         const { data: set } = await sb.from("sl_settings").select("admin_phone").eq("property_id", me.property_id).maybeSingle();
         return reply({ ok: true, admin_phone: set?.admin_phone || null, messages: await chatRows(sb, me.id, true) });
       }
       if (action === "sl_chat_send") {
+        if (!can("messages")) return NOPE("send messages");
         let row; try { row = await chatSave(sb, body, me.property_id); } catch (e) { return reply({ error: (e as Error).message }, 400); }
         const ins = await sb.from("sl_messages").insert({ ...row, property_id: me.property_id, staff_id: me.id, from_admin: false, sender: me.name });
         if (ins.error) return reply({ error: ins.error.message }, 500);
@@ -457,10 +517,13 @@ Deno.serve(async (req) => {
       }
       if (action === "sl_open") {
         if (!(me.door_ids || []).includes(body.door_id)) return reply({ error: "You have no access to this door." }, 403);
+        if (!can("rooms") && !can("common")) return NOPE("open doors");
         const { data: d } = await sb.from("doors").select("id,name,kind,property_id,locks(ttlock_lock_id,has_gateway)").eq("id", body.door_id).maybeSingle();
         // deno-lint-ignore no-explicit-any
         const lk = (d as any)?.locks;
         if (!d || !lk?.ttlock_lock_id) return reply({ error: "This door has no lock linked yet." }, 400);
+        if (!can(d.kind === "common" ? "common" : "rooms")) return NOPE(d.kind === "common" ? "open common doors" : "open rooms");
+        if ((body.mode === "pin" || !lk.has_gateway) && !can("pin")) return NOPE("make a 15-minute PIN");
         const isShared = (await sharedDoors(d.property_id).catch(() => [] as string[])).includes(d.id);
         if (d.kind !== "common" && !isShared && await guestInside(d.id, lk.ttlock_lock_id)) {
           await sb.from("door_logs").insert({ property_id: d.property_id, door_id: d.id, who: me.name, method: "staff_blocked", detail: "Blocked: guest is staying in this room", success: false });
@@ -677,6 +740,35 @@ Deno.serve(async (req) => {
         if (toPhone && await sendSms(toPhone, txt)) done.push("sms");
         return reply({ ok: true, sent: done });
       }
+      if (action === "shout_auto") {
+        const { data: sets } = await sb.from("sl_settings").select("property_id,shout_auto");
+        const now = Date.now(), H = 3600e3, iso = (t: number) => new Date(t).toISOString(); let sent = 0;
+        for (const st of (sets ?? []) as Record<string, any>[]) {
+          const cfg = st.shout_auto || {}; if (!Object.keys(cfg).some((k) => cfg[k]?.on)) continue;
+          const { data: pr } = await sb.from("properties").select("name").eq("id", st.property_id).maybeSingle(); const pname = pr?.name || "8 Hostel";
+          const { data: rows } = await sb.from("booking_rooms").select("id,check_in,check_out,active,units(name),room_types(name),bookings!inner(id,status,guest_id,guests(first_name,email))")
+            .eq("property_id", st.property_id).not("bookings.status", "in", "(cancelled,no_show)")
+            .or(`and(check_in.gte.${iso(now - 3 * H)},check_in.lte.${iso(now + 26 * H)}),and(check_out.gte.${iso(now - 26 * H)},check_out.lte.${iso(now + 4 * H)})`).limit(400);
+          for (const r of (rows ?? []) as Record<string, any>[]) {
+            const b = r.bookings, email = b?.guests?.email; if (r.active === false || !email) continue;
+            const ci = Date.parse(r.check_in), co = Date.parse(r.check_out), want: string[] = [];
+            const started = ci <= now && ci > now - 3 * H && b.status !== "checked_out";
+            if (cfg.rules?.on && started) want.push("rules");
+            if (cfg.returning?.on && started && b.guest_id) { const { count } = await sb.from("bookings").select("id", { count: "exact", head: true }).eq("guest_id", b.guest_id).eq("status", "checked_out").neq("id", b.id); if ((count || 0) > 0) want.push("returning"); }
+            if (cfg.extend?.on && co > now && co <= now + 3 * H && b.status === "checked_in") want.push("extend");
+            if (cfg.loyalty?.on && co <= now - H && co > now - 24 * H && b.status === "checked_out") want.push("loyalty");
+            if (cfg.promo?.on && ci > now + 20 * H && ci <= now + 26 * H) want.push("promo");
+            for (const kind of want) {
+              const ins = await sb.from("sl_shout_sent").insert({ booking_id: b.id, kind });
+              if (ins.error) continue;   // already sent
+              const subj = { rules: "Welcome! Our house rules", returning: "Welcome back!", extend: "Stay a little longer?", loyalty: "Thank you for staying with us", promo: "See you tomorrow!" }[kind] || pname;
+              if (await shoutMail(email, subj + " · " + pname, shoutFill(cfg[kind]?.text || SHOUT_DEFAULT[kind], r, pname), pname)) sent++;
+            }
+          }
+          if (sent) await sb.from("sl_shoutouts").insert({ property_id: st.property_id, kind: "auto", message: "Automatic messages", emails: sent });
+        }
+        return reply({ ok: true, sent });
+      }
       const { data: all } = await sb.from("properties").select("id");
       propIds = (all ?? []).map((p: { id: string }) => p.id);
     } else {
@@ -691,7 +783,7 @@ Deno.serve(async (req) => {
       });
       asUserDb = asUser;
       // door PINs, lock keys, gateways, staff messages: owner/manager only (not reception)
-      const BOSS_ONLY = ["pin_list", "pin_create", "pin_delete", "lock_key", "init_lock", "import_locks", "delete_lock", "gw_cred", "gw_delete", "gw_done", "gw_list", "gw_locks", "chat_threads", "chat_list", "chat_send", "chat_settings", "staff_settings", "test_sms"];
+      const BOSS_ONLY = ["pin_list", "pin_create", "pin_delete", "lock_key", "init_lock", "import_locks", "delete_lock", "gw_cred", "gw_delete", "gw_done", "gw_list", "gw_locks", "chat_threads", "chat_list", "chat_send", "chat_settings", "staff_settings", "shout_preview", "shout_send", "shout_list", "shout_auto_save", "shout_ai", "test_sms"];
       if (BOSS_ONLY.includes(action)) {
         const { data: boss } = await sb.from("staff").select("role,active").eq("id", who.user.id).maybeSingle();
         if (!boss || boss.active === false || !["owner", "manager"].includes(boss.role)) return reply({ error: "Only the owner or a manager can do this." }, 403);
@@ -726,6 +818,49 @@ Deno.serve(async (req) => {
         if (ins.error) return reply({ error: ins.error.message }, 500);
       }
       return reply({ ok: true, staff: st, messages: await chatRows(sb, st.id, false) });
+    }
+    if (action === "shout_preview" || action === "shout_send") {
+      const who = ["inhouse", "arriving", "leaving", "upcoming", "returning"].includes(body.who) ? body.who : "inhouse";
+      const rows = await shoutRows(sb, [propId], who, body.room_type || null);
+      if (action === "shout_preview") {
+        const { data: rts } = await sb.from("room_types").select("id,name").eq("property_id", propId).order("name");
+        // deno-lint-ignore no-explicit-any
+        return reply({ ok: true, count: rows.length, room_types: rts ?? [], people: rows.slice(0, 40).map((r: any) => ({ name: ((r.bookings.guests.first_name || "") + " " + (r.bookings.guests.last_name || "")).trim(), room: r.units?.name || r.room_types?.name || "" })) });
+      }
+      const msg = String(body.message || "").trim().slice(0, 2000);
+      if (msg.length < 3) return reply({ error: "Write a message first." }, 400);
+      if (!rows.length) return reply({ error: "No guests match. Change who gets it." }, 400);
+      const { data: pr } = await sb.from("properties").select("name").eq("id", propId).maybeSingle(); const pname = pr?.name || "8 Hostel";
+      const subject = String(body.subject || "").trim().slice(0, 120) || ("Message from " + pname);
+      let n = 0; for (const r of rows) if (await shoutMail(r.bookings.guests.email, subject, shoutFill(msg, r, pname), pname)) n++;
+      await sb.from("sl_shoutouts").insert({ property_id: propId, kind: "manual", audience: { who, room_type: body.room_type || null }, subject, message: msg, emails: n });
+      return reply({ ok: true, sent: n, of: rows.length });
+    }
+    if (action === "shout_list") {
+      const { data: hist } = await sb.from("sl_shoutouts").select("id,kind,audience,subject,message,emails,created_at").eq("property_id", propId).order("created_at", { ascending: false }).limit(30);
+      const { data: set } = await sb.from("sl_settings").select("shout_auto").eq("property_id", propId).maybeSingle();
+      return reply({ ok: true, history: hist ?? [], auto: set?.shout_auto || {}, defaults: SHOUT_DEFAULT });
+    }
+    if (action === "shout_auto_save") {
+      const cfg: Record<string, unknown> = {};
+      for (const k of Object.keys(SHOUT_DEFAULT)) { const v = (body.auto || {})[k] || {}; cfg[k] = { on: !!v.on, text: String(v.text || "").slice(0, 1500) }; }
+      const up = await sb.from("sl_settings").upsert({ property_id: propId, shout_auto: cfg });
+      if (up.error) return reply({ error: up.error.message }, 500);
+      return reply({ ok: true });
+    }
+    if (action === "shout_ai") {
+      const key = Deno.env.get("ANTHROPIC_API_KEY");
+      if (!key) return reply({ error: "AI is not set up: add the secret ANTHROPIC_API_KEY in Supabase." }, 400);
+      const { data: pr } = await sb.from("properties").select("name").eq("id", propId).maybeSingle();
+      const topic = String(body.topic || "custom").slice(0, 40), notes = String(body.notes || "").slice(0, 600);
+      const r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", headers: { "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+        body: JSON.stringify({ model: "claude-haiku-5-5", max_tokens: 400,
+          system: `You write short, friendly guest messages for ${pr?.name || "8 Hostel"}, a hostel in Quiapo, Manila. Plain text only, 2 to 4 sentences, warm and clear, no emojis overload (one at most), no made-up prices or dates. You may use the tokens {name} (guest first name), {room}, {checkout}, {property}. Reply with the message only.`,
+          messages: [{ role: "user", content: `Topic: ${topic}.${notes ? " Details from the owner: " + notes : ""}` }] }) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) return reply({ error: "AI: " + (j?.error?.message || r.status) }, 502);
+      // deno-lint-ignore no-explicit-any
+      return reply({ ok: true, text: (j.content || []).filter((c: any) => c.type === "text").map((c: any) => c.text).join("\n").trim() });
     }
     if (action === "staff_settings") {
       if (Array.isArray(body.shared_doors)) {
