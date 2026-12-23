@@ -351,16 +351,22 @@ function extras(){ var L=[]; var X=BE.ci_x||{}; [['ce','early','Early check-in f
 function payLine(p){ var ex=extras().reduce(function(a,x){return a+x.v;},0); return p.prepay?(p.online?'Pay online now ':'Prepay ')+(+p.prepay)+'% · '+peso(Math.ceil((ST.plan.total+ex)*p.prepay)/100):'No prepayment, pay at the hostel'; }
 function payCm(p){ var c=((BE.cm||{}).pay||{})[p.name]||{}; return [c.desc,p.prepay>0&&p.prepay<100?c.pre:''].filter(Boolean).map(function(t){return '<div class="mut sm" style="margin-top:4px;white-space:pre-line">'+esc(t)+'</div>';}).join(''); }
 function curPays(){ return (ST.plan&&ST.plan.pays&&ST.plan.pays.length)?ST.plan.pays:[{i:-1,name:'Pay at the hostel',prepay:0}]; }
-// price summary before booking: what the guest saves, room price, extras, taxes, total
-function priceCard(){ var p=ST.plan||best(ST.room)||{}, ex=extras(), exT=ex.reduce(function(a,x){return a+x.v;},0), base=+p.base||0, tot=+p.total||0, save=base>tot?Math.round((base-tot)*100)/100:0, pct=save>0?Math.round(save/base*100):0, nn=Q.n+' night'+(Q.n>1?'s':'');
+// price summary before booking: savings, room, every extra, discounts, taxes, total, to pay now (kept in step with the bottom bar)
+function priceCard(){ return '<div id="pcard">'+priceCardIn()+'</div>'; }
+function priceCardIn(){ var p=ST.plan||best(ST.room)||{}, ex=extras(), exT=ex.reduce(function(a,x){return a+x.v;},0), base=+p.base||0, tot=+p.total||0, save=base>tot?Math.round((base-tot)*100)/100:0, pct=save>0?Math.round(save/base*100):0, nn=Q.n+' night'+(Q.n>1?'s':'');
+  var pays=curPays(), pm=pays[ST.pay]||pays[0]||{}, pre=+pm.prepay||0, grand=Math.round((tot+exT)*100)/100, now=Math.round(grand*pre)/100, later=Math.round((grand-now)*100)/100;
   var row=function(a,b,st){ return '<div style="display:flex;justify-content:space-between;gap:10px;padding:7px 0;font-size:14.5px'+(st||'')+'"><span>'+a+'</span><span style="white-space:nowrap">'+b+'</span></div>'; };
+  var why='Discount'+(p.loyalty_pct>0?' (incl. member price −'+(+p.loyalty_pct)+'%)':ST.promo?' (incl. promo code)':'');
   return (save>0?'<div style="background:#EAF6EE;border:1px solid #CBE8D5;border-radius:14px;padding:12px 14px;margin:0 0 12px;color:#1A6B3C;font-size:14px;line-height:1.5"><div>We price match. Book direct for the best price.</div><div style="font-weight:700;margin-top:2px">You saved '+peso(save)+' on this booking!</div></div>':'')
     +'<div class="card" style="overflow:hidden">'+(pct>0?'<div style="background:#D8222A;color:#FFF;font-weight:700;font-size:14px;padding:9px 16px">'+pct+'% off today!</div>':'')+'<div class="bd">'
-    +(save>0?row('Original price (1 room × '+nn+')','<s style="color:#888">'+peso(base)+'</s>'):'')
+    +'<div style="font-weight:700;font-size:15px;margin-bottom:4px">Price details</div>'
+    +(save>0?row('Room, original price (1 room × '+nn+')','<s style="color:#888">'+peso(base)+'</s>')+row(why,'<span style="color:#1A6B3C">−'+peso(save)+'</span>'):'')
     +row('Room price (1 room × '+nn+')',peso(tot))
-    +ex.map(function(x){ return row(esc(x.n),peso(x.v)); }).join('')
+    +ex.map(function(x){ return row(esc(x.n),'+'+peso(x.v)); }).join('')
     +row('Taxes and fees','Included')
-    +'<div style="border-top:1px solid #EEE;margin-top:6px;padding-top:10px;display:flex;justify-content:space-between;align-items:baseline"><b style="font-size:16px">Price</b><b style="font-size:22px;color:#D8222A">'+peso(tot+exT)+'</b></div>'
+    +'<div style="border-top:1px solid #EEE;margin-top:6px;padding-top:10px;display:flex;justify-content:space-between;align-items:baseline"><b style="font-size:16px">Total</b><b style="font-size:22px;color:#D8222A">'+peso(grand)+'</b></div>'
+    +(pre>0?row('<b>To be paid now</b>'+(pm.name?' <span class="mut sm">('+esc(pm.name)+')</span>':''),'<b>'+peso(now)+'</b>'):'')
+    +(later>0.009?row(pre>0?'Balance, pay at the hostel':'Pay at the hostel',peso(later)):'')
     +'<div class="mut sm" style="margin-top:4px">Included in price: all taxes and service charges.</div>'
     +(ST.room&&ST.room.free>0&&ST.room.free<=2?'<div style="color:#D8222A;font-weight:600;font-size:13.5px;margin-top:10px">Hurry! Only '+ST.room.free+' left for your dates.</div>':'')+'</div></div>'; }
 function detailsStep(){ var pays=curPays(), ex=extras(), ci=(BE.ci||'14:00').slice(0,5);
@@ -372,6 +378,7 @@ function detailsStep(){ var pays=curPays(), ex=extras(), ci=(BE.ci||'14:00').sli
     +'<div id="er"></div></div></div>'; }
 function loyHTML(){ var p=ST.plan||{}; if(LOY&&p.loyalty_pct>0) return '<div class="okn">🎉 Welcome back! <b>'+esc(LOY.name)+'</b> member price applied: −'+(+p.loyalty_pct)+'%</div>'; return ''; }
 function foot(){ if(ST.step===0){ FT.style.display='none'; return; } FT.style.display='';
+  var pc=document.getElementById('pcard'); if(pc) pc.innerHTML=priceCardIn();
   var tot=(ST.plan||best(ST.room)).total, ex=extras().reduce(function(a,x){return a+x.v;},0), pays=curPays(), pre=(pays[ST.pay]||pays[0]||{}).prepay||0;
   FT.innerHTML='<div class="in"><div class="r1"><span class="chipd">'+dd(Q.d)+' — '+dd(co())+'<br>1 room, '+Q.a+' guest'+(Q.a>1?'s':'')+'</span><span class="tot">'+peso(tot+ex)+'</span></div>'+(ST.step===3?'<div class="r1" style="margin-top:6px"><b class="mut">To be paid now</b><span class="tot" style="font-size:22px">'+peso(Math.round((tot+ex)*pre)/100)+'</span></div>':'')+'<button class="sel" id="ft_go" style="margin-top:10px">'+(ST.step===3?'Book':'Continue')+'</button></div>';
   document.getElementById('ft_go').onclick=function(){ if(ST.step===1){ ST.plan=ST.room.plans[0]; ST.pay=0; ST.step=2; render(); } else if(ST.step===2){ ST.step=3; render(); } else if(ST.step===3) submit.call(this); }; }
