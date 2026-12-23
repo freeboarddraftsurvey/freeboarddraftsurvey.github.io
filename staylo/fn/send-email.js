@@ -409,7 +409,14 @@ function manageHtml(b: any, acc: string) {
     + `<div style="font-size:15px;font-weight:bold;color:#111">⚡ Self check-in in advance</div>`
     + `<div style="font-size:13px;color:#4A4D52;line-height:1.5;margin:4px 0 10px">Skip the front desk queue: fill in your details, take a photo of your ID, a selfie and sign the house rules now (about 2 minutes). <b>Required before arrival.</b></div>`
     + `<a href="https://book.8hostel.com/checkin.html?b=${encodeURIComponent(b.booking_no)}&c=${encodeURIComponent(b.access_code)}" style="display:inline-block;background:#111;color:#fff;text-decoration:none;font-weight:bold;font-size:14px;padding:11px 18px;border-radius:10px">Self check-in now</a></div>`;
-  return sci + howtoBtn("") + `<div style="font-size:13px;line-height:1.6;margin-top:10px">Unless it goes against your rate terms, you can:<br>${L.map((x) => `<a href="${u(x[0])}" style="color:${acc}">${x[1]}</a>`).join("<br>")}</div>`
+  // add to the stay: extra services, early check-in, late check-out (paid online or at the hostel)
+  const add = ["checked_out", "cancelled", "no_show"].includes(b.status) ? "" :
+    `<div style="margin:14px 0 4px;padding:14px 16px;border:1px solid #E4E5E8;border-radius:12px">`
+    + `<div style="font-size:15px;font-weight:bold;color:#111">✨ Make your stay better</div>`
+    + `<div style="font-size:13px;color:#4A4D52;line-height:1.5;margin:4px 0 10px">Arrive earlier, leave later or add extras. Pay online or at the hostel.</div>`
+    + `<a href="${u("time")}" style="display:inline-block;background:#111;color:#fff;text-decoration:none;font-weight:bold;font-size:13.5px;padding:10px 14px;border-radius:10px;margin:0 6px 6px 0">⏰ Early check-in / late check-out</a>`
+    + `<a href="${u("extras")}" style="display:inline-block;background:#fff;color:#111;border:1px solid #111;text-decoration:none;font-weight:bold;font-size:13.5px;padding:9px 14px;border-radius:10px;margin:0 6px 6px 0">🛎 Add extra services</a></div>`;
+  return sci + add + howtoBtn("") + `<div style="font-size:13px;line-height:1.6;margin-top:10px">Unless it goes against your rate terms, you can:<br>${L.map((x) => `<a href="${u(x[0])}" style="color:${acc}">${x[1]}</a>`).join("<br>")}</div>`
     + `<div style="font-size:12px;color:#777;margin-top:6px">Booking number <b>${esc(b.booking_no)}</b>. Your door code comes in a separate email.</div>`;
 }
 

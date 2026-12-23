@@ -71,7 +71,7 @@ async function load(){
   var r = await sb.rpc('manage_get', { p_no:NO, p_code:CODE });
   if(r.error) return login(msg(r.error)); if(!r.data) return login('We could not find this booking. Check the booking number and the email.');
   B = r.data; draw();
-  var a = u.get('a'), F = { dates:openDates, room:openRoom, contact:openContact, cancel:openCancel }; u.delete('a'); if(a && F[a] && B.status!=='cancelled' && (B.can_change || a==='contact' || a==='cancel')) F[a]();
+  var a = u.get('a'), F = { dates:openDates, room:openRoom, contact:openContact, cancel:openCancel, extras:function(){ openExtras('svc'); }, time:function(){ openExtras('time'); } }; u.delete('a'); if(a && F[a] && B.status!=='cancelled' && (B.can_change || a==='contact' || a==='cancel' || a==='extras' || a==='time')) F[a]();
 }
 function draw(){
   var bal = Number(B.total||0) - Number(B.paid||0), cx = B.status==='cancelled';
@@ -83,16 +83,72 @@ function draw(){
     + '<div class="row"><span class="mut">Guest</span><b>'+esc([B.guest.first,B.guest.last].filter(Boolean).join(' '))+'</b></div></div>'
     + (cx ? '' : (B.can_change ? '' : '<div class="note">'+esc(B.why||'This booking can’t be changed online.')+'</div>')
       + '<div class="act"><button class="tile" id="a_d"'+(B.can_change?'':' disabled')+'><span>📅</span>Change dates</button><button class="tile" id="a_r"'+(B.can_change?'':' disabled')+'><span>🛏</span>Change room</button>'
+      + '<button class="tile" id="a_s"'+(B.status==='cancelled'?' disabled':'')+'><span>🛎</span>Add extra services</button><button class="tile" id="a_t"'+(B.status==='cancelled'?' disabled':'')+'><span>⏰</span>Early check-in / late check-out</button>'
       + '<button class="tile" id="a_c"><span>👤</span>Change contact details</button><button class="tile red" id="a_x"><span>✕</span>Cancel booking</button></div>'
       + '<div class="card sm mut" style="margin-top:14px"><b style="color:var(--tx)">Cancellation policy</b><br>'+esc((B.cancel||{}).text||'Free cancellation.')+'</div>');
   if(cx) return;
   document.getElementById('a_d').onclick = openDates; document.getElementById('a_r').onclick = openRoom; document.getElementById('a_c').onclick = openContact; document.getElementById('a_x').onclick = openCancel;
+  document.getElementById('a_s').onclick = function(){ openExtras('svc'); }; document.getElementById('a_t').onclick = function(){ openExtras('time'); };
 }
 // pick a new option and confirm
 function confirmBox(box, o, din, n){ box.querySelector('#cf').innerHTML = o ? (o.pay_more>0 ? '<div class="note">The new price is <b>'+peso(o.new_price)+'</b>. You will pay <b>'+peso(o.pay_more)+' more</b> at the hostel.</div>' : '<div class="ok">Same price, nothing more to pay.'+(o.new_price<B.room_price?' (Your price stays '+peso(B.room_price)+'.)':'')+'</div>')+'<button class="btn" id="go">Confirm change</button>' : '';
   if(!o) return; box.querySelector('#go').onclick = async function(){ this.disabled = true; var r = await sb.rpc('manage_change', { p_no:NO, p_code:CODE, p_in:din, p_nights:n, p_room_type:o.room_type_id });
     if(r.error){ this.disabled = false; box.querySelector('#cf').insertAdjacentHTML('afterbegin','<div class="err">'+esc(msg(r.error))+'</div>'); return; }
     box.remove(); await load(); M.insertAdjacentHTML('afterbegin','<div class="ok">✓ Your booking is changed'+(r.data.pay_more>0?'. Please pay '+peso(r.data.pay_more)+' more at the hostel':'')+'. Your door code follows the new dates by itself.</div>'); window.scrollTo(0,0); }; }
+// ---------- add extra services / early check-in / late check-out (after booking) ----------
+var XBE = null;
+async function openExtras(kind){
+  var box = sheet('<h2>' + (kind === 'time' ? 'Early check-in / late check-out' : 'Add extra services') + '</h2><div id="xs_b" class="mut sm">Loading…</div>');
+  var bd = box.querySelector('#xs_b');
+  var r = await sb.rpc('manage_extras_info', { p_no:NO, p_code:CODE });
+  if (r.error || !r.data) { bd.innerHTML = '<div class="err">' + esc(r.error ? msg(r.error) : 'Booking not found') + '</div>'; return; }
+  var I = r.data; if (!I.can_add) { bd.innerHTML = '<div class="err">' + esc(I.why || 'Extras cannot be added to this booking.') + '</div>'; return; }
+  if (!XBE) { try { var w = await sb.rpc('public_site', { p_property:I.property_id }); XBE = (w.data && w.data.be) || {}; } catch (e) { XBE = {}; } }
+  var night = (+I.room_price || 0) / Math.max(1, I.nights), rid = I.room_type_id;
+  var cost = function(o){ var v = o.rt && o.rt[rid] != null ? +o.rt[rid] : (+o.val || 0); return o.type === 'free' ? 0 : o.type === 'fixed' ? v : Math.round(night * v) / 100; };
+  var mul = function(sv){ return sv.ch === 'room_night' ? I.nights : sv.ch === 'guest_night' ? I.nights * I.adults : sv.ch === 'guest' ? I.adults : 1; };
+  var lab = function(sv){ return ({ room_night:'per night', guest_night:'per guest per night', guest:'per guest', room:'per stay', item:'each' })[sv.ch] || ''; };
+  var have = (I.extras || []).map(function(x){ return x.d; });
+  var h = '';
+  if (kind === 'time') {
+    var X = XBE.ci_x || {}, std = function(t){ return String(t || '').slice(0, 5); };
+    var sel = function(id, L, txt, cur, off){ return '<label>' + txt + '</label>' + (off ? '<div class="mut sm" style="margin-bottom:10px">' + off + '</div>' : '<select id="' + id + '" style="width:100%;padding:12px;border:1px solid #ddd;border-radius:12px;font:inherit;margin-bottom:10px"><option value="">Standard ' + esc(cur) + ' · free</option>' + (L || []).map(function(o){ var c = cost(o); return '<option value="' + esc(o.t) + '" data-c="' + c + '">' + (id === 'xe' ? 'Early from ' : 'Late until ') + esc(o.t) + ' · ' + (c ? '+' + peso(c) : 'free') + '</option>'; }).join('') + '</select>'); };
+    h += sel('xe', X.early, 'Check-in', std(XBE.ci || '14:00'), I.has_early ? '✓ Early check-in is already on your booking.' : I.started ? 'Your stay has started.' : !(X.early || []).length ? 'Early check-in is not offered.' : '')
+       + sel('xl', X.late, 'Check-out', std(XBE.co || '12:00'), I.has_late ? '✓ Late check-out is already on your booking.' : !(X.late || []).length ? 'Late check-out is not offered.' : '')
+       + '<div class="mut sm">Only if the room is free for that time. Your door code follows the new time by itself.</div>';
+  } else {
+    var S = (XBE.svc || []).filter(function(sv){ return sv.price > 0; });
+    h += S.length ? S.map(function(sv){ return '<div style="display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid #eee"><div style="flex:1"><b>' + esc(sv.name) + '</b><div class="mut sm">' + peso(sv.price) + (lab(sv) ? ' ' + lab(sv) : '') + (have.indexOf(sv.name) >= 0 ? ' · already added' : '') + '</div></div>'
+        + '<div style="display:flex;align-items:center;gap:8px"><button type="button" class="qm" data-id="' + sv.id + '" data-d="-1" style="width:34px;height:34px;border-radius:50%;border:1px solid #ccc;background:#fff;font-size:18px">−</button><b id="q_' + sv.id + '" style="min-width:16px;text-align:center">0</b><button type="button" class="qm" data-id="' + sv.id + '" data-d="1" style="width:34px;height:34px;border-radius:50%;border:1px solid #ccc;background:#fff;font-size:18px">+</button></div></div>'; }).join('')
+      : '<div class="mut">No extra services are offered online. Please ask the front desk.</div>';
+  }
+  bd.innerHTML = h + '<div id="xs_t" style="margin:14px 0 4px;font-weight:700"></div><div id="xs_m"></div><button class="btn" id="xs_go">Add to my booking</button>';
+  var Q = {}, tot = function(){ var t = 0;
+    if (kind === 'time') { ['xe', 'xl'].forEach(function(id){ var e = box.querySelector('#' + id); if (e && e.value) t += +e.selectedOptions[0].getAttribute('data-c') || 0; }); }
+    else (XBE.svc || []).forEach(function(sv){ if (Q[sv.id]) t += sv.price * Q[sv.id] * mul(sv); });
+    box.querySelector('#xs_t').textContent = t > 0 ? 'To pay: ' + peso(Math.round(t * 100) / 100) : ''; };
+  box.querySelectorAll('.qm').forEach(function(b){ b.onclick = function(){ var id = b.getAttribute('data-id'); Q[id] = Math.max(0, Math.min(20, (Q[id] || 0) + +b.getAttribute('data-d'))); box.querySelector('#q_' + id).textContent = Q[id]; tot(); }; });
+  box.querySelectorAll('select').forEach(function(e){ e.onchange = tot; });
+  box.querySelector('#xs_go').onclick = async function(){
+    var p = {}, go = this, m = box.querySelector('#xs_m');
+    if (kind === 'time') { var e = box.querySelector('#xe'), l = box.querySelector('#xl'); if (e && e.value) p.early = e.value; if (l && l.value) p.late = l.value; }
+    else p.svc = Object.keys(Q).filter(function(k){ return Q[k] > 0; }).map(function(k){ return { id:k, q:Q[k] }; });
+    if (!p.early && !p.late && !(p.svc || []).length) { m.innerHTML = '<div class="err">Please choose something to add.</div>'; return; }
+    go.disabled = true; go.textContent = 'Adding…';
+    var x = await sb.rpc('manage_extras_add', { p_no:NO, p_code:CODE, p_extras:p });
+    if (x.error) { go.disabled = false; go.textContent = 'Add to my booking'; m.innerHTML = '<div class="err">' + esc(msg(x.error)) + '</div>'; return; }
+    var R = x.data;
+    bd.innerHTML = '<div class="ok">✓ Added to your booking' + (R.added > 0 ? ': ' + peso(R.added) : '') + '.</div>'
+      + (R.due > 0 ? '<div style="margin:10px 0 4px">Amount to pay now: <b>' + peso(R.due) + '</b></div><button class="btn" id="xs_pay">Pay online now (GCash, card…)</button><button class="btn" id="xs_desk" style="background:#fff;color:#111;border:1px solid #ccc;margin-top:8px">Pay at the hostel</button><div id="xs_pm"></div>' : '<button class="btn" id="xs_desk">Done</button>');
+    var done = async function(){ box.remove(); await load(); };
+    box.querySelector('#xs_desk').onclick = done;
+    var pb = box.querySelector('#xs_pay');
+    if (pb) pb.onclick = async function(){ pb.disabled = true; pb.textContent = 'Opening payment…';
+      try { var res = await fetch('https://lerjwmbhxqnmzfqndqwq.supabase.co/functions/v1/xendit-invoice', { method:'POST', headers:{ 'Content-Type':'application/json', apikey:'sb_publishable_66Ftw7Bsu58mQR0I0npN1g_lPArAoKF' }, body:JSON.stringify({ booking_id:R.booking_id, return_url:location.href }) });
+        var j = await res.json(); if (j.invoice_url) { location.href = j.invoice_url; return; } throw new Error(j.error || 'Payment link not ready'); }
+      catch (e) { pb.disabled = false; pb.textContent = 'Pay online now (GCash, card…)'; box.querySelector('#xs_pm').innerHTML = '<div class="err">' + esc(e.message) + '. You can pay at the hostel.</div>'; } };
+  };
+}
 function openDates(){
   var box = sheet('<h2>Change dates</h2><div class="mut sm" style="margin-bottom:8px">Same room type, new dates.</div><label>New check-in</label><input type="date" id="di" min="'+ymd(Date.now())+'" value="'+ymd(B.check_in)+'"><label>Nights</label><input type="number" id="dn" min="1" max="30" value="'+B.nights+'"><button class="btn dk" id="ck">Check price</button><div id="cf"></div>');
   box.querySelector('#ck').onclick = async function(){ var din = box.querySelector('#di').value, n = parseInt(box.querySelector('#dn').value,10)||1, cf = box.querySelector('#cf'); cf.innerHTML = '<div class="mut sm">Checking…</div>';
