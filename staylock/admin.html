@@ -553,18 +553,6 @@ function uiPrompt(t, v){ return uiDialog({ text: t, input: true, value: v, cance
         <div style="flex:1"><div style="font-size:14px;font-weight:600;color:#111111">Reservation PINs</div><div style="font-size:12px;color:#8A8D93;margin-top:1px">Generate PIN for reservations</div></div>
         <div class="toggle off" id="cust-pins-toggle" onclick="this.classList.toggle('on');this.classList.toggle('off')"><div class="knob"></div></div>
       </div>
-      <div onclick="openPmsMapping()" style="cursor:pointer;display:flex;align-items:center;gap:14px;background:#F5F5F6;border-radius:14px;padding:14px;border:1px solid #E4E5E8">
-        <div style="flex:1"><div style="font-size:14px;font-weight:600;color:#111111">PMS Mapping</div></div>
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#C9CBCF" stroke-width="2.5"><path d="M9 6l6 6-6 6"/></svg>
-      </div>
-      <div onclick="openRelatedCommon()" style="cursor:pointer;display:flex;align-items:center;gap:14px;background:#F5F5F6;border-radius:14px;padding:14px;border:1px solid #E4E5E8">
-        <div style="flex:1"><div style="font-size:14px;font-weight:600;color:#111111">Common area</div><div style="font-size:12px;color:#8A8D93;margin-top:1px">Manage related common area</div></div>
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#C9CBCF" stroke-width="2.5"><path d="M9 6l6 6-6 6"/></svg>
-      </div>
-      <div onclick="showInfoSheet('Beds', 'This links individual beds in this room to locker PIN codes. It needs the PMS/room-and-bed side of things, which is a separate build (your channel manager project), so it\'s not wired up yet.')" style="cursor:pointer;display:flex;align-items:center;gap:14px;background:#F5F5F6;border-radius:14px;padding:14px;border:1px solid #E4E5E8">
-        <div style="flex:1"><div style="font-size:14px;font-weight:600;color:#111111">Beds</div><div style="font-size:12px;color:#8A8D93;margin-top:1px">Map beds to the Lockers</div></div>
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#C9CBCF" stroke-width="2.5"><path d="M9 6l6 6-6 6"/></svg>
-      </div>
     </div>
 
     <div style="padding:16px 20px 28px 20px">
