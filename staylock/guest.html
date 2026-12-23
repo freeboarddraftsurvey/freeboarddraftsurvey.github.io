@@ -901,8 +901,9 @@
   // no internet: replace the OPEN button with the big PIN and simple steps (easy for every guest)
   var gdNoNet = false;
   function gdOfflineView(){
-    var off = (!navigator.onLine || gdNoNet) && LIVE.stay, k = stayKeys[gdIdx] || {};
+    var off0 = (!navigator.onLine || gdNoNet) && LIVE.stay, k = stayKeys[gdIdx] || {};
     var pin = k.pin && k.pin !== '····' ? k.pin : null;
+    var bt = off0 && typeof gdSavedKey === 'function' && gdSavedKey(k.name), off = off0 && !bt;
     var box = document.getElementById('gd-offline'), wrap = document.querySelector('#screen-gdoor .gd-btnwrap'), note = document.getElementById('gd-note');
     if (!box) return;
     box.style.display = off ? 'block' : 'none';
@@ -911,6 +912,7 @@
     document.getElementById('gd-offline-pin').innerHTML = pin ? pin + '<span style="color:#3DDC6B">' + endKey(k.lockType) + '</span>' : '<span style="font-size:15px;font-weight:500">Code not ready yet — connect once to the internet</span>';
     var ek = document.getElementById('gd-endk'); if (ek) ek.innerHTML = k.lockType === 'keypad' ? 'Press <b style="color:#3DDC6B">#</b> at the lower right.' : 'Press the <b style="color:#3DDC6B">✓</b> button in the middle.';
     if (off && pin) document.getElementById('gd-pin').textContent = 'PIN ' + pin + endKey(k.lockType);
+    if (bt && note) note.textContent = 'No internet · tap OPEN near the door: your phone key opens it by Bluetooth.';
   }
   window.addEventListener('offline', function(){ gdOfflineView(); });
   window.addEventListener('online', function(){ gdNoNet = false; gdOfflineView(); });
@@ -940,6 +942,9 @@
   window.StayLockEvent = function(json){ var ev = json; if (typeof json === 'string') { try { ev = JSON.parse(json); } catch (e) { ev = {}; } } if (ev && ev.type === 'auto_unlock') gdAutoDone(ev); if (ev && ev.type === 'unlock' && gdBtWait) { var w = gdBtWait; gdBtWait = null; ev.ok ? w.ok() : w.no(new Error(ev.error || 'Could not open')); } if (gdPrevEvt) try { gdPrevEvt(json); } catch (e) {} };
   // StayLock Key app: keep each door's phone key on the phone, so OPEN works later without internet
   var GD_SAVED = {}; try { if (IN_APP) (JSON.parse(StayLockNative.getKeys() || '{}').guest || []).forEach(function(k){ GD_SAVED[k.door] = k; }); } catch (e) {}
+  // a phone key saved on this phone that still works now
+  function gdSavedKey(door){ var k = IN_APP && GD_SAVED[door]; return k && k.lockData && (!k.to || Date.parse(k.to) > Date.now()) ? k : null; }
+  var GD_SAVE_ERR = '';
   async function gdSaveOffline(keys, force){
     if (!IN_APP || !navigator.onLine || !LIVE.code) return;
     var mark = LIVE.code + '|' + keys.map(function(k){ return k.name + k.pin; }).join(','), last = {}; try { last = JSON.parse(localStorage.getItem('sl_off') || '{}'); } catch (e) {}
@@ -948,16 +953,17 @@
     for (var i = 0; i < keys.length; i++) { var k = keys[i]; if (!k.pin || k.pin === '····') continue;
       try { var r = await fetch(SUPABASE_URL + '/functions/v1/staylock-sync', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY },
           body: JSON.stringify({ action: 'guest_ekey', code: LIVE.code, email: LIVE.email, door: k.name }) });
-        var j = await r.json(); if (j.lockData) out.push({ door: k.name, lockData: j.lockData, mac: j.lockMac || '', to: j.to || k.to, model: j.model || k.lockType, pin: k.pin }); } catch (e) {} }
+        var j = await r.json(); if (j.lockData) out.push({ door: k.name, lockData: j.lockData, mac: j.lockMac || '', to: j.to || k.to, model: j.model || k.lockType, pin: k.pin }); else GD_SAVE_ERR = j.error || ('error ' + r.status); } catch (e) { GD_SAVE_ERR = String(e.message || e); } }
     if (out.length) { try { StayLockNative.saveKeys('guest', JSON.stringify(out)); out.forEach(function(x){ GD_SAVED[x.door] = x; }); localStorage.setItem('sl_off', JSON.stringify({ m: mark, t: Date.now() })); } catch (e) {} }
   }
   async function gdBluetooth(door){
-    var saved = GD_SAVED[door];
-    if (!navigator.onLine && saved && saved.lockData) return gdBtOpen(saved.lockData, door, true);   // no internet: the key saved on the phone
-    var r = await fetch(SUPABASE_URL + '/functions/v1/staylock-sync', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY },
-      body: JSON.stringify({ action: 'guest_ekey', code: LIVE.code, email: LIVE.email, door: door }) });
+    var saved = gdSavedKey(door);
+    if (!navigator.onLine && saved) return gdBtOpen(saved.lockData, door, true);   // no internet: the key saved on the phone
+    var r; try { r = await fetch(SUPABASE_URL + '/functions/v1/staylock-sync', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY },
+      body: JSON.stringify({ action: 'guest_ekey', code: LIVE.code, email: LIVE.email, door: door }) }); }
+    catch (e) { if (saved) return gdBtOpen(saved.lockData, door, true); throw e; }   // internet failed: saved key
     var j = {}; try { j = await r.json(); } catch (e) {}
-    if (!r.ok || j.error || !j.lockData) throw new Error(j.error || 'phone key not ready');
+    if (!r.ok || j.error || !j.lockData) { if (saved) return gdBtOpen(saved.lockData, door, true); throw new Error(j.error || 'phone key not ready'); }
     return gdBtOpen(j.lockData, door, false);
   }
   async function gdBtOpen(lockData, door, offline){
@@ -1028,7 +1034,7 @@
     var android = /Android/i.test(navigator.userAgent), k = stayKeys[gdIdx] || {};
     var row = function(ic, t, sub, act){ return '<div style="display:flex;align-items:center;gap:12px;padding:11px 0;border-bottom:1px solid #EFEFF1"><div style="width:34px;height:34px;border-radius:10px;background:#F1F2F4;display:flex;align-items:center;justify-content:center;font-size:17px;flex:0 0 auto">' + ic + '</div><div style="flex:1;min-width:0"><div style="font-size:14px;font-weight:600;color:#111">' + t + '</div><div style="font-size:12px;color:#8A8D93">' + sub + '</div></div>' + (act || '') + '</div>'; };
     el.innerHTML = '<div style="font-size:11px;letter-spacing:.08em;color:#8A8D93;font-weight:700;margin-bottom:2px">WAYS TO OPEN</div>'
-      + row('📱', 'App · phone key', IN_APP ? 'You are using it: tap OPEN near the door (Bluetooth, works even if the Wi-Fi is down)' : 'StayLock Key app opens the door with Bluetooth', IN_APP ? '<span style="color:#2F9E55;font-weight:700;font-size:13px">✓ On</span>' : '<button type="button" onclick="gdAppOnly(\'Phone key\')" style="font:inherit;font-size:13px;font-weight:700;color:#111;background:#fff;border:1px solid #DDD;border-radius:999px;padding:6px 12px">Get app</button>')
+      + row('📱', 'App · phone key', IN_APP ? (gdSavedKey(k.name) ? '✓ Saved on this phone: OPEN works by Bluetooth even with no internet' : '⚠ Not saved yet' + (GD_SAVE_ERR ? ' (' + gEsc(GD_SAVE_ERR) + ')' : '') + ': open this page once with internet, after your key is ready') : 'StayLock Key app opens the door with Bluetooth', IN_APP ? '<span style="color:#2F9E55;font-weight:700;font-size:13px">✓ On</span>' : '<button type="button" onclick="gdAppOnly(\'Phone key\')" style="font:inherit;font-size:13px;font-weight:700;color:#111;background:#fff;border:1px solid #DDD;border-radius:999px;padding:6px 12px">Get app</button>')
       + (!IN_APP ? row('✨', 'Auto-unlock', 'Opens by itself when you come to the door · app only', '<button type="button" onclick="gdAppOnly(\'Auto-unlock\')" style="width:50px;height:30px;border-radius:999px;border:0;position:relative;cursor:pointer;background:#D6D7DB"><span style="position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25)"></span></button>') : '')
       + (CAN_AUTO ? row('✨', 'Auto-unlock', gdAutoOn() ? 'On: opens by itself about 1 m from the door (app open)' : 'Opens by itself when you come to the door', '<button type="button" onclick="gdAutoToggle(this)" style="width:50px;height:30px;border-radius:999px;border:0;position:relative;cursor:pointer;background:' + (gdAutoOn() ? '#2F9E55' : '#D6D7DB') + '"><span style="position:absolute;top:3px;' + (gdAutoOn() ? 'right:3px' : 'left:3px') + ';width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25)"></span></button>') : '')
       + row('🌐', 'Web key', 'This OPEN button · needs internet')
@@ -1036,8 +1042,8 @@
   }
   async function gdOpen(){
     if (gdBusy) return;
-    if (LIVE.stay && LIVE.code && !navigator.onLine) {
-      var sv = IN_APP && GD_SAVED[(stayKeys[gdIdx] || {}).name];
+    if (LIVE.stay && LIVE.code && (!navigator.onLine || gdNoNet)) {
+      var sv = gdSavedKey((stayKeys[gdIdx] || {}).name);
       if (!sv) { gdOfflineView(); return; }
       gdBusy = true; gdState('opening');
       try { await gdBtOpen(sv.lockData, sv.door, true); gdBusy = false; gdState('open'); document.getElementById('gd-note').textContent = 'Door is open (phone key, no internet).'; gdTimer = setTimeout(function(){ gdState(''); }, 6000); }
