@@ -375,7 +375,7 @@ async function sendReceipt(sb: any, paymentId: string) {
   const addr = [pm.street, pm.city || ctx.p.city].filter(Boolean).join(", "), phone = ((pm.phones || [])[0] || {}).n || "", mail = pm.email_guest || "";
   const row = (a: string, v: string, bold?: boolean) => `<tr><td style="padding:8px 0;color:#555;border-bottom:1px solid #eee">${a}</td><td style="padding:8px 0;text-align:right;border-bottom:1px solid #eee;${bold ? "font-weight:bold;font-size:17px;color:#111" : ""}">${v}</td></tr>`;
   const html = `<!doctype html><html><body style="margin:0;background:#f4f4f5;font-family:Arial,Helvetica,sans-serif;color:#111"><div style="max-width:560px;margin:0 auto;padding:18px 12px"><div style="background:#fff;border-radius:12px;padding:24px 22px">`
-    + `<table style="width:100%;border-collapse:collapse"><tr><td style="vertical-align:top"><div style="font-size:20px;font-weight:bold">${esc(name)}</div><div style="font-size:12px;color:#666;line-height:1.5;margin-top:4px">${esc(addr)}${phone || mail ? "<br>" + esc([phone, mail].filter(Boolean).join(" · ")) : ""}${pm.tin ? "<br>TIN " + esc(pm.tin) : ""}</div></td>`
+    + `<table style="width:100%;border-collapse:collapse"><tr><td style="vertical-align:top"><div style="font-size:20px;font-weight:bold">${esc(name)}</div><div style="font-size:12px;color:#666;line-height:1.5;margin-top:4px">${esc(addr)}${phone || mail ? "<br>" + esc([phone, mail].filter(Boolean).join(" · ")) : ""}${pm.tin ? "<br>" + (pm.vat === "vat" ? "VAT Reg. " : "Non-VAT Reg. ") + "TIN " + esc(pm.tin) : ""}</div></td>`
     + `<td style="text-align:right;vertical-align:top"><div style="font-size:11px;letter-spacing:2px;color:#666">${refund ? "REFUND RECEIPT" : "ACKNOWLEDGEMENT RECEIPT"}</div><div style="font-size:16px;font-weight:bold;margin-top:4px">${esc(no)}</div><div style="font-size:12px;color:#666;margin-top:2px">${esc(new Date(when).toLocaleString("en-PH", { timeZone: "Asia/Manila", year: "numeric", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }))}</div></td></tr></table>`
     + `<table style="width:100%;border-collapse:collapse;margin:14px 0 0"><tr><td style="width:70px;height:3px;background:#c8102e;font-size:0">&nbsp;</td><td style="height:3px;background:#111;font-size:0">&nbsp;</td></tr></table>`
     + `<table style="width:100%;border-collapse:collapse;font-size:14px;margin-top:12px">`
@@ -386,7 +386,8 @@ async function sendReceipt(sb: any, paymentId: string) {
     + row("Booking total", peso(b.total))
     + row("Total paid", peso(paidAll))
     + row(bal > 0 ? "Remaining balance" : "Balance", bal > 0 ? `<b style="color:#c8102e">${peso(bal)}</b>` : "Paid in full ✓")
-    + `</table><div style="font-size:12px;color:#777;margin-top:16px;line-height:1.5">This is an acknowledgement receipt for your payment. Thank you for staying with ${esc(name)}!</div></div></div></body></html>`;
+    + `</table>` + (/^https:\/\//.test(String((ctx.st.invoice || {}).seal || "")) ? `<div style="text-align:right;margin-top:12px"><img src="${esc(ctx.st.invoice.seal)}" alt="" width="110" height="110" style="width:110px;height:110px"></div>` : "")
+    + `<div style="font-size:12px;color:#777;margin-top:16px;line-height:1.5">This is an acknowledgement receipt for your payment. Thank you for staying with ${esc(name)}!</div></div></div></body></html>`;
   await brevo(g.email, [g.first_name, g.last_name].filter(Boolean).join(" "), (refund ? "Refund receipt " : "Payment receipt ") + no + " · " + name, html, name, mail || null, []);
   return { sent: g.email, no };
 }
