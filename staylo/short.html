@@ -432,8 +432,8 @@ function pinBox(id){
         if (j.keys && j.keys.length) {
           var f = function(x){ return x ? new Date(x).toLocaleString('en-PH', { timeZone: 'Asia/Manila', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : ''; };
           var pins = j.keys.filter(function(k, i, a){ return a.findIndex(function(z){ return z.pin === k.pin; }) === i; });
-          box.innerHTML = '<div class="mut sm">Your door code</div>' + pins.map(function(k){ return '<div style="font:800 40px/1.2 monospace;letter-spacing:6px;margin:6px 0">' + esc(k.pin) + '#</div>' + (pins.length > 1 ? '<div class="mut sm">' + esc(k.door) + '</div>' : ''); }).join('')
-            + '<div class="sm" style="margin-top:6px">Valid ' + esc(f(j.from)) + ' to ' + esc(f(j.to)) + '</div><div class="mut sm" style="margin-top:6px">📸 Take a screenshot. Type the code, then press #.</div>';
+          box.innerHTML = '<div class="mut sm">Your door code</div>' + pins.map(function(k){ return '<div style="font:800 40px/1.2 monospace;letter-spacing:6px;margin:6px 0">' + esc(k.pin) + '<span style="color:#E3121B">' + (k.model === 'keypad' ? '#' : ' ✓') + '</span></div>' + (pins.length > 1 ? '<div class="mut sm">' + esc(k.door) + '</div>' : ''); }).join('')
+            + '<div class="sm" style="margin-top:6px">Valid ' + esc(f(j.from)) + ' to ' + esc(f(j.to)) + '</div><div class="mut sm" style="margin-top:6px">📸 Take a screenshot.<br>' + (pins.some(function(k){ return k.model === 'keypad'; }) ? 'Square keypad: type the code, then press <b>#</b> (lower right).<br>' : '') + (pins.some(function(k){ return k.model !== 'keypad'; }) ? 'Lever lock: touch the round keypad, type the code, then press the <b>✓</b> in the middle.<br>' : '') + '<a href="howto.html" target="_blank">▶ Watch how to open the door</a></div>';
           return;
         }
         if (j.error) { box.innerHTML = '<div class="mut sm">Your door code is sent by SMS after payment. Questions? Ask the front desk.</div>'; return; }

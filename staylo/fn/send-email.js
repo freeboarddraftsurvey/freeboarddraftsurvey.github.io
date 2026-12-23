@@ -41,7 +41,7 @@ const DEF = {
 DEF.key = { subj: "Your door key — #PropertyName# · Booking No. #BookingNumber#", color: "#111111", secs: [
   { k: "msg", on: true, f: [["open", "", "Hi #FirstName#,"], ["text", "", "Your booking at #PropertyName# is confirmed. Here are your door codes."]] },
   { k: "keys", on: true }, { k: "wifi", on: true }, { k: "link", on: true },
-  { k: "howto", on: true, f: [["text", "", "How to open: touch the keypad to wake the lock, type your code, then press #.\nKeep your code private. It stops working at check-out time."]] },
+  { k: "howto", on: true, f: [["text", "", "How to open: touch the keypad to wake the lock and type your code. Square keypad (glass door): then press # at the lower right. Lever lock (room): then press the ✓ button in the middle.\nKeep your code private. It stops working at check-out time."]] },
   { k: "close", on: true, f: [["text", "", "See you soon,\n#PropertyName#"]] }] };
 DEF.incg = { subj: "Complete your booking at #PropertyName#", color: "#fdd2cc", secs: [
   { k: "msg", on: true, f: [["open", "", "Dear #FirstName#,"], ["text", "", "You started a booking at #PropertyName# but did not complete it. Your room may still be available."]] },
@@ -191,8 +191,9 @@ function render(type, ctx) {
     } else if (s.k === "keys" && (x0.keys || []).length) {
       x = h2("Your door codes")
         + (x0.early ? `<div style="background:#FBE9E7;color:${RED};border-radius:8px;padding:10px 12px;font-size:13px;margin-bottom:10px"><b>Note:</b> your code is ready, but it only opens the door from your check-in time: <b>${esc(x0.from)}</b>.</div>` : "")
-        + x0.keys.map((k) => `<table style="width:100%;border-collapse:collapse;margin-top:8px"><tr><td style="padding:12px 14px;${proKey ? "background:#ffffff;border:2px solid #111111;border-right:1px solid #dddddd" : "background:#F4F4F5"};border-radius:10px 0 0 10px;font-size:14px"><b>${esc(k.door)}</b>${k.common ? `<div style="font-size:11px;color:${RED};letter-spacing:1px">SHARED DOOR</div>` : ""}</td><td style="padding:12px 16px;${proKey ? "background:#ffffff;color:#111111;border:2px solid #111111;border-left:0" : "background:#111111;color:#ffffff"};border-radius:0 10px 10px 0;text-align:right;white-space:nowrap;font:700 22px/1 monospace;letter-spacing:3px">${esc(k.pin)}<span style="color:${RED}">#</span></td></tr></table>`).join("")
-        + `<div style="font-size:13px;color:#555;margin-top:10px">Works from <b>${esc(x0.from)}</b> until <b>${esc(x0.to)}</b></div>`;
+        + x0.keys.map((k) => `<table style="width:100%;border-collapse:collapse;margin-top:8px"><tr><td style="padding:12px 14px;${proKey ? "background:#ffffff;border:2px solid #111111;border-right:1px solid #dddddd" : "background:#F4F4F5"};border-radius:10px 0 0 10px;font-size:14px"><b>${esc(k.door)}</b>${k.common ? `<div style="font-size:11px;color:${RED};letter-spacing:1px">SHARED DOOR</div>` : ""}</td><td style="padding:12px 16px;${proKey ? "background:#ffffff;color:#111111;border:2px solid #111111;border-left:0" : "background:#111111;color:#ffffff"};border-radius:0 10px 10px 0;text-align:right;white-space:nowrap;font:700 22px/1 monospace;letter-spacing:3px">${esc(k.pin)}<span style="color:${RED}">${k.model === "keypad" ? "#" : " ✓"}</span></td></tr></table><div style="font-size:12px;color:#555;margin:4px 2px 0">${k.model === "keypad" ? "Square keypad: type the code, then press <b>#</b> (lower right)." : "Lever lock: touch the round keypad, type the code, then press the <b>✓</b> button in the middle."}</div>`).join("")
+        + `<div style="font-size:13px;color:#555;margin-top:10px">Works from <b>${esc(x0.from)}</b> until <b>${esc(x0.to)}</b></div>`
+        + howtoBtn(x0.keys.every((k) => k.model === "keypad") ? "keypad" : x0.keys.every((k) => k.model !== "keypad") ? "lever" : "");
     } else if (s.k === "wifi" && (x0.wifi || []).length) {
       x = h2("Free Wi-Fi") + `<div style="font-size:14px;line-height:1.5;margin-bottom:6px">Join <b>${esc(x0.wifi[0].ssid)}</b>. A page opens — type the code.${x0.wifi.length > 1 ? " When a code ends, use the next one." : ""}</div>`
         + x0.wifi.map((w, i) => `<table style="width:100%;border-collapse:collapse;margin-top:6px"><tr><td style="padding:10px 14px;border:1px solid #E4E5E8;border-radius:10px 0 0 10px;font-size:13px;color:#555">${x0.wifi.length > 1 ? `Code ${i + 1} · ` : ""}${esc(w.label)}</td><td style="padding:10px 14px;border:1px solid #E4E5E8;border-left:0;border-radius:0 10px 10px 0;text-align:right;font:700 20px/1 monospace;letter-spacing:2px">${esc(w.code)}</td></tr></table>`).join("")
@@ -307,7 +308,7 @@ async function sendLead(sb, pr, lead, r) {
 
 // door key email (from staylock-sync), rendered with YOUR "Door key & Wi-Fi" template
 const cleanX = (x) => ({
-  keys: (Array.isArray(x?.keys) ? x.keys : []).slice(0, 10).map((k) => ({ door: String(k?.door || "Door").slice(0, 80), pin: String(k?.pin || "").slice(0, 16), common: !!k?.common })),
+  keys: (Array.isArray(x?.keys) ? x.keys : []).slice(0, 10).map((k) => ({ door: String(k?.door || "Door").slice(0, 80), pin: String(k?.pin || "").slice(0, 16), common: !!k?.common, model: k?.model === "keypad" ? "keypad" : "lever" })),
   wifi: (Array.isArray(x?.wifi) ? x.wifi : []).slice(0, 6).map((w) => ({ ssid: String(w?.ssid || "Wi-Fi").slice(0, 60), code: String(w?.code || "").slice(0, 24), label: String(w?.label || "").slice(0, 20) })),
   from: String(x?.from || "").slice(0, 60), to: String(x?.to || "").slice(0, 60), early: !!x?.early,
   link: /^https:\/\/(freeboarddraftsurvey\.github\.io|book\.8hostel\.com)\//.test(String(x?.link || "")) ? String(x.link).slice(0, 300) : "",
@@ -394,6 +395,10 @@ async function sendReceipt(sb: any, paymentId: string) {
 
 // "Manage my booking" links (staylo/manage.html, checked with booking number + access code)
 const MANAGE = "https://book.8hostel.com/manage.html";
+// "Watch how to open the door" button → short demo (t = lever / keypad / empty for both)
+function howtoBtn(t: string) {
+  return `<div style="margin:14px 0 4px"><a href="https://book.8hostel.com/howto.html${t ? "?t=" + t : ""}" style="display:inline-block;background:#111;color:#fff;text-decoration:none;font-weight:bold;font-size:14px;padding:11px 18px;border-radius:10px">▶ Watch how to open your door</a><div style="font-size:12px;color:#777;margin-top:4px">A 30-second demo: open with the guest key app or with your PIN.</div></div>`;
+}
 // deno-lint-ignore no-explicit-any
 function manageHtml(b: any, acc: string) {
   if (!b || !b.access_code || !b.booking_no) return "";
@@ -404,7 +409,7 @@ function manageHtml(b: any, acc: string) {
     + `<div style="font-size:15px;font-weight:bold;color:#111">⚡ Self check-in in advance</div>`
     + `<div style="font-size:13px;color:#4A4D52;line-height:1.5;margin:4px 0 10px">Skip the front desk queue: fill in your details, take a photo of your ID, a selfie and sign the house rules now (about 2 minutes). <b>Required before arrival.</b></div>`
     + `<a href="https://book.8hostel.com/checkin.html?b=${encodeURIComponent(b.booking_no)}&c=${encodeURIComponent(b.access_code)}" style="display:inline-block;background:#111;color:#fff;text-decoration:none;font-weight:bold;font-size:14px;padding:11px 18px;border-radius:10px">Self check-in now</a></div>`;
-  return sci + `<div style="font-size:13px;line-height:1.6;margin-top:10px">Unless it goes against your rate terms, you can:<br>${L.map((x) => `<a href="${u(x[0])}" style="color:${acc}">${x[1]}</a>`).join("<br>")}</div>`
+  return sci + howtoBtn("") + `<div style="font-size:13px;line-height:1.6;margin-top:10px">Unless it goes against your rate terms, you can:<br>${L.map((x) => `<a href="${u(x[0])}" style="color:${acc}">${x[1]}</a>`).join("<br>")}</div>`
     + `<div style="font-size:12px;color:#777;margin-top:6px">Booking number <b>${esc(b.booking_no)}</b>. Your door code comes in a separate email.</div>`;
 }
 
@@ -535,7 +540,7 @@ Deno.serve(async (req) => {
           const { data: psl } = await u.from("property_settings").select("settings").eq("property_id", p.id); const ps = { settings: pickSettings(psl) };
           const now = Date.now(), ci = new Date(now + 3 * 864e5).toISOString(), co = new Date(now + 4 * 864e5).toISOString();
           const ctx = { b: { id: "x", booking_no: 1001, total: 999, paid: 0, notes: "Payment: Pay at the hostel" }, p, g: { first_name: "Juan", last_name: "Dela Cruz" }, br: { check_in: ci, check_out: co, adults: 2 }, rt: { name: "Budget Double Room" }, rp: { name: "Standard rate" }, cp: null, st: ps?.settings || {}, site: "https://book.8hostel.com/" };
-          if (type === "key") ctx.x = cleanX({ keys: [{ door: "Main door", pin: "123456", common: true }, { door: "Room 802", pin: "123456" }], wifi: [{ ssid: "Guest WiFi", code: "654321", label: "1 day" }], from: fmtD(ci) + " " + fmtT(ci), to: fmtD(co) + " " + fmtT(co), link: "https://book.8hostel.com/staylock/guest.html" });
+          if (type === "key") ctx.x = cleanX({ keys: [{ door: "Main door", pin: "123456", common: true, model: "keypad" }, { door: "Room 802", pin: "123456", model: "lever" }], wifi: [{ ssid: "Guest WiFi", code: "654321", label: "1 day" }], from: fmtD(ci) + " " + fmtT(ci), to: fmtD(co) + " " + fmtT(co), link: "https://book.8hostel.com/staylock/guest.html" });
           const { subject, html } = render(type, ctx);
           await brevo(body.test_to, "", "[TEST] " + subject, html, p.name, null, []);
           return ok({ sent: body.test_to });

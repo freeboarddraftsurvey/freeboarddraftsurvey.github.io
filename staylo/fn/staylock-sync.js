@@ -205,7 +205,7 @@ async function sendKeyEmail(sb: any, bookingId: string, force: boolean) {
   if (!bk) throw new Error("Booking not found");
   const g = bk.discreet ? { ...(bk.guests || {}), email: "" } : (bk.guests || {});   // private booking: never email
   if (!g.email && !g.phone) { if (force) throw new Error("This guest has no email or mobile number."); return null; }
-  const { data: keys } = await sb.from("guest_access").select("id,pin,status,valid_from,valid_to,notified_at,doors(name,kind)")
+  const { data: keys } = await sb.from("guest_access").select("id,pin,status,valid_from,valid_to,notified_at,doors(name,kind,locks(model))")
     .eq("booking_id", bookingId).eq("status", "active");
   const list = keys ?? [];
   if (!list.length) { if (force) throw new Error("No working key yet — the door lock is not paired or not sent yet."); return null; }
@@ -249,7 +249,7 @@ ${wifiHtml}
       if (sec?.v) {
         const extra = {
           // deno-lint-ignore no-explicit-any
-          keys: list.map((k: any) => ({ door: k.doors?.name || "Door", pin: k.pin, common: k.doors?.kind === "common" })),
+          keys: list.map((k: any) => ({ door: k.doors?.name || "Door", pin: k.pin, common: k.doors?.kind === "common", model: k.doors?.locks?.model || "lever" })),
           wifi: wifi.map((w) => ({ ssid: w.ssid, code: w.code, label: wifiLen(w.minutes) })),
           from: fmtW(from0), to: fmtW(to0), early: new Date(from0).getTime() > Date.now() + 5 * 60 * 1000, link,
         };
@@ -275,9 +275,14 @@ ${wifiHtml}
     // deno-lint-ignore no-explicit-any
     const pins = [...new Set(list.map((k: any) => k.pin))];
     // deno-lint-ignore no-explicit-any
-    const codeTxt = pins.length === 1 ? `Door code: ${pins[0]}# (all your doors)` : "Door codes: " + list.map((k: any) => `${k.doors?.name || "Door"} ${k.pin}#`).join(", ");
+    // the key after the code: square keypad (glass door) = #, lever lock = the check button in the middle (plain text: SMS stays cheap)
+    // deno-lint-ignore no-explicit-any
+    const endW = (m: string) => m === "keypad" ? "then #" : "then middle check button", mods = [...new Set(list.map((k: any) => k.doors?.locks?.model || "lever"))];
+    const endAll = mods.length === 1 ? endW(String(mods[0])) : "glass door: then #, room lock: then middle check button";
+    // deno-lint-ignore no-explicit-any
+    const codeTxt = pins.length === 1 ? `Door code: ${pins[0]} ${endAll} (all your doors)` : "Door codes: " + list.map((k: any) => `${k.doors?.name || "Door"} ${k.pin} ${endW(k.doors?.locks?.model)}`).join(", ");
     // private (discreet) booking: no hostel name, no booking number, no WiFi name
-    const sms = bk.discreet ? `Your code: ${pins.length === 1 ? pins[0] + "#" : list.map((k: any) => k.pin + "#").join(", ")} valid ${fmtS(from0)} to ${fmtS(to0)}.`
+    const sms = bk.discreet ? `Your code: ${pins.length === 1 ? pins[0] + " " + endAll : list.map((k: any) => k.pin + " " + endW(k.doors?.locks?.model)).join(", ")} valid ${fmtS(from0)} to ${fmtS(to0)}.`
       : `${pname}: Booking #${bk.booking_no} confirmed. ${fmtS(from0)} to ${fmtS(to0)}. ${codeTxt}.${wifi.length ? ` WiFi ${wifi[0].ssid} code: ${wifi.map((w) => w.code).join(" then ")}.` : ""} Works only from check-in time.${g.email ? " Your key app link is in your email." : ""} Automatic message, please do not reply.`;
     if (await sendSms(g.phone, sms)) sentTo = sentTo ? sentTo + " + SMS" : "SMS " + g.phone;
   }
@@ -538,7 +543,7 @@ Deno.serve(async (req) => {
       if (action === "sl_open") {
         if (!(me.door_ids || []).includes(body.door_id)) return reply({ error: "You have no access to this door." }, 403);
         if (!can("rooms") && !can("common")) return NOPE("open doors");
-        const { data: d } = await sb.from("doors").select("id,name,kind,property_id,locks(ttlock_lock_id,has_gateway)").eq("id", body.door_id).maybeSingle();
+        const { data: d } = await sb.from("doors").select("id,name,kind,property_id,locks(ttlock_lock_id,has_gateway,model)").eq("id", body.door_id).maybeSingle();
         // deno-lint-ignore no-explicit-any
         const lk = (d as any)?.locks;
         if (!d || !lk?.ttlock_lock_id) return reply({ error: "This door has no lock linked yet." }, 400);
@@ -567,7 +572,7 @@ Deno.serve(async (req) => {
         }
         if (!pin) return reply({ error: "The lock gave no code. Try again." }, 500);
         await sb.from("door_logs").insert({ property_id: d.property_id, door_id: d.id, who: me.name, method: "staff_pin", detail: (isShared ? "Shared room · " : "") + "15-minute PIN from StayLock Staff", success: true });
-        return reply({ ok: true, pin, until: new Date(b).toISOString(), door: d.name });
+        return reply({ ok: true, pin, until: new Date(b).toISOString(), door: d.name, model: lk.model || "lever" });
       }
       return reply({ error: "Unknown staff action." }, 400);
     }
@@ -630,10 +635,10 @@ Deno.serve(async (req) => {
       const { data: bk } = await sb.from("bookings").select("id,source,booked_at,discreet,status").eq("id", body.booking_id).maybeSingle();
       const fresh = !!bk?.booked_at && Date.now() - new Date(bk.booked_at).getTime() <= 12 * 3600e3;
       if (!bk || bk.source !== "walk_in" || !bk.discreet || !fresh || ["cancelled", "no_show"].includes(bk.status)) return reply({ error: "Not available." }, 403);
-      const { data: keys } = await sb.from("guest_access").select("pin,valid_from,valid_to,doors(name,kind)").eq("booking_id", bk.id).eq("status", "active");
+      const { data: keys } = await sb.from("guest_access").select("pin,valid_from,valid_to,doors(name,kind,locks(model))").eq("booking_id", bk.id).eq("status", "active");
       if (!keys?.length) return reply({ wait: true });
       // deno-lint-ignore no-explicit-any
-      return reply({ keys: keys.map((k: any) => ({ door: k.doors?.name || "Door", pin: k.pin, common: k.doors?.kind === "common" })), from: keys[0].valid_from, to: keys[0].valid_to });
+      return reply({ keys: keys.map((k: any) => ({ door: k.doors?.name || "Door", pin: k.pin, common: k.doors?.kind === "common", model: k.doors?.locks?.model || "lever" })), from: keys[0].valid_from, to: keys[0].valid_to });
     }
 
     if (action === "sci_find" || action === "sci_submit") {
