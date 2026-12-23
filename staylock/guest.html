@@ -1284,7 +1284,7 @@ function newsShow(list, pname){
     try { if (window.Notification && Notification.permission === 'default') Notification.requestPermission(); } catch (e) {}
   };
 }
-setInterval(newsCheck, 60000);
+setInterval(function(){ if (!document.hidden) newsCheck(); }, 120000);   // every 2 min while open
 document.addEventListener('visibilitychange', function(){ if (!document.hidden) newsCheck(); });
 setTimeout(newsCheck, 3000);
 </script>

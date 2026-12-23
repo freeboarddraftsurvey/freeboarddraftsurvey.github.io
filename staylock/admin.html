@@ -2780,7 +2780,7 @@ async function chatPoll(){
     }
   } catch (e) {}
 }
-setInterval(function(){ if (!document.hidden) chatPoll(); }, 15000);
+setInterval(function(){ if (!document.hidden) chatPoll(); }, 30000);   // every 30 s while open (keeps Supabase free quota safe)
 setTimeout(chatPoll, 4000);
 /* ===== StayLock Staff mode (admin.html?staff=1): same door screens, open only ===== */
 var STAFF = /[?&]staff\b/.test(location.search) ? { token: null, expires: null, timer: null, doors: {} } : null;
