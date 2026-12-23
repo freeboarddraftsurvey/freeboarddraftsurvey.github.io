@@ -1010,12 +1010,26 @@
     d.onclick = function(e){ if (e.target === d || (e.target.getAttribute && e.target.getAttribute('data-x'))) d.remove(); };
     document.body.appendChild(d); gdWays();
   };
+  window.gdAppOnly = function(what){
+    var android = /Android/i.test(navigator.userAgent), d = document.createElement('div');
+    d.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.5);display:flex;align-items:flex-end;justify-content:center';
+    d.innerHTML = '<div style="background:#fff;width:100%;max-width:480px;border-radius:22px 22px 0 0;padding:20px 20px calc(20px + env(safe-area-inset-bottom));font-size:14.5px;line-height:1.55;color:#111">'
+      + '<div style="font-size:28px">📱</div><b style="font-size:18px">' + what + ' works only in the app</b>'
+      + '<div style="margin-top:8px;color:#4A4D52">The <b>StayLock Key</b> app opens your door with Bluetooth: no internet needed, and it can open by itself when you come to the door (Auto-unlock).<br><br>Here in the browser, use the <b>OPEN</b> button (web key, needs internet) or your <b>PIN</b>.</div>'
+      + (android ? '<a href="' + KEY_APK + '" style="display:block;text-align:center;margin-top:14px;padding:14px;border-radius:12px;background:#111;color:#fff;font-weight:700;font-size:15px;text-decoration:none">⬇ Click to download the app</a>'
+          + '<div style="font-size:12.5px;color:#8A8D93;margin-top:8px">After download, open the file and tap Install (allow "Install unknown apps" if your phone asks). Then sign in with the same booking code.</div>'
+        : '<div style="margin-top:12px;background:#F1F2F4;border-radius:12px;padding:10px 12px;font-size:13.5px;color:#4A4D52">The app is for Android phones. On iPhone, use the OPEN button or your PIN.</div>')
+      + '<button type="button" data-x="1" style="margin-top:8px;width:100%;padding:13px;border:1px solid #ccc;border-radius:12px;background:#fff;color:#333;font-size:15px">Close</button></div>';
+    d.onclick = function(e){ if (e.target === d || (e.target.getAttribute && e.target.getAttribute('data-x'))) d.remove(); };
+    document.body.appendChild(d);
+  };
   function gdWays(){
     var el = document.getElementById('gd-ways'); if (!el) return;
     var android = /Android/i.test(navigator.userAgent), k = stayKeys[gdIdx] || {};
     var row = function(ic, t, sub, act){ return '<div style="display:flex;align-items:center;gap:12px;padding:11px 0;border-bottom:1px solid #EFEFF1"><div style="width:34px;height:34px;border-radius:10px;background:#F1F2F4;display:flex;align-items:center;justify-content:center;font-size:17px;flex:0 0 auto">' + ic + '</div><div style="flex:1;min-width:0"><div style="font-size:14px;font-weight:600;color:#111">' + t + '</div><div style="font-size:12px;color:#8A8D93">' + sub + '</div></div>' + (act || '') + '</div>'; };
     el.innerHTML = '<div style="font-size:11px;letter-spacing:.08em;color:#8A8D93;font-weight:700;margin-bottom:2px">WAYS TO OPEN</div>'
-      + row('📱', 'App · phone key', IN_APP ? 'You are using it: tap OPEN near the door (Bluetooth, works even if the Wi-Fi is down)' : 'StayLock Key app opens the door with Bluetooth', IN_APP ? '<span style="color:#2F9E55;font-weight:700;font-size:13px">✓ On</span>' : android ? '<a href="' + KEY_APK + '" style="font-size:13px;font-weight:700;color:#111;text-decoration:none;border:1px solid #DDD;border-radius:999px;padding:6px 12px">Get app</a>' : '<span style="font-size:12px;color:#8A8D93">Android</span>')
+      + row('📱', 'App · phone key', IN_APP ? 'You are using it: tap OPEN near the door (Bluetooth, works even if the Wi-Fi is down)' : 'StayLock Key app opens the door with Bluetooth', IN_APP ? '<span style="color:#2F9E55;font-weight:700;font-size:13px">✓ On</span>' : '<button type="button" onclick="gdAppOnly(\'Phone key\')" style="font:inherit;font-size:13px;font-weight:700;color:#111;background:#fff;border:1px solid #DDD;border-radius:999px;padding:6px 12px">Get app</button>')
+      + (!IN_APP ? row('✨', 'Auto-unlock', 'Opens by itself when you come to the door · app only', '<button type="button" onclick="gdAppOnly(\'Auto-unlock\')" style="width:50px;height:30px;border-radius:999px;border:0;position:relative;cursor:pointer;background:#D6D7DB"><span style="position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25)"></span></button>') : '')
       + (CAN_AUTO ? row('✨', 'Auto-unlock', gdAutoOn() ? 'On: opens by itself about 1 m from the door (app open)' : 'Opens by itself when you come to the door', '<button type="button" onclick="gdAutoToggle(this)" style="width:50px;height:30px;border-radius:999px;border:0;position:relative;cursor:pointer;background:' + (gdAutoOn() ? '#2F9E55' : '#D6D7DB') + '"><span style="position:absolute;top:3px;' + (gdAutoOn() ? 'right:3px' : 'left:3px') + ';width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25)"></span></button>') : '')
       + row('🌐', 'Web key', 'This OPEN button · needs internet')
       + row('🔢', 'PIN', 'Type it on the keypad, ' + (k.lockType === 'keypad' ? 'then # (lower right)' : 'then ✓ (middle button)'), '<a href="#" onclick="gdShowPin();return false" style="font-size:13px;font-weight:700;color:#111;text-decoration:none;border:1px solid #DDD;border-radius:999px;padding:6px 12px">Show</a>');
