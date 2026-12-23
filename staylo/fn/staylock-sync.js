@@ -571,6 +571,32 @@ Deno.serve(async (req) => {
     }
 
     // ---------- guest SELF CHECK-IN (staylo/checkin.html): from the email link (booking no + access code) or at the desk (booking no + last name) ----------
+    // guest typed a wrong email: find the booking with booking number + last name + mobile, save the right email, send the confirmation again
+    if (action === "contact_fix") {
+      const no = String(body.booking_no || "").trim().replace(/^#/, ""), last = String(body.last_name || "").trim().toLowerCase();
+      const d10 = (v: unknown) => String(v ?? "").replace(/\D/g, "").slice(-10), ph = d10(body.phone), em = String(body.email || "").trim().toLowerCase();
+      if (!no || !last || ph.length < 10) return reply({ error: "Type your booking number, last name and mobile number." }, 400);
+      if (!/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(em)) return reply({ error: "Please check the new email." }, 400);
+      const { data: bks } = await sb.from("bookings").select("id,status,guest_id,notes,guests(last_name,phone,email)").eq("booking_no", no).limit(5);
+      // deno-lint-ignore no-explicit-any
+      const bk = (bks ?? []).find((x: any) => String(x.guests?.last_name || "").trim().toLowerCase() === last && d10(x.guests?.phone) === ph) as any;
+      if (!bk || !bk.guest_id) { await new Promise((r) => setTimeout(r, 900)); return reply({ error: "We could not find this booking. Check the booking number, last name and mobile number, or ask the front desk." }, 404); }
+      if (["cancelled", "no_show", "checked_out"].includes(bk.status)) return reply({ error: "This booking is " + String(bk.status).replace("_", " ") + "." }, 400);
+      const old = bk.guests?.email || "";
+      await sb.from("guests").update({ email: em }).eq("id", bk.guest_id);
+      await sb.from("bookings").update({ notes: ((bk.notes ? bk.notes + " | " : "") + "Email corrected by guest (" + (old || "none") + " → " + em + ")").slice(0, 2000) }).eq("id", bk.id);
+      let sent = false;
+      if (["confirmed", "checked_in"].includes(bk.status)) {
+        const { data: sec } = await sb.from("staylock_private").select("v").eq("k", "cron_secret").maybeSingle();
+        if (sec?.v) {
+          const r = await fetch(Deno.env.get("SUPABASE_URL") + "/functions/v1/send-email", { method: "POST", headers: { "Content-Type": "application/json", "x-sync-secret": sec.v },
+            body: JSON.stringify({ booking_id: bk.id, type: "confirm", force: true }) }).catch(() => null);
+          sent = !!r && r.ok;
+        }
+      }
+      return reply({ ok: true, sent, email: em });
+    }
+
     // walk-in (short stay QR page): selfie required, ID photo optional, only right after booking
     if (action === "sci_short") {
       const { data: bk } = await sb.from("bookings").select("id,property_id,guest_id,source,booked_at,self_checkin_at").eq("id", body.booking_id).maybeSingle();

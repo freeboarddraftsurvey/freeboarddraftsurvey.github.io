@@ -298,7 +298,7 @@ function details(){
     + '<div class="card"><div class="bd"><h3 style="margin:0 0 4px">Your details</h3><div class="mut sm">Your door code is sent to your email.</div>'
     + '<div class="fld"><input id="f_first" autocomplete="given-name" placeholder="First name" value="' + esc(nm[0] || '') + '"></div>'
     + '<div class="fld"><input id="f_last" autocomplete="family-name" placeholder="Last name" value="' + esc(nm.slice(1).join(' ')) + '"></div>'
-    + '<div class="fld"><input id="f_email" type="email" autocomplete="email" placeholder="✉ Email" value="' + esc(MEMBER ? MEMBER.email : '') + '"' + (MEMBER ? ' readonly' : '') + '></div>'
+    + '<div class="fld"><input id="f_email" type="email" autocomplete="email" placeholder="✉ Email" value="' + esc(MEMBER ? MEMBER.email : '') + '"' + (MEMBER ? ' readonly' : '') + '><div id="f_eh" class="sm" style="margin-top:4px"></div></div>'
     + '<div class="fld"><input id="f_phone" type="tel" autocomplete="tel" placeholder="Mobile number"></div></div></div>'
     + '<div class="card"><div class="bd"><h3 style="margin:0 0 4px">Quick check-in</h3><div class="mut sm">No front desk queue. A selfie is required; a photo of your ID is optional.</div>'
     + '<div style="display:flex;gap:10px;margin-top:12px">'
@@ -314,6 +314,7 @@ function details(){
     document.getElementById('f_go').textContent = (Q.pay === 'online' ? 'Book and pay ' : 'Book — pay at desk ') + peso(x.total); }; });
   document.getElementById('bk').onclick = function(){ render(); window.scrollTo(0, 0); };
   document.getElementById('f_go').onclick = book;
+  emhWire('f_email', 'f_eh');
   Q.self = ''; Q.idp = '';
   var snap = function(box, cap, size, key, round){ document.getElementById(box).onclick = function(){
     var inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.setAttribute('capture', cap);
@@ -342,7 +343,8 @@ async function book(){
     body: JSON.stringify({ action: 'sci_short', booking_id: bk.booking_id, selfie: Q.self, id_photo: Q.idp || null }) }).catch(function(){});
   fetch(URL_ + '/functions/v1/staylock-sync', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: KEY }, keepalive: true,
     body: JSON.stringify({ action: 'short_confirm', booking_id: bk.booking_id, pay: Q.pay }) }).catch(function(){});
-  var ok = function(t){ M.innerHTML = head() + '<div class="okb"><b style="font-size:18px">Booked! #' + esc(bk.booking_no) + '</b><div style="margin-top:8px">' + t + '</div></div>'; window.scrollTo(0, 0); };
+  var LG = { l: v('f_last'), p: v('f_phone'), e: v('f_email') };
+  var ok = function(t){ M.innerHTML = head() + '<div class="okb"><b style="font-size:18px">Booked! #' + esc(bk.booking_no) + '</b><div style="margin-top:8px">' + t + '</div>' + emhFixBox(bk.booking_no, LG.l, LG.p, LG.e) + '</div>'; window.scrollTo(0, 0); };
   if (Q.pay === 'desk') { ok('Total <b>' + peso(bk.total) + '</b>. Please pay at the front desk — show this number. Your door code is emailed right after you pay.'); return; }
   M.innerHTML = head() + '<div class="pw">Opening payment…</div>';
   try {
@@ -389,6 +391,41 @@ function doneScreen(no){
 }
 
 init();
+
+/* ===== wrong email protection: typo hint ("did you mean gmail.com?") + fix the email later with booking no + last name + mobile ===== */
+var EMH_DOM = ['gmail.com','yahoo.com','outlook.com','hotmail.com','icloud.com','live.com','ymail.com','yahoo.com.ph','proton.me','me.com'];
+function emhDist(a, b){ var m = a.length, n = b.length, d = []; for (var i = 0; i <= m; i++){ d[i] = [i]; } for (var j = 0; j <= n; j++) d[0][j] = j;
+  for (i = 1; i <= m; i++) for (j = 1; j <= n; j++) d[i][j] = Math.min(d[i-1][j] + 1, d[i][j-1] + 1, d[i-1][j-1] + (a[i-1] === b[j-1] ? 0 : 1)); return d[m][n]; }
+function emhSuggest(v){ v = String(v || '').trim().toLowerCase(); var at = v.lastIndexOf('@'); if (at < 1) return ''; var dom = v.slice(at + 1); if (!dom || EMH_DOM.indexOf(dom) >= 0) return '';
+  var best = '', bd = 9; EMH_DOM.forEach(function(x){ var k = emhDist(dom, x); if (k < bd){ bd = k; best = x; } }); return bd > 0 && bd <= 2 ? v.slice(0, at + 1) + best : ''; }
+function emhWire(inputId, hintId){ var e = document.getElementById(inputId), h = document.getElementById(hintId); if (!e || !h) return;
+  var f = function(){ var s = emhSuggest(e.value); h.dataset.s = s; h.innerHTML = s ? 'Did you mean <a href="#" style="font-weight:700;color:#D8222A">' + s.replace(/[<>&"]/g, '') + '</a>?' : ''; };
+  h.onmousedown = function(ev){ if (ev.target.tagName === 'A') ev.preventDefault(); };   // keep the link alive (no blur)
+  h.onclick = function(ev){ if (ev.target.tagName !== 'A') return; ev.preventDefault(); e.value = h.dataset.s || e.value; h.innerHTML = ''; h.dataset.s = ''; e.dispatchEvent(new Event('change')); };
+  e.addEventListener('input', f); e.addEventListener('blur', f); }
+function emhFixBox(no, last, phone, shown){
+  var id = 'emh' + Date.now();
+  return '<div id="' + id + '" style="margin-top:14px;border:1px dashed #D0D3D8;border-radius:14px;padding:12px 14px;font-size:14px;text-align:left;background:#FFF">'
+    + 'We sent your confirmation to <b>' + String(shown || '').replace(/[<>&"]/g, '') + '</b>. <a href="#" onclick="emhOpen(\'' + id + '\',\'' + String(no).replace(/\D/g, '') + '\',\'' + encodeURIComponent(last || '') + '\',\'' + encodeURIComponent(phone || '') + '\');return false" style="font-weight:700;color:#D8222A">Wrong email? Fix it</a></div>'; }
+function emhOpen(id, no, last, phone){ var box = document.getElementById(id); last = decodeURIComponent(last); phone = decodeURIComponent(phone);
+  box.innerHTML = '<b>Fix your email</b><div style="font-size:12.5px;color:#6B6E74;margin:2px 0 8px">Booking #' + no + '</div>'
+    + (last && phone ? '' : '<input id="' + id + 'l" placeholder="Last name" style="width:100%;box-sizing:border-box;border:1px solid #DADCE0;border-radius:10px;padding:10px;font-size:15px;margin-bottom:8px"><input id="' + id + 'p" type="tel" placeholder="Mobile number used for booking" style="width:100%;box-sizing:border-box;border:1px solid #DADCE0;border-radius:10px;padding:10px;font-size:15px;margin-bottom:8px">')
+    + '<input id="' + id + 'e" type="email" placeholder="Correct email" style="width:100%;box-sizing:border-box;border:1px solid #DADCE0;border-radius:10px;padding:10px;font-size:15px"><div id="' + id + 'h" style="font-size:12.5px;margin-top:4px"></div>'
+    + '<input id="' + id + 'e2" type="email" placeholder="Type the email again" style="width:100%;box-sizing:border-box;border:1px solid #DADCE0;border-radius:10px;padding:10px;font-size:15px;margin-top:8px">'
+    + '<div id="' + id + 'r" style="color:#C1272D;font-size:13px;margin-top:6px"></div><button id="' + id + 'b" style="width:100%;margin-top:8px;padding:12px;border:none;border-radius:12px;background:#111;color:#FFF;font-weight:700;font-size:15px">Save and send again</button>';
+  emhWire(id + 'e', id + 'h');
+  document.getElementById(id + 'b').onclick = function(){ var b = this, v = function(k){ var x = document.getElementById(id + k); return x ? x.value.trim() : ''; }, r = document.getElementById(id + 'r');
+    var L = last || v('l'), P = phone || v('p'), E = v('e');
+    if (!L || !P) { r.textContent = 'Type your last name and mobile number.'; return; }
+    if (!/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(E)) { r.textContent = 'Please check the email.'; return; }
+    if (E.toLowerCase() !== v('e2').toLowerCase()) { r.textContent = 'The two emails are not the same.'; return; }
+    b.disabled = true; b.textContent = 'Saving…';
+    fetch('https://lerjwmbhxqnmzfqndqwq.supabase.co/functions/v1/staylock-sync', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: 'sb_publishable_66Ftw7Bsu58mQR0I0npN1g_lPArAoKF', Authorization: 'Bearer sb_publishable_66Ftw7Bsu58mQR0I0npN1g_lPArAoKF' },
+      body: JSON.stringify({ action: 'contact_fix', booking_no: no, last_name: L, phone: P, email: E }) }).then(function(x){ return x.json(); }).then(function(j){
+        if (j.error) throw new Error(j.error);
+        box.innerHTML = '✓ Saved. ' + (j.sent ? 'We sent your confirmation to <b>' + E.replace(/[<>&"]/g, '') + '</b>. Check your inbox (and spam).' : 'We will send your emails to <b>' + E.replace(/[<>&"]/g, '') + '</b>.');
+      }).catch(function(e){ r.textContent = e.message; b.disabled = false; b.textContent = 'Save and send again'; }); };
+}
 </script>
 </body>
 </html>
