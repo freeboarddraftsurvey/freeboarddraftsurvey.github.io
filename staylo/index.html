@@ -1619,7 +1619,7 @@ async function renderSettings(){
   } else if(P.tab==='gkey'){
     // what guests see in the StayLock Key app: top photos, the name, and the reception number for "Call Us" and the chat
     var gk = Object.assign({ photos:[], phone:'+639454329372', name:(S.prop&&S.prop.name)||'' }, ps.gkey||{}), gph = (gk.photos||[]).slice();
-    var drawG = function(){ body.innerHTML = card('Guest key app', info('Guests see these in the StayLock Key app (top of the stay screen). Photos change every 5 seconds and guests can swipe them. Best size: wide photos, 1600 px.')
+    var drawG = function(){ body.innerHTML = card('Guest key app', info('Guests see these in the StayLock Key app (top of the stay screen). Photos change every 5 seconds and guests can swipe them. Best: wide (landscape) photos. Saved sharp at 2000 px. Shown full width, 16:9.')
         + fr('Name shown to guests','gk_name',gk.name)+fr('Reception phone (Call Us + chat)','gk_phone',gk.phone,'tel')
         + '<div class="frow"><label>Photos ('+gph.length+'/10)</label><div><div style="display:flex;flex-wrap:wrap;gap:10px">'
         + gph.map(function(u,i){ return '<div style="position:relative;width:150px;height:96px;background:#eee url(&quot;'+esc(u)+'&quot;) center/cover"><span style="position:absolute;left:6px;top:6px;background:rgba(0,0,0,.6);color:#fff;font-size:12px;padding:1px 7px;border-radius:6px">'+(i+1)+'</span>'
@@ -1627,7 +1627,7 @@ async function renderSettings(){
         + (gph.length<10?'<div id="gk_add" style="width:150px;height:96px;border:2px dashed #cbd5e1;display:flex;align-items:center;justify-content:center;cursor:pointer;color:#64748b">'+ic('plus',16)+' Add photos</div>':'')
         + '</div></div></div>');
       var keep = function(){ gk.name = $('gk_name').value.trim(); gk.phone = $('gk_phone').value.trim(); };
-      if($('gk_add')) $('gk_add').onclick = function(){ keep(); phPickMany(async function(fs){ fs = fs.slice(0, 10-gph.length); for(var i=0;i<fs.length;i++){ toast('Uploading '+(i+1)+' / '+fs.length+'…'); try{ gph.push(await phUploadUrl(fs[i], 'guestkey', 1600)); }catch(e){ fail(e); break; } } drawG(); toast('Uploaded — press Save'); }); };
+      if($('gk_add')) $('gk_add').onclick = function(){ keep(); phPickMany(async function(fs){ fs = fs.slice(0, 10-gph.length); for(var i=0;i<fs.length;i++){ toast('Uploading '+(i+1)+' / '+fs.length+'…'); try{ gph.push(await phUploadUrl(fs[i], 'guestkey', 2000)); }catch(e){ fail(e); break; } } drawG(); toast('Uploaded — press Save'); }); };
       Array.prototype.forEach.call(body.querySelectorAll('[data-gd]'), function(b){ b.onclick = function(){ keep(); gph.splice(+b.dataset.gd, 1); drawG(); }; });
       Array.prototype.forEach.call(body.querySelectorAll('[data-gl]'), function(b){ b.onclick = function(){ keep(); var i = +b.dataset.gl, t = gph[i]; gph[i] = gph[i-1]; gph[i-1] = t; drawG(); }; });
     };
