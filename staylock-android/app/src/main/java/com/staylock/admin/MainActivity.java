@@ -107,6 +107,11 @@ public class MainActivity extends AppCompatActivity {
         s.setUserAgentString(s.getUserAgentString() + " StayLockApp/" + BuildConfig.VERSION_NAME);
         // no internet: show the built-in offline door page (opens with the keys saved on this phone, by Bluetooth)
         web.setWebViewClient(new WebViewClient() {
+            // maps, phone, WhatsApp, Facebook and other sites open in their own app (not inside the key app)
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest req) {
+                return req != null && openOutside(req.getUrl().toString());
+            }
             @Override
             public void onReceivedError(WebView v, WebResourceRequest req, WebResourceError err) {
                 if (req != null && req.isForMainFrame()) { if (!loadSavedPage()) v.loadUrl(OFFLINE_URL); }
@@ -122,6 +127,25 @@ public class MainActivity extends AppCompatActivity {
         if (BuildConfig.GUEST) QuickOpen.refresh(this);   // show / hide the OPEN notification for the stay
         if (!online() && loadSavedPage()) return;   // no internet: the same app screens, saved on this phone
         web.loadUrl(APP_URL + "&t=" + System.currentTimeMillis());
+    }
+
+    /** true = opened in another app; our own pages and the payment page stay inside */
+    boolean openOutside(String url) {
+        if (url == null) return false;
+        String u = url.toLowerCase();
+        boolean ours = u.startsWith("https://book.8hostel.com") || u.startsWith("https://freeboarddraftsurvey.github.io")
+                || u.contains("xendit.co") || u.contains(".supabase.co") || u.startsWith("file:") || u.startsWith("data:") || u.startsWith("about:");
+        if (ours) return false;
+        try {
+            Intent i;
+            if (u.startsWith("intent:")) i = Intent.parseUri(url, Intent.URI_INTENT_SCHEME);
+            else i = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url));
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(i);
+        } catch (Exception e) {
+            try { startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url.replaceFirst("^intent:", "https:"))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (Exception ignored) { }
+        }
+        return true;
     }
 
     @Override
@@ -390,6 +414,10 @@ public class MainActivity extends AppCompatActivity {
 
         @JavascriptInterface
         public String appKind() { return BuildConfig.GUEST ? "guest" : "admin"; }
+
+        /** open a link in its own app (Google Maps, Facebook, phone…) */
+        @JavascriptInterface
+        public void openUrl(String url) { runOnUiThread(() -> { if (!openOutside(url)) web.loadUrl(url); }); }
 
         // keys for offline use: kind = "guest" | "admin" | "staff"; json = [{door, lockData, to, model, pin}]
         @JavascriptInterface
