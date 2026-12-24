@@ -65,13 +65,26 @@ async function extension(sb, bk, rows, own = [bk.id]) {
     const list = (q?.rooms || []).filter((x) => (x.plans || []).length).sort((a, b) => (a.room_type_id === last.room_type_id ? -1 : b.room_type_id === last.room_type_id ? 1 : 0));
     options = list.slice(0, 6).map((x, i) => ({ option: i + 1, room_type: x.name || x.room_type || "Room", same_type_as_now: x.room_type_id === last.room_type_id, price_per_night_php_from: cheap(x), room_type_id: x.room_type_id }));
   } catch (_) {}
+  // short time: 3, 6, 12 hours… straight after the current check-out (only when check-out is within 2 days)
+  let hourly = [];
+  const sameHours = Math.max(0, Math.min(48, Math.floor((next - start) / 3600e3)));
+  try {
+    const t0 = new Date(Math.max(start, Date.now())).toISOString();
+    const { data: hq } = await sb.rpc("public_short_quote", { p_property: bk.property_id, p_start: t0, p_adults: last.adults || 1, p_token: null, p_code: null });
+    hourly = (hq?.rooms || []).filter((x) => Number(x.free) > 0 || (x.room_type_id === last.room_type_id && Number(x.hours) <= sameHours))
+      .sort((a, b) => Number(a.hours) - Number(b.hours) || (a.room_type_id === last.room_type_id ? -1 : 1))
+      .slice(0, 9).map((x, i) => ({ option: i + 1, hours: Number(x.hours), room_type: x.name || "Room", same_type_as_now: x.room_type_id === last.room_type_id, price_php: Number(x.total) || null, room_type_id: x.room_type_id, rate_plan_id: x.rate_plan_id }));
+  } catch (_) {}
   return {
+    unit_id: last.unit_id, hourly, sameHours,
     room_type_id: last.room_type_id, adults: last.adults || 1, from: d0, start, max: Math.max(sameNights, typeFree ? 7 : 0), options,
     info: {
-      possible: sameNights > 0 || typeFree, starts: when(start), same_room_or_bed: last.units?.name, room_type: last.room_types?.name,
+      possible: sameNights > 0 || typeFree || hourly.length > 0, starts: when(start), same_room_or_bed: last.units?.name, room_type: last.room_types?.name,
       same_bed_free_for_nights: sameNights, other_bed_same_type_free_tonight: typeFree && sameNights === 0,
       price_per_night_php_from: price,
       options_to_book: options.map(({ room_type_id, ...o }) => o),
+      same_bed_free_for_hours: sameHours,
+      hourly_options_to_book: hourly.map(({ room_type_id, rate_plan_id, ...o }) => o),
     },
   };
 }
@@ -146,7 +159,9 @@ FACTS
 
 EXTENDING THE STAY (you can book it yourself)
 - Use "extension" in the booking JSON. It is checked live right now. options_to_book lists what is free from the check-out day (option 1 is the guest's own room type; same_bed_free_for_nights says how long their exact bed or room stays free).
-- When the guest wants to stay longer: say you checked, give the result and the price per night, and ask how many nights if they did not say. If their own room type is full, offer the other free options with their prices.
+- HOURS: guests can also extend by hours (short time, e.g. 3, 6 or 12 hours) using hourly_options_to_book (each has hours, room type and the full price). When the guest asks for hours, offer the matching or nearest hourly options with prices. Never say extensions are per night only. Never pass an extension request to the team: you handle it.
+- To book hours for them (after a clear yes): a short friendly line, then the tag [[BOOKH o]] at the very end, o = the hourly option number. Same rules: never say it is paid; the chat confirms after payment.
+- When the guest wants to stay longer by nights: say you checked, give the result and the price per night, and ask how many nights if they did not say. If their own room type is full, offer the other free options with their prices.
 - Offer two ways: "I can book it for you right now" (best, quickest), or a button to book it themselves on the booking page.
 - Before booking for them, repeat in one short line: which room (option), how many nights, the new check-out day, and the price per night, and ask "Shall I book it?". Book ONLY after a clear yes from the guest in their latest message.
 - To book for them: write a short friendly line (e.g. "Booking it now — tap Pay now below to finish."), then put the tag [[BOOK n o]] at the very end, n = nights, o = option number. Never say it is paid or confirmed; the chat confirms by itself after payment and the guest gets the details by email and SMS. Their key moves to the new booking by itself at their current check-out.
@@ -155,7 +170,7 @@ EXTENDING THE STAY (you can book it yourself)
 - If nothing is free, say sorry, it is fully booked, and add no tag.
 
 WHEN A PERSON MUST ACT
-Some things you cannot do yourself: refunds, changing or cancelling a booking, a late check-out or early check-in decision, a lock or room that is broken after troubleshooting, safety or medical emergencies, lost items, complaints. For those: reassure the guest, say you have passed it to the team and they will follow up, and give the emergency number 911 for real emergencies. Then put the tag [[TEAM]] on the very last line, followed by a one-line summary for the owner. The guest will not see that line.
+Some things you cannot do yourself: refunds, changing or cancelling a booking, an early check-in decision (a later check-out is an extension: book hours or nights yourself), a lock or room that is broken after troubleshooting, safety or medical emergencies, lost items, complaints. For those: reassure the guest, say you have passed it to the team and they will follow up, and give the emergency number 911 for real emergencies. Then put the tag [[TEAM]] on the very last line, followed by a one-line summary for the owner. The guest will not see that line.
 
 HOSTEL INFORMATION
 ${HOUSE.replace("+639454329372", ctx.phone)}
@@ -216,6 +231,22 @@ async function bookFor(sb, ctx, nights, opt, backUrl) {
     return { no: nb.booking_no, total: Number(nb.total), url: null, pay_name: nb.pay_name || "at the hostel", room: o.room_type, nights: n };
   }
   return payLink(sb, nb.booking_id, nb.booking_no, Number(nb.total), backUrl, ctx, o.room_type, n);
+}
+async function bookHours(sb, ctx, opt, backUrl) {
+  const x = ctx.ext, g = ctx.guest || {};
+  const o = (x?.hourly || []).find((y) => y.option === opt);
+  if (!o) throw new Error("That short time option is not free any more.");
+  const t0 = new Date(Math.max(x.start || 0, Date.now())).toISOString();
+  const { data: nb, error } = await sb.rpc("public_short_book", {
+    p_property: ctx.propertyId, p_room_type: o.room_type_id, p_plan: o.rate_plan_id, p_start: t0, p_adults: x.adults,
+    p_first: g.first_name || "Guest", p_last: g.last_name || "", p_email: g.email || "", p_phone: g.phone || "", p_token: null, p_code: null,
+  });
+  if (error) throw new Error(error.message);
+  const { data: b0 } = await sb.from("bookings").select("notes").eq("id", nb.booking_id).maybeSingle();
+  await sb.from("bookings").update({ notes: "EXTEND #" + ctx.data.booking_no + " | " + o.hours + "h added by the front desk chat for the guest | " + (b0?.notes || "") }).eq("id", nb.booking_id);
+  // keep the same bed/room when it is free (the database refuses it if someone else has it)
+  if (o.room_type_id === x.room_type_id && x.unit_id) await sb.from("booking_rooms").update({ unit_id: x.unit_id }).eq("booking_id", nb.booking_id).then(() => {}, () => {});
+  return payLink(sb, nb.booking_id, nb.booking_no, Number(nb.total), backUrl, ctx, o.room_type + " · +" + o.hours + " hours", 0);
 }
 async function payLink(sb, id, no, total, backUrl, ctx, room = "", nights = 0) {
   let url = null;
@@ -288,6 +319,14 @@ Deno.serve(async (req) => {
       let back = "https://book.8hostel.com/staylock/guest.html";
       try { const u = new URL(String(body.back || "")); if (["book.8hostel.com", "freeboarddraftsurvey.github.io"].includes(u.hostname)) back = u.toString(); } catch (_) {}
       try { book = await bookFor(sb, ctx, Number(bm[1]), Number(bm[2]) || 1, back); }
+      catch (e) { text += "\n\nSorry, I could not book it: " + String(e.message || e).slice(0, 200); }
+    }
+    const hm = text.match(/\[\[BOOKH\s+(\d+)\]\]/i);
+    if (hm) {
+      text = text.replace(hm[0], "").trim();
+      let back = "https://book.8hostel.com/staylock/guest.html";
+      try { const u = new URL(String(body.back || "")); if (["book.8hostel.com", "freeboarddraftsurvey.github.io"].includes(u.hostname)) back = u.toString(); } catch (_) {}
+      try { book = await bookHours(sb, ctx, Number(hm[1]), back); }
       catch (e) { text += "\n\nSorry, I could not book it: " + String(e.message || e).slice(0, 200); }
     }
     const em = text.match(/\[\[EXTEND\s+(\d+)\]\]/i);
