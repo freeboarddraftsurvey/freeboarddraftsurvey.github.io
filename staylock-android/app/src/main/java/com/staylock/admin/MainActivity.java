@@ -13,6 +13,7 @@ import android.webkit.WebViewClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceError;
 import android.content.SharedPreferences;
+import android.content.Intent;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
@@ -143,6 +144,17 @@ public class MainActivity extends AppCompatActivity {
         super.onDestroy();
     }
 
+    // ask once: do not let battery saving stop the app (so the OPEN notification stays when the app is closed)
+    private void askBattery() {
+        try {
+            if (!BuildConfig.GUEST || keyStore().getBoolean("asked_battery", false)) return;
+            android.os.PowerManager pm = (android.os.PowerManager) getSystemService(POWER_SERVICE);
+            if (pm != null && pm.isIgnoringBatteryOptimizations(getPackageName())) return;
+            keyStore().edit().putBoolean("asked_battery", true).apply();
+            startActivity(new Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, android.net.Uri.parse("package:" + getPackageName())));
+        } catch (Exception ignored) {}
+    }
+
     // Android 13+: ask once to show notifications (for the Quick open OPEN button)
     private void askNotify() {
         if (BuildConfig.GUEST && Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(this, "android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED)
@@ -217,7 +229,7 @@ public class MainActivity extends AppCompatActivity {
     @Override
     public void onRequestPermissionsResult(int code, @NonNull String[] perms, @NonNull int[] res) {
         super.onRequestPermissionsResult(code, perms, res);
-        if (code == REQ_NOTE) { QuickOpen.refresh(this); return; }
+        if (code == REQ_NOTE) { QuickOpen.refresh(this); askBattery(); return; }
         if (code != REQ_BT) return;
         if (hasPerms()) {
             if (scanAfterPermission) doScan();
@@ -383,7 +395,7 @@ public class MainActivity extends AppCompatActivity {
         @JavascriptInterface
         public void saveKeys(String kind, String json) {
             keyStore().edit().putString("k_" + kind, json == null ? "[]" : json).apply();
-            if ("guest".equals(kind)) runOnUiThread(() -> { askNotify(); QuickOpen.refresh(MainActivity.this); });
+            if ("guest".equals(kind)) runOnUiThread(() -> { askNotify(); QuickOpen.refresh(MainActivity.this); if (Build.VERSION.SDK_INT < 33 || ContextCompat.checkSelfPermission(MainActivity.this, "android.permission.POST_NOTIFICATIONS") == PackageManager.PERMISSION_GRANTED) askBattery(); });
         }
 
         // Quick open (guest app): OPEN button in a notification, so the door opens without opening the app

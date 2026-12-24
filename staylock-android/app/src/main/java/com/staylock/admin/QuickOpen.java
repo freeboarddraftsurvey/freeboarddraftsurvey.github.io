@@ -85,12 +85,22 @@ public class QuickOpen extends Service {
         return Build.VERSION.SDK_INT < 33 || ContextCompat.checkSelfPermission(c, "android.permission.POST_NOTIFICATIONS") == PackageManager.PERMISSION_GRANTED;
     }
 
-    /** show, update or remove the OPEN notification */
+    /** show, update or remove the OPEN notification (kept by the QuickKeep service, so closing the app does not remove it) */
     static void refresh(Context c) {
         NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
+        Notification n = build(c);
+        schedule(c, validKeys(c).length() > 0);
+        if (n == null) { try { c.stopService(new Intent(c, QuickKeep.class)); } catch (Exception ignored) {} nm.cancel(NOTE_ID); return; }
+        try {
+            Intent k = new Intent(c, QuickKeep.class);
+            if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(k); else c.startService(k);
+        } catch (Exception e) { nm.notify(NOTE_ID, n); }   // phone did not allow the service right now: plain notification
+    }
+
+    /** the OPEN notification, or null when there is nothing to show */
+    static Notification build(Context c) {
         JSONArray keys = validKeys(c);
-        schedule(c, keys.length() > 0);
-        if (!BuildConfig.GUEST || !enabled(c) || keys.length() == 0 || !canNotify(c)) { nm.cancel(NOTE_ID); return; }
+        if (!BuildConfig.GUEST || !enabled(c) || keys.length() == 0 || !canNotify(c)) return null;
         channels(c);
         Intent app = new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP);
         Notification.Builder b = (Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(c, CHANNEL) : new Notification.Builder(c))
@@ -114,8 +124,14 @@ public class QuickOpen extends Service {
             long to = parseTime(k.optString("to", ""));
             if (to > end) end = to;
         }
-        if (end > 0 && Build.VERSION.SDK_INT >= 26) b.setTimeoutAfter(Math.max(60000, end - System.currentTimeMillis()));   // gone at check-out
-        nm.notify(NOTE_ID, b.build());
+        return b.build();   // QuickKeep removes it at check-out
+    }
+
+    /** the latest check-out time of the saved keys (0 = unknown) */
+    static long endTime(Context c) {
+        JSONArray keys = validKeys(c); long end = 0;
+        for (int i = 0; i < keys.length(); i++) { long t = parseTime(keys.optJSONObject(i).optString("to", "")); if (t > end) end = t; }
+        return end;
     }
 
     /** every 30 minutes during a stay: put the notification back if it is gone, and check the booking */
