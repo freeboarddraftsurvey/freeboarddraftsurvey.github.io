@@ -295,6 +295,12 @@ async function payCheck(sb, ctx, no) {
   return { paid, status: b.status, until: (r || []).map((y) => y.check_out).sort().pop() || null, until_txt: when((r || []).map((y) => y.check_out).sort().pop()), gone: ["cancelled", "no_show"].includes(b.status) };
 }
 
+// too many wrong booking code + email/mobile tries from one address: blocked for 15 minutes
+const TRIES = new Map();
+const ipOf = (req) => (req.headers.get("x-forwarded-for") || req.headers.get("cf-connecting-ip") || "?").split(",")[0].trim();
+const blocked = (ip) => { const x = TRIES.get(ip); if (!x) return false; if (Date.now() - x.t > 15 * 60e3) { TRIES.delete(ip); return false; } return x.n >= 12; };
+const wrongTry = (ip) => { const x = TRIES.get(ip); if (!x || Date.now() - x.t > 15 * 60e3) TRIES.set(ip, { n: 1, t: Date.now() }); else x.n++; if (TRIES.size > 5000) TRIES.clear(); };
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   try {
@@ -303,9 +309,11 @@ Deno.serve(async (req) => {
     const body = await req.json().catch(() => ({}));
     const code = String(body.code || "").trim().slice(0, 40), email = String(body.email || "").trim().slice(0, 120);
     if (!code || !email) return bad("Sign in with your booking first", 401);
+    const ip = ipOf(req);
+    if (blocked(ip)) return bad("Too many tries. Please wait 15 minutes.", 429);
     if (body.check) {
       const c0 = await guestContext(sb, code, email);
-      if (!c0) return bad("We could not find this booking", 401);
+      if (!c0) { wrongTry(ip); return bad("We could not find this booking", 401); }
       return ok(await payCheck(sb, c0, String(body.check).slice(0, 30)));
     }
     const key = Deno.env.get("ANTHROPIC_API_KEY");
@@ -321,7 +329,7 @@ Deno.serve(async (req) => {
     if (!turns.length || turns[turns.length - 1].role !== "user") return bad("Type a question");
 
     const ctx = await guestContext(sb, code, email);
-    if (!ctx) return bad("We could not find this booking", 401);
+    if (!ctx) { wrongTry(ip); return bad("We could not find this booking", 401); }
     let here = null;
     const L = body.loc || {};
     if (Number.isFinite(+L.lat) && Number.isFinite(+L.lng) && Math.abs(+L.lat) <= 90 && Math.abs(+L.lng) <= 180) {

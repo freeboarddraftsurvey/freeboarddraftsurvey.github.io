@@ -57,7 +57,7 @@ function paint(key, v){ var row = document.querySelector('.stars[data-k="'+key+'
 function show(msg){ document.getElementById('card').innerHTML = '<div class="done"><div class="big">🙏</div><h1>'+msg+'</h1></div>'; }
 (async function(){
   var I;
-  if(DEMO){ var pi = await sb.rpc('public_info'); I = { property:(pi.data&&pi.data.name)||'Our hostel', first_name:'Juan', logo:'https://freeboarddraftsurvey.github.io/staylo/assets/8hostel-logo-email.png', done:false }; }
+  if(DEMO){ var pi = await sb.rpc('public_info'); I = { property:(pi.data&&pi.data.name)||'Our hostel', first_name:'Juan', logo:'https://book.8hostel.com/assets/8hostel-logo-email.png', done:false }; }
   else { if(!/^[0-9a-f-]{36}$/i.test(bid)){ show('This review link is not valid.'); return; }
   var r = await sb.rpc('review_info', { p_booking: bid });
   if(r.error || !r.data){ show('This review link is not valid.'); return; }

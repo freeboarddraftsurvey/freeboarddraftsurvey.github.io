@@ -334,6 +334,12 @@ ${wifiHtml}
   return sentTo;
 }
 
+// slow down guessing: too many wrong booking code + email/mobile tries from one address are blocked for 15 minutes
+const TRIES = new Map<string, { n: number; t: number }>();
+function ipOf(req: Request) { return (req.headers.get("x-forwarded-for") || req.headers.get("cf-connecting-ip") || "?").split(",")[0].trim(); }
+function blocked(ip: string) { const x = TRIES.get(ip); if (!x) return false; if (Date.now() - x.t > 15 * 60e3) { TRIES.delete(ip); return false; } return x.n >= 12; }
+function wrongTry(ip: string) { const x = TRIES.get(ip); if (!x || Date.now() - x.t > 15 * 60e3) TRIES.set(ip, { n: 1, t: Date.now() }); else x.n++; if (TRIES.size > 5000) TRIES.clear(); }
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   try {
@@ -341,6 +347,8 @@ Deno.serve(async (req) => {
 
     const body = await req.json().catch(() => ({}));
     const { action = "sync", property_id } = body;
+    const ip = ipOf(req);
+    if (String(action).startsWith("guest_") && blocked(ip)) return reply({ error: "Too many tries. Please wait 15 minutes, or ask the front desk." }, 429);
     let propIds: string[] = [];
     let userEmail = "";
     // deno-lint-ignore no-explicit-any
@@ -375,7 +383,7 @@ Deno.serve(async (req) => {
       const same = (g: any) => String(g?.email ?? "").trim().toLowerCase() === email || (d10(email).length === 10 && d10(g?.phone) === d10(email));
       // deno-lint-ignore no-explicit-any
       const bk = (bks ?? []).find((x: any) => same(x.guests) && !["cancelled", "no_show", "checked_out"].includes(x.status));
-      if (!bk) return reply({ error: "Booking not found or already finished." }, 404);
+      if (!bk) { wrongTry(ip); return reply({ error: "Booking not found or already finished." }, 404); }
       const { data: keys } = await sb.from("guest_access").select("id,pin,valid_from,valid_to,door_id,doors(id,name,property_id,locks(ttlock_lock_id,model))").eq("booking_id", bk.id).eq("status", "active");
       // deno-lint-ignore no-explicit-any
       const k = (keys ?? []).find((x: any) => x.doors?.name === door) as any;
@@ -411,7 +419,7 @@ Deno.serve(async (req) => {
       const same = (g: any) => String(g?.email ?? "").trim().toLowerCase() === email || (d10(email).length === 10 && d10(g?.phone) === d10(email));
       // deno-lint-ignore no-explicit-any
       const bk = (bks ?? []).find((x: any) => same(x.guests) && !["cancelled", "no_show", "checked_out"].includes(x.status));
-      if (!bk) return reply({ error: "Booking not found or already finished." }, 404);
+      if (!bk) { wrongTry(ip); return reply({ error: "Booking not found or already finished." }, 404); }
       const { data: keys } = await sb.from("guest_access").select("id,pin,status,valid_from,valid_to,door_id,doors(id,name,property_id,locks(ttlock_lock_id,has_gateway,model))").eq("booking_id", bk.id).eq("status", "active");
       // deno-lint-ignore no-explicit-any
       const k = (keys ?? []).find((x: any) => x.doors?.name === door) as any;

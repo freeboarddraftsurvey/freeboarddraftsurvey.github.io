@@ -977,7 +977,7 @@
   }
   // ---------- 3 ways to open: StayLock Key app (Bluetooth), web key (this button, internet), PIN on the keypad ----------
   var IN_APP = false; try { IN_APP = !!(window.StayLockNative && StayLockNative.isNative && StayLockNative.isNative() === '1'); } catch (e) {}
-  var KEY_APK = 'https://github.com/freeboarddraftsurvey/freeboarddraftsurvey.github.io/releases/latest/download/StayLock-Key.apk';
+  var KEY_APK = 'https://book.8hostel.com/app/StayLock-Key.apk';
   var gdBtWait = null, gdPrevEvt = window.StayLockEvent;
   window.StayLockEvent = function(json){ var ev = json; if (typeof json === 'string') { try { ev = JSON.parse(json); } catch (e) { ev = {}; } } if (ev && ev.type === 'auto_unlock') gdAutoDone(ev); if (ev && ev.type === 'unlock' && gdBtWait) { var w = gdBtWait; gdBtWait = null; ev.ok ? w.ok() : w.no(new Error(ev.error || 'Could not open')); } if (gdPrevEvt) try { gdPrevEvt(json); } catch (e) {} };
   // StayLock Key app: keep each door's phone key on the phone, so OPEN works later without internet

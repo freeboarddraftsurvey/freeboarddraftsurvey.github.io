@@ -105,12 +105,25 @@ public class MainActivity extends AppCompatActivity {
         s.setDatabaseEnabled(true);
         s.setCacheMode(WebSettings.LOAD_NO_CACHE);
         s.setUserAgentString(s.getUserAgentString() + " StayLockApp/" + BuildConfig.VERSION_NAME);
+        // safety: no phone files for web pages, no http, no remote debugging
+        s.setAllowFileAccess(false);
+        s.setAllowContentAccess(false);
+        s.setAllowFileAccessFromFileURLs(false);
+        s.setAllowUniversalAccessFromFileURLs(false);
+        s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        s.setGeolocationEnabled(true);
+        WebView.setWebContentsDebuggingEnabled(false);
         // no internet: show the built-in offline door page (opens with the keys saved on this phone, by Bluetooth)
         web.setWebViewClient(new WebViewClient() {
             // maps, phone, WhatsApp, Facebook and other sites open in their own app (not inside the key app)
             @Override
             public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest req) {
                 return req != null && openOutside(req.getUrl().toString());
+            }
+            @Override
+            public void onPageStarted(WebView v, String url, android.graphics.Bitmap icon) {
+                trustedPage = isOurs(url);   // only our own pages may use the keys and the lock
+                super.onPageStarted(v, url, icon);
             }
             @Override
             public void onReceivedError(WebView v, WebResourceRequest req, WebResourceError err) {
@@ -129,6 +142,12 @@ public class MainActivity extends AppCompatActivity {
         web.loadUrl(APP_URL + "&t=" + System.currentTimeMillis());
     }
 
+    volatile boolean trustedPage = true;
+    static boolean isOurs(String url) {
+        if (url == null) return false;
+        String u = url.toLowerCase();
+        return u.startsWith("https://book.8hostel.com/") || u.startsWith("https://freeboarddraftsurvey.github.io/") || u.startsWith("file:///android_asset/");
+    }
     /** true = opened in another app; our own pages and the payment page stay inside */
     boolean openOutside(String url) {
         if (url == null) return false;
@@ -422,6 +441,7 @@ public class MainActivity extends AppCompatActivity {
         // keys for offline use: kind = "guest" | "admin" | "staff"; json = [{door, lockData, to, model, pin}]
         @JavascriptInterface
         public void saveKeys(String kind, String json) {
+            if (!trustedPage) return;   // a page that is not ours gets nothing
             keyStore().edit().putString("k_" + kind, json == null ? "[]" : json).apply();
             if ("guest".equals(kind)) runOnUiThread(() -> { askNotify(); QuickOpen.refresh(MainActivity.this); if (Build.VERSION.SDK_INT < 33 || ContextCompat.checkSelfPermission(MainActivity.this, "android.permission.POST_NOTIFICATIONS") == PackageManager.PERMISSION_GRANTED) askBattery(); });
         }
@@ -433,6 +453,7 @@ public class MainActivity extends AppCompatActivity {
         // the guest's booking code + email, so the app can check in the background if the stay is still on
         @JavascriptInterface
         public void saveGuest(String code, String email) {
+            if (!trustedPage) return;   // a page that is not ours gets nothing
             SharedPreferences.Editor e = keyStore().edit();
             if (code == null || code.isEmpty()) e.remove("g_code").remove("g_email"); else e.putString("g_code", code).putString("g_email", email == null ? "" : email);
             e.apply();
@@ -447,6 +468,7 @@ public class MainActivity extends AppCompatActivity {
 
         @JavascriptInterface
         public String getKeys() {
+            if (!trustedPage) return "{}";   // a page that is not ours gets nothing
             try {
                 JSONObject o = new JSONObject();
                 for (String k : new String[]{"guest", "admin", "staff"}) o.put(k, new JSONArray(keyStore().getString("k_" + k, "[]")));
@@ -460,6 +482,7 @@ public class MainActivity extends AppCompatActivity {
         // auto-unlock on/off for one door. rssi: how close (-62 = about 1 metre)
         @JavascriptInterface
         public void startAutoUnlock(final String mac, final String lockData, final int rssi) {
+            if (!trustedPage) return;   // a page that is not ours gets nothing
             runOnUiThread(() -> {
                 if (mac == null || mac.isEmpty() || lockData == null) return;
                 boolean same = mac.equalsIgnoreCase(autoMac);
@@ -495,6 +518,7 @@ public class MainActivity extends AppCompatActivity {
 
         @JavascriptInterface
         public void initLock(final String mac) {
+            if (!trustedPage) return;   // a page that is not ours gets nothing
             if (BuildConfig.GUEST) { emitError("init", "Not available in the guest app"); return; }
             runOnUiThread(() -> {
                 ExtendedBluetoothDevice d = found.get(mac);
@@ -556,6 +580,7 @@ public class MainActivity extends AppCompatActivity {
 
         @JavascriptInterface
         public void initGateway(final String mac, final String ssid, final String wifiPwd, final int uid, final String md5Pwd) {
+            if (!trustedPage) return;
             if (BuildConfig.GUEST) { emitError("gwinit", "Not available in the guest app"); return; }
             runOnUiThread(() -> {
                 ExtendedBluetoothDevice d = gwFound.get(mac);
@@ -590,6 +615,7 @@ public class MainActivity extends AppCompatActivity {
 
         @JavascriptInterface
         public void resetLock(final String lockData, final String mac) {
+            if (!trustedPage) return;   // a page that is not ours gets nothing
             if (BuildConfig.GUEST) { emitError("reset", "Not available in the guest app"); return; }
             runOnUiThread(() -> TTLockClient.getDefault().resetLock(lockData, mac, new ResetLockCallback() {
                 @Override
@@ -605,6 +631,7 @@ public class MainActivity extends AppCompatActivity {
 
         @JavascriptInterface
         public void unlock(final String lockData) {
+            if (!trustedPage) return;   // a page that is not ours gets nothing
             runOnUiThread(() -> {
                 if (!hasPerms()) { unlockAfterPermission = lockData; ActivityCompat.requestPermissions(MainActivity.this, neededPerms(), REQ_BT); }
                 else doUnlock(lockData);
