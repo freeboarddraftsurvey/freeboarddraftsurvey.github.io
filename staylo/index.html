@@ -1571,6 +1571,35 @@ async function phUpload(file, folder, max){ var b = await phBlob(file, max), pat
   var r = await S.sb.storage.from(PHOTO_BUCKET).upload(path, b, { contentType:'image/jpeg', upsert:false }); if(r.error) throw r.error; return path; }
 async function phLogoUrl(file){ if(file.size>3*1024*1024) throw new Error('Logo max 3 MB.'); var ext = /png$/i.test(file.type)?'png':/svg/i.test(file.type)?'svg':/webp/i.test(file.type)?'webp':'png', path = (S.prop&&S.prop.id||'x')+'/guestkey/logo-'+Date.now()+'.'+ext;
   var r = await S.sb.storage.from(PHOTO_BUCKET).upload(path, file, { contentType:file.type||'image/png', upsert:false }); if(r.error) throw r.error; return phUrl(path); }
+// ready promo ideas for the guest key (poster + message made for you)
+var PROMO_IDEAS = [
+  { chip:'Come back: 10% off', title:'Come back soon: 10% off', sub:'Your next stay at 8 Hostel · code COMEBACK10', btn:'Book my next stay', link:'#book', code:'COMEBACK10', pct:10, badge:'10% OFF' },
+  { chip:'Extend & save 10%', title:'Stay longer, pay less', sub:'Extend your stay in the chat · 10% off', btn:'Extend now', link:'#extend', code:'EXTEND10', pct:10, badge:'10% OFF' },
+  { chip:'Short stay 3 hrs', title:'Need a quick rest?', sub:'Short stay pods from 3 hours', btn:'See short stay', link:'#chat', badge:'3 HRS' },
+  { chip:'Tell a friend 5%', title:'Bring a friend, save 5%', sub:'Share code FRIEND5 with your friends', btn:'Book with code', link:'#book', code:'FRIEND5', pct:5, badge:'5% OFF' },
+  { chip:'Book direct 8%', title:'Book direct & save 8%', sub:'Best price on our own booking page', btn:'Book direct', link:'#book', code:'DIRECT8', pct:8, badge:'8% OFF' },
+  { chip:'Follow us', title:'Follow 8 Hostel', sub:'Promos and news on our Facebook page', btn:'Open Facebook', link:'https://facebook.com/', badge:'NEWS' }
+];
+// draws a 1600×900 poster: your photo (darkened) + logo + title + badge, saved to the photo bucket
+async function promoPoster(x, photo, logo){
+  var W = 1600, H = 900, c = document.createElement('canvas'); c.width = W; c.height = H; var g = c.getContext('2d');
+  var load = function(u){ return new Promise(function(ok){ if(!u) return ok(null); var im = new Image(); im.crossOrigin = 'anonymous'; im.onload = function(){ ok(im); }; im.onerror = function(){ ok(null); }; im.src = u; }); };
+  var bg = await load(photo), lg = await load(logo);
+  var gr = g.createLinearGradient(0, 0, W, H); gr.addColorStop(0, '#111'); gr.addColorStop(1, '#2a2d33'); g.fillStyle = gr; g.fillRect(0, 0, W, H);
+  if(bg){ var k = Math.max(W/bg.width, H/bg.height), w = bg.width*k, h = bg.height*k; try{ g.drawImage(bg, (W-w)/2, (H-h)/2, w, h); }catch(e){} }
+  var sh = g.createLinearGradient(0, 0, W*0.85, 0); sh.addColorStop(0, 'rgba(0,0,0,.86)'); sh.addColorStop(.6, 'rgba(0,0,0,.55)'); sh.addColorStop(1, 'rgba(0,0,0,.1)'); g.fillStyle = sh; g.fillRect(0, 0, W, H);
+  if(lg){ var lw = 210, lh = lg.height*lw/lg.width; g.drawImage(lg, 80, 70, lw, lh); } else { g.fillStyle = '#fff'; g.font = '800 64px Inter,Arial,sans-serif'; g.fillText('8 HOSTEL', 80, 130); }
+  var wrap = function(t, max){ var ws = String(t||'').split(' '), lines = [], cur = ''; ws.forEach(function(w){ var tt = cur ? cur+' '+w : w; if(g.measureText(tt).width > max && cur){ lines.push(cur); cur = w; } else cur = tt; }); if(cur) lines.push(cur); return lines.slice(0, 3); };
+  g.fillStyle = '#fff'; g.font = '800 104px Inter,Arial,sans-serif'; var tl = wrap(x.title, 1000), y = 430 - (tl.length-1)*56;
+  tl.forEach(function(l){ g.fillText(l, 80, y); y += 116; });
+  g.font = '500 46px Inter,Arial,sans-serif'; g.fillStyle = '#E4E5E8'; wrap(x.sub, 1050).slice(0, 2).forEach(function(l){ g.fillText(l, 82, y + 6); y += 60; });
+  var badge = x.badge || (x.pct ? x.pct+'% OFF' : (PROMO_IDEAS.find(function(p){ return p.title===x.title; })||{}).badge);
+  if(badge){ g.beginPath(); g.arc(W-230, 230, 150, 0, Math.PI*2); g.fillStyle = '#fff'; g.fill(); g.fillStyle = '#111'; g.textAlign = 'center'; var bp = String(badge).split(' ');
+    g.font = '900 '+(bp[0].length>4?76:104)+'px Inter,Arial,sans-serif'; g.fillText(bp[0], W-230, bp[1]?240:262); if(bp[1]){ g.font = '800 54px Inter,Arial,sans-serif'; g.fillText(bp.slice(1).join(' '), W-230, 305); } g.textAlign = 'left'; }
+  if(x.code){ g.font = '700 40px Inter,Arial,sans-serif'; var tx = 'CODE  '+x.code, tw = g.measureText(tx).width; g.fillStyle = 'rgba(255,255,255,.95)'; g.fillRect(80, H-150, tw+56, 76); g.fillStyle = '#111'; g.fillText(tx, 108, H-98); }
+  var blob = await new Promise(function(ok, no){ try{ c.toBlob(function(b){ b ? ok(b) : no(new Error('Cannot make the poster')); }, 'image/jpeg', .9); }catch(e){ no(e); } });
+  return phUploadUrl(blob, 'guestkey', 1600);
+}
 async function phUploadUrl(file, folder, max){ return phUrl(await phUpload(file, folder, max)); }
 async function phRemove(urlOrPath){ var p = String(urlOrPath||''), k = p.indexOf('/'+PHOTO_BUCKET+'/'); if(k>=0) p = p.slice(k+PHOTO_BUCKET.length+2); if(/^(https?:|data:)/.test(p)) return; try{ await S.sb.storage.from(PHOTO_BUCKET).remove([p]); }catch(e){} }
 function phPickMany(cb, multi){ var i = document.createElement('input'); i.type = 'file'; i.accept = 'image/*'; if(multi!==false) i.multiple = true; i.onchange = function(){ cb(Array.prototype.slice.call(i.files, 0, 30)); }; i.click(); }
@@ -1622,7 +1651,8 @@ async function renderSettings(){
     // what guests see in the StayLock Key app: top photos, the name, and the reception number for "Call Us" and the chat
     var GKDEF = {"rules": "# Check-in and your key\n- Check-in 2:00 PM \u00b7 check-out 12:00 PM.\n- Your key and PIN turn on at 12 noon on your check-in day.\n- How to open your door: Concierge \u2192 How to open your door (video).\n# Wi-Fi\n- Name: 8Hostel WIFI \u00b7 Password: 852193\n# House rules\n- No smoking.\n- Visitors are not allowed.\n- Keep noise to a minimum.\n- Shoes and slippers go in the locker area.\n- Don't leave your things unattended. 8 Hostel is not responsible for lost belongings.\n- Rooms are mixed dorm pods: be friendly, but take care of your things.\n- Firearms and deadly weapons are not allowed.\n- Report any damage right away.", "info": "# 8 Hostel\n8 Hostel Quiapo, Manila is at Units 102, 105, 614 & 921, Isabelle de Hidalgo Condominium, near tourist spots, universities and errands in Metro Manila. For backpackers, board examinees, travelers and anyone who wants an affordable, comfortable budget stay.\n# Address\n8 Hostel, Isabelle de Hidalgo Condominium, Quiapo, Manila"};
     var gk = Object.assign({ photos:[], phone:'+639454329372', name:(S.prop&&S.prop.name)||'', logo:'', rules:GKDEF.rules, info:GKDEF.info }, ps.gkey||{}), gph = (gk.photos||[]).slice(), glogo = gk.logo||'', gpro = (gk.promos||[]).map(function(x){ return Object.assign({}, x); });
-    var pread = function(){};
+    var pread = function(){}, gcodes = [];
+    try{ var rc0 = await S.sb.from('promo_codes').select('code,percent_off,amount_off,active,valid_from,valid_to'); if(!rc0.error) gcodes = rc0.data||[]; }catch(e){}
     var drawG = function(){ body.innerHTML = card('Guest key app', info('Guests see these in the StayLock Key app (top of the stay screen). Photos change every 5 seconds and guests can swipe them. Best: wide (landscape) photos. Saved sharp at 2000 px. Shown full width, 16:9.')
         + fr('Name shown to guests','gk_name',gk.name)+fr('Reception phone (Call Us + chat)','gk_phone',gk.phone,'tel')
         + '<div class="frow"><label>Photos ('+gph.length+'/10)</label><div><div style="display:flex;flex-wrap:wrap;gap:10px">'
@@ -1632,24 +1662,40 @@ async function renderSettings(){
         + '</div></div></div>'
         + '<div class="frow"><label>Logo on the photos</label><div><div style="display:flex;gap:10px;align-items:center"><div id="gk_logo" style="width:150px;height:96px;background:#333 center/cover;'+(gph[0]?'background-image:url(&quot;'+esc(gph[0])+'&quot;);':'')+'position:relative;cursor:pointer;border:2px dashed #cbd5e1">'+(glogo?'<img src="'+esc(glogo)+'" style="position:absolute;left:8px;top:8px;width:34px;filter:drop-shadow(0 1px 4px rgba(0,0,0,.6))">':'<span style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#fff;font-size:13px">'+ic('plus',14)+' Add logo</span>')+'</div>'
         + (glogo?'<button class="pill" id="gk_lrm">'+ic('trash',13)+' Remove</button>':'')+'</div><div class="mut sm" style="margin-top:6px">Transparent PNG, white logo works best. Shown small at the top left of every photo.</div></div></div>')
-        + card('Promos & posts', info('Promos show as extra slides on the guest key photos with a <b>PROMO</b> label and a button. Use a poster or photo, a short title and a link (your Facebook post, booking page) or pick <b>Extend stay</b> / <b>Chat</b>. Dates are optional: the promo hides itself after the end date.')
-          + gpro.map(function(x, i){ return '<div style="display:flex;gap:12px;flex-wrap:wrap;padding:12px 0;border-top:1px solid #e2e8f0">'
-            + '<div data-pi="'+i+'" style="flex:0 0 150px;height:96px;background:#eee center/cover;'+(x.img?'background-image:url(&quot;'+esc(x.img)+'&quot;);':'')+'cursor:pointer;display:flex;align-items:center;justify-content:center;color:#64748b;font-size:13px">'+(x.img?'':ic('plus',14)+' Poster')+'</div>'
-            + '<div style="flex:1 1 220px;display:grid;gap:6px">'
-            + '<input data-pf="title" data-i="'+i+'" placeholder="Title, e.g. Stay 3 nights, get 10% off" value="'+esc(x.title||'')+'">'
-            + '<input data-pf="sub" data-i="'+i+'" placeholder="Small text (optional)" value="'+esc(x.sub||'')+'">'
-            + '<div style="display:flex;gap:6px"><input data-pf="btn" data-i="'+i+'" placeholder="Button, e.g. Book now" value="'+esc(x.btn||'')+'" style="flex:1"><select data-pk="'+i+'" style="flex:1"><option value="">Link…</option><option value="#extend"'+(x.link==='#extend'?' selected':'')+'>Extend stay (chat)</option><option value="#chat"'+(x.link==='#chat'?' selected':'')+'>Open front desk chat</option><option value="url"'+(x.link&&x.link[0]!=='#'?' selected':'')+'>Web link (Facebook, site)</option></select></div>'
-            + '<input data-pf="link" data-i="'+i+'" placeholder="https://facebook.com/8hostel/posts/…" value="'+esc(x.link&&x.link[0]!=='#'?x.link:'')+'" style="'+(x.link&&x.link[0]!=='#'?'':'display:none')+'">'
-            + '<div style="display:flex;gap:6px;align-items:center;font-size:13px;color:#64748b">From <input type="date" data-pf="from" data-i="'+i+'" value="'+esc(x.from||'')+'" style="flex:1"> to <input type="date" data-pf="to" data-i="'+i+'" value="'+esc(x.to||'')+'" style="flex:1"><button class="pill" data-pd="'+i+'" title="Remove">'+ic('trash',13)+'</button></div>'
-            + '</div></div>'; }).join('')
-          + (gpro.length<8?'<button class="btn sm" id="gk_padd" style="margin-top:8px">'+ic('plus',14)+' Add promo</button>':''))
+        + card('Promos & posts', info('Promos show as slides on the guest key photos with a <b>PROMO</b> label and a button. Pick a ready idea below, it makes the poster and the message for you. A promo with a <b>discount code</b> is connected to the booking engine: the button opens the booking page with the code, so the price really goes down.')
+          + '<div style="font-size:13px;font-weight:700;margin:4px 0 6px">'+ic('gift',14)+' Ideas, tap to add</div><div style="display:flex;gap:8px;overflow-x:auto;padding-bottom:6px">'+PROMO_IDEAS.map(function(x, i){ return '<button class="pill" data-idea="'+i+'" style="flex:0 0 auto;white-space:nowrap">'+esc(x.chip)+'</button>'; }).join('')+'</div>'
+          + gpro.map(function(x, i){ var cd = (gcodes||[]).find(function(c){ return c.code===x.code; });
+            return '<div style="border:1px solid #e2e8f0;border-radius:12px;padding:12px;margin-top:12px;display:grid;gap:8px;max-width:560px">'
+            + '<div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:14px">Promo '+(i+1)+'</b><button class="pill" data-pd="'+i+'">'+ic('trash',13)+' Remove</button></div>'
+            + '<div data-pi="'+i+'" style="width:100%;aspect-ratio:16/9;border-radius:10px;background:#eee center/cover;'+(x.img?'background-image:url(&quot;'+esc(x.img)+'&quot;);':'')+'cursor:pointer;display:flex;align-items:center;justify-content:center;color:#64748b;font-size:13px">'+(x.img?'':ic('plus',14)+' Upload poster')+'</div>'
+            + '<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="pill" data-pg="'+i+'">'+ic('edit',13)+' Make poster from the text</button><button class="pill" data-pi2="'+i+'">'+ic('plus',13)+' Upload my own</button></div>'
+            + '<input data-pf="title" data-i="'+i+'" placeholder="Title, e.g. Come back soon: 10% off" value="'+esc(x.title||'')+'" style="width:100%;box-sizing:border-box">'
+            + '<input data-pf="sub" data-i="'+i+'" placeholder="Small text (optional)" value="'+esc(x.sub||'')+'" style="width:100%;box-sizing:border-box">'
+            + '<input data-pf="btn" data-i="'+i+'" placeholder="Button text, e.g. Book now" value="'+esc(x.btn||'')+'" style="width:100%;box-sizing:border-box">'
+            + '<label style="font-size:12.5px;color:#64748b;margin-bottom:-4px">When the guest taps the button</label><select data-pk="'+i+'" style="width:100%;box-sizing:border-box">'
+              + '<option value="book"'+(x.link==='#book'?' selected':'')+'>Open the booking page (with the discount code)</option>'
+              + '<option value="#extend"'+(x.link==='#extend'?' selected':'')+'>Extend stay in the chat (discount applied)</option>'
+              + '<option value="#chat"'+(x.link==='#chat'?' selected':'')+'>Open the front desk chat</option>'
+              + '<option value="url"'+(x.link&&x.link[0]!=='#'?' selected':'')+'>Web link (Facebook post, site)</option></select>'
+            + '<input data-pf="link" data-i="'+i+'" placeholder="https://facebook.com/8hostel/posts/…" value="'+esc(x.link&&x.link[0]!=='#'?x.link:'')+'" style="width:100%;box-sizing:border-box;'+(x.link&&x.link[0]!=='#'?'':'display:none')+'">'
+            + '<label style="font-size:12.5px;color:#64748b;margin-bottom:-4px">Discount code (booking engine)</label><div style="display:flex;gap:8px"><input data-pf="code" data-i="'+i+'" placeholder="e.g. COMEBACK10 (empty = no discount)" value="'+esc(x.code||'')+'" style="flex:1;min-width:0;text-transform:uppercase"><input data-pf="pct" data-i="'+i+'" type="number" min="1" max="90" placeholder="% off" value="'+esc(x.pct||(cd&&cd.percent_off)||'')+'" style="width:84px"></div>'
+            + (x.code ? '<div style="font-size:12.5px;color:'+(cd?'#1E7A35':'#b45309')+'">'+(cd ? '✓ Connected: code '+esc(cd.code)+(cd.percent_off?' · '+cd.percent_off+'% off':'')+(cd.amount_off?' · ₱'+cd.amount_off+' off':'')+(cd.active===false?' (inactive!)':'') : 'New code: it will be created in Promo codes when you press Save')+'</div>' : '')
+            + '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><label style="font-size:12.5px;color:#64748b">From<input type="date" data-pf="from" data-i="'+i+'" value="'+esc(x.from||'')+'" style="width:100%;box-sizing:border-box"></label><label style="font-size:12.5px;color:#64748b">To<input type="date" data-pf="to" data-i="'+i+'" value="'+esc(x.to||'')+'" style="width:100%;box-sizing:border-box"></label></div>'
+            + '</div>'; }).join('')
+          + (gpro.length<8?'<button class="btn sm" id="gk_padd" style="margin-top:12px">'+ic('plus',14)+' Add empty promo</button>':''))
         + card('House rules & More info', info('Shown in the guest key app (Concierge → House Rules, and More Info) and used by the 24/7 front desk chat. Start a line with <b>#</b> for a title and <b>-</b> for a point.')
         + '<div class="frow"><label>House rules</label><textarea id="gk_rules" rows="14" style="width:100%;font:inherit;font-size:14px">'+esc(gk.rules||'')+'</textarea></div>'
         + '<div class="frow"><label>More info</label><textarea id="gk_info" rows="7" style="width:100%;font:inherit;font-size:14px">'+esc(gk.info||'')+'</textarea></div>');
       pread = function(){ Array.prototype.forEach.call(body.querySelectorAll('[data-pf]'), function(el){ var x = gpro[+el.dataset.i]; if(x) x[el.dataset.pf] = el.value.trim(); });
-        Array.prototype.forEach.call(body.querySelectorAll('[data-pk]'), function(el){ var x = gpro[+el.dataset.pk]; if(!x) return; if(el.value==='#extend'||el.value==='#chat') x.link = el.value; else if(el.value===''&&(x.link==='#extend'||x.link==='#chat')) x.link = ''; }); };
+        Array.prototype.forEach.call(body.querySelectorAll('[data-pk]'), function(el){ var x = gpro[+el.dataset.pk]; if(!x) return; if(el.value==='#extend'||el.value==='#chat') x.link = el.value; else if(el.value==='book') x.link = '#book'; else if(x.link && x.link[0]==='#') x.link = ''; });
+        gpro.forEach(function(x){ x.code = String(x.code||'').toUpperCase().replace(/[^A-Z0-9_-]/g,'').slice(0,30); }); };
       var keep0 = function(){ pread(); keep(); };
-      if($('gk_padd')) $('gk_padd').onclick = function(){ keep0(); gpro.push({ title:'', sub:'', btn:'See offer', link:'#chat', img:'' }); drawG(); };
+      if($('gk_padd')) $('gk_padd').onclick = function(){ keep0(); gpro.push({ title:'', sub:'', btn:'Book now', link:'#book', img:'' }); drawG(); };
+      Array.prototype.forEach.call(body.querySelectorAll('[data-idea]'), function(b){ b.onclick = async function(){ keep0(); if(gpro.length>=8) return toast('Max 8 promos');
+        var t = PROMO_IDEAS[+b.dataset.idea], x = { title:t.title, sub:t.sub, btn:t.btn, link:t.link, code:t.code||'', pct:t.pct||'', img:'' }; gpro.push(x); drawG(); toast('Making the poster…');
+        try{ x.img = await promoPoster(x, gph[0], glogo); drawG(); toast('Promo added — check it, then press Save'); }catch(e){ fail(e); } }; });
+      Array.prototype.forEach.call(body.querySelectorAll('[data-pg]'), function(b){ b.onclick = async function(){ keep0(); var x = gpro[+b.dataset.pg]; if(!x.title) return toast('Write a title first'); toast('Making the poster…'); try{ x.img = await promoPoster(x, gph[0], glogo); drawG(); toast('Poster ready — press Save'); }catch(e){ fail(e); } }; });
+      Array.prototype.forEach.call(body.querySelectorAll('[data-pi2]'), function(b){ b.onclick = function(){ var d = body.querySelector('[data-pi="'+b.dataset.pi2+'"]'); if(d) d.onclick(); }; });
       Array.prototype.forEach.call(body.querySelectorAll('[data-pd]'), function(b){ b.onclick = function(){ keep0(); gpro.splice(+b.dataset.pd, 1); drawG(); }; });
       Array.prototype.forEach.call(body.querySelectorAll('[data-pk]'), function(sel){ sel.onchange = function(){ var inp = body.querySelector('[data-pf="link"][data-i="'+sel.dataset.pk+'"]'); if(inp) inp.style.display = sel.value==='url' ? '' : 'none'; }; });
       Array.prototype.forEach.call(body.querySelectorAll('[data-pi]'), function(d){ d.onclick = function(){ keep0(); phPickMany(async function(fs){ var f = fs[0]; if(!f) return; toast('Uploading…'); try{ gpro[+d.dataset.pi].img = await phUploadUrl(f, 'guestkey', 1600); drawG(); toast('Poster added — press Save'); }catch(e){ fail(e); } }, false); }; });
@@ -1664,7 +1710,14 @@ async function renderSettings(){
     sv.style.display = ''; sv.onclick = async function(){ var ph = $('gk_phone').value.replace(/[^\d+]/g, ''); if(ph && !/^\+?\d{7,15}$/.test(ph)) return toast('Check the phone number');
       var old = (ps.gkey||{}).photos||[]; pread(); var pros = gpro.filter(function(x){ return x.img; }).map(function(x){ var l = x.link||''; if(l && l[0]!=='#' && !/^https?:/i.test(l)) l = 'https://'+l; return { img:x.img, title:x.title||'', sub:x.sub||'', btn:x.btn||'', link:l, from:x.from||'', to:x.to||'' }; });
       if(gpro.some(function(x){ return !x.img && (x.title||x.sub); })) toast('A promo without a poster was not saved');
-      var r = await savePS({ gkey:{ name:$('gk_name').value.trim(), phone:ph, photos:gph, logo:glogo, rules:$('gk_rules').value.trim(), info:$('gk_info').value.trim(), promos:pros } }); if(r.error) return fail(r.error);
+      // connect to the booking engine: create the discount codes that do not exist yet
+      for(var k=0;k<gpro.length;k++){ var x = gpro[k]; if(!x.img || !x.code) continue; if((gcodes||[]).some(function(c){ return c.code===x.code; })) continue;
+        var pc = Number(x.pct); if(!(pc>0 && pc<=90)) return toast('Promo '+(k+1)+': type the % off for code '+x.code);
+        var ins = await S.sb.from('promo_codes').insert({ property_id:S.prop.id, code:x.code, percent_off:pc, valid_from:x.from||null, valid_to:x.to||null, active:true }); if(ins.error) return fail(ins.error); }
+      pros = gpro.filter(function(x){ return x.img; }).map(function(x){ var l = x.link||''; if(l && l[0]!=='#' && !/^https?:/i.test(l)) l = 'https://'+l; return { img:x.img, title:x.title||'', sub:x.sub||'', btn:x.btn||'', link:l, code:x.code||'', from:x.from||'', to:x.to||'' }; });
+      var r = await savePS({ gkey:{ name:$('gk_name').value.trim(), phone:ph, photos:gph, logo:glogo, rules:$('gk_rules').value.trim(), info:$('gk_info').value.trim(), promos:pros } });
+      try{ var rc = await S.sb.from('promo_codes').select('code,percent_off,amount_off,active,valid_from,valid_to'); if(!rc.error) gcodes = rc.data||[]; }catch(e){}
+      if(!r.error){ gpro = gpro.filter(function(x){ return x.img; }); drawG(); } if(r.error) return fail(r.error);
       old.filter(function(u){ return gph.indexOf(u)<0; }).forEach(phRemove); ps = S.psettings; toast('Saved — guests see it next time they open the app'); };
   } else if(P.tab==='keys'){
     body.innerHTML = card('Integration settings', info('For integration with the lock system, install the Staylo Agent.')+'<div class="frow"><label>System</label><select id="ek_sys">'+LOCKS.map(function(x){ return '<option'+((ps.lock||'Not selected')===x?' selected':'')+'>'+x+'</option>'; }).join('')+'</select></div>');

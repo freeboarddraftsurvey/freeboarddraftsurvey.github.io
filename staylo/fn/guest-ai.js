@@ -102,7 +102,7 @@ async function guestContext(sb, code, email) {
   if (error) throw new Error(error.message);
   if (!stay) return null;
   const { data: bk } = await sb.from("bookings").select("id,property_id,booking_no,status,total,paid,guests(first_name,last_name,email,phone)").eq("booking_no", stay.booking_no).limit(1).maybeSingle();
-  let rooms = [], prop = {}, kb = "", alertTo = "", ext = null, extensions = [], phone = "";
+  let rooms = [], prop = {}, kb = "", alertTo = "", ext = null, extensions = [], phone = "", promoCodes = [];
   if (bk) {
     const [br, p, ps] = await Promise.all([
       sb.from("booking_rooms").select("check_in,check_out,adults,active,unit_id,room_type_id,room_types(name),rate_plans(name),units(name)").eq("booking_id", bk.id),
@@ -128,6 +128,9 @@ async function guestContext(sb, code, email) {
     alertTo = String(ps.data?.settings?.ai_alert_email || p.data?.email || "").trim();
     phone = String(ps.data?.settings?.gkey?.phone || "").trim();
     const gk = ps.data?.settings?.gkey || {};
+    const today = ymdM(Date.now());
+    promoCodes = (gk.promos || []).filter((x) => x && x.code && (!x.from || x.from <= today) && (!x.to || x.to >= today))
+      .sort((a, b) => (b.link === "#extend" ? 1 : 0) - (a.link === "#extend" ? 1 : 0)).map((x) => ({ code: String(x.code), title: x.title || "" }));
     if (gk.rules) kb += "\nHOUSE RULES AND KEY INFO (from the owner, newest):\n" + String(gk.rules).slice(0, 3000);
     if (gk.info) kb += "\nABOUT THE HOSTEL (from the owner):\n" + String(gk.info).slice(0, 1500);
   }
@@ -138,7 +141,7 @@ async function guestContext(sb, code, email) {
   });
   const total = Number(bk?.total || 0), paid = Number(bk?.paid || 0);
   return {
-    bookingId: bk?.id, propertyId: bk?.property_id, alertTo, ext, extensions, phone: phone || "+639454329372",
+    bookingId: bk?.id, propertyId: bk?.property_id, alertTo, ext, extensions, promoCodes, phone: phone || "+639454329372",
     guest: bk?.guests || {},
     data: {
       now_in_manila: when(now),
@@ -148,6 +151,7 @@ async function guestContext(sb, code, email) {
       wifi_codes: (stay.wifi || []).map((w) => ({ network: w.ssid, code: w.code, valid_for_minutes: w.minutes })),
       extension: ext ? ext.info : { possible: false, why: "no room found on this booking" },
       payment: bk ? { total_php: total, paid_php: paid, balance_php: Math.max(0, total - paid) } : null,
+      promos_now: promoCodes.map((x) => x.title + " (code " + x.code + ", applied automatically when you book for the guest)"),
       extensions_already_booked: extensions.map((x) => ({ booking_no: x.booking_no, until: x.until, paid: x.status !== "new" || Number(x.paid) > 0 })),
     },
     kb,
@@ -227,8 +231,13 @@ async function bookFor(sb, ctx, nights, opt, backUrl) {
   const n = Math.max(1, Math.min(14, nights | 0));
   // an unpaid one made by this chat before: same nights → reuse it, other nights → cancel it first
   const mine = (ctx.extensions || []).filter((b) => b.status === "new" && !(Number(b.paid) > 0) && /front desk chat/.test(b.notes || ""));
-  const { data: q, error: qe } = await sb.rpc("public_quote", { p_property: ctx.propertyId, p_in: x.from, p_nights: n, p_adults: x.adults, p_code: null, p_email: g.email || null, p_mobile: true });
-  if (qe) throw new Error(qe.message);
+  // try the guest key promo codes first (only one that the booking engine accepts for these dates)
+  let q = null, code = null;
+  for (const pc of ctx.promoCodes || []) {
+    const { data: qc } = await sb.rpc("public_quote", { p_property: ctx.propertyId, p_in: x.from, p_nights: n, p_adults: x.adults, p_code: pc.code, p_email: g.email || null, p_mobile: true });
+    if (qc && qc.code === "ok" && (qc.rooms || []).some((r) => r.room_type_id === o.room_type_id)) { q = qc; code = pc.code; break; }
+  }
+  if (!q) { const r0 = await sb.rpc("public_quote", { p_property: ctx.propertyId, p_in: x.from, p_nights: n, p_adults: x.adults, p_code: null, p_email: g.email || null, p_mobile: true }); if (r0.error) throw new Error(r0.error.message); q = r0.data; }
   const room = (q?.rooms || []).find((r) => r.room_type_id === o.room_type_id);
   if (!room || !(room.plans || []).length) throw new Error(o.room_type + " is not free for all " + n + " night(s). Try fewer nights or another room.");
   const plan = room.plans.slice().sort((a, b) => Number(a.total) - Number(b.total))[0];
@@ -242,8 +251,8 @@ async function bookFor(sb, ctx, nights, opt, backUrl) {
   const { data: nb, error } = await sb.rpc("public_book2", {
     p_property: ctx.propertyId, p_room_type: o.room_type_id, p_plan: plan.id, p_in: x.from, p_nights: n, p_adults: x.adults,
     p_first: g.first_name || "Guest", p_last: g.last_name || "", p_email: g.email || "", p_phone: g.phone || "",
-    p_code: null, p_pay: Number(pay.i) || 0, p_mobile: true,
-    p_notes: "EXTEND #" + ctx.data.booking_no + " | Booked by the front desk chat for the guest | Payment: " + (pay.name || "online"),
+    p_code: code, p_pay: Number(pay.i) || 0, p_mobile: true,
+    p_notes: "EXTEND #" + ctx.data.booking_no + " | Booked by the front desk chat for the guest" + (code ? " | Promo code: " + code : "") + " | Payment: " + (pay.name || "online"),
   });
   if (error) throw new Error(error.message);
   // start at the current check-out (not 2 PM) so the door key carries on with no gap
