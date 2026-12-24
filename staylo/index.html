@@ -1582,21 +1582,24 @@ var PROMO_IDEAS = [
 ];
 // draws a 1600×900 poster: your photo (darkened) + logo + title + badge, saved to the photo bucket
 async function promoPoster(x, photo, logo){
+  // clean poster: blurred dark photo (no old text shows), big title, badge. Top-right and bottom are kept free
+  // for the app's profile button, photo counter and the promo button.
   var W = 1600, H = 900, c = document.createElement('canvas'); c.width = W; c.height = H; var g = c.getContext('2d');
   var load = function(u){ return new Promise(function(ok){ if(!u) return ok(null); var im = new Image(); im.crossOrigin = 'anonymous'; im.onload = function(){ ok(im); }; im.onerror = function(){ ok(null); }; im.src = u; }); };
-  var bg = await load(photo), lg = await load(logo);
-  var gr = g.createLinearGradient(0, 0, W, H); gr.addColorStop(0, '#111'); gr.addColorStop(1, '#2a2d33'); g.fillStyle = gr; g.fillRect(0, 0, W, H);
-  if(bg){ var k = Math.max(W/bg.width, H/bg.height), w = bg.width*k, h = bg.height*k; try{ g.drawImage(bg, (W-w)/2, (H-h)/2, w, h); }catch(e){} }
-  var sh = g.createLinearGradient(0, 0, W*0.85, 0); sh.addColorStop(0, 'rgba(0,0,0,.86)'); sh.addColorStop(.6, 'rgba(0,0,0,.55)'); sh.addColorStop(1, 'rgba(0,0,0,.1)'); g.fillStyle = sh; g.fillRect(0, 0, W, H);
-  if(lg){ var lw = 210, lh = lg.height*lw/lg.width; g.drawImage(lg, 80, 70, lw, lh); } else { g.fillStyle = '#fff'; g.font = '800 64px Inter,Arial,sans-serif'; g.fillText('8 HOSTEL', 80, 130); }
+  var bg = await load(photo);
+  var gr = g.createLinearGradient(0, 0, W, H); gr.addColorStop(0, '#0d0e10'); gr.addColorStop(1, '#23262b'); g.fillStyle = gr; g.fillRect(0, 0, W, H);
+  if(bg){ var k = Math.max(W/bg.width, H/bg.height)*1.15, w = bg.width*k, h = bg.height*k; try{ g.filter = 'blur(28px)'; g.drawImage(bg, (W-w)/2, (H-h)/2, w, h); g.filter = 'none'; }catch(e){ g.filter = 'none'; } }
+  g.fillStyle = 'rgba(8,9,11,.6)'; g.fillRect(0, 0, W, H);
   var wrap = function(t, max){ var ws = String(t||'').split(' '), lines = [], cur = ''; ws.forEach(function(w){ var tt = cur ? cur+' '+w : w; if(g.measureText(tt).width > max && cur){ lines.push(cur); cur = w; } else cur = tt; }); if(cur) lines.push(cur); return lines.slice(0, 3); };
-  g.fillStyle = '#fff'; g.font = '800 104px Inter,Arial,sans-serif'; var tl = wrap(x.title, 1000), y = 430 - (tl.length-1)*56;
-  tl.forEach(function(l){ g.fillText(l, 80, y); y += 116; });
-  g.font = '500 46px Inter,Arial,sans-serif'; g.fillStyle = '#E4E5E8'; wrap(x.sub, 1050).slice(0, 2).forEach(function(l){ g.fillText(l, 82, y + 6); y += 60; });
   var badge = x.badge || (x.pct ? x.pct+'% OFF' : (PROMO_IDEAS.find(function(p){ return p.title===x.title; })||{}).badge);
-  if(badge){ g.beginPath(); g.arc(W-230, 230, 150, 0, Math.PI*2); g.fillStyle = '#fff'; g.fill(); g.fillStyle = '#111'; g.textAlign = 'center'; var bp = String(badge).split(' ');
-    g.font = '900 '+(bp[0].length>4?76:104)+'px Inter,Arial,sans-serif'; g.fillText(bp[0], W-230, bp[1]?240:262); if(bp[1]){ g.font = '800 54px Inter,Arial,sans-serif'; g.fillText(bp.slice(1).join(' '), W-230, 305); } g.textAlign = 'left'; }
-  if(x.code){ g.font = '700 40px Inter,Arial,sans-serif'; var tx = 'CODE  '+x.code, tw = g.measureText(tx).width; g.fillStyle = 'rgba(255,255,255,.95)'; g.fillRect(80, H-150, tw+56, 76); g.fillStyle = '#111'; g.fillText(tx, 108, H-98); }
+  var textW = badge ? 1000 : 1380;
+  g.fillStyle = '#fff'; g.font = '800 112px Inter,Arial,sans-serif'; var tl = wrap(x.title, textW), y = 200 + (3 - tl.length) * 40;
+  g.font = '700 30px Inter,Arial,sans-serif'; g.fillStyle = 'rgba(255,255,255,.7)'; g.fillText('8 HOSTEL  ·  PROMO', 90, y - 70);
+  g.fillStyle = '#fff'; g.font = '800 112px Inter,Arial,sans-serif'; tl.forEach(function(l){ g.fillText(l, 86, y + 60); y += 124; });
+  g.font = '500 48px Inter,Arial,sans-serif'; g.fillStyle = '#E4E5E8'; wrap(x.sub, textW).slice(0, 2).forEach(function(l){ g.fillText(l, 90, y + 40); y += 62; });
+  if(x.code){ g.font = '700 42px Inter,Arial,sans-serif'; var tx = 'CODE  '+x.code, tw = g.measureText(tx).width; y += 40; g.fillStyle = '#fff'; g.fillRect(90, y, tw+60, 78); g.fillStyle = '#111'; g.fillText(tx, 120, y + 54); }
+  if(badge){ var cx = W - 300, cy = 430; g.beginPath(); g.arc(cx, cy, 170, 0, Math.PI*2); g.fillStyle = '#fff'; g.fill(); g.fillStyle = '#111'; g.textAlign = 'center'; var bp = String(badge).split(' ');
+    g.font = '900 '+(bp[0].length>4?84:116)+'px Inter,Arial,sans-serif'; g.fillText(bp[0], cx, bp[1]?cy+12:cy+40); if(bp[1]){ g.font = '800 60px Inter,Arial,sans-serif'; g.fillText(bp.slice(1).join(' '), cx, cy+84); } g.textAlign = 'left'; }
   var blob = await new Promise(function(ok, no){ try{ c.toBlob(function(b){ b ? ok(b) : no(new Error('Cannot make the poster')); }, 'image/jpeg', .9); }catch(e){ no(e); } });
   return phUploadUrl(blob, 'guestkey', 1600);
 }

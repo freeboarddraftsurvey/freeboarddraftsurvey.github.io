@@ -1,6 +1,6 @@
 // StayLock guest key + admin app: keep the pages working with no internet.
 // Network first (always the newest page), saved copy when offline.
-const CACHE = 'staylock-guest-v25';
+const CACHE = 'staylock-guest-v26';
 const KEEP = ['./guest.html', './guest.webmanifest', './guest-icon-192.png', './admin.html', './staylock-logo.svg', './staylock-icon-192.png', 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2'];
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(KEEP).catch(() => {})));
