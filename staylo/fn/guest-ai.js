@@ -237,15 +237,9 @@ async function bookHours(sb, ctx, opt, backUrl) {
   const o = (x?.hourly || []).find((y) => y.option === opt);
   if (!o) throw new Error("That short time option is not free any more.");
   const t0 = new Date(Math.max(x.start || 0, Date.now())).toISOString();
-  const { data: nb, error } = await sb.rpc("public_short_book", {
-    p_property: ctx.propertyId, p_room_type: o.room_type_id, p_plan: o.rate_plan_id, p_start: t0, p_adults: x.adults,
-    p_first: g.first_name || "Guest", p_last: g.last_name || "", p_email: g.email || "", p_phone: g.phone || "", p_token: null, p_code: null,
-  });
-  if (error) throw new Error(error.message);
-  const { data: b0 } = await sb.from("bookings").select("notes").eq("id", nb.booking_id).maybeSingle();
-  await sb.from("bookings").update({ notes: "EXTEND #" + ctx.data.booking_no + " | " + o.hours + "h added by the front desk chat for the guest | " + (b0?.notes || "") }).eq("id", nb.booking_id);
-  // keep the same bed/room when it is free (the database refuses it if someone else has it)
-  if (o.room_type_id === x.room_type_id && x.unit_id) await sb.from("booking_rooms").update({ unit_id: x.unit_id }).eq("booking_id", nb.booking_id).then(() => {}, () => {});
+  // guest_extend_hours keeps the guest's own room (no cleaning gap needed for the same guest)
+  const { data: nb, error } = await sb.rpc("guest_extend_hours", { p_booking_no: String(ctx.data.booking_no), p_room_type: o.room_type_id, p_plan: o.rate_plan_id, p_start: t0 });
+  if (error) throw new Error(/guest_extend_hours/.test(error.message || "") ? "the hour extension is not switched on yet (staylock_extend_hours.sql)" : error.message);
   return payLink(sb, nb.booking_id, nb.booking_no, Number(nb.total), backUrl, ctx, o.room_type + " · +" + o.hours + " hours", 0);
 }
 async function payLink(sb, id, no, total, backUrl, ctx, room = "", nights = 0) {
