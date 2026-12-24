@@ -142,8 +142,7 @@ html,body{margin:0;background:#000;color:#fff;font-family:-apple-system,BlinkMac
     ['svgL','svgK'].forEach(function(id){ $(id).classList.remove('awake','open'); });
     $('lvH').style.transform = ''; finger(null, false); $('fgL').style.opacity = 0; $('fgK').style.opacity = 0;
     $('code').classList.remove('on'); $('code').textContent = ''; cap(''); title();
-    var ph = $('phone'); ph.style.transform = ''; ph.style.opacity = 0; $('phB').className = 'btn'; $('phB').textContent = 'OPEN';
-    $('phK').textContent = T === 'lever' ? 'Your room' : 'Shared door'; $('phN').textContent = T === 'lever' ? 'Room 5' : 'Main entrance';
+    var ph = $('phone'); ph.style.transform = ''; ph.style.opacity = 0; phoneMode('app');
     $('tap').style.opacity = 0;
   }
   function progress(ms){ var b = $('bar'); b.style.transition = 'none'; b.style.width = '0'; b.offsetWidth; b.style.transition = 'width ' + ms + 'ms linear'; b.style.width = '100%'; }
