@@ -1162,8 +1162,41 @@
     document.getElementById('gsheet-body').scrollTop = 0;
   }
   function closeGSheet(){ document.getElementById('gsheet').style.display = 'none'; document.getElementById('gsheet-bg').style.display = 'none'; }
+  // Terms: the rules of the rate THIS guest booked (from Staylo), with the house terms as fallback
+  function gTermsText(){
+    var st = LIVE.stay; if (!st) return null;
+    var rm = st.rooms || [], tr = st.terms || [];
+    var fmt = function(d){ return new Date(d).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }); };
+    var peso = function(v){ return '₱' + Number(v).toLocaleString('en-US'); };
+    var secs = [];
+    if (rm.length) secs.push(['Your stay', rm.map(function(r){ return '• ' + gEsc(r.unit || 'Room') + ': check-in <b>' + fmt(r.check_in) + '</b>, check-out <b>' + fmt(r.check_out) + '</b>'; }).join('<br>') + '<br>• Booking <b>#' + gEsc(st.booking_no) + '</b>']);
+    tr.forEach(function(t){
+      var c = [];
+      if (t.cancel_name || t.free_hours != null || t.penalty != null) {
+        if (t.free_hours == null && t.cancel_name) c.push('• <b>Non-refundable</b>: no refund if you cancel or do not show up.');
+        else if (t.free_hours != null) {
+          var free = Number(t.free_hours), when = free >= 24 && free % 24 === 0 ? (free / 24) + ' day' + (free / 24 > 1 ? 's' : '') : free + ' hour' + (free !== 1 ? 's' : '');
+          var lastFree = rm.length ? new Date(new Date(rm[0].check_in).getTime() - free * 36e5) : null;
+          c.push('• Free cancellation until <b>' + when + '</b> before check-in' + (lastFree && free > 0 ? ' (until ' + fmt(lastFree) + ')' : '') + '.');
+          c.push('• After that: <b>' + (t.penalty == null ? 100 : Number(t.penalty)) + '%</b> of the total is charged.');
+          c.push('• No-show: charged 100%.');
+        }
+        if (t.cancel_desc) c.push(gEsc(t.cancel_desc).replace(/\n/g, '<br>'));
+      }
+      if (t.hourly) c.push('• Short time: <b>' + t.hours + ' hours</b> from your start time. Staying longer is charged as an extension.');
+      var e = [];
+      if (Number(t.early_fee) > 0) e.push('• Early check-in: ' + peso(t.early_fee) + ' (if a room is free)');
+      if (Number(t.late_fee) > 0) e.push('• Late check-out: ' + peso(t.late_fee) + ' (if a room is free)');
+      if (t.ci_desc) e.push(gEsc(t.ci_desc).replace(/\n/g, '<br>'));
+      if (c.length) secs.push(['Cancellation policy' + (t.plan ? ' · ' + gEsc(t.plan) : ''), c.join('<br>')]);
+      if (e.length) secs.push(['Early check-in / late check-out', e.join('<br>')]);
+    });
+    if (!tr.length) return null;
+    secs.push(['Key and door', '• Your key and PIN work only from check-in until check-out, then they stop by themselves.<br>• Ask the front desk chat to extend your stay.']);
+    return ['Terms & Conditions', secs];
+  }
   function openTextSheet(kind){
-    var t = GTEXT[kind];
+    var t = (kind === 'terms' && gTermsText()) || GTEXT[kind];
     openGSheet(t[0], '<div style="padding:8px 20px 30px">' + t[1].map(function(sec){
       return '<div style="font-size:17px;font-weight:700;color:#FFFFFF;margin:22px 0 10px">' + sec[0] + '</div><div style="font-size:15.5px;color:#D6D7DA;line-height:1.6">' + sec[1] + '</div>';
     }).join('') + '</div>', { full: true });

@@ -1,5 +1,6 @@
 -- StayLock Key app: photos, name and reception phone from Staylo → Settings → Guest key app.
--- Same guest_stay as before, it now also returns property.app = { name, phone, photos[] }.
+-- Same guest_stay as before, it now also returns property.app = { name, phone, photos[], logo }
+-- and terms = the cancellation / early-late rules of the rate the guest booked.
 -- Safe to run more than once.
 
 create or replace function guest_stay(p_code text, p_email text)
@@ -29,6 +30,18 @@ as $$
     'property',   (select json_build_object('name', p.name,
                     'app', (select ps.settings->'gkey' from property_settings ps where ps.property_id = p.id))
                   from properties p where p.id = (select property_id from b)),
+    -- the rules of the rate the guest booked (Staylo → rate plans → cancellation policy / early-late rule)
+    'terms', coalesce((
+      select json_agg(distinct jsonb_build_object(
+               'plan', rp.name, 'hourly', rp.stay_type = 'hourly', 'hours', rp.duration_hours,
+               'cancel_name', cp.name, 'cancel_desc', cp.description, 'free_hours', cp.free_until_hours_before, 'penalty', cp.penalty_percent,
+               'ci_name', cr.name, 'ci_desc', cr.description, 'early_fee', cr.early_checkin_fee, 'late_fee', cr.late_checkout_fee))
+      from booking_rooms br
+      join rate_plans rp on rp.id = br.rate_plan_id
+      left join cancellation_policies cp on cp.id = rp.cancellation_policy_id
+      left join checkin_rules cr on cr.id = rp.checkin_rule_id
+      where br.booking_id = (select id from b) and coalesce(br.active, true)
+    ), '[]'::json),
     'rooms', coalesce((
       select json_agg(json_build_object(
                'unit', u.name, 'check_in', br.check_in, 'check_out', br.check_out
