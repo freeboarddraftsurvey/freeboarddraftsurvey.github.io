@@ -1008,6 +1008,25 @@
   // ---------- 3 ways to open: StayLock Key app (Bluetooth), web key (this button, internet), PIN on the keypad ----------
   var IN_APP = false; try { IN_APP = !!(window.StayLockNative && StayLockNative.isNative && StayLockNative.isNative() === '1'); } catch (e) {}
   var KEY_APK = 'https://book.8hostel.com/app/StayLock-Key.apk';
+  // every phone-key open is written in the hostel's door log (who + when); with no internet it is kept and sent later
+  function gDoorLog(door, ok, err){
+    if (!LIVE.code) return;
+    var q = []; try { q = JSON.parse(localStorage.getItem('sl_logq') || '[]'); } catch (e) {}
+    q.push({ code: LIVE.code, email: LIVE.email || '', door: door, ok: !!ok, error: err || '', at: Date.now() }); q = q.slice(-30);
+    try { localStorage.setItem('sl_logq', JSON.stringify(q)); } catch (e) {}
+    gDoorLogFlush();
+  }
+  function gDoorLogFlush(){
+    if (!navigator.onLine || gDoorLogFlush.busy) return;
+    var q = []; try { q = JSON.parse(localStorage.getItem('sl_logq') || '[]'); } catch (e) {} if (!q.length) return;
+    gDoorLogFlush.busy = true; var x = q[0];
+    fetch(SUPABASE_URL + '/functions/v1/staylock-sync', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY },
+      body: JSON.stringify({ action: 'guest_bt_log', code: x.code, email: x.email, door: x.door, ok: x.ok, error: x.error, at: x.at }) })
+      .then(function(r){ if (r.ok || r.status < 500) { try { var q2 = JSON.parse(localStorage.getItem('sl_logq') || '[]'); q2.shift(); localStorage.setItem('sl_logq', JSON.stringify(q2)); } catch (e) {} } })
+      .catch(function(){}).then(function(){ gDoorLogFlush.busy = false; setTimeout(gDoorLogFlush, 300); });
+  }
+  window.addEventListener('online', function(){ setTimeout(gDoorLogFlush, 1500); });
+  setTimeout(gDoorLogFlush, 4000);
   // web key → app: the app signs in by itself (link copied before the download, or "Open in the app")
   function gAppLink(){ var st = LIVE.stay || {}; return 'https://book.8hostel.com/staylock/guest.html?code=' + encodeURIComponent(LIVE.code || '') + (st.shared ? '&s=' + encodeURIComponent(LIVE.email || '') : '&e=' + encodeURIComponent(LIVE.email || '')); }
   function gAppHandoff(){ if (!LIVE.code || !LIVE.email) return; try { navigator.clipboard.writeText(gAppLink()); } catch (e) {} }
@@ -1060,7 +1079,7 @@
     return gdBtOpen(j.lockData, door, false);
   }
   async function gdBtOpen(lockData, door, offline){
-    var log = function(ok, err){ if (offline) return; fetch(SUPABASE_URL + '/functions/v1/staylock-sync', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY }, body: JSON.stringify({ action: 'guest_bt_log', code: LIVE.code, door: door, ok: ok, error: err || '' }) }).catch(function(){}); };
+    var log = function(ok, err){ gDoorLog(door, ok, err); };
     try {
       await new Promise(function(ok, no){ gdBtWait = { ok: ok, no: no }; setTimeout(function(){ if (gdBtWait) { gdBtWait = null; no(new Error('the lock did not answer (stand closer)')); } }, 20000); StayLockNative.unlock(lockData); });
       log(true);
@@ -1082,7 +1101,7 @@
     var k = stayKeys[gdIdx] || {}, note = document.getElementById('gd-note');
     if (ev.ok) { gdState('open'); if (note) note.textContent = 'Opened automatically — push or turn the handle.'; clearTimeout(gdTimer); gdTimer = setTimeout(function(){ gdState(''); }, 6000);
       if (navigator.vibrate) try { navigator.vibrate(120); } catch (e) {}
-      if (navigator.onLine && LIVE.code) fetch(SUPABASE_URL + '/functions/v1/staylock-sync', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY }, body: JSON.stringify({ action: 'guest_bt_log', code: LIVE.code, door: k.name, ok: true, error: '' }) }).catch(function(){});
+      gDoorLog(k.name, true, '');
     } else if (note) note.textContent = 'Auto-unlock: ' + (ev.error || 'could not open') + '. Tap OPEN.';
   }
   window.gdAutoToggle = function(el){
@@ -1678,11 +1697,26 @@ function gShareText(tok){
 }
 async function gShareSheet(){
   var s = LIVE.stay || {};
+  if (!s.shared && !window.__shareName) {
+    var list = '';
+    try { if (navigator.onLine && window.supabase) { if (!LIVE.sb) LIVE.sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+      var L = await LIVE.sb.rpc('guest_share_list', { p_code: LIVE.code, p_email: LIVE.email });
+      var A = (L.data || []).filter(function(x){ return x.active; });
+      if (A.length) list = '<div style="margin-top:6px;font-size:12px;letter-spacing:.06em;color:#8A8D93;font-weight:700">WHO HAS YOUR KEY</div>' + A.map(function(x){ return '<div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid #2C2C2E;color:#fff;font-size:14.5px"><span>' + gEsc(x.label) + ' <span style="color:#8A8D93;font-size:12px">' + gEsc(x.token) + '</span></span><span style="color:#8A8D93;font-size:12.5px">' + (x.last_used ? 'used ' + new Date(x.last_used).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : 'not used yet') + '</span></div>'; }).join('')
+        + '<button onclick="gShareStop()" style="margin-top:8px;padding:10px;border:0;background:none;color:#FF9B9B;font-weight:700;font-size:13.5px;cursor:pointer">Stop sharing (all)</button>';
+    } } catch (e) {}
+    openGSheet('Share my key', '<div style="padding:4px 20px 26px;display:grid;gap:10px">'
+      + '<div style="color:#D6D7DA;font-size:14px;line-height:1.5">Who is this key for? Their name shows in the hostel\'s door log each time they open a door.</div>'
+      + '<input id="share-name" maxlength="40" placeholder="Friend\'s name, e.g. Maria" style="padding:13px 14px;border-radius:12px;border:1.3px solid #3A3A3C;background:#2A2A2D;color:#fff;font-size:15px">'
+      + '<button onclick="var n=document.getElementById(\'share-name\').value.trim(); if(!n){ gNote(\'Type their name\'); return; } window.__shareName=n; gShareSheet();" style="padding:14px;border-radius:14px;background:#fff;color:#111;font-weight:800;font-size:15px;border:0;cursor:pointer">Create key link</button>'
+      + list + '</div>');
+    return;
+  }
   if (s.shared) { openGSheet('Shared key', '<div style="padding:10px 20px 30px;color:#D6D7DA;font-size:15px;line-height:1.55">This key was shared with you by the guest who booked. Only they can share it again or stop it.</div>'); return; }
   if (!navigator.onLine || !window.supabase) { gNote('Connect to the internet to share your key'); return; }
   openGSheet('Share my key', '<div style="padding:20px;color:#A3A6AB">Making your share link…</div>');
   if (!LIVE.sb) LIVE.sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
-  var r = await LIVE.sb.rpc('guest_share_create', { p_code: LIVE.code, p_email: LIVE.email });
+  var r = await LIVE.sb.rpc('guest_share_create', { p_code: LIVE.code, p_email: LIVE.email, p_label: window.__shareName || null }); window.__shareName = null;
   if (r.error || !r.data) { openGSheet('Share my key', '<div style="padding:20px;color:#FF9B9B">' + gEsc((r.error && r.error.message) || 'Could not share') + '</div>'); return; }
   var t = gShareText(r.data.token), enc = encodeURIComponent(t.text);
   var btn = function(href, ic, label){ return '<a href="' + href + '" target="_blank" rel="noopener" style="display:flex;align-items:center;gap:12px;padding:13px 16px;border-radius:14px;background:#2A2A2D;color:#fff;font-weight:700;font-size:15px;text-decoration:none">' + gIco(ic, '#fff', 20) + label + '</a>'; };

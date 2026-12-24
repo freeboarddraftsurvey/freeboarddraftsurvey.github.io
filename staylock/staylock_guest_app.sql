@@ -14,11 +14,14 @@ create table if not exists sl_shares (
   expires_at timestamptz not null,
   revoked_at timestamptz
 );
+alter table sl_shares add column if not exists label text;          -- who the key is for (name the guest typed)
+alter table sl_shares add column if not exists last_used_at timestamptz;
 alter table sl_shares enable row level security;   -- no policies: only these functions and the server can read it
 revoke all on sl_shares from anon, authenticated;
 
 -- the guest (booking code + their own email/mobile) makes a share code; it ends at check-out
-create or replace function guest_share_create(p_code text, p_email text)
+drop function if exists guest_share_create(text, text);
+create or replace function guest_share_create(p_code text, p_email text, p_label text default null)
 returns json language plpgsql security definer set search_path = public as $$
 declare b record; v_end timestamptz; v_tok text; n int;
 begin
@@ -37,7 +40,7 @@ begin
     v_tok := (select string_agg(substr('ABCDEFGHJKMNPQRSTUVWXYZ23456789', 1 + floor(random() * 31)::int, 1), '') from generate_series(1, 8));
     exit when not exists (select 1 from sl_shares where token = v_tok);
   end loop;
-  insert into sl_shares (booking_id, token, expires_at) values (b.id, v_tok, v_end);
+  insert into sl_shares (booking_id, token, expires_at, label) values (b.id, v_tok, v_end, nullif(left(trim(coalesce(p_label, '')), 40), ''));
   return json_build_object('token', v_tok, 'until', v_end, 'active', n + 1);
 end $$;
 
@@ -56,7 +59,19 @@ begin
   update sl_shares set revoked_at = now() where booking_id = b and revoked_at is null;
   get diagnostics n = row_count; return n;
 end $$;
-grant execute on function guest_share_create(text, text) to anon, authenticated;
+-- the guest who booked sees who has their key and when it was last used
+create or replace function guest_share_list(p_code text, p_email text)
+returns json language sql stable security definer set search_path = public as $$
+  select coalesce(json_agg(json_build_object('label', coalesce(s.label, 'Friend'), 'token', s.token, 'created', s.created_at,
+           'last_used', s.last_used_at, 'active', s.revoked_at is null and s.expires_at > now()) order by s.created_at desc), '[]'::json)
+    from sl_shares s join bookings bk on bk.id = s.booking_id join guests g on g.id = bk.guest_id
+   where upper(trim(bk.booking_no::text)) = upper(trim(p_code))
+     and ( lower(trim(coalesce(g.email, ''))) = lower(trim(p_email))
+           or ( length(regexp_replace(p_email, '\D', '', 'g')) >= 10
+                and right(regexp_replace(coalesce(g.phone, ''), '\D', '', 'g'), 10) = right(regexp_replace(p_email, '\D', '', 'g'), 10) ) );
+$$;
+grant execute on function guest_share_list(text, text) to anon, authenticated;
+grant execute on function guest_share_create(text, text, text) to anon, authenticated;
 grant execute on function guest_share_stop(text, text) to anon, authenticated;
 
 create or replace function guest_stay(p_code text, p_email text)

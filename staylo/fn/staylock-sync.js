@@ -358,6 +358,18 @@ async function shareOk(sb: any, bks: any[], code: string, bookingNo = "") {
   return null;
 }
 
+// name for the door log: the guest who booked, or the friend with a shared key (and mark the share as used)
+// deno-lint-ignore no-explicit-any
+async function whoOpened(sb: any, bk: any, email: string) {
+  const t = String(email || "").trim().toUpperCase();
+  if (/^[A-Z0-9]{8}$/.test(t)) {
+    const { data } = await sb.from("sl_shares").select("id,label").eq("booking_id", bk.id).eq("token", t).limit(1);
+    if (data?.[0]) { await sb.from("sl_shares").update({ last_used_at: new Date().toISOString() }).eq("id", data[0].id); return "Shared key · " + (data[0].label || "friend") + " (" + t + ")"; }
+  }
+  const g = bk.guests || {};
+  return "Guest" + (g.first_name ? " · " + [g.first_name, g.last_name].filter(Boolean).join(" ") : "");
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   try {
@@ -395,7 +407,7 @@ Deno.serve(async (req) => {
     if (action === "guest_ekey") {
       const code = String(body.code ?? "").trim(), email = String(body.email ?? "").trim().toLowerCase(), door = String(body.door ?? "");
       if (!code || !email || !door) return reply({ error: "Missing booking code, email/mobile or door." }, 400);
-      const { data: bks } = await sb.from("bookings").select("id,status,guests(email,phone)").eq("booking_no", code).limit(5);
+      const { data: bks } = await sb.from("bookings").select("id,status,guests(email,phone,first_name,last_name)").eq("booking_no", code).limit(5);
       const d10 = (v: string) => String(v ?? "").replace(/\D/g, "").slice(-10);
       // deno-lint-ignore no-explicit-any
       const same = (g: any) => String(g?.email ?? "").trim().toLowerCase() === email || (d10(email).length === 10 && d10(g?.phone) === d10(email));
@@ -419,19 +431,22 @@ Deno.serve(async (req) => {
     // log a Bluetooth open done by the guest app (the lock itself also keeps its own record)
     if (action === "guest_bt_log") {
       const code = String(body.code ?? "").trim(), door = String(body.door ?? "");
-      const { data: bk } = await sb.from("bookings").select("id").eq("booking_no", code).maybeSingle();
+      const { data: bk } = await sb.from("bookings").select("id,guests(first_name,last_name)").eq("booking_no", code).maybeSingle();
       if (!bk) return reply({ ok: true });
+      const who = await whoOpened(sb, bk, String(body.email ?? ""));
+      const at = Number(body.at) > 0 && Date.now() - Number(body.at) < 3 * 864e5 ? new Date(Number(body.at)) : null;
+      const late = at && Date.now() - at.getTime() > 120e3 ? " · at " + fmtW(at.toISOString()) + " (phone was offline)" : "";
       const { data: ga } = await sb.from("guest_access").select("id,door_id,doors(name,property_id)").eq("booking_id", bk.id).limit(20);
       // deno-lint-ignore no-explicit-any
       const k = (ga ?? []).find((x: any) => x.doors?.name === door) as any;
-      if (k) await sb.from("door_logs").insert({ property_id: k.doors.property_id, door_id: k.door_id, access_id: k.id, who: "Guest app", method: "app_bt", detail: body.ok ? "Opened with the phone key (Bluetooth)" : "Phone key failed: " + String(body.error || "").slice(0, 80), success: !!body.ok });
+      if (k) await sb.from("door_logs").insert({ property_id: k.doors.property_id, door_id: k.door_id, access_id: k.id, who, method: "app_bt", detail: (body.ok ? "Opened with the phone key (Bluetooth)" : "Phone key failed: " + String(body.error || "").slice(0, 80)) + late, success: !!body.ok });
       return reply({ ok: true });
     }
 
     if (action === "guest_open") {
       const code = String(body.code ?? "").trim(), email = String(body.email ?? "").trim().toLowerCase(), door = String(body.door ?? "");
       if (!code || !email || !door) return reply({ error: "Missing booking code, email/mobile or door." }, 400);
-      const { data: bks } = await sb.from("bookings").select("id,status,guests(email,phone)").eq("booking_no", code).limit(5);
+      const { data: bks } = await sb.from("bookings").select("id,status,guests(email,phone,first_name,last_name)").eq("booking_no", code).limit(5);
       // the guest may sign in with their email OR their mobile number (last 10 digits compared)
       const d10 = (v: string) => String(v ?? "").replace(/\D/g, "").slice(-10);
       // deno-lint-ignore no-explicit-any
@@ -451,7 +466,7 @@ Deno.serve(async (req) => {
       if (!lk?.ttlock_lock_id || !lk.has_gateway) return reply({ error: "This door opens with your PIN on the keypad: " + (k.pin ?? "") + (lk?.model === "keypad" ? " then #" : " then the ✓ button in the middle"), pinOnly: true }, 400);
       const at0 = await token();
       await tt("/v3/lock/unlock", { clientId: CID, accessToken: at0, lockId: lk.ttlock_lock_id, date: Date.now() });
-      await sb.from("door_logs").insert({ property_id: k.doors.property_id, door_id: k.door_id, access_id: k.id, who: "Guest app", method: "remote", detail: "Opened from the guest app", success: true });
+      await sb.from("door_logs").insert({ property_id: k.doors.property_id, door_id: k.door_id, access_id: k.id, who: await whoOpened(sb, bk, email), method: "remote", detail: "Opened from the guest app (internet)", success: true });
       return reply({ ok: true });
     }
 
