@@ -26,16 +26,31 @@ jobs:
         with:
           gradle-version: '8.10.2'
 
+      # Signed release apps when the two repo secrets exist (Settings > Secrets and variables > Actions):
+      # STAYLOCK_KS_B64 (the key) and STAYLOCK_KS_PASS (its password). The key is never saved in the repo.
       - name: Build APK
         working-directory: staylock-android
         env:
           BUILD_NUMBER: ${{ github.run_number }}
-        run: gradle assembleAdminDebug assembleGuestDebug --no-daemon --stacktrace
+          KS_B64: ${{ secrets.STAYLOCK_KS_B64 }}
+          KS_PASS: ${{ secrets.STAYLOCK_KS_PASS }}
+          KS_ALIAS: staylock
+        run: |
+          if [ -n "$KS_B64" ] && [ -n "$KS_PASS" ]; then
+            export KS_FILE="$RUNNER_TEMP/staylock.jks"
+            printf '%s' "$KS_B64" | base64 -d > "$KS_FILE"
+            gradle assembleAdminRelease assembleGuestRelease --no-daemon --stacktrace
+            rm -f "$KS_FILE"
+            echo "MODE=release" >> "$GITHUB_ENV"
+          else
+            gradle assembleAdminDebug assembleGuestDebug --no-daemon --stacktrace
+            echo "MODE=debug" >> "$GITHUB_ENV"
+          fi
 
       - name: Rename APKs
         run: |
-          cp staylock-android/app/build/outputs/apk/admin/debug/app-admin-debug.apk StayLock-admin.apk
-          cp staylock-android/app/build/outputs/apk/guest/debug/app-guest-debug.apk StayLock-Key.apk
+          cp staylock-android/app/build/outputs/apk/admin/$MODE/app-admin-$MODE.apk StayLock-admin.apk
+          cp staylock-android/app/build/outputs/apk/guest/$MODE/app-guest-$MODE.apk StayLock-Key.apk
 
       - name: Publish for download
         uses: softprops/action-gh-release@v2
