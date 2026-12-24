@@ -1569,6 +1569,8 @@ function phUrl(path){ if(!path) return ''; if(/^(https?:|data:)/.test(path)) ret
 function phBlob(file, max){ return new Promise(function(res, rej){ if(file.size>10*1024*1024){ rej(new Error('Max file size is 10 MB.')); return; } var fr = new FileReader(); fr.onerror = function(){ rej(new Error('Cannot read the file.')); }; fr.onload = function(){ var im = new Image(); im.onerror = function(){ rej(new Error('This file is not a picture.')); }; im.onload = function(){ var k = Math.min(1, (max||1600)/Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.round(im.width*k); c.height = Math.round(im.height*k); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); c.toBlob(function(b){ b ? res(b) : rej(new Error('Cannot convert the picture.')); }, 'image/jpeg', max>=1920 ? .9 : .82); }; im.src = fr.result; }; fr.readAsDataURL(file); }); }
 async function phUpload(file, folder, max){ var b = await phBlob(file, max), path = (S.prop&&S.prop.id||'x')+'/'+(folder||'misc')+'/'+Date.now()+'-'+Math.random().toString(36).slice(2,7)+'.jpg';
   var r = await S.sb.storage.from(PHOTO_BUCKET).upload(path, b, { contentType:'image/jpeg', upsert:false }); if(r.error) throw r.error; return path; }
+async function phLogoUrl(file){ if(file.size>3*1024*1024) throw new Error('Logo max 3 MB.'); var ext = /png$/i.test(file.type)?'png':/svg/i.test(file.type)?'svg':/webp/i.test(file.type)?'webp':'png', path = (S.prop&&S.prop.id||'x')+'/guestkey/logo-'+Date.now()+'.'+ext;
+  var r = await S.sb.storage.from(PHOTO_BUCKET).upload(path, file, { contentType:file.type||'image/png', upsert:false }); if(r.error) throw r.error; return phUrl(path); }
 async function phUploadUrl(file, folder, max){ return phUrl(await phUpload(file, folder, max)); }
 async function phRemove(urlOrPath){ var p = String(urlOrPath||''), k = p.indexOf('/'+PHOTO_BUCKET+'/'); if(k>=0) p = p.slice(k+PHOTO_BUCKET.length+2); if(/^(https?:|data:)/.test(p)) return; try{ await S.sb.storage.from(PHOTO_BUCKET).remove([p]); }catch(e){} }
 function phPickMany(cb, multi){ var i = document.createElement('input'); i.type = 'file'; i.accept = 'image/*'; if(multi!==false) i.multiple = true; i.onchange = function(){ cb(Array.prototype.slice.call(i.files, 0, 30)); }; i.click(); }
@@ -1618,14 +1620,18 @@ async function renderSettings(){
     drawD();
   } else if(P.tab==='gkey'){
     // what guests see in the StayLock Key app: top photos, the name, and the reception number for "Call Us" and the chat
-    var gk = Object.assign({ photos:[], phone:'+639454329372', name:(S.prop&&S.prop.name)||'' }, ps.gkey||{}), gph = (gk.photos||[]).slice();
+    var gk = Object.assign({ photos:[], phone:'+639454329372', name:(S.prop&&S.prop.name)||'', logo:'' }, ps.gkey||{}), gph = (gk.photos||[]).slice(), glogo = gk.logo||'';
     var drawG = function(){ body.innerHTML = card('Guest key app', info('Guests see these in the StayLock Key app (top of the stay screen). Photos change every 5 seconds and guests can swipe them. Best: wide (landscape) photos. Saved sharp at 2000 px. Shown full width, 16:9.')
         + fr('Name shown to guests','gk_name',gk.name)+fr('Reception phone (Call Us + chat)','gk_phone',gk.phone,'tel')
         + '<div class="frow"><label>Photos ('+gph.length+'/10)</label><div><div style="display:flex;flex-wrap:wrap;gap:10px">'
         + gph.map(function(u,i){ return '<div style="position:relative;width:150px;height:96px;background:#eee url(&quot;'+esc(u)+'&quot;) center/cover"><span style="position:absolute;left:6px;top:6px;background:rgba(0,0,0,.6);color:#fff;font-size:12px;padding:1px 7px;border-radius:6px">'+(i+1)+'</span>'
           + '<div style="position:absolute;right:4px;bottom:4px;display:flex;gap:4px">'+(i?'<button class="pill" data-gl="'+i+'" title="Move left" style="padding:2px 8px">◀</button>':'')+'<button class="pill" data-gd="'+i+'" title="Remove" style="padding:2px 8px">'+ic('trash',13)+'</button></div></div>'; }).join('')
         + (gph.length<10?'<div id="gk_add" style="width:150px;height:96px;border:2px dashed #cbd5e1;display:flex;align-items:center;justify-content:center;cursor:pointer;color:#64748b">'+ic('plus',16)+' Add photos</div>':'')
-        + '</div></div></div>');
+        + '</div></div></div>'
+        + '<div class="frow"><label>Logo on the photos</label><div><div style="display:flex;gap:10px;align-items:center"><div id="gk_logo" style="width:150px;height:96px;background:#333 center/cover;'+(gph[0]?'background-image:url(&quot;'+esc(gph[0])+'&quot;);':'')+'position:relative;cursor:pointer;border:2px dashed #cbd5e1">'+(glogo?'<img src="'+esc(glogo)+'" style="position:absolute;left:8px;top:8px;width:34px;filter:drop-shadow(0 1px 4px rgba(0,0,0,.6))">':'<span style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#fff;font-size:13px">'+ic('plus',14)+' Add logo</span>')+'</div>'
+        + (glogo?'<button class="pill" id="gk_lrm">'+ic('trash',13)+' Remove</button>':'')+'</div><div class="mut sm" style="margin-top:6px">Transparent PNG, white logo works best. Shown small at the top left of every photo.</div></div></div>');
+      $('gk_logo').onclick = function(){ keep(); phPickMany(async function(fs){ var f = fs[0]; if(!f) return; toast('Uploading…'); try{ glogo = await phLogoUrl(f); drawG(); toast('Logo added — press Save'); }catch(e){ fail(e); } }, false); };
+      if($('gk_lrm')) $('gk_lrm').onclick = function(){ keep(); glogo = ''; drawG(); };
       var keep = function(){ gk.name = $('gk_name').value.trim(); gk.phone = $('gk_phone').value.trim(); };
       if($('gk_add')) $('gk_add').onclick = function(){ keep(); phPickMany(async function(fs){ fs = fs.slice(0, 10-gph.length); for(var i=0;i<fs.length;i++){ toast('Uploading '+(i+1)+' / '+fs.length+'…'); try{ gph.push(await phUploadUrl(fs[i], 'guestkey', 2000)); }catch(e){ fail(e); break; } } drawG(); toast('Uploaded — press Save'); }); };
       Array.prototype.forEach.call(body.querySelectorAll('[data-gd]'), function(b){ b.onclick = function(){ keep(); gph.splice(+b.dataset.gd, 1); drawG(); }; });
@@ -1633,7 +1639,7 @@ async function renderSettings(){
     };
     drawG();
     sv.style.display = ''; sv.onclick = async function(){ var ph = $('gk_phone').value.replace(/[^\d+]/g, ''); if(ph && !/^\+?\d{7,15}$/.test(ph)) return toast('Check the phone number');
-      var old = (ps.gkey||{}).photos||[]; var r = await savePS({ gkey:{ name:$('gk_name').value.trim(), phone:ph, photos:gph } }); if(r.error) return fail(r.error);
+      var old = (ps.gkey||{}).photos||[]; var r = await savePS({ gkey:{ name:$('gk_name').value.trim(), phone:ph, photos:gph, logo:glogo } }); if(r.error) return fail(r.error);
       old.filter(function(u){ return gph.indexOf(u)<0; }).forEach(phRemove); ps = S.psettings; toast('Saved — guests see it next time they open the app'); };
   } else if(P.tab==='keys'){
     body.innerHTML = card('Integration settings', info('For integration with the lock system, install the Staylo Agent.')+'<div class="frow"><label>System</label><select id="ek_sys">'+LOCKS.map(function(x){ return '<option'+((ps.lock||'Not selected')===x?' selected':'')+'>'+x+'</option>'; }).join('')+'</select></div>');
