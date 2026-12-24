@@ -1702,7 +1702,7 @@ async function gShareSheet(){
     try { if (navigator.onLine && window.supabase) { if (!LIVE.sb) LIVE.sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
       var L = await LIVE.sb.rpc('guest_share_list', { p_code: LIVE.code, p_email: LIVE.email });
       var A = (L.data || []).filter(function(x){ return x.active; });
-      if (A.length) list = '<div style="margin-top:6px;font-size:12px;letter-spacing:.06em;color:#8A8D93;font-weight:700">WHO HAS YOUR KEY</div>' + A.map(function(x){ return '<div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid #2C2C2E;color:#fff;font-size:14.5px"><span>' + gEsc(x.label) + ' <span style="color:#8A8D93;font-size:12px">' + gEsc(x.token) + '</span></span><span style="color:#8A8D93;font-size:12.5px">' + (x.last_used ? 'used ' + new Date(x.last_used).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : 'not used yet') + '</span></div>'; }).join('')
+      if (A.length) list = '<div style="margin-top:6px;font-size:12px;letter-spacing:.06em;color:#8A8D93;font-weight:700">WHO HAS YOUR KEY</div>' + A.map(function(x){ return '<div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid #2C2C2E;color:#fff;font-size:14.5px"><span>' + gEsc(x.label) + ' <span style="color:#8A8D93;font-size:12px">' + gEsc(x.token) + '</span></span><span style="color:' + (x.last_used ? '#3DDC6B' : '#8A8D93') + ';font-size:12.5px;text-align:right">' + (x.last_used ? 'Opened ' + gEsc(x.last_door || 'a door') + '<br>' + new Date(x.last_used).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : 'not used yet') + '</span></div>'; }).join('')
         + '<button onclick="gShareStop()" style="margin-top:8px;padding:10px;border:0;background:none;color:#FF9B9B;font-weight:700;font-size:13.5px;cursor:pointer">Stop sharing (all)</button>';
     } } catch (e) {}
     openGSheet('Share my key', '<div style="padding:4px 20px 26px;display:grid;gap:10px">'
@@ -1741,10 +1741,24 @@ async function gShareStop(){
   var r = await LIVE.sb.rpc('guest_share_stop', { p_code: LIVE.code, p_email: LIVE.email });
   closeGSheet(); gNote(r.error ? r.error.message : 'Sharing stopped (' + (r.data || 0) + ')');
 }
+// on the stay screen of the guest who booked: "Maria opened Room 807 · 7:05 PM" (latest use of a shared key)
+async function gShareSeen(){
+  var s = LIVE.stay || {}, me = document.getElementById('stay-me'); if (!me || s.shared || !navigator.onLine || !window.supabase || !LIVE.code) return;
+  try { if (!LIVE.sb) LIVE.sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+    var L = await LIVE.sb.rpc('guest_share_list', { p_code: LIVE.code, p_email: LIVE.email });
+    var u = (L.data || []).filter(function(x){ return x.last_used; }).sort(function(a, b){ return new Date(b.last_used) - new Date(a.last_used); })[0];
+    var el = document.getElementById('stay-share-seen');
+    if (!u) { if (el) el.remove(); return; }
+    if (!el) { el = document.createElement('div'); el.id = 'stay-share-seen'; el.style.cssText = 'margin-top:6px;color:#A3A6AB;font-size:12.5px'; me.parentNode.insertBefore(el, me.nextSibling); }
+    el.innerHTML = gIco('key', '#3DDC6B', 14) + ' <b style="color:#fff">' + gEsc(u.label) + '</b> opened ' + gEsc(u.last_door || 'a door') + ' · ' + new Date(u.last_used).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) + ' <span style="color:#6B6E74">(shared key)</span>';
+  } catch (e) {}
+}
+setInterval(function(){ if (!document.hidden) gShareSeen(); }, 60000);
 function gPromoGo(u){ if (/#extend$/.test(u)) { gTourAsk('I want to extend my stay with the promo discount. Is my room free?'); return false; } if (/#chat$/.test(u)) { openChat(); return false; } return true; }
 function liveApplyStay(s){
   LIVE.stay = s; setTimeout(gLeftStart, 0);
-  try { var sk = document.getElementById('share-key-btn'); if (sk) sk.style.opacity = s.shared ? '.5' : ''; } catch (e) {} setTimeout(gPayWatch, 800); setTimeout(renderGuideStrip, 0);
+  try { var sk = document.getElementById('share-key-btn'); if (sk) sk.style.opacity = s.shared ? '.5' : ''; } catch (e) {}
+  setTimeout(gShareSeen, 1200); setTimeout(gPayWatch, 800); setTimeout(renderGuideStrip, 0);
   setTimeout(function(){ try { if (!messages.length) gMsgLoad(); if (G_SEEN < 0) gMsgCheck(); } catch (e) {} }, 0);
   gApplyApp(s.property && s.property.app, s.property && s.property.name);
   var prop = (s.property && s.property.name) || 'your stay';

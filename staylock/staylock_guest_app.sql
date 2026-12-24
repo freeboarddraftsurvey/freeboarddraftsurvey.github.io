@@ -16,6 +16,7 @@ create table if not exists sl_shares (
 );
 alter table sl_shares add column if not exists label text;          -- who the key is for (name the guest typed)
 alter table sl_shares add column if not exists last_used_at timestamptz;
+alter table sl_shares add column if not exists last_door text;
 alter table sl_shares enable row level security;   -- no policies: only these functions and the server can read it
 revoke all on sl_shares from anon, authenticated;
 
@@ -63,7 +64,7 @@ end $$;
 create or replace function guest_share_list(p_code text, p_email text)
 returns json language sql stable security definer set search_path = public as $$
   select coalesce(json_agg(json_build_object('label', coalesce(s.label, 'Friend'), 'token', s.token, 'created', s.created_at,
-           'last_used', s.last_used_at, 'active', s.revoked_at is null and s.expires_at > now()) order by s.created_at desc), '[]'::json)
+           'last_used', s.last_used_at, 'last_door', s.last_door, 'active', s.revoked_at is null and s.expires_at > now()) order by s.created_at desc), '[]'::json)
     from sl_shares s join bookings bk on bk.id = s.booking_id join guests g on g.id = bk.guest_id
    where upper(trim(bk.booking_no::text)) = upper(trim(p_code))
      and ( lower(trim(coalesce(g.email, ''))) = lower(trim(p_email))

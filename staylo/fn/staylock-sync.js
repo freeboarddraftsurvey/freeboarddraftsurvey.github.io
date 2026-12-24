@@ -360,14 +360,18 @@ async function shareOk(sb: any, bks: any[], code: string, bookingNo = "") {
 
 // name for the door log: the guest who booked, or the friend with a shared key (and mark the share as used)
 // deno-lint-ignore no-explicit-any
-async function whoOpened(sb: any, bk: any, email: string) {
+async function whoOpened(sb: any, bk: any, email: string, door = "") {
   const t = String(email || "").trim().toUpperCase();
   if (/^[A-Z0-9]{8}$/.test(t)) {
     const { data } = await sb.from("sl_shares").select("id,label").eq("booking_id", bk.id).eq("token", t).limit(1);
-    if (data?.[0]) { await sb.from("sl_shares").update({ last_used_at: new Date().toISOString() }).eq("id", data[0].id); return "Shared key · " + (data[0].label || "friend") + " (" + t + ")"; }
+    if (data?.[0]) {
+      await sb.from("sl_shares").update({ last_used_at: new Date().toISOString(), last_door: door || null }).eq("id", data[0].id);
+      return (data[0].label || "Friend") + " · Shared key (" + t + ")";
+    }
   }
   const g = bk.guests || {};
-  return "Guest" + (g.first_name ? " · " + [g.first_name, g.last_name].filter(Boolean).join(" ") : "");
+  const nm = [g.first_name, g.last_name].filter(Boolean).join(" ");
+  return (nm || "Guest") + " · Guest (booked)";
 }
 
 Deno.serve(async (req) => {
@@ -433,7 +437,7 @@ Deno.serve(async (req) => {
       const code = String(body.code ?? "").trim(), door = String(body.door ?? "");
       const { data: bk } = await sb.from("bookings").select("id,guests(first_name,last_name)").eq("booking_no", code).maybeSingle();
       if (!bk) return reply({ ok: true });
-      const who = await whoOpened(sb, bk, String(body.email ?? ""));
+      const who = await whoOpened(sb, bk, String(body.email ?? ""), door);
       const at = Number(body.at) > 0 && Date.now() - Number(body.at) < 3 * 864e5 ? new Date(Number(body.at)) : null;
       const late = at && Date.now() - at.getTime() > 120e3 ? " · at " + fmtW(at.toISOString()) + " (phone was offline)" : "";
       const { data: ga } = await sb.from("guest_access").select("id,door_id,doors(name,property_id)").eq("booking_id", bk.id).limit(20);
@@ -466,7 +470,7 @@ Deno.serve(async (req) => {
       if (!lk?.ttlock_lock_id || !lk.has_gateway) return reply({ error: "This door opens with your PIN on the keypad: " + (k.pin ?? "") + (lk?.model === "keypad" ? " then #" : " then the ✓ button in the middle"), pinOnly: true }, 400);
       const at0 = await token();
       await tt("/v3/lock/unlock", { clientId: CID, accessToken: at0, lockId: lk.ttlock_lock_id, date: Date.now() });
-      await sb.from("door_logs").insert({ property_id: k.doors.property_id, door_id: k.door_id, access_id: k.id, who: await whoOpened(sb, bk, email), method: "remote", detail: "Opened from the guest app (internet)", success: true });
+      await sb.from("door_logs").insert({ property_id: k.doors.property_id, door_id: k.door_id, access_id: k.id, who: await whoOpened(sb, bk, email, k.doors?.name || ""), method: "remote", detail: "Opened from the guest app (internet)", success: true });
       return reply({ ok: true });
     }
 

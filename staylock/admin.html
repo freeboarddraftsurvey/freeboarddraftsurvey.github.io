@@ -2287,7 +2287,7 @@ async function optLogs(){
   (r.data || []).forEach(function(x){ var k = day(x.at), lab = k === today ? 'Today' : k;
     if (!groups[lab]) { groups[lab] = { label: lab, entries: [] }; logDays.push(groups[lab]); }
     var m = String(x.method || ''), t = x.success === false ? 'denied' : /pin|card|code/.test(m) ? 'pin' : /remote/.test(m) ? 'remote' : /auto|lock$/.test(m) ? 'auto' : 'app';
-    groups[lab].entries.push({ time: new Date(x.at).toLocaleTimeString('en-PH', { timeZone: 'Asia/Manila', hour: 'numeric', minute: '2-digit' }), who: esc2(x.detail || m || 'Activity'), sub: esc2(x.who || ''), type: t }); });
+    groups[lab].entries.push({ time: new Date(x.at).toLocaleTimeString('en-PH', { timeZone: 'Asia/Manila', hour: 'numeric', minute: '2-digit' }), who: esc2(x.who || x.detail || m || 'Activity'), sub: esc2(x.who ? (x.detail || m || '') : ''), type: t }); });
   renderLogs();
 }
 

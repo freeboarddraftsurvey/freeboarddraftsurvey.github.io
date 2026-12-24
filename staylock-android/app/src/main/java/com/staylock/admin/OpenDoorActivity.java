@@ -44,8 +44,8 @@ public class OpenDoorActivity extends Activity {
         final String name = door;
         say("Opening " + name + "…");
         TTLockClient.getDefault().controlLock(ControlAction.UNLOCK, k.optString("lockData"), new ControlLockCallback() {
-            @Override public void onControlLockSuccess(ControlLockResult r) { ui.post(() -> end("✓ " + name + " is open")); }
-            @Override public void onFail(LockError e) { ui.post(() -> end("Could not open " + name + ". Stand closer and try again")); }
+            @Override public void onControlLockSuccess(ControlLockResult r) { DoorLog.add(getApplicationContext(), name, true, ""); ui.post(() -> end("✓ " + name + " is open")); }
+            @Override public void onFail(LockError e) { DoorLog.add(getApplicationContext(), name, false, e == null ? "" : e.getDescription()); ui.post(() -> end("Could not open " + name + ". Stand closer and try again")); }
         });
         ui.postDelayed(() -> end("The lock did not answer. Stand closer and try again"), 20000);
     }

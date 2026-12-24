@@ -31,6 +31,7 @@ public class QuickOpenReceiver extends BroadcastReceiver {
         final PendingResult pr = goAsync();
         new Thread(() -> {
             try { checkStay(c); } catch (Exception ignored) {}
+            try { DoorLog.flush(c); } catch (Exception ignored) {}
             try { QuickOpen.refresh(c); } catch (Exception ignored) {}
             pr.finish();
         }).start();
