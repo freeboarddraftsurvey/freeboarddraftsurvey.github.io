@@ -954,8 +954,27 @@
       try { var r = await fetch(SUPABASE_URL + '/functions/v1/staylock-sync', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY },
           body: JSON.stringify({ action: 'guest_ekey', code: LIVE.code, email: LIVE.email, door: k.name }) });
         var j = await r.json(); if (j.lockData) out.push({ door: k.name, lockData: j.lockData, mac: j.lockMac || '', to: j.to || k.to, model: j.model || k.lockType, pin: k.pin }); else GD_SAVE_ERR = j.error || ('error ' + r.status); } catch (e) { GD_SAVE_ERR = String(e.message || e); } }
-    if (out.length) { try { StayLockNative.saveKeys('guest', JSON.stringify(out)); out.forEach(function(x){ GD_SAVED[x.door] = x; }); localStorage.setItem('sl_off', JSON.stringify({ m: mark, t: Date.now() })); } catch (e) {} }
+    if (out.length) { try { StayLockNative.saveKeys('guest', JSON.stringify(out)); out.forEach(function(x){ GD_SAVED[x.door] = x; }); localStorage.setItem('sl_off', JSON.stringify({ m: mark, t: Date.now() })); } catch (e) {}
+      setTimeout(function(){ gHomeAsk(false); }, 1500); }
   }
+  // home screen "Open door" button: asked once per stay, also from the ··· sheet
+  window.gHomeAsk = function(force){
+    if (!IN_APP || !window.StayLockNative || !StayLockNative.addHomeButtons) return;
+    var mk = 'sl_home_' + (LIVE.code || ''); try { if (!force && localStorage.getItem(mk)) return; localStorage.setItem(mk, '1'); } catch (e) {}
+    var d = document.createElement('div');
+    d.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.5);display:flex;align-items:flex-end;justify-content:center';
+    d.innerHTML = '<div style="background:#fff;width:100%;max-width:480px;border-radius:22px 22px 0 0;padding:20px 20px calc(20px + env(safe-area-inset-bottom));font-size:15px;line-height:1.55;color:#111;text-align:center">'
+      + '<div style="width:64px;height:64px;border-radius:50%;background:#111;margin:0 auto 10px;display:flex;align-items:center;justify-content:center"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#3DDC6B" stroke-width="2.2" stroke-linecap="round"><rect x="5" y="11" width="14" height="9" rx="2" fill="#fff" stroke="#fff"/><path d="M8 11V7a4 4 0 0 1 7.5-2"/></svg></div>'
+      + '<b style="font-size:18px">Add an OPEN button to your home screen?</b>'
+      + '<div style="margin-top:8px;color:#4A4D52">Tap it near your door and the door opens. No need to open the app, no internet needed.</div>'
+      + '<button type="button" data-a="add" style="margin-top:16px;width:100%;padding:15px;border:0;border-radius:12px;background:#111;color:#fff;font-weight:700;font-size:16px">Add to home screen</button>'
+      + '<button type="button" data-a="no" style="margin-top:8px;width:100%;padding:13px;border:1px solid #ccc;border-radius:12px;background:#fff;color:#333;font-size:15px">Not now</button></div>';
+    d.onclick = function(e){ var a = e.target.getAttribute && e.target.getAttribute('data-a'); if (e.target === d || a) d.remove();
+      if (a === 'add') { var n = -1; try { n = StayLockNative.addHomeButtons(); } catch (er) {}
+        if (n === -1) gNote('This phone cannot add buttons to the home screen. Long-press the StayLock Key icon instead.');
+        else if (n === 0) gNote('Your key is not ready yet. Try again later.'); } };
+    document.body.appendChild(d);
+  };
   async function gdBluetooth(door){
     var saved = gdSavedKey(door);
     if (!navigator.onLine && saved) return gdBtOpen(saved.lockData, door, true);   // no internet: the key saved on the phone
@@ -1040,6 +1059,7 @@
       + (IN_APP && window.StayLockNative && StayLockNative.quickOpen ? (function(){ var on = StayLockNative.quickOpenState() === '1';
           return row('🔔', 'Quick open', on ? 'On: OPEN button in your notifications and lock screen — no need to open the app' : 'OPEN button in your notifications, without opening the app',
             '<button type="button" onclick="StayLockNative.quickOpen(' + (on ? 'false' : 'true') + ');setTimeout(gdWays,300)" style="width:50px;height:30px;border-radius:999px;border:0;position:relative;cursor:pointer;background:' + (on ? '#2F9E55' : '#D6D7DB') + '"><span style="position:absolute;top:3px;' + (on ? 'right:3px' : 'left:3px') + ';width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25)"></span></button>'); })() : '')
+      + (IN_APP && window.StayLockNative && StayLockNative.addHomeButtons ? row('🏠', 'Home screen button', 'One tap on your home screen opens the door. Also: long-press the app icon', '<button type="button" onclick="gHomeAsk(true)" style="font:inherit;font-size:13px;font-weight:700;color:#111;background:#fff;border:1px solid #DDD;border-radius:999px;padding:6px 12px">Add</button>') : '')
       + row('🌐', 'Web key', 'This OPEN button · needs internet')
       + row('🔢', 'PIN', 'Type it on the keypad, ' + (k.lockType === 'keypad' ? 'then # (lower right)' : 'then ✓ (middle button)'), '<a href="#" onclick="gdShowPin();return false" style="font-size:13px;font-weight:700;color:#111;text-decoration:none;border:1px solid #DDD;border-radius:999px;padding:6px 12px">Show</a>');
   }

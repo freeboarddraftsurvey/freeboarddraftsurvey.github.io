@@ -410,6 +410,10 @@ public class MainActivity extends AppCompatActivity {
             e.apply();
         }
 
+        // home screen "Open door" button(s): returns how many the phone was asked to add (-1 = this home screen cannot)
+        @JavascriptInterface
+        public int addHomeButtons() { return QuickOpen.pinShortcuts(MainActivity.this); }
+
         @JavascriptInterface
         public String quickOpenState() { return QuickOpen.enabled(MainActivity.this) ? "1" : "0"; }
 

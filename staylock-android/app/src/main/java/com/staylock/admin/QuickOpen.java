@@ -90,6 +90,8 @@ public class QuickOpen extends Service {
         NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
         Notification n = build(c);
         schedule(c, validKeys(c).length() > 0);
+        ProximityReceiver.watch(c);   // pop-up when the guest comes to the door
+        shortcuts(c);                 // long-press app icon: "Open Room 807"
         if (n == null) { try { c.stopService(new Intent(c, QuickKeep.class)); } catch (Exception ignored) {} nm.cancel(NOTE_ID); return; }
         try {
             Intent k = new Intent(c, QuickKeep.class);
@@ -125,6 +127,37 @@ public class QuickOpen extends Service {
             if (to > end) end = to;
         }
         return b.build();   // QuickKeep removes it at check-out
+    }
+
+    // ---------- home screen "Open door" buttons ----------
+    static Intent doorIntent(Context c, String door) {
+        return new Intent(c, OpenDoorActivity.class).setAction("com.staylock.OPEN_DOOR").putExtra("door", door).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+    }
+    static androidx.core.content.pm.ShortcutInfoCompat shortcut(Context c, String door) {
+        return new androidx.core.content.pm.ShortcutInfoCompat.Builder(c, "door_" + Integer.toHexString(door.hashCode()))
+            .setShortLabel(("Open " + door).length() > 24 ? door : "Open " + door).setLongLabel("Open " + door)
+            .setIcon(androidx.core.graphics.drawable.IconCompat.createWithResource(c, R.drawable.ic_shortcut_open))
+            .setIntent(doorIntent(c, door)).build();
+    }
+    /** long-press the app icon: one "Open ..." per door of the stay (removed when the stay ends) */
+    static void shortcuts(Context c) {
+        if (!BuildConfig.GUEST) return;
+        try {
+            JSONArray keys = validKeys(c); java.util.List<androidx.core.content.pm.ShortcutInfoCompat> L = new java.util.ArrayList<>();
+            for (int i = 0; i < keys.length() && i < 4; i++) L.add(shortcut(c, keys.optJSONObject(i).optString("door", "Door")));
+            if (L.isEmpty()) androidx.core.content.pm.ShortcutManagerCompat.removeAllDynamicShortcuts(c);
+            else androidx.core.content.pm.ShortcutManagerCompat.setDynamicShortcuts(c, L);
+        } catch (Exception ignored) {}
+    }
+    /** ask the home screen to add a big "Open door" button for each door (the phone shows "Add") */
+    static int pinShortcuts(Context c) {
+        int n = 0;
+        try {
+            if (!androidx.core.content.pm.ShortcutManagerCompat.isRequestPinShortcutSupported(c)) return -1;
+            JSONArray keys = validKeys(c);
+            for (int i = 0; i < keys.length() && i < 4; i++) { if (androidx.core.content.pm.ShortcutManagerCompat.requestPinShortcut(c, shortcut(c, keys.optJSONObject(i).optString("door", "Door")), null)) n++; }
+        } catch (Exception ignored) {}
+        return n;
     }
 
     /** the latest check-out time of the saved keys (0 = unknown) */

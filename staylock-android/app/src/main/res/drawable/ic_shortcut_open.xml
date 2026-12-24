@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- home screen "Open door" button: black circle with an open padlock -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#FF111111" android:pathData="M54,4a50,50 0,1 1,0 100a50,50 0,1 1,0 -100z" />
+    <path android:fillColor="#00000000" android:strokeColor="#FF3DDC6B" android:strokeWidth="6" android:strokeLineCap="round"
+        android:pathData="M40,48V38a14,14 0,0 1,27 -5" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M34,48h40a4,4 0,0 1,4 4v22a4,4 0,0 1,-4 4H34a4,4 0,0 1,-4 -4V52a4,4 0,0 1,4 -4z" />
+    <path android:fillColor="#FF111111" android:pathData="M54,57a4,4 0,0 1,2.5 7.1V69h-5v-4.9A4,4 0,0 1,54 57z" />
+</vector>
