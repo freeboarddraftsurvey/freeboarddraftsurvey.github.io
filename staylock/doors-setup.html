@@ -189,6 +189,9 @@ async function start(user){
   if (!PROP) { document.getElementById('list').innerHTML = '<div class="warn">No property found for this account.</div>'; document.getElementById('login').style.display = 'none'; return; } if (PROP) document.getElementById('propname').textContent = 'Staylo · ' + PROP.name;
   document.getElementById('login').style.display = 'none';
   await load();
+  // opened from the StayLock admin app: go straight to the right form
+  var dq = (/[?&]door=([0-9a-f-]{36})/i.exec(location.search) || [])[1];
+  if (dq) openDoor(dq); else if (/[?&]new=common/.test(location.search)) addCommon();
 }
 async function load(){
   var r = await Promise.all([

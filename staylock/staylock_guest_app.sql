@@ -1,6 +1,7 @@
 -- StayLock Key app: photos, name and reception phone from Staylo → Settings → Guest key app.
 -- Same guest_stay as before, it now also returns property.app = { name, phone, photos[], logo }
 -- and terms = the cancellation / early-late rules of the rate the guest booked.
+-- Keys: only doors that have a lock connected are shown to the guest.
 -- Safe to run more than once.
 
 create or replace function guest_stay(p_code text, p_email text)
@@ -56,7 +57,7 @@ as $$
              ) order by d.kind desc, d.name)
       from guest_access ga
       join doors d on d.id = ga.door_id
-      left join locks l on l.id = d.lock_id
+      join locks l on l.id = d.lock_id   -- only doors with a connected lock (a door without a lock is not shown)
       join booking_rooms br on br.id = ga.booking_room_id
       where br.booking_id = (select id from b) and ga.status in ('pending', 'active')
     ), '[]'::json),
