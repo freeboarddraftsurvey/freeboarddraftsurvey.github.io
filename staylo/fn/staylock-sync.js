@@ -342,11 +342,20 @@ function wrongTry(ip: string) { const x = TRIES.get(ip); if (!x || Date.now() - 
 
 // a key shared by the guest: the share code (8 letters) works like the guest's email/mobile until it ends or is stopped
 // deno-lint-ignore no-explicit-any
-async function shareOk(sb: any, bks: any[], code: string) {
+async function shareOk(sb: any, bks: any[], code: string, bookingNo = "") {
   const t = String(code || "").trim().toUpperCase();
   if (!/^[A-Z0-9]{8}$/.test(t) || !bks?.length) return null;
-  const { data } = await sb.from("sl_shares").select("booking_id").eq("token", t).is("revoked_at", null).gt("expires_at", new Date().toISOString()).in("booking_id", bks.map((x: any) => x.id)).limit(1);
-  return data?.[0] ? bks.find((x: any) => x.id === data[0].booking_id) : null;
+  const { data, error } = await sb.from("sl_shares").select("booking_id").eq("token", t).is("revoked_at", null).gt("expires_at", new Date().toISOString()).in("booking_id", bks.map((x: any) => x.id)).limit(1);
+  if (error) console.log("share check:", error.message);
+  if (data?.[0]) return bks.find((x: any) => x.id === data[0].booking_id) || null;
+  // same check as the guest page sign-in (guest_stay accepts the share code)
+  if (bookingNo) {
+    const { data: st, error: e2 } = await sb.rpc("guest_stay", { p_code: bookingNo, p_email: t });
+    if (e2) console.log("share check 2:", e2.message);
+    if (st && st.shared) return bks[0];
+  }
+  console.log("share code not accepted for booking", bookingNo);
+  return null;
 }
 
 Deno.serve(async (req) => {
@@ -371,7 +380,7 @@ Deno.serve(async (req) => {
       const { data: bks } = await sb.from("bookings").select("id,status,property_id,guests(email,phone)").eq("booking_no", code).limit(5);
       const d10 = (v: string) => String(v ?? "").replace(/\D/g, "").slice(-10);
       // deno-lint-ignore no-explicit-any
-      const bk = ((bks ?? []).find((x: any) => String(x.guests?.email ?? "").trim().toLowerCase() === email || (d10(email).length === 10 && d10(x.guests?.phone) === d10(email))) || await shareOk(sb, bks ?? [], email)) as any;
+      const bk = ((bks ?? []).find((x: any) => String(x.guests?.email ?? "").trim().toLowerCase() === email || (d10(email).length === 10 && d10(x.guests?.phone) === d10(email))) || await shareOk(sb, bks ?? [], email, code)) as any;
       if (!bk) return reply({ ok: true, news: [] });
       if (action === "guest_news_seen") {
         const ids = (Array.isArray(body.ids) ? body.ids : []).filter((x: unknown) => /^[0-9a-f-]{36}$/i.test(String(x))).slice(0, 50);
@@ -392,7 +401,7 @@ Deno.serve(async (req) => {
       const same = (g: any) => String(g?.email ?? "").trim().toLowerCase() === email || (d10(email).length === 10 && d10(g?.phone) === d10(email));
       // deno-lint-ignore no-explicit-any
       const live = (bks ?? []).filter((x: any) => !["cancelled", "no_show", "checked_out"].includes(x.status));
-      const bk = live.find((x: any) => same(x.guests)) || await shareOk(sb, live, email);
+      const bk = live.find((x: any) => same(x.guests)) || await shareOk(sb, live, email, code);
       if (!bk) { wrongTry(ip); return reply({ error: "Booking not found or already finished." }, 404); }
       const { data: keys } = await sb.from("guest_access").select("id,pin,valid_from,valid_to,door_id,doors(id,name,property_id,locks(ttlock_lock_id,model))").eq("booking_id", bk.id).eq("status", "active");
       // deno-lint-ignore no-explicit-any
@@ -429,7 +438,7 @@ Deno.serve(async (req) => {
       const same = (g: any) => String(g?.email ?? "").trim().toLowerCase() === email || (d10(email).length === 10 && d10(g?.phone) === d10(email));
       // deno-lint-ignore no-explicit-any
       const live = (bks ?? []).filter((x: any) => !["cancelled", "no_show", "checked_out"].includes(x.status));
-      const bk = live.find((x: any) => same(x.guests)) || await shareOk(sb, live, email);
+      const bk = live.find((x: any) => same(x.guests)) || await shareOk(sb, live, email, code);
       if (!bk) { wrongTry(ip); return reply({ error: "Booking not found or already finished." }, 404); }
       const { data: keys } = await sb.from("guest_access").select("id,pin,status,valid_from,valid_to,door_id,doors(id,name,property_id,locks(ttlock_lock_id,has_gateway,model))").eq("booking_id", bk.id).eq("status", "active");
       // deno-lint-ignore no-explicit-any
