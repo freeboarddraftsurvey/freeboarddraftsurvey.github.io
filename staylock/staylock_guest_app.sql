@@ -2,7 +2,62 @@
 -- Same guest_stay as before, it now also returns property.app = { name, phone, photos[], logo }
 -- and terms = the cancellation / early-late rules of the rate the guest booked.
 -- Keys: only doors that have a lock connected are shown to the guest.
+-- Share my key: sl_shares + guest_share_create / guest_share_stop (a friend signs in with the share code).
 -- Safe to run more than once.
+
+-- ---------- Share my key: a friend gets the same key with a share code (8 letters) instead of the email ----------
+create table if not exists sl_shares (
+  id uuid primary key default gen_random_uuid(),
+  booking_id uuid not null references bookings(id) on delete cascade,
+  token text not null unique,
+  created_at timestamptz not null default now(),
+  expires_at timestamptz not null,
+  revoked_at timestamptz
+);
+alter table sl_shares enable row level security;   -- no policies: only these functions and the server can read it
+revoke all on sl_shares from anon, authenticated;
+
+-- the guest (booking code + their own email/mobile) makes a share code; it ends at check-out
+create or replace function guest_share_create(p_code text, p_email text)
+returns json language plpgsql security definer set search_path = public as $$
+declare b record; v_end timestamptz; v_tok text; n int;
+begin
+  select bk.id into b from bookings bk join guests g on g.id = bk.guest_id
+   where upper(trim(bk.booking_no::text)) = upper(trim(p_code)) and bk.status not in ('cancelled', 'no_show', 'checked_out')
+     and ( lower(trim(coalesce(g.email, ''))) = lower(trim(p_email))
+           or ( length(regexp_replace(p_email, '\D', '', 'g')) >= 10
+                and right(regexp_replace(coalesce(g.phone, ''), '\D', '', 'g'), 10) = right(regexp_replace(p_email, '\D', '', 'g'), 10) ) )
+   limit 1;
+  if b.id is null then raise exception 'Only the person who booked can share the key'; end if;
+  select max(check_out) into v_end from booking_rooms where booking_id = b.id and coalesce(active, true);
+  if v_end is null or v_end < now() then raise exception 'This stay has ended'; end if;
+  select count(*) into n from sl_shares where booking_id = b.id and revoked_at is null and expires_at > now();
+  if n >= 6 then raise exception 'You already shared this key 6 times. Stop sharing first to make a new one.'; end if;
+  loop
+    v_tok := (select string_agg(substr('ABCDEFGHJKMNPQRSTUVWXYZ23456789', 1 + floor(random() * 31)::int, 1), '') from generate_series(1, 8));
+    exit when not exists (select 1 from sl_shares where token = v_tok);
+  end loop;
+  insert into sl_shares (booking_id, token, expires_at) values (b.id, v_tok, v_end);
+  return json_build_object('token', v_tok, 'until', v_end, 'active', n + 1);
+end $$;
+
+-- stop every share of this booking (the friends' keys stop at once)
+create or replace function guest_share_stop(p_code text, p_email text)
+returns int language plpgsql security definer set search_path = public as $$
+declare b uuid; n int;
+begin
+  select bk.id into b from bookings bk join guests g on g.id = bk.guest_id
+   where upper(trim(bk.booking_no::text)) = upper(trim(p_code))
+     and ( lower(trim(coalesce(g.email, ''))) = lower(trim(p_email))
+           or ( length(regexp_replace(p_email, '\D', '', 'g')) >= 10
+                and right(regexp_replace(coalesce(g.phone, ''), '\D', '', 'g'), 10) = right(regexp_replace(p_email, '\D', '', 'g'), 10) ) )
+   limit 1;
+  if b is null then raise exception 'Only the person who booked can stop sharing'; end if;
+  update sl_shares set revoked_at = now() where booking_id = b and revoked_at is null;
+  get diagnostics n = row_count; return n;
+end $$;
+grant execute on function guest_share_create(text, text) to anon, authenticated;
+grant execute on function guest_share_stop(text, text) to anon, authenticated;
 
 create or replace function guest_stay(p_code text, p_email text)
 returns json
@@ -19,7 +74,9 @@ as $$
     where upper(trim(bk.booking_no::text)) = upper(trim(p_code))
       and ( lower(trim(coalesce(g.email, ''))) = lower(trim(p_email))
             or ( length(regexp_replace(p_email, '\D', '', 'g')) >= 10
-                 and right(regexp_replace(coalesce(g.phone, ''), '\D', '', 'g'), 10) = right(regexp_replace(p_email, '\D', '', 'g'), 10) ) )
+                 and right(regexp_replace(coalesce(g.phone, ''), '\D', '', 'g'), 10) = right(regexp_replace(p_email, '\D', '', 'g'), 10) )
+            or exists (select 1 from sl_shares s where s.booking_id = bk.id and s.token = upper(trim(p_email))
+                         and s.revoked_at is null and s.expires_at > now()) )
       and bk.status not in ('cancelled', 'no_show')
     limit 1
   )
@@ -28,6 +85,7 @@ as $$
     'status',     (select status from b),
     'first_name', (select first_name from b),
     'last_name',  (select last_name from b),
+    'shared',     exists (select 1 from sl_shares s where s.booking_id = (select id from b) and s.token = upper(trim(p_email))),
     'property',   (select json_build_object('name', p.name,
                     'app', (select ps.settings->'gkey' from property_settings ps where ps.property_id = p.id))
                   from properties p where p.id = (select property_id from b)),

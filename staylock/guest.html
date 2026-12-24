@@ -190,7 +190,7 @@
       <div class="field-label" style="color:#F5F5F6">Booking code</div>
       <input id="booking-code" class="field-input" type="text" autocapitalize="characters" placeholder="From your confirmation email" />
       <div class="field-label" style="color:#F5F5F6;margin-top:14px">Email or mobile number used for booking</div>
-      <input id="booking-email" class="field-input" type="text" inputmode="email" autocomplete="email" autocapitalize="off" placeholder="you@example.com or 09XX XXX XXXX" />
+      <input id="booking-email" class="field-input" type="text" inputmode="email" autocomplete="email" autocapitalize="off" placeholder="you@example.com, 09XX XXX XXXX or share code" />
       <div id="code-error" style="display:none;color:#8A8D93;font-size:13px;margin-top:8px;text-align:left">Code not found — check your confirmation email and try again.</div>
     </div>
     <button id="code-btn" class="primary-btn" style="margin-top:6px" onclick="submitBookingCode()">CONTINUE</button>
@@ -243,7 +243,7 @@
         <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px">
           <div style="flex:1;min-width:0"><div style="font-family:'Space Grotesk',sans-serif;font-size:19px;font-weight:700;color:#FFFFFF">Your keys</div>
             <div style="display:flex;align-items:center;gap:8px;margin-top:4px;color:#A3A6AB;font-size:12.5px;min-width:0"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#A3A6AB" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V3h14v18M3 21h18"/><circle cx="14.5" cy="12" r=".8" fill="#FFFFFF"/></svg><span id="stay-key-sub" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Main Entrance &middot; Room 806</span></div></div>
-          <button onclick="openCodesSheet()" style="display:flex;align-items:center;gap:4px;background:none;border:none;color:#FFFFFF;font-size:13px;font-weight:700;cursor:pointer;margin-top:4px;white-space:nowrap;flex:0 0 auto">Door codes <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.4"><path d="M9 6l6 6-6 6"/></svg></button>
+          <button id="share-key-btn" onclick="gShareSheet()" style="display:flex;align-items:center;gap:5px;background:none;border:1.3px solid #3A3A3C;border-radius:999px;padding:6px 12px;color:#FFFFFF;font-size:13px;font-weight:700;cursor:pointer;margin-right:6px"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg>Share</button><button onclick="openCodesSheet()" style="display:flex;align-items:center;gap:4px;background:none;border:none;color:#FFFFFF;font-size:13px;font-weight:700;cursor:pointer;margin-top:4px;white-space:nowrap;flex:0 0 auto">Door codes <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.4"><path d="M9 6l6 6-6 6"/></svg></button>
         </div>
         <div id="stay-keys" style="display:flex;gap:12px;margin-top:16px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px"></div>
         <div id="stay-key-note" style="font-size:12.5px;color:#8A8D93;margin-top:10px">Tap a key to open that door.</div>
@@ -1588,7 +1588,11 @@ window.addEventListener('online', gAppRecheck);
 
 function gFmtDay(d){ var x = new Date(d + 'T00:00:00'); return x.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }); }
 
-(function(){ var m = /[?&]code=([^&]+)/.exec(location.search); if (m) { var run = function(){ var el = document.getElementById('booking-code'); if (el) el.value = decodeURIComponent(m[1]); }; if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', run); else run(); } })();
+(function(){ var m = /[?&]code=([^&]+)/.exec(location.search), sh = /[?&]s=([A-Za-z0-9]{8})(?:&|$)/.exec(location.search);
+  if (m && sh) { var go = function(){ var c = document.getElementById('booking-code'), e = document.getElementById('booking-email'); if (!c || !e) return; c.value = decodeURIComponent(m[1]); e.value = sh[1].toUpperCase();
+      var tryGo = function(n){ if (window.supabase) submitBookingCode(); else if (n < 40) setTimeout(function(){ tryGo(n + 1); }, 150); }; tryGo(0); };
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go); else go(); return; }
+  if (m) { var run = function(){ var el = document.getElementById('booking-code'); if (el) el.value = decodeURIComponent(m[1]); }; if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', run); else run(); } })();
 function gCodeMsg(t){
   var e = document.getElementById('code-error');
   e.textContent = t; e.style.display = 'block';
@@ -1659,9 +1663,49 @@ document.addEventListener('click', function(e){
   try { if (window.StayLockNative && StayLockNative.openUrl) { e.preventDefault(); StayLockNative.openUrl(h); return; } } catch (x) {}
   if (/^https?:/i.test(h) && a.target === '_blank') { var w = window.open(h, '_blank'); if (w) e.preventDefault(); }
 }, false);
+// ---------- Share my key: a friend in the same room gets the same key (link + share code), until check-out ----------
+var G_SHARE_URL = 'https://book.8hostel.com/staylock/guest.html';
+function gShareText(tok){
+  var s = LIVE.stay || {}, room = ((s.rooms || [])[0] || {}).unit || 'your room', end = gStayEnd(s);
+  var url = G_SHARE_URL + '?code=' + encodeURIComponent(s.booking_no || LIVE.code) + '&s=' + tok;
+  return { url: url, text: '🔑 Your door key for ' + ((s.property && s.property.name) || '8 Hostel') + ' (' + room + ')' + (s.first_name ? ' from ' + s.first_name : '') + '.\nOpen it here: ' + url
+    + '\nOr in the StayLock Key app: booking ' + (s.booking_no || LIVE.code) + ', share code ' + tok + (end ? '\nWorks until ' + new Date(end).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '') };
+}
+async function gShareSheet(){
+  var s = LIVE.stay || {};
+  if (s.shared) { openGSheet('Shared key', '<div style="padding:10px 20px 30px;color:#D6D7DA;font-size:15px;line-height:1.55">This key was shared with you by the guest who booked. Only they can share it again or stop it.</div>'); return; }
+  if (!navigator.onLine || !window.supabase) { gNote('Connect to the internet to share your key'); return; }
+  openGSheet('Share my key', '<div style="padding:20px;color:#A3A6AB">Making your share link…</div>');
+  if (!LIVE.sb) LIVE.sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+  var r = await LIVE.sb.rpc('guest_share_create', { p_code: LIVE.code, p_email: LIVE.email });
+  if (r.error || !r.data) { openGSheet('Share my key', '<div style="padding:20px;color:#FF9B9B">' + gEsc((r.error && r.error.message) || 'Could not share') + '</div>'); return; }
+  var t = gShareText(r.data.token), enc = encodeURIComponent(t.text);
+  var btn = function(href, ic, label){ return '<a href="' + href + '" target="_blank" rel="noopener" style="display:flex;align-items:center;gap:12px;padding:13px 16px;border-radius:14px;background:#2A2A2D;color:#fff;font-weight:700;font-size:15px;text-decoration:none">' + gIco(ic, '#fff', 20) + label + '</a>'; };
+  openGSheet('Share my key', '<div style="padding:4px 20px 26px;display:grid;gap:10px">'
+    + '<div style="color:#D6D7DA;font-size:14px;line-height:1.5">Send this to the friend staying with you. They open the link (or the StayLock Key app with the share code) and get the same key, until check-out.</div>'
+    + '<div style="text-align:center;padding:14px;border-radius:14px;border:1.3px dashed #3A3A3C"><div style="color:#8A8D93;font-size:12px;letter-spacing:.08em">SHARE CODE</div><div style="font:800 28px/1.3 ui-monospace,Menlo,monospace;letter-spacing:.18em;color:#fff">' + gEsc(r.data.token) + '</div><div style="color:#8A8D93;font-size:12px">Booking ' + gEsc(s.booking_no || LIVE.code) + '</div></div>'
+    + '<button onclick="gShareMore()" style="display:flex;align-items:center;gap:12px;padding:13px 16px;border-radius:14px;background:#fff;color:#111;font-weight:800;font-size:15px;border:0;cursor:pointer">' + gIco('add', '#111', 20) + 'Share… (Bluetooth, Messenger, all apps)</button>'
+    + btn('https://wa.me/?text=' + enc, 'desk', 'WhatsApp')
+    + btn('sms:?body=' + enc, 'phone', 'Text message (SMS)')
+    + btn('mailto:?subject=' + encodeURIComponent('Your door key') + '&body=' + enc, 'globe', 'Email')
+    + '<button onclick="gShareCopy()" style="padding:12px;border-radius:14px;border:1.3px solid #3A3A3C;background:none;color:#fff;font-weight:700;font-size:14px;cursor:pointer">Copy link</button>'
+    + '<button onclick="gShareStop()" style="padding:10px;border:0;background:none;color:#FF9B9B;font-weight:700;font-size:13.5px;cursor:pointer">Stop sharing (' + (r.data.active || 1) + ' active)</button></div>');
+  window.__share = t;
+}
+function gShareMore(){ var t = window.__share; if (!t) return;
+  try { if (window.StayLockNative && StayLockNative.shareText) { StayLockNative.shareText(t.text); return; } } catch (e) {}
+  if (navigator.share) { navigator.share({ title: 'Your door key', text: t.text }).catch(function(){}); return; }
+  gShareCopy(); }
+function gShareCopy(){ var t = window.__share; if (!t) return; try { navigator.clipboard.writeText(t.text).then(function(){ gNote('Copied — paste it in any chat'); }); } catch (e) { prompt('Copy this:', t.text); } }
+async function gShareStop(){
+  if (!confirm('Stop sharing? Every shared key for this booking stops now.')) return;
+  var r = await LIVE.sb.rpc('guest_share_stop', { p_code: LIVE.code, p_email: LIVE.email });
+  closeGSheet(); gNote(r.error ? r.error.message : 'Sharing stopped (' + (r.data || 0) + ')');
+}
 function gPromoGo(u){ if (/#extend$/.test(u)) { gTourAsk('I want to extend my stay with the promo discount. Is my room free?'); return false; } if (/#chat$/.test(u)) { openChat(); return false; } return true; }
 function liveApplyStay(s){
-  LIVE.stay = s; setTimeout(gLeftStart, 0); setTimeout(gPayWatch, 800); setTimeout(renderGuideStrip, 0);
+  LIVE.stay = s; setTimeout(gLeftStart, 0);
+  try { var sk = document.getElementById('share-key-btn'); if (sk) sk.style.opacity = s.shared ? '.5' : ''; } catch (e) {} setTimeout(gPayWatch, 800); setTimeout(renderGuideStrip, 0);
   setTimeout(function(){ try { if (!messages.length) gMsgLoad(); if (G_SEEN < 0) gMsgCheck(); } catch (e) {} }, 0);
   gApplyApp(s.property && s.property.app, s.property && s.property.name);
   var prop = (s.property && s.property.name) || 'your stay';

@@ -984,7 +984,7 @@ function uiPrompt(t, v){ return uiDialog({ text: t, input: true, value: v, cance
   function filterRoomList(list){
     if (roomFilter === 'low') return list.filter(isLowBattery);
     if (roomFilter === 'time') return list.filter(function(r){ return r.clockOff; });
-    if (roomFilter === 'air') { var n = airRoomNames(); return list.filter(function(r){ return n[r.name.toLowerCase()]; }); }
+    if (roomFilter === 'air') { var n = airRoomNames(); return list.filter(function(r){ return r.air || n[r.name.toLowerCase()]; }); }
     return list;
   }
   function updateFilterDot(){
@@ -1033,7 +1033,7 @@ function uiPrompt(t, v){ return uiDialog({ text: t, input: true, value: v, cance
       if (!pairedRooms.length) {
         var em = document.createElement('div');
         em.style.cssText = 'text-align:center;color:#8A8D93;font-size:13px;padding:40px 20px';
-        em.textContent = roomFilter === 'time' ? 'All lock clocks are in sync.' : 'No doors match this filter.';
+        em.textContent = roomFilter === 'time' ? 'All lock clocks were checked in the last 30 days.' : roomFilter === 'air' ? 'No door is reached by a StayLock Air (gateway) yet.' : 'No doors match this filter.';
         list.appendChild(em);
         return;
       }
@@ -1296,6 +1296,7 @@ function uiPrompt(t, v){ return uiDialog({ text: t, input: true, value: v, cance
   }
 
   function switchTab(name){
+    if (name !== 'quick' && typeof quickStop === 'function') quickStop();
     showScreen(name);
     if (name === 'shared') renderShared();
     if (name === 'quick') renderQuick();
@@ -1317,7 +1318,25 @@ function uiPrompt(t, v){ return uiDialog({ text: t, input: true, value: v, cance
       }
     } catch (e) {}
   })();
+  // Quick (in the app): scan with Bluetooth and list the paired doors that are near, closest first; tap = open
+  var QUICK = { on: false, seen: {}, t: null };
+  function quickStart(){
+    if (!(typeof NATIVE !== 'undefined' && NATIVE && StayLockNative.startScan)) return false;
+    QUICK.on = true; QUICK.seen = {}; bluetoothOn = true;
+    try { StayLockNative.startScan(); } catch (e) { return false; }
+    clearInterval(QUICK.t); QUICK.t = setInterval(function(){ if (!QUICK.on) return; var now = Date.now(), ch = false; Object.keys(QUICK.seen).forEach(function(m){ if (now - QUICK.seen[m] > 20000) { delete QUICK.seen[m]; ch = true; } }); if (ch) renderQuickNearby(); }, 5000);
+    return true;
+  }
+  function quickStop(){ if (!QUICK.on) return; QUICK.on = false; clearInterval(QUICK.t); try { StayLockNative.stopScan(); } catch (e) {} }
+  function quickSeen(ev){ if (!QUICK.on || !ev || !ev.mac) return; var m = String(ev.mac).toUpperCase(), isNew = !QUICK.seen[m]; QUICK.seen[m] = Date.now(); if (isNew) renderQuickNearby(); }
   function renderQuick(){
+    if (typeof NATIVE !== 'undefined' && NATIVE && StayLockNative.startScan) {
+      document.getElementById('quick-off-state').style.display = 'none';
+      document.getElementById('quick-on-state').style.display = 'flex';
+      var sb = document.getElementById('bt-on-sub'); if (sb) sb.textContent = 'Looking for your doors nearby… keep the phone close to the lock';
+      if (!QUICK.on) quickStart();
+      renderQuickNearby(); return;
+    }
     var sub = document.getElementById('bt-on-sub'); if (sub) sub.textContent = 'Preview — scanning for doors in range';
     document.getElementById('quick-off-state').style.display = bluetoothOn ? 'none' : 'flex';
     document.getElementById('quick-on-state').style.display = bluetoothOn ? 'flex' : 'none';
@@ -1342,6 +1361,13 @@ function uiPrompt(t, v){ return uiDialog({ text: t, input: true, value: v, cance
   function renderQuickNearby(){
     var el = document.getElementById('quick-nearby-list');
     el.innerHTML = '';
+    if (QUICK.on) {
+      var near = rooms.filter(function(r){ return r.paired !== false && r.mac && QUICK.seen[r.mac]; }).sort(function(a, b){ return QUICK.seen[b.mac] - QUICK.seen[a.mac]; });
+      var noMac = rooms.filter(function(r){ return r.paired !== false && !r.mac; }).length;
+      if (!near.length) { el.innerHTML = '<div style="text-align:center;color:#8A8D93;font-size:13px;padding:40px 20px">No door nearby yet. Walk closer to a lock and touch its keypad to wake it up.' + (noMac ? '<br><br>' + noMac + ' door(s) have no lock address saved yet: open Doors setup → Import my locks once.' : '') + '</div>'; return; }
+      near.forEach(function(r){ var row = roomRowEl(r); row.addEventListener('click', quickStop, true); el.appendChild(row); });   // stop scanning before the phone talks to the lock
+      return;
+    }
     var pairedRooms = rooms.filter(function(r){ return r.paired !== false; });
     if (!pairedRooms.length) {
       el.innerHTML = '<div style="text-align:center;color:#8A8D93;font-size:13px;padding:40px 20px">No doors detected nearby.</div>';
@@ -1971,7 +1997,7 @@ async function liveDoors(){
     var m = /(\d+)/.exec(f); if (m) return m[1];
     return f.replace(/\s*floor\s*/i, '').trim() || f;
   }
-  var dr = await sb.from('doors').select('id,name,kind,location_id,lock_id,locks(battery,model,synced_at,battery_at)').order('name');
+  var dr = await sb.from('doors').select('id,name,kind,location_id,lock_id,locks(battery,model,synced_at,battery_at,mac,has_gateway)').order('name');
   var dun = {}; try { var du = await sb.from('door_units').select('door_id'); (du.data || []).forEach(function(x){ dun[x.door_id] = (dun[x.door_id] || 0) + 1; }); } catch (e) {}
   if (!dr.error && dr.data && dr.data.length) {
     dr.data.forEach(function(d, i){
@@ -1984,6 +2010,10 @@ async function liveDoors(){
       else if (bat < 40) { r.sub = 'Battery low soon'; r.badge = bat + '%'; r.badgeBg = '#FBEFE3'; r.badgeColor = '#B5651D'; }
       else { r.sub = 'Battery good'; r.badge = bat + '%'; r.badgeBg = '#E7F0EA'; r.badgeColor = '#2F7A52'; }
       r.links = dun[d.id] || 0;
+      r.mac = lk && lk.mac ? String(lk.mac).toUpperCase() : '';
+      r.air = !!(lk && lk.has_gateway);
+      // clock never checked or not checked for 30 days: show under "Adjust Time"
+      var ck = lk && (lk.synced_at || lk.battery_at); r.clockOff = !!d.lock_id && (!ck || Date.now() - new Date(ck).getTime() > 30 * 864e5);
       if (r.common) r.sub = (r.links ? 'Opens for ' + r.links + ' bed' + (r.links > 1 ? 's' : '') : '⚠ Not linked to rooms: guests get no key') + (d.lock_id ? '' : ' · no lock yet');
       out.push(r);
     });
@@ -2540,7 +2570,8 @@ window.StayLockEvent = function(json){
   var ev = {}; try { ev = JSON.parse(json); } catch (e) { return; }
   if (/^gw/.test(ev.type)) { gwEvent(ev); return; }
   if (ev.type === 'scan') {
-    if (ev.ok === false) { pairMsg(ev.error, true); return; }
+    if (ev.ok === false) { if (QUICK.on) { var sb2 = document.getElementById('bt-on-sub'); if (sb2) sb2.textContent = ev.error; } pairMsg(ev.error, true); return; }
+    quickSeen(ev);
     PAIR.found[ev.mac] = ev; renderFound();
   } else if (ev.type === 'reset') {
     resetDone(ev);

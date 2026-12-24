@@ -434,6 +434,16 @@ public class MainActivity extends AppCompatActivity {
         @JavascriptInterface
         public String appKind() { return BuildConfig.GUEST ? "guest" : "admin"; }
 
+        /** Android share sheet: Bluetooth, WhatsApp, Messenger, email… */
+        @JavascriptInterface
+        public void shareText(String text) {
+            if (!trustedPage || text == null) return;
+            runOnUiThread(() -> {
+                Intent i = new Intent(Intent.ACTION_SEND); i.setType("text/plain"); i.putExtra(Intent.EXTRA_TEXT, text); i.putExtra(Intent.EXTRA_SUBJECT, "Your door key");
+                try { startActivity(Intent.createChooser(i, "Share key")); } catch (Exception ignored) { }
+            });
+        }
+
         /** open a link in its own app (Google Maps, Facebook, phone…) */
         @JavascriptInterface
         public void openUrl(String url) { runOnUiThread(() -> { if (!openOutside(url)) web.loadUrl(url); }); }
