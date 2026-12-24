@@ -75,7 +75,7 @@ import java.util.Map;
 public class MainActivity extends AppCompatActivity {
 
     private static final String APP_URL = BuildConfig.APP_URL;   // admin app or guest app (StayLock Key), see build.gradle
-    private static final int REQ_BT = 41;
+    private static final int REQ_BT = 41, REQ_NOTE = 42;
     private static final String OFFLINE_URL = "file:///android_asset/offline.html";
 
     private WebView web;
@@ -118,6 +118,7 @@ public class MainActivity extends AppCompatActivity {
         });
         web.setWebChromeClient(new WebChromeClient());
         web.addJavascriptInterface(new Bridge(), "StayLockNative");
+        if (BuildConfig.GUEST) QuickOpen.refresh(this);   // show / hide the OPEN notification for the stay
         if (!online() && loadSavedPage()) return;   // no internet: the same app screens, saved on this phone
         web.loadUrl(APP_URL + "&t=" + System.currentTimeMillis());
     }
@@ -140,6 +141,12 @@ public class MainActivity extends AppCompatActivity {
         try { TTLockClient.getDefault().stopBTService(); } catch (Exception ignored) {}
         try { GatewayClient.getDefault().stopScanGateway(); } catch (Exception ignored) {}
         super.onDestroy();
+    }
+
+    // Android 13+: ask once to show notifications (for the Quick open OPEN button)
+    private void askNotify() {
+        if (BuildConfig.GUEST && Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(this, "android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED)
+            ActivityCompat.requestPermissions(this, new String[]{"android.permission.POST_NOTIFICATIONS"}, REQ_NOTE);
     }
 
     private boolean online() {
@@ -210,6 +217,7 @@ public class MainActivity extends AppCompatActivity {
     @Override
     public void onRequestPermissionsResult(int code, @NonNull String[] perms, @NonNull int[] res) {
         super.onRequestPermissionsResult(code, perms, res);
+        if (code == REQ_NOTE) { QuickOpen.refresh(this); return; }
         if (code != REQ_BT) return;
         if (hasPerms()) {
             if (scanAfterPermission) doScan();
@@ -373,7 +381,17 @@ public class MainActivity extends AppCompatActivity {
 
         // keys for offline use: kind = "guest" | "admin" | "staff"; json = [{door, lockData, to, model, pin}]
         @JavascriptInterface
-        public void saveKeys(String kind, String json) { keyStore().edit().putString("k_" + kind, json == null ? "[]" : json).apply(); }
+        public void saveKeys(String kind, String json) {
+            keyStore().edit().putString("k_" + kind, json == null ? "[]" : json).apply();
+            if ("guest".equals(kind)) runOnUiThread(() -> { askNotify(); QuickOpen.refresh(MainActivity.this); });
+        }
+
+        // Quick open (guest app): OPEN button in a notification, so the door opens without opening the app
+        @JavascriptInterface
+        public void quickOpen(boolean on) { runOnUiThread(() -> { if (on) askNotify(); QuickOpen.setEnabled(MainActivity.this, on); }); }
+
+        @JavascriptInterface
+        public String quickOpenState() { return QuickOpen.enabled(MainActivity.this) ? "1" : "0"; }
 
         @JavascriptInterface
         public String getKeys() {
@@ -385,7 +403,7 @@ public class MainActivity extends AppCompatActivity {
         }
 
         @JavascriptInterface
-        public void clearKeys(String kind) { keyStore().edit().remove("k_" + kind).apply(); }
+        public void clearKeys(String kind) { keyStore().edit().remove("k_" + kind).apply(); if ("guest".equals(kind)) runOnUiThread(() -> QuickOpen.refresh(MainActivity.this)); }
 
         // auto-unlock on/off for one door. rssi: how close (-62 = about 1 metre)
         @JavascriptInterface
