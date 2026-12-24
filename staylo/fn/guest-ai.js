@@ -119,6 +119,9 @@ async function guestContext(sb, code, email) {
     if (am.desc || amList.length || am.petnote) kb += "\nPROPERTY: " + (am.desc || "") + (amList.length ? "\nAMENITIES: " + amList.join(", ") : "") + (am.petnote ? "\nPETS: " + am.petnote : "");
     alertTo = String(ps.data?.settings?.ai_alert_email || p.data?.email || "").trim();
     phone = String(ps.data?.settings?.gkey?.phone || "").trim();
+    const gk = ps.data?.settings?.gkey || {};
+    if (gk.rules) kb += "\nHOUSE RULES AND KEY INFO (from the owner, newest):\n" + String(gk.rules).slice(0, 3000);
+    if (gk.info) kb += "\nABOUT THE HOSTEL (from the owner):\n" + String(gk.info).slice(0, 1500);
   }
   const now = Date.now();
   const keys = (stay.keys || []).map((k) => {

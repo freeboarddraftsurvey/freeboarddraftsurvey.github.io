@@ -1195,8 +1195,26 @@
     secs.push(['Key and door', '• Your key and PIN work only from check-in until check-out, then they stop by themselves.<br>• Ask the front desk chat to extend your stay.']);
     return ['Terms & Conditions', secs];
   }
+  // House rules / More info written in Staylo → Settings → Guest key app ("# " = title, "- " = point)
+  var GDEF = {"rules": "# Check-in and your key\n- Check-in 2:00 PM \u00b7 check-out 12:00 PM.\n- Your key and PIN turn on at 12 noon on your check-in day.\n- How to open your door: Concierge \u2192 How to open your door (video).\n# Wi-Fi\n- Name: 8Hostel WIFI \u00b7 Password: 852193\n# House rules\n- No smoking.\n- Visitors are not allowed.\n- Keep noise to a minimum.\n- Shoes and slippers go in the locker area.\n- Don't leave your things unattended. 8 Hostel is not responsible for lost belongings.\n- Rooms are mixed dorm pods: be friendly, but take care of your things.\n- Firearms and deadly weapons are not allowed.\n- Report any damage right away.", "info": "# 8 Hostel\n8 Hostel Quiapo, Manila is at Units 102, 105, 614 & 921, Isabelle de Hidalgo Condominium, near tourist spots, universities and errands in Metro Manila. For backpackers, board examinees, travelers and anyone who wants an affordable, comfortable budget stay.\n# Address\n8 Hostel, Isabelle de Hidalgo Condominium, Quiapo, Manila"};
+  function gParseText(title, txt){
+    var secs = [], cur = null;
+    String(txt || '').split(/\r?\n/).forEach(function(l){
+      l = l.trim(); if (!l) return;
+      if (/^#\s*/.test(l)) { cur = [gEsc(l.replace(/^#\s*/, '')), []]; secs.push(cur); return; }
+      if (!cur) { cur = ['', []]; secs.push(cur); }
+      cur[1].push(/^[-•*]\s*/.test(l) ? '&bull; ' + gEsc(l.replace(/^[-•*]\s*/, '')) : gEsc(l));
+    });
+    return secs.length ? [title, secs.map(function(x){ return [x[0], x[1].join('<br>')]; })] : null;
+  }
+  function gAppText(kind){
+    var app = (LIVE.stay && LIVE.stay.property && LIVE.stay.property.app) || null;
+    if (!app) { try { app = JSON.parse(localStorage.getItem('sl_app') || 'null'); } catch (e) {} }
+    var txt = app && app[kind] ? app[kind] : GDEF[kind];
+    return gParseText(kind === 'rules' ? 'House Rules' : 'More info', txt);
+  }
   function openTextSheet(kind){
-    var t = (kind === 'terms' && gTermsText()) || GTEXT[kind];
+    var t = (kind === 'terms' && gTermsText()) || ((kind === 'rules' || kind === 'info') && gAppText(kind)) || GTEXT[kind];
     openGSheet(t[0], '<div style="padding:8px 20px 30px">' + t[1].map(function(sec){
       return '<div style="font-size:17px;font-weight:700;color:#FFFFFF;margin:22px 0 10px">' + sec[0] + '</div><div style="font-size:15.5px;color:#D6D7DA;line-height:1.6">' + sec[1] + '</div>';
     }).join('') + '</div>', { full: true });
