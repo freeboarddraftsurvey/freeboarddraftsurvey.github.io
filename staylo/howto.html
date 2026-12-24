@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>How to open your door · 8 Hostel</title>
-<meta name="description" content="A short demo: open your door with the guest key app or with your PIN.">
+<meta name="description" content="A short demo: 6 ways to open your door — app, auto-unlock, quick open, home screen button, web key or PIN.">
 <link rel="icon" type="image/png" href="assets/8-icon-64.png">
 <meta name="theme-color" content="#000000">
 <style>
@@ -42,6 +42,22 @@ html,body{margin:0;background:#000;color:#fff;font-family:-apple-system,BlinkMac
 .phone .btn.busy{border-color:#3DDC6B;box-shadow:0 0 0 8px rgba(61,220,107,.12)}
 .phone .btn.ok{background:#3DDC6B;color:#06210F;border-color:#3DDC6B;box-shadow:0 0 30px rgba(61,220,107,.7)}
 .phone .s{font-size:10.5px;color:#8A8D93;margin-top:12%;padding:0 4px}
+.phone .url{position:absolute;top:5%;left:7%;right:7%;font-size:9.5px;color:#A3A6AB;background:#1C1D20;border-radius:8px;padding:5px 6px;text-align:left;white-space:nowrap;overflow:hidden}
+.phone .clock{font-size:30px;font-weight:300;margin-top:4%}
+.phone .date{font-size:10px;color:#A3A6AB;margin-bottom:14%}
+.phone .note{width:100%;background:rgba(255,255,255,.12);border-radius:12px;padding:8px;text-align:left;font-size:10px;line-height:1.35;display:flex;align-items:center;gap:6px}
+.phone .note b{display:block;font-size:10.5px}
+.phone .nb{margin-left:auto;background:#3DDC6B;color:#06210F;font-weight:800;border-radius:999px;padding:5px 9px;font-size:10px;transition:all .3s}
+.phone .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12% 8%;width:100%;margin-top:10%}
+.phone .ic{aspect-ratio:1;border-radius:22%;background:#2A2C31}
+.phone .ic.k{background:#3DDC6B;display:flex;align-items:center;justify-content:center;font-size:16px;color:#06210F;transition:all .3s}
+.phone .lab{font-size:8.5px;color:#D0D2D6;margin-top:3px}
+.phone .wave{width:72%;aspect-ratio:1;border-radius:50%;border:2px solid #3DDC6B;display:flex;align-items:center;justify-content:center;font-size:26px;animation:wave 1.2s ease-out infinite}
+@keyframes wave{0%{box-shadow:0 0 0 0 rgba(61,220,107,.55)}100%{box-shadow:0 0 0 22px rgba(61,220,107,0)}}
+.ways{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin:12px 0 4px}
+.ways button{padding:10px 6px;border-radius:12px;border:1px solid #2A2C30;background:#111214;color:#fff;font:inherit;font-size:12.5px;line-height:1.25;cursor:pointer}
+.ways button b{display:block;font-size:18px;margin-bottom:2px}
+.ways button.on{border-color:#3DDC6B;background:#0E1A12}
 .tap{position:absolute;z-index:3;width:34px;height:34px;border-radius:50%;background:rgba(255,255,255,.85);box-shadow:0 0 0 10px rgba(255,255,255,.22);opacity:0;transition:all .45s cubic-bezier(.5,0,.3,1)}
 /* words on the film */
 .title{position:absolute;inset:0;z-index:7;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:rgba(0,0,0,.82);opacity:0;transition:opacity .7s;pointer-events:none;padding:0 10%}
@@ -70,7 +86,7 @@ html,body{margin:0;background:#000;color:#fff;font-family:-apple-system,BlinkMac
 </head>
 <body>
 <div class="wrap">
-  <div class="top"><img src="assets/8-icon-64.png" alt=""><div><b>How to open your door</b><span>30-second demo · app or PIN</span></div></div>
+  <div class="top"><img src="assets/8-icon-64.png" alt=""><div><b>How to open your door</b><span>6 ways to open · short demo</span></div></div>
   <div class="tabs">
     <button class="tab" data-t="lever"><b>Room door</b>Lever lock · round keypad</button>
     <button class="tab" data-t="keypad"><b>Glass door</b>Square keypad</button>
@@ -88,10 +104,9 @@ html,body{margin:0;background:#000;color:#fff;font-family:-apple-system,BlinkMac
     <button class="play" id="play" aria-label="Play the demo"><div></div></button>
   </div>
   <div class="ctl">
-    <button id="bApp">📱 Open with app</button>
-    <button id="bPin">🔢 Open with PIN</button>
-    <button id="bAll">↻ Play all</button>
+    <button id="bAll">↻ Play all 6 ways</button>
   </div>
+  <div class="ways" id="ways"></div>
   <div class="steps" id="steps"></div>
   <div class="foot">Your PIN is in your key email and SMS. It works only from your check-in time until check-out. Need help? Ask the front desk.</div>
 </div>
@@ -138,6 +153,48 @@ html,body{margin:0;background:#000;color:#fff;font-family:-apple-system,BlinkMac
     else { cam().style.transform = 'scale(1.06) translateX(-6%)'; await wait(1200, id); }
     cap(I.after); await wait(1900, id);
   }
+  // the 6 ways, same order as the "···" list in the guest key app
+  var WAYS = [
+    { k: 'app', ic: '📱', t: 'App · phone key', sub: 'Bluetooth · works with no internet', how: 'Open the StayLock Key app, stand near the door, tap OPEN. Works by Bluetooth, even with no internet.' },
+    { k: 'auto', ic: '✨', t: 'Auto-unlock', sub: 'Opens by itself', how: 'Turn on Auto-unlock in the app (··· button). Walk to your door with the app open: it opens by itself about 1 m away.' },
+    { k: 'quick', ic: '🔔', t: 'Quick open', sub: 'From your notification', how: 'Turn on Quick open. An OPEN button stays in your notifications and lock screen. Near the door it pops up: tap OPEN, no need to open the app.' },
+    { k: 'home', ic: '🏠', t: 'Home screen button', sub: 'One tap icon', how: 'Tap Add next to Home screen button. A "Room" icon appears on your home screen: one tap opens the door. Or long-press the app icon.' },
+    { k: 'web', ic: '🌐', t: 'Web key', sub: 'Link in your email · needs internet', how: 'Open the key link from your email or SMS in any browser and tap OPEN. Needs internet.' },
+    { k: 'pin', ic: '🔢', t: 'PIN', sub: 'Type on the keypad', how: '' }
+  ];
+  function phoneMode(m){
+    var ph = $('phone'), room = T === 'lever' ? 'Room 5' : 'Main entrance', who = T === 'lever' ? 'Your room' : 'Shared door';
+    if (m === 'quick') ph.innerHTML = '<div class="clock">9:41</div><div class="date">Thursday · lock screen</div><div class="note"><span style="font-size:15px">🔓</span><div><b>You are at ' + room + '</b>StayLock Key</div><span class="nb" id="phB">OPEN</span></div>';
+    else if (m === 'home') ph.innerHTML = '<div class="grid">' + ['','','','','','',''].map(function(){ return '<div><div class="ic"></div></div>'; }).join('') + '<div><div class="ic k" id="phB">🔓</div><div class="lab">' + (T === 'lever' ? 'Room 5' : 'Entrance') + '</div></div></div><div class="s" style="margin-top:18%">Home screen</div>';
+    else if (m === 'auto') ph.innerHTML = '<div class="k">' + who + '</div><div class="n">' + room + '</div><div class="wave" id="phB">✨</div><div class="s">Auto-unlock is on · walk to the door</div>';
+    else ph.innerHTML = (m === 'web' ? '<div class="url">🔒 book.8hostel.com/staylock/guest</div>' : '') + '<div class="k">' + who + '</div><div class="n">' + room + '</div><div class="btn" id="phB">OPEN</div><div class="s">' + (m === 'web' ? 'In your browser · needs internet' : 'Bluetooth · works with no internet') + '</div>';
+  }
+  async function tapOn(el, id){
+    var tp = $('tap'), r = el.getBoundingClientRect(), st = $('stage').getBoundingClientRect();
+    tp.style.transition = 'none'; tp.style.left = (r.left - st.left + r.width * .85) + 'px'; tp.style.top = (r.top - st.top + r.height * 1.6) + 'px'; tp.style.opacity = 0; tp.offsetWidth;
+    tp.style.transition = ''; tp.style.opacity = 1; tp.style.left = (r.left - st.left + r.width / 2 - 17) + 'px'; tp.style.top = (r.top - st.top + r.height / 2 - 17) + 'px';
+    await wait(700, id); tp.style.transform = 'scale(.8)'; await wait(150, id); tp.style.transform = ''; tp.style.opacity = 0;
+  }
+  async function scenePhone(id, n){
+    var W = WAYS[n], I = INFO[T]; reset(); progress(W.k === 'auto' ? 11000 : 12000);
+    title('Way ' + (n + 1) + ' of 6', W.ic + ' ' + W.t, W.sub); await wait(2100, id); title();
+    phoneMode(W.k); var ph = $('phone'); ph.style.opacity = 1; ph.style.transform = 'translate(-50%,-50%) rotate(-2deg)'; cam().style.opacity = .35;
+    var b = $('phB');
+    if (W.k === 'auto') {
+      cap('Auto-unlock on · just walk to your door'); await wait(1600, id);
+      ph.style.transform = 'translate(-50%,-50%) scale(.6) translateY(55%) rotate(-2deg)'; cam().style.opacity = 1; cam().style.transform = 'scale(1.35)'; cap('About 1 m away…'); await wait(1900, id);
+      cam().style.transform = ''; cap('It opens by itself'); await wait(600, id);
+    } else {
+      cap(W.k === 'quick' ? 'Near the door, OPEN pops up · no need to open the app' : W.k === 'home' ? 'One tap on the home screen icon' : W.k === 'web' ? 'Open the key link from your email' : 'Open the StayLock Key app, stand near the door');
+      await wait(2000, id); cap(W.k === 'home' ? 'Tap the <i>🔓 Room</i> icon' : 'Tap <i>OPEN</i>'); await wait(400, id);
+      await tapOn(b, id);
+      if (W.k === 'quick' || W.k === 'home') { b.style.transform = 'scale(1.15)'; b.textContent = W.k === 'home' ? '✓' : 'OPEN ✓'; }
+      else { b.className = 'btn busy'; b.textContent = '···'; cap('Opening…'); await wait(1200, id); b.className = 'btn ok'; b.textContent = 'OPEN ✓'; }
+      await wait(700, id);
+    }
+    ph.style.transform = 'translate(-50%,-50%) translateX(160%) rotate(8deg)'; ph.style.opacity = 0; cam().style.opacity = 1; await wait(600, id);
+    await unlock(id);
+  }
   async function sceneApp(id){
     var I = INFO[T]; reset(); progress(13500);
     title('Option 1', 'Open with the guest key app', I.name + ' · ' + I.kind); await wait(2200, id); title();
@@ -155,7 +212,7 @@ html,body{margin:0;background:#000;color:#fff;font-family:-apple-system,BlinkMac
   }
   async function scenePin(id){
     var I = INFO[T], K = KEYS[T]; reset(); progress(16500); $('phone').style.opacity = 0;
-    title('Option 2', 'Open with your PIN', I.name + ' · ' + I.kind); await wait(2200, id); title();
+    title('Way 6 of 6', '🔢 Open with your PIN', I.name + ' · ' + I.kind); await wait(2200, id); title();
     cam().style.transform = I.zoom; await wait(1300, id);
     cap('1. Touch the keypad · it lights up'); finger(K['5']); await wait(500, id); press(K['5']); svg().classList.add('awake'); await wait(1300, id);
     cap('2. Type your PIN'); var cb = $('code'); cb.textContent = ''; cb.classList.add('on');
@@ -166,20 +223,27 @@ html,body{margin:0;background:#000;color:#fff;font-family:-apple-system,BlinkMac
   }
   async function play(which){
     var id = ++RUN; $('play').style.display = 'none';
+    document.querySelectorAll('#ways button').forEach(function(x){ x.classList.toggle('on', which !== 'all' && +x.dataset.w === which); });
     try {
-      if (which !== 'pin') await sceneApp(id);
-      if (which !== 'app') await scenePin(id);
-      reset(); title('Done', 'You are ready', 'Your PIN is in your key email and SMS.');
-      ['bApp','bPin','bAll'].forEach(function(x){ $(x).classList.remove('on'); });
+      for (var n = 0; n < 6; n++) {
+        if (which !== 'all' && which !== n) continue;
+        document.querySelectorAll('#ways button').forEach(function(x){ x.classList.toggle('on', +x.dataset.w === n); });
+        if (n === 5) await scenePin(id); else await scenePhone(id, n);
+      }
+      reset(); title('Done', 'You are ready', '6 ways to open · your PIN is in your key email and SMS.');
+      document.querySelectorAll('#ways button').forEach(function(x){ x.classList.remove('on'); });
     } catch (e) {}
   }
   function setType(t){ T = t; RUN++; document.querySelectorAll('.tab').forEach(function(b){ b.classList.toggle('on', b.dataset.t === t); });
-    var I = INFO[t]; $('steps').innerHTML = '<h3>' + I.name + ' · ' + I.kind + '</h3><b>With your PIN</b><br>' + I.steps.map(function(s, i){ return (i + 1) + '. ' + s; }).join('<br>') + '<br><br><b>With the app</b><br>1. Open the guest key app from your email.<br>2. Stand near the door, tap OPEN.<br>3. Green light: ' + (t === 'lever' ? 'push the handle down.' : 'push the door.');
+    var I = INFO[t]; $('steps').innerHTML = '<h3>' + I.name + ' · ' + I.kind + ' — 6 ways to open</h3>'
+      + WAYS.slice(0, 5).map(function(w, i){ return '<b>' + (i + 1) + '. ' + w.ic + ' ' + w.t + '</b><br>' + w.how; }).join('<br><br>')
+      + '<br><br><b>6. 🔢 PIN</b><br>' + I.steps.map(function(x, i){ return (i + 1) + ') ' + x; }).join('<br>')
+      + '<br><br>Green light: ' + (t === 'lever' ? 'push the handle down.' : 'push the door.') + ' App ways 1–4 work in the StayLock Key app (Android).';
     reset(); title('8 Hostel', I.name, I.kind + ' · tap ▶ to watch'); $('play').style.display = ''; }
   document.querySelectorAll('.tab').forEach(function(b){ b.onclick = function(){ setType(b.dataset.t); }; });
   $('play').onclick = function(){ play('all'); };
-  $('bApp').onclick = function(){ this.classList.add('on'); play('app'); };
-  $('bPin').onclick = function(){ this.classList.add('on'); play('pin'); };
+  $('ways').innerHTML = WAYS.map(function(w, i){ return '<button data-w="' + i + '"><b>' + w.ic + '</b>' + w.t + '</button>'; }).join('');
+  document.querySelectorAll('#ways button').forEach(function(x){ x.onclick = function(){ play(+x.dataset.w); }; });
   $('bAll').onclick = function(){ play('all'); };
   setType(T);
 })();
