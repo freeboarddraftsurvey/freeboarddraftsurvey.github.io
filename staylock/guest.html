@@ -1245,6 +1245,32 @@ function gNote(t){
   n.style.cssText = 'position:fixed;left:16px;right:16px;bottom:86px;z-index:99;background:#1E7A35;color:#fff;font-size:14px;font-weight:600;padding:12px 14px;border-radius:12px;text-align:center;box-shadow:0 6px 20px rgba(0,0,0,.25)';
   document.body.appendChild(n); setTimeout(function(){ n.remove(); }, 4500);
 }
+// StayLock Key app: stay signed in until the stay ends (check-out time, checked out or cancelled), then forget it by itself
+var G_APP = !!window.StayLockNative;
+function gStayEnded(s){
+  if (!s || !s.status || ['checked_out', 'cancelled', 'no_show'].indexOf(s.status) >= 0) return true;
+  var ends = (s.rooms || []).map(function(r){ return new Date(r.check_out).getTime(); }).sort().pop() || 0;
+  return !!ends && ends < Date.now();
+}
+function gEndStay(why){
+  try { localStorage.removeItem(G_SAVE); localStorage.removeItem('sl_off'); } catch (e) {}
+  try { if (G_APP) { StayLockNative.clearKeys('guest'); if (StayLockNative.saveGuest) StayLockNative.saveGuest('', ''); } } catch (e) {}
+  LIVE.code = null; LIVE.email = null; LIVE.stay = null;
+  showScreen('welcome'); gSavedBtn();
+  var bc = document.getElementById('booking-code'), be = document.getElementById('booking-email'); if (bc) bc.value = ''; if (be) be.value = '';
+  gCodeMsg(why || 'Your stay has ended. Thank you for staying with us!');
+}
+function gAppRemember(){ try { if (G_APP && StayLockNative.saveGuest && LIVE.code) StayLockNative.saveGuest(String(LIVE.code), String(LIVE.email || '')); } catch (e) {} }
+// check the stay again with internet; ended = sign out and remove the keys
+function gAppRecheck(){
+  if (!G_APP || !LIVE.code || !navigator.onLine || !window.supabase) return;
+  if (!LIVE.sb) LIVE.sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+  LIVE.sb.rpc('guest_stay', { p_code: LIVE.code, p_email: LIVE.email }).then(function(r){
+    if (r.error) return;
+    if (gStayEnded(r.data)) return gEndStay(r.data && r.data.status === 'checked_out' ? 'You are checked out. Thank you for staying with us!' : r.data && r.data.status ? 'Your stay has ended. Thank you for staying with us!' : 'This booking was cancelled or is no longer active.');
+    gSaveKey(r.data); liveApplyStay(r.data);
+  });
+}
 function gLoadKey(){
   try {
     var x = JSON.parse(localStorage.getItem(G_SAVE) || 'null'); if (!x || !x.stay) return null;
@@ -1294,7 +1320,17 @@ window.addEventListener('load', function(){
   if ('serviceWorker' in navigator) navigator.serviceWorker.ready.then(function(){ if (ol) ol.textContent = 'Guest key v10 · ✓ works offline'; });
   else if (ol) ol.textContent = 'Guest key v10 · this browser cannot save for offline';
   var sv = gLoadKey(); if (sv) { var bc = document.getElementById('booking-code'); if (bc && !bc.value) bc.value = sv.code; }
+  if (G_APP && !sv) { try { StayLockNative.clearKeys('guest'); if (StayLockNative.saveGuest) StayLockNative.saveGuest('', ''); } catch (e) {} }   // stay long over
+  if (G_APP && sv) {
+    if (gStayEnded(sv.stay)) { gEndStay(); return; }
+    LIVE.code = sv.code; LIVE.email = sv.email; gAppRemember();
+    liveApplyStay(sv.stay); finishCheckin();
+    gAppRecheck();
+  }
 });
+// app back on screen or internet back: check the stay again
+document.addEventListener('visibilitychange', function(){ if (!document.hidden) gAppRecheck(); });
+window.addEventListener('online', gAppRecheck);
 
 
 function gFmtDay(d){ var x = new Date(d + 'T00:00:00'); return x.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }); }
@@ -1324,7 +1360,8 @@ async function submitBookingCode(){
   }
   if (!res.data) { gCodeMsg('Code not found — check your confirmation email and try again.'); return; }
   LIVE.code = code; LIVE.email = email;
-  gSaveKey(res.data);
+  if (G_APP && gStayEnded(res.data)) { gCodeMsg(res.data.status === 'checked_out' ? 'This stay is already checked out.' : 'This stay has ended.'); return; }
+  gSaveKey(res.data); gAppRemember();
   liveApplyStay(res.data);
   showScreen('checkin');
 }

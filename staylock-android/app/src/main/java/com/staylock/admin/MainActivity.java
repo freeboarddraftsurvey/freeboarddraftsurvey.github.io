@@ -390,6 +390,14 @@ public class MainActivity extends AppCompatActivity {
         @JavascriptInterface
         public void quickOpen(boolean on) { runOnUiThread(() -> { if (on) askNotify(); QuickOpen.setEnabled(MainActivity.this, on); }); }
 
+        // the guest's booking code + email, so the app can check in the background if the stay is still on
+        @JavascriptInterface
+        public void saveGuest(String code, String email) {
+            SharedPreferences.Editor e = keyStore().edit();
+            if (code == null || code.isEmpty()) e.remove("g_code").remove("g_email"); else e.putString("g_code", code).putString("g_email", email == null ? "" : email);
+            e.apply();
+        }
+
         @JavascriptInterface
         public String quickOpenState() { return QuickOpen.enabled(MainActivity.this) ? "1" : "0"; }
 

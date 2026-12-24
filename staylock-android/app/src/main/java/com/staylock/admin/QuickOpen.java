@@ -89,6 +89,7 @@ public class QuickOpen extends Service {
     static void refresh(Context c) {
         NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
         JSONArray keys = validKeys(c);
+        schedule(c, keys.length() > 0);
         if (!BuildConfig.GUEST || !enabled(c) || keys.length() == 0 || !canNotify(c)) { nm.cancel(NOTE_ID); return; }
         channels(c);
         Intent app = new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP);
@@ -99,7 +100,8 @@ public class QuickOpen extends Service {
             .setContentIntent(PendingIntent.getActivity(c, 0, app, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT))
             .setOngoing(true).setOnlyAlertOnce(true).setShowWhen(false)
             .setVisibility(Notification.VISIBILITY_PUBLIC)
-            .setCategory(Notification.CATEGORY_STATUS);
+            .setCategory(Notification.CATEGORY_STATUS)
+            .setDeleteIntent(PendingIntent.getBroadcast(c, 1, new Intent(c, QuickOpenReceiver.class).setAction(QuickOpenReceiver.REFRESH), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));   // swiped away: show it again
         long end = 0;
         for (int i = 0; i < keys.length() && i < 3; i++) {
             JSONObject k = keys.optJSONObject(i);
@@ -114,6 +116,15 @@ public class QuickOpen extends Service {
         }
         if (end > 0 && Build.VERSION.SDK_INT >= 26) b.setTimeoutAfter(Math.max(60000, end - System.currentTimeMillis()));   // gone at check-out
         nm.notify(NOTE_ID, b.build());
+    }
+
+    /** every 30 minutes during a stay: put the notification back if it is gone, and check the booking */
+    static void schedule(Context c, boolean on) {
+        android.app.AlarmManager am = (android.app.AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
+        PendingIntent pi = PendingIntent.getBroadcast(c, 2, new Intent(c, QuickOpenReceiver.class).setAction(QuickOpenReceiver.REFRESH), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+        if (am == null) return;
+        if (on && BuildConfig.GUEST) am.setInexactRepeating(android.app.AlarmManager.ELAPSED_REALTIME, android.os.SystemClock.elapsedRealtime() + 1800000L, 1800000L, pi);
+        else am.cancel(pi);
     }
 
     // ---------- the OPEN button: a short service that opens the door by Bluetooth ----------
