@@ -1008,6 +1008,10 @@
   // ---------- 3 ways to open: StayLock Key app (Bluetooth), web key (this button, internet), PIN on the keypad ----------
   var IN_APP = false; try { IN_APP = !!(window.StayLockNative && StayLockNative.isNative && StayLockNative.isNative() === '1'); } catch (e) {}
   var KEY_APK = 'https://book.8hostel.com/app/StayLock-Key.apk';
+  // web key → app: the app signs in by itself (link copied before the download, or "Open in the app")
+  function gAppLink(){ var st = LIVE.stay || {}; return 'https://book.8hostel.com/staylock/guest.html?code=' + encodeURIComponent(LIVE.code || '') + (st.shared ? '&s=' + encodeURIComponent(LIVE.email || '') : '&e=' + encodeURIComponent(LIVE.email || '')); }
+  function gAppHandoff(){ if (!LIVE.code || !LIVE.email) return; try { navigator.clipboard.writeText(gAppLink()); } catch (e) {} }
+  function gAppIntent(){ var q = gAppLink().split('?')[1] || ''; return 'intent://open?' + q + '#Intent;scheme=staylockkey;package=com.staylock.key;S.browser_fallback_url=' + encodeURIComponent(KEY_APK) + ';end'; }
   var gdBtWait = null, gdPrevEvt = window.StayLockEvent;
   window.StayLockEvent = function(json){ var ev = json; if (typeof json === 'string') { try { ev = JSON.parse(json); } catch (e) { ev = {}; } } if (ev && ev.type === 'auto_unlock') gdAutoDone(ev); if (ev && ev.type === 'unlock' && gdBtWait) { var w = gdBtWait; gdBtWait = null; ev.ok ? w.ok() : w.no(new Error(ev.error || 'Could not open')); } if (gdPrevEvt) try { gdPrevEvt(json); } catch (e) {} };
   // StayLock Key app: keep each door's phone key on the phone, so OPEN works later without internet
@@ -1111,8 +1115,9 @@
     d.innerHTML = '<div style="background:#fff;width:100%;max-width:480px;border-radius:22px 22px 0 0;padding:20px 20px calc(20px + env(safe-area-inset-bottom));font-size:14.5px;line-height:1.55;color:#111">'
       + '<div>' + gIco('phone', '#111', 32) + '</div><b style="font-size:18px">' + what + ' works only in the app</b>'
       + '<div style="margin-top:8px;color:#4A4D52">The <b>StayLock Key</b> app opens your door with Bluetooth: no internet needed, and it can open by itself when you come to the door (Auto-unlock).<br><br>Here in the browser, use the <b>OPEN</b> button (web key, needs internet) or your <b>PIN</b>.</div>'
-      + (android ? '<a href="' + KEY_APK + '" style="display:block;text-align:center;margin-top:14px;padding:14px;border-radius:12px;background:#111;color:#fff;font-weight:700;font-size:15px;text-decoration:none">⬇ Click to download the app</a>'
-          + '<div style="font-size:12.5px;color:#8A8D93;margin-top:8px">After download, open the file and tap Install (allow "Install unknown apps" if your phone asks). Then sign in with the same booking code.</div>'
+      + (android ? '<a href="' + KEY_APK + '" onclick="gAppHandoff()" style="display:block;text-align:center;margin-top:14px;padding:14px;border-radius:12px;background:#111;color:#fff;font-weight:700;font-size:15px;text-decoration:none">⬇ Click to download the app</a>'
+          + '<div style="font-size:12.5px;color:#8A8D93;margin-top:8px">After download, open the file and tap Install (allow "Install unknown apps" if your phone asks). Then open the app: <b>you are signed in by yourself</b>.</div>'
+          + (LIVE.code ? '<a href="' + gAppIntent() + '" style="display:block;text-align:center;margin-top:10px;padding:12px;border-radius:12px;border:1px solid #111;color:#111;font-weight:700;font-size:14.5px;text-decoration:none">Already installed? Open my key in the app</a>' : '')
         : '<div style="margin-top:12px;background:#F1F2F4;border-radius:12px;padding:10px 12px;font-size:13.5px;color:#4A4D52">The app is for Android phones. On iPhone, use the OPEN button or your PIN.</div>')
       + '<button type="button" data-x="1" style="margin-top:8px;width:100%;padding:13px;border:1px solid #ccc;border-radius:12px;background:#fff;color:#333;font-size:15px">Close</button></div>';
     d.onclick = function(e){ if (e.target === d || (e.target.getAttribute && e.target.getAttribute('data-x'))) d.remove(); };
@@ -1588,8 +1593,8 @@ window.addEventListener('online', gAppRecheck);
 
 function gFmtDay(d){ var x = new Date(d + 'T00:00:00'); return x.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }); }
 
-(function(){ var m = /[?&]code=([^&]+)/.exec(location.search), sh = /[?&]s=([A-Za-z0-9]{8})(?:&|$)/.exec(location.search);
-  if (m && sh) { var go = function(){ var c = document.getElementById('booking-code'), e = document.getElementById('booking-email'); if (!c || !e) return; c.value = decodeURIComponent(m[1]); e.value = sh[1].toUpperCase();
+(function(){ var m = /[?&]code=([^&]+)/.exec(location.search), sh = /[?&]s=([A-Za-z0-9]{8})(?:&|$)/.exec(location.search) || /[?&]e=([^&]+)/.exec(location.search);
+  if (m && sh) { var go = function(){ var c = document.getElementById('booking-code'), e = document.getElementById('booking-email'); if (!c || !e) return; c.value = decodeURIComponent(m[1]); e.value = /^[A-Za-z0-9]{8}$/.test(sh[1]) ? sh[1].toUpperCase() : decodeURIComponent(sh[1]);
       var tryGo = function(n){ if (window.supabase) submitBookingCode(); else if (n < 40) setTimeout(function(){ tryGo(n + 1); }, 150); }; tryGo(0); };
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go); else go(); return; }
   if (m) { var run = function(){ var el = document.getElementById('booking-code'); if (el) el.value = decodeURIComponent(m[1]); }; if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', run); else run(); } })();

@@ -139,7 +139,37 @@ public class MainActivity extends AppCompatActivity {
         web.addJavascriptInterface(new Bridge(), "StayLockNative");
         if (BuildConfig.GUEST) QuickOpen.refresh(this);   // show / hide the OPEN notification for the stay
         if (!online() && loadSavedPage()) return;   // no internet: the same app screens, saved on this phone
-        web.loadUrl(APP_URL + "&t=" + System.currentTimeMillis());
+        String hand = BuildConfig.GUEST ? signInQuery(getIntent() == null ? null : getIntent().getDataString()) : null;
+        web.loadUrl(APP_URL + (hand != null ? "&" + hand : "") + "&t=" + System.currentTimeMillis());
+    }
+
+    // ---------- sign in by itself: "Open in the app" link, or the key link copied on the web page before the download ----------
+    /** "code=…&s=…" (share code) or "code=…&e=…" from our key link; null if it is not one */
+    static String signInQuery(String link) {
+        if (link == null) return null;
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("(?:staylockkey://open|https://book\\.8hostel\\.com/staylock/guest\\.html)\\?(code=[A-Za-z0-9-]{1,30}&(?:s=[A-Za-z0-9]{8}|e=[^&\\s]{3,120}))").matcher(link.trim());
+        return m.find() ? m.group(1) : null;
+    }
+    boolean clipChecked = false;
+    @Override
+    public void onWindowFocusChanged(boolean focus) {
+        super.onWindowFocusChanged(focus);
+        if (!focus || clipChecked || !BuildConfig.GUEST || web == null) return;
+        clipChecked = true;
+        if (!keyStore().getString("g_code", "").isEmpty()) return;   // already signed in
+        try {
+            android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+            if (cm == null || !cm.hasPrimaryClip() || cm.getPrimaryClip().getItemCount() == 0) return;
+            CharSequence t = cm.getPrimaryClip().getItemAt(0).getText();
+            String q = signInQuery(t == null ? null : t.toString());
+            if (q != null && online()) web.loadUrl(APP_URL + "&" + q + "&t=" + System.currentTimeMillis());
+        } catch (Exception ignored) { }
+    }
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        String q = BuildConfig.GUEST && intent != null ? signInQuery(intent.getDataString()) : null;
+        if (q != null && web != null) web.loadUrl(APP_URL + "&" + q + "&t=" + System.currentTimeMillis());
     }
 
     volatile boolean trustedPage = true;

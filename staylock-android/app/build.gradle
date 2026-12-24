@@ -18,6 +18,7 @@ android {
             buildConfigField "String", "APP_URL", "\"https://book.8hostel.com/staylock/admin.html?app=1\""
             buildConfigField "boolean", "GUEST", "false"
             resValue "string", "app_name", "StayLock"
+            manifestPlaceholders = [appScheme: "staylockadmin"]
         }
         guest {
             dimension "app"
@@ -25,6 +26,7 @@ android {
             buildConfigField "String", "APP_URL", "\"https://book.8hostel.com/staylock/guest.html?app=1\""
             buildConfigField "boolean", "GUEST", "true"
             resValue "string", "app_name", "StayLock Key"
+            manifestPlaceholders = [appScheme: "staylockkey"]
         }
     }
     // release apps are signed with our own key (kept only in GitHub secrets, never in a file)
