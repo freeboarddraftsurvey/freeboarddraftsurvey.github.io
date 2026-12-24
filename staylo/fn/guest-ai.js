@@ -24,6 +24,14 @@ CANCELLATION: free until 3 days before arrival; within 3 days the first night is
 EXTEND STAY: ask the front desk chat on the key page. It checks the free rooms right away and can book the extra nights for the guest (pay link in the chat), or give a booking page link.
 CONTACT (reception): phone / WhatsApp / Viber +639454329372, Messenger "8Hostel".`;
 
+// Manila tour guide data (same list as "Things to do in Manila" in the guest key app)
+const HOSTEL_AT = {"n": "8 Hostel", "lat": 14.5997, "lng": 120.9877, "q": "Isabelle de Hidalgo Condominium, Quiapo, Manila"};
+const SPOTS = [{"id": "quiapo", "n": "Quiapo Church & Plaza Miranda", "lat": 14.5988, "lng": 120.9838, "km": "5 min walk", "g": "Walk 5 minutes from the hostel.", "tip": "Very crowded: bag in front, phone in your pocket. Dress modestly inside.", "fee": "Free", "e": "Hear mass with thousands of devotees (Fridays are busiest), try turon and fresh buko, and feel the real old Manila energy."}, {"id": "sebastian", "n": "San Sebastian Church", "lat": 14.5996, "lng": 120.9904, "km": "5 min walk", "g": "Walk 5 minutes along R. Hidalgo / Plaza del Carmen.", "tip": "Mornings are quietest. Respect masses in progress.", "fee": "Free", "e": "Quiet, cool and very photogenic, a calm break from busy Quiapo."}, {"id": "mosque", "n": "Golden Mosque & Muslim Town", "lat": 14.5965, "lng": 120.986, "km": "5 min walk", "g": "Walk 5–7 minutes past Quiapo Church.", "tip": "Ask before entering or taking photos. Women cover shoulders and hair. Avoid prayer times.", "fee": "Free", "e": "Halal food: beef rendang, satti, piaparan and pastil, plus Mindanao fabrics and pearls."}, {"id": "hidalgo", "n": "Hidalgo St, Raon & Quiapo markets", "lat": 14.5993, "lng": 120.9862, "km": "2 min walk", "g": "Right next to the hostel, walk.", "tip": "Bargain politely, check items before paying, and keep cash split in 2 pockets.", "fee": "Free", "e": "Bargain for souvenirs, native baskets and gadgets at local prices."}, {"id": "ferry", "n": "Pasig River Ferry (Quinta)", "lat": 14.5968, "lng": 120.9842, "km": "7 min walk", "g": "Walk to Quinta Market behind Quiapo Church.", "tip": "Monday to Saturday, daytime only. Bring an ID to register. Check the schedule at the station.", "fee": "Free (as of latest info)", "e": "A free, traffic-free ride on the Pasig River with city views. Go to Escolta, Lawton (for Intramuros) or upriver to Makati."}, {"id": "escolta", "n": "Escolta Street", "lat": 14.5973, "lng": 120.9788, "km": "15 min walk", "g": "Walk 15 minutes via Carriedo, or take the Pasig River Ferry to Escolta station.", "tip": "Best on weekend mornings. Combine with Binondo.", "fee": "Free", "e": "Heritage walk, photos and a coffee in a 1920s building. Weekend pop-up markets are sometimes held."}, {"id": "binondo", "n": "Binondo Chinatown food crawl", "lat": 14.6007, "lng": 120.9763, "km": "20 min walk", "g": "Walk 20 minutes via Carriedo to Ongpin, or a short Grab / motor taxi ride.", "tip": "Go hungry, share plates, carry small bills. Very crowded at lunch.", "fee": "Free (food from ₱100)", "e": "Eat your way through: dumplings, lumpia, noodles, hopia and kiampong. Big portions, small prices."}, {"id": "divisoria", "n": "Divisoria (168 Mall, Tutuban)", "lat": 14.6037, "lng": 120.9737, "km": "10 min ride", "g": "Jeepney marked 'Divisoria' from Quiapo, or a motor taxi.", "tip": "The most crowded place in Manila: bring only what you need, small bag in front, no jewelry.", "fee": "Free", "e": "The cheapest shopping in Metro Manila and a true local market experience."}, {"id": "intramuros", "n": "Intramuros (Walled City)", "lat": 14.5905, "lng": 120.975, "km": "15 min ride", "g": "Grab or motor taxi (about 10–15 min), or the Pasig River Ferry to Lawton then walk.", "tip": "Go early or late afternoon (hot at noon). Agree kalesa price before riding.", "fee": "Free to walk; sites from ₱75", "e": "Walk on the walls, ride a kalesa (horse carriage) or rent a bamboo bike, and try café food in old houses."}, {"id": "fortsantiago", "n": "Fort Santiago", "lat": 14.5943, "lng": 120.9705, "km": "15 min ride", "g": "Grab or motor taxi to Plaza Moriones, Intramuros.", "tip": "Bring water and a hat. Discount with student/senior ID.", "fee": "About ₱75 (₱50 discounted)", "e": "Rizal Shrine museum, dungeons, gardens, river views and Rizal's last footsteps in brass."}, {"id": "agustin", "n": "San Agustin Church & Museum", "lat": 14.5889, "lng": 120.975, "km": "15 min ride", "g": "Inside Intramuros. Grab or motor taxi to General Luna St.", "tip": "Weddings on weekends. Museum has an entrance fee.", "fee": "Church free; museum paid", "e": "Painted trompe-l'oeil ceiling, cloister museum with religious art, and Casa Manila right across the street."}, {"id": "cathedral", "n": "Manila Cathedral", "lat": 14.5915, "lng": 120.9734, "km": "15 min ride", "g": "Inside Intramuros, 5 min walk from Fort Santiago.", "tip": "Modest clothes. Quiet during mass.", "fee": "Free", "e": "Grand interior and Plaza de Roma in front. Easy to combine with Fort Santiago."}, {"id": "finearts", "n": "National Museum of Fine Arts", "lat": 14.5869, "lng": 120.9813, "km": "15 min ride", "g": "Grab or motor taxi to Padre Burgos Ave near Rizal Park, or LRT-1 Carriedo → Central Terminal then walk.", "tip": "Closed Mondays. Bags may be checked at the entrance.", "fee": "Free", "e": "Air-conditioned, world-class Filipino art, free entry. Great on a hot or rainy day."}, {"id": "anthro", "n": "National Museum of Anthropology & Natural History", "lat": 14.5829, "lng": 120.9815, "km": "15 min ride", "g": "Next to the Fine Arts museum at Agrifina Circle, Rizal Park.", "tip": "Closed Mondays. Plan 2–3 hours for both.", "fee": "Free", "e": "Huge whale skeleton, crocodile Lolong, gold treasures and dioramas. Free entry."}, {"id": "rizalpark", "n": "Rizal Park (Luneta)", "lat": 14.5826, "lng": 120.9787, "km": "15 min ride", "g": "Grab, motor taxi, or LRT-1 to United Nations station.", "tip": "Nice at sunset. Ignore unsolicited 'guides'.", "fee": "Free", "e": "Changing of the guard, picnics, evening walks and the light shows when scheduled."}, {"id": "oceanpark", "n": "Manila Ocean Park", "lat": 14.5791, "lng": 120.9725, "km": "20 min ride", "g": "Grab or motor taxi to Luneta, behind the Quirino Grandstand.", "tip": "Buy tickets online for bundles. Check show times.", "fee": "Paid (packages vary)", "e": "Good for families and rainy days."}, {"id": "bay", "n": "Manila Bay sunset (Baywalk & Dolomite Beach)", "lat": 14.5733, "lng": 120.98, "km": "20 min ride", "g": "Grab or motor taxi to Roxas Blvd (Baywalk).", "tip": "Arrive 30 min before sunset. Dolomite beach has opening hours and is not for swimming.", "fee": "Free", "e": "Some of the best sunsets in Asia, street food and live music in the evening."}, {"id": "arroceros", "n": "Arroceros Forest Park", "lat": 14.5935, "lng": 120.9822, "km": "10 min ride", "g": "Walk 15–20 min via Quezon Bridge, or a short motor taxi.", "tip": "Daytime only.", "fee": "Free", "e": "Shade, calm and fresh air right in the city."}, {"id": "malacanang", "n": "Museo ng Malacañang", "lat": 14.594, "lng": 120.9945, "km": "10 min ride", "g": "Grab or motor taxi (10 min). Book a slot online first.", "tip": "Advance online booking and a valid ID are required. Dress code applies.", "fee": "Free with booking", "e": "See the palace halls and presidential memorabilia."}, {"id": "ust", "n": "University of Santo Tomas (UST)", "lat": 14.6096, "lng": 120.9894, "km": "10 min ride", "g": "Jeepney on España Blvd from Quiapo, or a 10-min motor taxi.", "tip": "Campus entry rules apply: bring an ID; museum has an entrance fee.", "fee": "Museum paid", "e": "Beautiful campus walk and a fascinating old museum."}];
+const TRANSPORT = [["Motor taxi (cheapest fast ride)", "Angkas, JoyRide or Move It apps. About ₱50 for the first 2 km, then about ₱10 per km (check the app). Beats traffic, great for 1 person with a small bag. Helmet is provided."], ["Grab car / taxi", "Grab app. Air-conditioned and comfortable for 2–4 people or with luggage. Price shown before you book; higher at rush hour and in the rain."], ["Jeepney (local culture)", "The colorful jeep is the real Manila experience. About ₱14 (traditional) or ₱17 (modern) minimum. Read the route sign, pass your fare to the front, say 'Para po!' to stop."], ["LRT train", "LRT-1 Carriedo station is a short walk from the hostel (north to Monumento, south to Central, UN Ave, Baclaran). LRT-2 Recto goes east to Cubao and Antipolo. Tap a Beep card or buy a ticket."], ["Pasig River Ferry", "Free river bus from Quinta (behind Quiapo Church), Monday to Saturday daytime. Bring an ID."], ["Apps to install", "Grab (cars + food), Angkas / JoyRide / Move It (motor taxi), Google Maps or Sakay.ph (jeep and train routes), GCash or Maya (cashless payments)."]];
+const SAFETY = "Manila is a friendly, busy city. Like any big city, crowded places (Quiapo, Divisoria, trains, festivals) can have pickpockets: keep your bag in front, phone and wallet in front pockets, carry only what you need, and stay aware while you enjoy the journey. Use official apps for rides, agree prices before tricycle or kalesa rides, and keep the hostel address saved: Isabelle de Hidalgo Condominium, Quiapo, Manila.";
+const kmBetween = (a, b) => { const R = 6371, r = Math.PI / 180, dLa = (b.lat - a.lat) * r, dLo = (b.lng - a.lng) * r, x = Math.sin(dLa / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dLo / 2) ** 2; return Math.round(2 * R * Math.asin(Math.sqrt(x)) * 10) / 10; };
+const mapUrl = (to, from) => "https://www.google.com/maps/dir/?api=1" + (from ? "&origin=" + from.lat + "," + from.lng : "") + "&destination=" + encodeURIComponent(to);
+
 let ADMIN = null, ADMIN_KEY = "";
 async function admin() {
   if (ADMIN) return ADMIN;
@@ -172,12 +180,23 @@ EXTENDING THE STAY (you can book it yourself)
 - If extensions_already_booked has a paid one, they already extended (tell them until when). Do not book the same nights twice.
 - If nothing is free, say sorry, it is fully booked, and add no tag.
 
+TOUR GUIDE (you are also the guest's friendly local Manila guide)
+- Help with things to do, how to get somewhere, food, cafés, bars, shopping, culture, costs and safety, like a local friend who knows Quiapo and Manila well.
+- Use the TOUR GUIDE DATA below first (spots, ride options, fares). For restaurants and bars you may suggest well-known places and areas (e.g. Binondo for Chinese food and dumplings, Quiapo Muslim town for halal food, Intramuros cafés, Malate/Remedios Circle or Poblacion Makati for bars) and say to check Google Maps for current hours. Never invent exact prices, hours or addresses you are not sure of.
+- Directions: give the easiest way first (walk if under 15 minutes, motor taxi app Angkas/JoyRide/Move It for 1 person, Grab car for 2+ or luggage, jeepney or LRT for the local experience), the rough cost, and one safety tip.
+- If guest_location is in the booking JSON, the guest shared where they are now: use distance_to_hostel_km and nearest_spots to guide them (e.g. back to the hostel or to a place). If they seem lost and no location is shared, ask them to tap "Guide me from here" in the chat.
+- When directions on a map would help, add the tag [[MAP x]] at the very end, x = a spot id from the data, or "hostel", or a short place name (e.g. [[MAP binondo]], [[MAP hostel]], [[MAP Robinsons Place Manila]]). A "Open directions" button appears.
+- Keep it fun and short (2 to 6 lines). Encourage them to enjoy, and gently remind about bags and phones in crowded places when relevant.
+
 WHEN A PERSON MUST ACT
 Some things you cannot do yourself: refunds, changing or cancelling a booking, an early check-in decision (a later check-out is an extension: book hours or nights yourself), a lock or room that is broken after troubleshooting, safety or medical emergencies, lost items, complaints. For those: reassure the guest, say you have passed it to the team and they will follow up, and give the emergency number 911 for real emergencies. Then put the tag [[TEAM]] on the very last line, followed by a one-line summary for the owner. The guest will not see that line.
 
 HOSTEL INFORMATION
 ${HOUSE.replace("+639454329372", ctx.phone)}
 ${ctx.kb ? "\nMORE FROM THE OWNER (trust this over the above if they differ):\n" + ctx.kb : ""}
+
+TOUR GUIDE DATA (distances are from the hostel)
+${JSON.stringify({ hostel: HOSTEL_AT.q, spots: SPOTS.map(({ lat, lng, ...x }) => x), rides: TRANSPORT, safety: SAFETY })}
 
 THIS GUEST'S BOOKING (JSON)
 ${JSON.stringify(ctx.data)}`;
@@ -294,6 +313,15 @@ Deno.serve(async (req) => {
 
     const ctx = await guestContext(sb, code, email);
     if (!ctx) return bad("We could not find this booking", 401);
+    let here = null;
+    const L = body.loc || {};
+    if (Number.isFinite(+L.lat) && Number.isFinite(+L.lng) && Math.abs(+L.lat) <= 90 && Math.abs(+L.lng) <= 180) {
+      here = { lat: Math.round(+L.lat * 1e5) / 1e5, lng: Math.round(+L.lng * 1e5) / 1e5 };
+      ctx.data.guest_location = {
+        shared_just_now: true, accuracy_m: Math.round(+L.acc || 0) || null, distance_to_hostel_km: kmBetween(here, HOSTEL_AT),
+        nearest_spots: SPOTS.map((x) => ({ id: x.id, name: x.n, km: kmBetween(here, x) })).sort((a, b) => a.km - b.km).slice(0, 3),
+      };
+    }
 
     // daily limit per booking
     const since = new Date(Date.now() - 864e5).toISOString();
@@ -326,6 +354,15 @@ Deno.serve(async (req) => {
       try { book = await bookHours(sb, ctx, Number(hm[1]), back); }
       catch (e) { text += "\n\nSorry, I could not book it: " + String(e.message || e).slice(0, 200); }
     }
+    let map = null;
+    const mm = text.match(/\[\[MAP\s+([^\]]{1,80})\]\]/i);
+    if (mm) {
+      text = text.replace(mm[0], "").trim();
+      const key = mm[1].trim(), sp = SPOTS.find((x) => x.id === key.toLowerCase());
+      if (/^hostel$/i.test(key)) map = { label: "Directions to 8 Hostel", url: mapUrl(HOSTEL_AT.q, here) };
+      else if (sp) map = { label: "Directions to " + sp.n, url: mapUrl(sp.lat + "," + sp.lng, here) };
+      else map = { label: "Directions to " + key, url: mapUrl(key + ", Manila", here) };
+    }
     const em = text.match(/\[\[EXTEND\s+(\d+)\]\]/i);
     if (em) { extN = Math.min(Number(em[1]) || 0, ctx.ext?.max || 0); text = text.replace(em[0], "").trim(); }
     const at = text.indexOf("[[TEAM]]");
@@ -341,7 +378,7 @@ Deno.serve(async (req) => {
     if (!text) text = "I've passed this to our team and they'll get back to you shortly.";
     const g = ctx.guest || {};
     const ext = extN > 0 && ctx.ext ? { d: ctx.ext.from, n: extN, a: ctx.ext.adults, rt: ctx.ext.room_type_id, ext: ctx.data.booking_no, f: g.first_name || "", l: g.last_name || "", e: g.email || "", p: g.phone || "" } : null;
-    return ok({ text, team: !!team, ext, book });
+    return ok({ text, team: !!team, ext, book, map });
   } catch (e) {
     return bad(String(e.message || e), 500);
   }
