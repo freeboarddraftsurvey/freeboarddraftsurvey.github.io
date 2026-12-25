@@ -82,7 +82,11 @@ function otaIn(t) {
   if (/expedia|hotels\.com/.test(t)) return "expedia"; if (/hostelworld/.test(t)) return "hostelworld"; if (/airbnb/.test(t)) return "airbnb";
   if (/traveloka/.test(t)) return "traveloka"; if (/hotelbeds/.test(t)) return "hotelbeds"; return "";
 }
+// Exely channel codes (seen in our bookings): AGD Agoda, BGC Booking.com, HSW Hostelworld, EXP Expedia, CTP Trip.com
+const EX_CODES = { AGD: "agoda", BGC: "booking_com", BKG: "booking_com", HSW: "hostelworld", EXP: "expedia", CTP: "trip_com", TRP: "trip_com", ABB: "airbnb", AIR: "airbnb", TVL: "traveloka", HTB: "hotelbeds" };
 function source(b) {
+  const code = String((b.source || {}).code || "").toUpperCase();
+  if (EX_CODES[code]) return EX_CODES[code];
   const p = (String((b.source || {}).code || "") + " " + String((b.source || {}).type || "") + " " + String((b.source || {}).sourceUrl || "")).toLowerCase();
   const first = otaIn(p);
   if (first) return first;
