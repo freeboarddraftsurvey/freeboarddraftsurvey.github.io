@@ -2334,16 +2334,47 @@ function nativeUnlockDone(ev){
   setTimeout(function(){ setLockStatus('idle'); label.textContent = 'OPEN'; }, 2600);
 }
 var demoToggleUnlock = toggleUnlock;
+// remote open through a StayLock Air gateway (works from anywhere with internet)
+async function remoteOpen(doorId){
+  var ss = await LIVE.sb.auth.getSession(), tok = ss.data && ss.data.session && ss.data.session.access_token;
+  var r = await fetch(SUPABASE_URL + '/functions/v1/staylock-sync', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: SUPABASE_KEY, Authorization: 'Bearer ' + (tok || SUPABASE_KEY) },
+    body: JSON.stringify({ action: 'remote_open', door_id: doorId }) });
+  var j = {}; try { j = await r.json(); } catch (e) {}
+  if (!r.ok || j.error || !j.ok) throw new Error(j.error || ('Error ' + r.status));
+  return j;
+}
+function remoteOpenDone(ok, err){
+  unlockBusy = false; var btn = document.getElementById('unlock-btn'), label = document.getElementById('unlock-label');
+  if (ok) { if (!btn.classList.contains('unlocked')) applyUnlockToggle(); setLockStatus('open'); label.textContent = 'OPEN';
+    setTimeout(function(){ if (btn.classList.contains('unlocked')) { applyUnlockToggle(); setLockStatus('idle'); } }, 5000); return; }
+  setLockStatus('failed'); label.textContent = 'FAILED'; uiAlert('Could not open: ' + err);
+  setTimeout(function(){ setLockStatus('idle'); label.textContent = 'OPEN'; }, 2600);
+}
 toggleUnlock = async function(){
   var btn = document.getElementById('unlock-btn');
+  if (LIVE.mode === 'live' && !NATIVE && currentRoom && currentRoom.paired && !btn.classList.contains('unlocked') && navigator.onLine) {
+    // in a browser: no Bluetooth, open through the gateway
+    if (unlockBusy) return; unlockBusy = true; setLockStatus('opening'); document.getElementById('unlock-label').textContent = 'OPENING';
+    try { await remoteOpen(currentRoom.doorId); remoteOpenDone(true); } catch (e) { remoteOpenDone(false, e.message); }
+    return;
+  }
   if (!NATIVE || (LIVE.mode !== 'live' && LIVE.mode !== 'offline') || !currentRoom || !currentRoom.paired || btn.classList.contains('unlocked')) return demoToggleUnlock();
   if (unlockBusy) return;
   unlockBusy = true; setLockStatus('opening'); document.getElementById('unlock-label').textContent = 'OPENING';
+  var room = currentRoom;
+  // Bluetooth first (fast when you stand at the door); far away or no answer → through the gateway (needs internet)
+  var viaGateway = async function(btErr){
+    if (LIVE.mode !== 'live' || !navigator.onLine) return nativeUnlockDone({ ok: false, error: btErr });
+    document.getElementById('unlock-label').textContent = 'VIA AIR';
+    try { await remoteOpen(room.doorId); remoteOpenDone(true); }
+    catch (e) { remoteOpenDone(false, 'Bluetooth: ' + btErr + '\nGateway: ' + e.message + '\n\nAt the door: touch the keypad to wake the lock and tap OPEN again.'); }
+  };
   try {
-    var ld = await lockKeyFor(currentRoom.doorId);
-    nativeUnlockTimer = setTimeout(function(){ nativeUnlockDone({ ok: false, error: 'no answer from the lock' }); }, 20000);
+    var ld = await lockKeyFor(room.doorId);
+    window.ADMIN_BT = function(ev){ window.ADMIN_BT = null; clearTimeout(nativeUnlockTimer); if (ev.ok) nativeUnlockDone(ev); else viaGateway(ev.error || 'no answer from the lock'); };
+    nativeUnlockTimer = setTimeout(function(){ if (window.ADMIN_BT) { window.ADMIN_BT = null; viaGateway('no answer from the lock'); } }, 9000);
     StayLockNative.unlock(ld);
-  } catch (e) { nativeUnlockDone({ ok: false, error: e.message }); }
+  } catch (e) { window.ADMIN_BT = null; viaGateway(e.message); }
 };
 
 /* ---------- Disconnect (reset) a paired lock ---------- */
@@ -2576,7 +2607,7 @@ window.StayLockEvent = function(json){
   } else if (ev.type === 'reset') {
     resetDone(ev);
   } else if (ev.type === 'unlock') {
-    if (window.STAFF_BT) { var sb1 = window.STAFF_BT; window.STAFF_BT = null; sb1(ev); } else nativeUnlockDone(ev);
+    if (window.STAFF_BT) { var sb1 = window.STAFF_BT; window.STAFF_BT = null; sb1(ev); } else if (window.ADMIN_BT) window.ADMIN_BT(ev); else nativeUnlockDone(ev);
   } else if (ev.type === 'init') {
     if (!ev.ok) { PAIR.busy = false; pairMsg('Pairing failed: ' + ev.error, true); return; }
     if (LIVE.mode !== 'live') { PAIR.busy = false; pairMsg('Paired, but you are in sample mode — sign in with Staylo to save it.', true); return; }

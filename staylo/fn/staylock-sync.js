@@ -1246,8 +1246,15 @@ Deno.serve(async (req) => {
       // deno-lint-ignore no-explicit-any
       const lk = (d as any).locks;
       if (!lk?.ttlock_lock_id) return reply({ error: "This door has no lock linked yet." }, 400);
-      if (!lk.has_gateway) return reply({ error: "Remote open needs a StayLock Air gateway near this lock." }, 400);
-      await tt("/v3/lock/unlock", { clientId: CID, accessToken: at, lockId: lk.ttlock_lock_id, date: Date.now() });
+      // try even if our copy says "no gateway": a StayLock Air added later reaches the lock before the next lock sync
+      try { await tt("/v3/lock/unlock", { clientId: CID, accessToken: at, lockId: lk.ttlock_lock_id, date: Date.now() }); }
+      catch (e) {
+        if (lk.has_gateway) await sb.from("locks").update({ has_gateway: false }).eq("ttlock_lock_id", lk.ttlock_lock_id).then(() => {}, () => {});
+        const m = String((e as Error).message || e);
+        return reply({ error: /-3003|-2012|gateway|offline|busy|time/i.test(m) || !lk.has_gateway
+          ? "No StayLock Air gateway reaches this lock (or it is offline). Put a gateway on the same floor, near the door, and check its WiFi." : m }, 400);
+      }
+      if (!lk.has_gateway) await sb.from("locks").update({ has_gateway: true }).eq("ttlock_lock_id", lk.ttlock_lock_id).then(() => {}, () => {});
       await sb.from("door_logs").insert({ property_id: d.property_id, door_id: d.id, who: userEmail || "Staff", method: "remote", detail: "Opened from Staylo (remote)", success: true });
       return reply({ ok: true, door: d.name });
     }
