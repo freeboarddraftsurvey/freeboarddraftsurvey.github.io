@@ -42,8 +42,29 @@ Deno.serve(async (req) => {
   if (!won || !won.length) return out({ ok: true, already: true });
 
   const amt = Math.round((Number(e.paid_amount) || Number(inv.amount) || 0) * 100) / 100;
+  const ref = (String(e.payment_channel || e.payment_method || "Xendit") + " " + String(e.id || "")).trim().slice(0, 80);
+
+  // extra person(s) paid in the guest key chat (external id staylo_<no>_x<persons>_<time>): add to the booking, then email the guest
+  const xm = ext.match(/_x(\d+)_\d+$/);
+  if (xm) {
+    const n = Number(xm[1]);
+    const { data: b } = await sb.from("bookings").select("total,paid,prepay_due,notes").eq("id", inv.booking_id).maybeSingle();
+    await sb.from("booking_services").insert({ booking_id: inv.booking_id, property_id: inv.property_id, service_id: null,
+      description: "Extra person x" + n + " (foam mattress, pillow, blanket)", quantity: n, amount: amt });
+    if (b) await sb.from("bookings").update({ total: Math.round(((Number(b.total) || 0) + amt) * 100) / 100,
+      prepay_due: b.prepay_due == null ? null : Math.round((Number(b.prepay_due) + amt) * 100) / 100,
+      paid: Math.round(((Number(b.paid) || 0) + amt) * 100) / 100,
+      notes: [b.notes, "Extra person x" + n + " paid online in the guest chat (PHP " + amt + ")"].filter(Boolean).join(" | ") }).eq("id", inv.booking_id);
+    await sb.from("payments").insert({ booking_id: inv.booking_id, property_id: inv.property_id, amount: amt, method: "xendit", status: "paid", provider_ref: ref });
+    try {
+      const { data: sec } = await sb.from("staylock_private").select("v").eq("k", "cron_secret").maybeSingle();
+      if (sec && sec.v) await fetch(Deno.env.get("SUPABASE_URL") + "/functions/v1/send-email", { method: "POST", headers: { "Content-Type": "application/json", "x-sync-secret": sec.v },
+        body: JSON.stringify({ booking_id: inv.booking_id, type: "extra", persons: n, amount: amt }) });
+    } catch (_) {}
+    return out({ ok: true, extra: n });
+  }
   await sb.from("payments").insert({ booking_id: inv.booking_id, property_id: inv.property_id, amount: amt, method: "xendit", status: "paid",
-    provider_ref: (String(e.payment_channel || e.payment_method || "Xendit") + " " + String(e.id || "")).trim().slice(0, 80) });
+    provider_ref: ref });
   const { data: b } = await sb.from("bookings").select("paid,status").eq("id", inv.booking_id).maybeSingle();
   if (b) {
     const patch = { paid: Math.round(((Number(b.paid) || 0) + amt) * 100) / 100 };

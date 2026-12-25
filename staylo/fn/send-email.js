@@ -357,6 +357,46 @@ function priceLines(ctx: any, stay: string) {
 }
 
 
+// ---------- extra person confirmation: sent by xendit-webhook after the guest pays for extra person(s) in the chat ----------
+// deno-lint-ignore no-explicit-any
+async function sendExtra(sb: any, bookingId: string, persons: number, amount: number) {
+  const ctx = await context(sb, bookingId), b = ctx.b, g = ctx.g || {};
+  if (!g.email) return { skipped: "no guest email" };
+  // deno-lint-ignore no-explicit-any
+  const live = ctx.brs.filter((r: any) => r.active !== false);
+  // deno-lint-ignore no-explicit-any
+  const ids = live.map((r: any) => r.unit_id).filter(Boolean);
+  const { data: us } = ids.length ? await sb.from("units").select("id,name").in("id", ids) : { data: [] };
+  // deno-lint-ignore no-explicit-any
+  const unit = live.map((r: any) => ((us || []).find((u: any) => u.id === r.unit_id) || {}).name).filter(Boolean).join(", ");
+  const first = live[0] || ctx.br, last = live[live.length - 1] || ctx.br;
+  // deno-lint-ignore no-explicit-any
+  const allX = ctx.svc.filter((x: any) => /^Extra person/i.test(x.description || "")).reduce((a: number, x: any) => a + (Number(x.quantity) || 0), 0);
+  const name = ctx.p.name || "8 Hostel", pm = ctx.st.pmain || {}, mail = pm.email_guest || "";
+  const n = Math.max(1, persons | 0), who = [g.first_name, g.last_name].filter(Boolean).join(" ");
+  const row = (a: string, v: string, bold?: boolean) => `<tr><td style="padding:8px 0;color:#555;border-bottom:1px solid #eee">${a}</td><td style="padding:8px 0;text-align:right;border-bottom:1px solid #eee;${bold ? "font-weight:bold;font-size:17px;color:#111" : ""}">${v}</td></tr>`;
+  const html = `<!doctype html><html><body style="margin:0;background:#f4f4f5;font-family:Arial,Helvetica,sans-serif;color:#111"><div style="max-width:560px;margin:0 auto;padding:18px 12px"><div style="background:#fff;border-radius:12px;padding:24px 22px">`
+    + `<div style="font-size:20px;font-weight:bold">${esc(name)}</div>`
+    + `<table style="width:100%;border-collapse:collapse;margin:12px 0 16px"><tr><td style="width:70px;height:3px;background:#c8102e;font-size:0">&nbsp;</td><td style="height:3px;background:#111;font-size:0">&nbsp;</td></tr></table>`
+    + `<div style="font-size:11px;letter-spacing:2px;color:#1E7A35;font-weight:bold">ADDITIONAL PAYMENT CONFIRMED</div>`
+    + `<div style="font-size:18px;font-weight:bold;margin:6px 0 4px">${n} extra person${n > 1 ? "s" : ""} added to your room ✓</div>`
+    + `<div style="font-size:14px;color:#444;line-height:1.5">Hi ${esc(g.first_name || "there")}, thank you! Your payment is received. We will prepare an extra foam mattress, pillow and blanket for each extra person.</div>`
+    + `<table style="width:100%;border-collapse:collapse;font-size:14px;margin-top:14px">`
+    + row("Guest", "<b>" + esc(who || "Guest") + "</b>")
+    + row("Booking No.", esc(String(b.booking_no || "")))
+    + row("Room", esc([ctx.rt?.name, unit].filter(Boolean).join(" · ") || "Your room"))
+    + row("Check-in", esc(first.check_in ? fmtD(first.check_in) + " " + fmtT(first.check_in) : ""))
+    + row("Check-out", esc(last.check_out ? fmtD(last.check_out) + " " + fmtT(last.check_out) : ""))
+    + row("Extra persons added now", String(n))
+    + (allX > n ? row("Extra persons on this booking", String(allX)) : "")
+    + row("Amount paid", peso(amount), true)
+    + `</table>`
+    + `<div style="font-size:13px;color:#444;line-height:1.5;margin-top:14px">The room is made for its listed number of guests, so it will be a little tight. Your extra guests are registered with your booking and use the same door code. Please keep the house rules (no smoking, keep noise low).</div>`
+    + `<div style="font-size:12px;color:#777;margin-top:14px">Questions? Use the front desk chat on your key page${mail ? " or email " + esc(mail) : ""}.</div></div></div></body></html>`;
+  await brevo(g.email, who, "Extra person confirmed · booking " + b.booking_no + " · " + name, html, name, mail || null, []);
+  return { sent: g.email };
+}
+
 // ---------- payment receipt (acknowledgement receipt) emailed to the guest after every payment ----------
 const PAY_NAMES: Record<string, string> = { cash: "Cash", gcash: "GCash", maya: "Maya", card: "Card", bank: "Bank transfer", xendit: "Online payment", ota: "Paid to OTA" };
 // deno-lint-ignore no-explicit-any
@@ -525,6 +565,13 @@ Deno.serve(async (req) => {
       const { data: sec } = await sb.from("staylock_private").select("v").eq("k", "cron_secret").maybeSingle();
       if (!sec?.v || sec.v !== syncSec) return bad("forbidden", 403);
       return ok(await sendReceipt(sb, String(body.payment_id)));
+    }
+    // extra person confirmation (from xendit-webhook)
+    if (syncSec && body.type === "extra" && body.booking_id) {
+      if (!sb) return bad("Server key not available");
+      const { data: sec } = await sb.from("staylock_private").select("v").eq("k", "cron_secret").maybeSingle();
+      if (!sec?.v || sec.v !== syncSec) return bad("forbidden", 403);
+      return ok(await sendExtra(sb, String(body.booking_id), Number(body.persons) || 1, Number(body.amount) || 0));
     }
     if (syncSec && body.booking_id) {
       if (!sb) return bad("Server key not available");

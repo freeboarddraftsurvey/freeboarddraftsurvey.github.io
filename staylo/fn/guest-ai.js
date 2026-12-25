@@ -20,7 +20,8 @@ The guest can also open doors from the "Your keys" cards on this key page, and a
 Common Wi-Fi (if the guest has no personal Wi-Fi code below): name "8Hostel WIFI", password 852193.
 ADDRESS: 8 Hostel, Isabelle de Hidalgo Condominium, Quiapo, Manila. Units 102, 105, 614 and 921. Near universities, Quiapo Church and tourist spots.
 HOUSE RULES: no smoking; no visitors; keep noise low; shoes and slippers in the locker area; do not leave belongings unattended (8 Hostel is not responsible for lost items); rooms are mixed dorm pods, be friendly but careful; no firearms or weapons; report any damage right away.
-CANCELLATION: free until 3 days before arrival; within 3 days the first night is charged; no-show is charged 100%.
+CANCELLATION: depends on the rate booked (see your_rate_terms). Flexible rates: free until 3 days before arrival; within 3 days the first night is charged; no-show is charged 100%. Non-refundable rates: no refund, no date change, unused nights cannot be moved to other dates.
+EXTRA PERSON: allowed in any room if the guests accept it will be tight; extra foam, pillow and blanket provided; fixed price per extra person for the whole stay (the chat can add it with a pay link).
 EXTEND STAY: ask the front desk chat on the key page. It checks the free rooms right away and can book the extra nights for the guest (pay link in the chat), or give a booking page link.
 CONTACT (reception): phone / WhatsApp / Viber +639454329372, Messenger "8Hostel".`;
 
@@ -102,13 +103,15 @@ async function guestContext(sb, code, email) {
   if (error) throw new Error(error.message);
   if (!stay) return null;
   const { data: bk } = await sb.from("bookings").select("id,property_id,booking_no,status,total,paid,guests(first_name,last_name,email,phone)").eq("booking_no", stay.booking_no).limit(1).maybeSingle();
-  let rooms = [], prop = {}, kb = "", alertTo = "", ext = null, extensions = [], phone = "", promoCodes = [];
+  let rooms = [], prop = {}, kb = "", alertTo = "", ext = null, extensions = [], phone = "", promoCodes = [], extraPrice = 500, extraDone = 0;
   if (bk) {
-    const [br, p, ps] = await Promise.all([
+    const [br, p, ps, xs] = await Promise.all([
       sb.from("booking_rooms").select("check_in,check_out,adults,active,unit_id,room_type_id,room_types(name),rate_plans(name),units(name)").eq("booking_id", bk.id),
       sb.from("properties").select("*").eq("id", bk.property_id).maybeSingle(),
       sb.from("property_settings").select("settings").eq("property_id", bk.property_id).maybeSingle(),
+      sb.from("booking_services").select("quantity").eq("booking_id", bk.id).ilike("description", "Extra person%"),
     ]);
+    extraDone = (xs.data || []).reduce((a, x) => a + (Number(x.quantity) || 0), 0);
     rooms = (br.data || []).filter((r) => r.active !== false).map((r) => ({
       room_type: r.room_types?.name, bed_or_room: r.units?.name, rate_plan: r.rate_plans?.name, adults: r.adults,
       check_in: when(r.check_in), check_out: when(r.check_out),
@@ -128,6 +131,7 @@ async function guestContext(sb, code, email) {
     alertTo = String(ps.data?.settings?.ai_alert_email || p.data?.email || "").trim();
     phone = String(ps.data?.settings?.gkey?.phone || "").trim();
     const gk = ps.data?.settings?.gkey || {};
+    extraPrice = Number(gk.extra_person_price) > 0 ? Number(gk.extra_person_price) : 500;
     const today = ymdM(Date.now());
     promoCodes = (gk.promos || []).filter((x) => x && x.code && (!x.from || x.from <= today) && (!x.to || x.to >= today))
       .sort((a, b) => (b.link === "#extend" ? 1 : 0) - (a.link === "#extend" ? 1 : 0)).map((x) => ({ code: String(x.code), title: x.title || "" }));
@@ -141,13 +145,15 @@ async function guestContext(sb, code, email) {
   });
   const total = Number(bk?.total || 0), paid = Number(bk?.paid || 0);
   return {
-    bookingId: bk?.id, propertyId: bk?.property_id, alertTo, ext, extensions, promoCodes, phone: phone || "+639454329372",
+    bookingId: bk?.id, propertyId: bk?.property_id, alertTo, ext, extensions, promoCodes, phone: phone || "+639454329372", extraPrice,
     guest: bk?.guests || {},
     data: {
       now_in_manila: when(now),
       guest_first_name: stay.first_name, booking_no: stay.booking_no, booking_status: stay.status,
       property: { name: stay.property?.name, ...prop },
       rooms, door_keys: keys,
+      your_rate_terms: stay.terms || [],
+      extra_person: { price_php_per_person: extraPrice, for: "the whole stay, any room", already_added_and_paid: extraDone },
       wifi_codes: (stay.wifi || []).map((w) => ({ network: w.ssid, code: w.code, valid_for_minutes: w.minutes })),
       extension: ext ? ext.info : { possible: false, why: "no room found on this booking" },
       payment: bk ? { total_php: total, paid_php: paid, balance_php: Math.max(0, total - paid) } : null,
@@ -183,6 +189,21 @@ EXTENDING THE STAY (you can book it yourself)
 - To let them book it themselves: tell them a button opens the booking page with everything filled in, then put the tag [[EXTEND n]] at the very end.
 - If extensions_already_booked has a paid one, they already extended (tell them until when). Do not book the same nights twice.
 - If nothing is free, say sorry, it is fully booked, and add no tag.
+
+NON-REFUNDABLE RATES, DATE CHANGES AND UNUSED NIGHTS
+- Check your_rate_terms in the booking JSON (the rate this guest booked: plan, cancel_name, cancel_desc, free_hours, penalty). The rate is non-refundable when its name or description says non-refundable, or there are no free hours and the penalty is 100.
+- Non-refundable means: once booked, no refund, no date change, no moving nights to other dates, and no credit for nights not used. Example: a guest booked 6 nights, used 3, and wants to move the other 3 nights to other dates. This is not allowed: those 6 nights were held only for them and could not be sold to anyone else, which is why the non-refundable price was lower.
+- Explain it kindly, clearly and without blaming, in the guest's language: say you understand; explain in 2 or 3 simple sentences (the lower price is in exchange for no refund and no changes, the nights were reserved only for them, and this was the policy agreed when booking). Then offer what you CAN do: keep the room for the remaining nights as booked, or book new dates at today's price (you can book an extension, or they can use the booking page). For next time, a flexible rate allows free cancellation.
+- Do not promise an exception, credit or refund, and do not pass it to the team just because they ask. Only if the guest has a serious emergency (hospital, a death in the family, a flight cancelled because of a disaster) or still insists after your explanation: say you will pass it to the owner for review but you cannot promise anything, then use [[TEAM]].
+- If the rate is flexible, explain its own free cancellation terms from your_rate_terms; a date change still needs the team ([[TEAM]]).
+
+EXTRA PERSON IN THE ROOM (you can add it yourself)
+- Each room is made for its listed number of guests (most private rooms are for 2). If the guest wants 1 or more friends to stay in the SAME room, it is allowed as long as they accept that the room will be tight for that many people. For each extra person we provide an extra foam mattress, a pillow and a blanket.
+- Price: extra_person.price_php_per_person for each extra person, for the whole stay, in any room. Example: 2 extra persons = 2 x the price.
+- Before adding: say the room is made for its listed guests and will be tight, what we provide, and the total. Then ask "Shall I add N extra person(s) for PHP T?". Add ONLY after a clear yes in their latest message. Never more than 4 people in one room in total.
+- To add: a short friendly line (e.g. "Adding it now, tap Pay now below to finish."), then the tag [[EXTRA n]] at the very end, n = number of extra persons to add now (1 to 4). Never say it is paid; the chat confirms by itself after payment and the guest gets a confirmation email.
+- extra_person.already_added_and_paid shows extra persons already paid on this booking. Do not add them again; add only if they want more people.
+- An extra person who is paid for is a registered guest of the room, not a visitor. Without paying, the no-visitors rule applies.
 
 TOUR GUIDE (you are also the guest's friendly local Manila guide)
 - Help with things to do, how to get somewhere, food, cafés, bars, shopping, culture, costs and safety, like a local friend who knows Quiapo and Manila well.
@@ -283,8 +304,26 @@ async function payLink(sb, id, no, total, backUrl, ctx, room = "", nights = 0) {
   return { no, total, url, room, nights };
 }
 
+// Extra person(s) in the guest's own room: a Xendit pay link for persons x price. Nothing is added before payment:
+// xendit-webhook adds it to the booking after the guest pays and emails the extra person confirmation.
+async function addExtra(sb, ctx, n, backUrl) {
+  const k = Math.max(1, Math.min(4, n | 0));
+  const r = await fetch(Deno.env.get("SUPABASE_URL") + "/functions/v1/xendit-invoice", { method: "POST", headers: { "Content-Type": "application/json", apikey: ADMIN_KEY }, body: JSON.stringify({ booking_id: ctx.bookingId, extra_persons: k, return_url: backUrl }) });
+  const j = await r.json().catch(() => ({}));
+  if (!j.invoice_url) {
+    if (/ended|cancel|not found/i.test(j.error || "")) throw new Error(j.error);
+    await alertOwner(ctx, "Extra person in the chat", k + " extra person(s) for booking #" + ctx.data.booking_no + " — the online pay link failed, please send payment details").catch(() => {});
+  }
+  return { no: ctx.data.booking_no, total: Number(j.amount) || k * ctx.extraPrice, url: j.invoice_url || null, room: k + " extra person" + (k > 1 ? "s" : ""), nights: 0, extra: k, pay_name: "at the hostel" };
+}
+
 // has the guest paid an extension made in this chat?
 async function payCheck(sb, ctx, no) {
+  if (String(no) === String(ctx.data.booking_no)) { // extra person payment on the guest's own booking
+    const { data: iv } = await sb.from("xendit_invoices").select("external_id,status").eq("booking_id", ctx.bookingId).order("created_at", { ascending: false }).limit(5);
+    const x = (iv || []).find((y) => /_x\d+_\d+$/.test(y.external_id || ""));
+    return { paid: !!x && x.status === "paid", extra: true, gone: !x || x.status === "expired" };
+  }
   const x = (ctx.extensions || []).find((b) => String(b.booking_no) === String(no));
   if (!x) return { paid: false, gone: true };
   const { data: b } = await sb.from("bookings").select("status,total,paid,prepay_due").eq("id", x.id).maybeSingle();
@@ -370,6 +409,14 @@ Deno.serve(async (req) => {
       try { const u = new URL(String(body.back || "")); if (["book.8hostel.com", "freeboarddraftsurvey.github.io"].includes(u.hostname)) back = u.toString(); } catch (_) {}
       try { book = await bookHours(sb, ctx, Number(hm[1]), back); }
       catch (e) { text += "\n\nSorry, I could not book it: " + String(e.message || e).slice(0, 200); }
+    }
+    const xm = text.match(/\[\[EXTRA\s+(\d+)\]\]/i);
+    if (xm) {
+      text = text.replace(xm[0], "").trim();
+      let back = "https://book.8hostel.com/staylock/guest.html";
+      try { const u = new URL(String(body.back || "")); if (["book.8hostel.com", "freeboarddraftsurvey.github.io"].includes(u.hostname)) back = u.toString(); } catch (_) {}
+      try { book = await addExtra(sb, ctx, Number(xm[1]), back); }
+      catch (e) { text += "\n\nSorry, I could not add it: " + String(e.message || e).slice(0, 200); }
     }
     let map = null;
     const mm = text.match(/\[\[MAP\s+([^\]]{1,80})\]\]/i);

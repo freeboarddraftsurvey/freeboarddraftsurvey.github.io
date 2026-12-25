@@ -691,10 +691,10 @@
   // extension booked by the front desk chat: card with Pay now, then the chat watches for the payment
   function gPeso(v){ return '₱' + Number(v || 0).toLocaleString('en-US', { maximumFractionDigits: 2 }); }
   function gBookCard(b){
-    try { localStorage.setItem('sl_paywait', JSON.stringify({ no: b.no, at: Date.now(), url: b.url || '' })); } catch (e) {}
+    try { localStorage.setItem('sl_paywait', JSON.stringify({ no: b.no, at: Date.now(), url: b.url || '', extra: b.extra || 0 })); } catch (e) {}
     setTimeout(gPayWatch, 4000);
     return '<div style="margin-top:10px;padding:12px;border-radius:12px;background:#F2F7F3;border:1px solid #CFE6D5;color:#111">'
-      + '<div style="font-weight:700">Extension booking #' + gEsc(b.no) + '</div>'
+      + '<div style="font-weight:700">' + (b.extra ? 'Extra person · booking #' : 'Extension booking #') + gEsc(b.no) + '</div>'
       + '<div style="font-size:13px;margin-top:3px">' + gEsc((b.room ? b.room + ' · ' : '') + (b.nights ? b.nights + ' night' + (b.nights > 1 ? 's' : '') + ' · ' : '')) + 'Total ' + gPeso(b.total) + '</div>'
       + (b.url ? '<a class="mb" style="background:#1E7A35;margin-top:10px;display:inline-block" href="' + gEsc(b.url) + '" onclick="return gPayOpen(this.href)">Pay now →</a><div style="font-size:12px;color:#4A4D52;margin-top:6px">GCash, Maya, card or bank. I will confirm here once it is paid.</div>'
         : '<div style="font-size:13px;margin-top:8px">Payment: ' + gEsc(b.pay_name || 'at the hostel') + '. Our team will send you the payment details.</div>')
@@ -711,6 +711,13 @@
       var r = await fetch(SUPABASE_URL + '/functions/v1/guest-ai', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY }, body: JSON.stringify({ code: LIVE.code, email: LIVE.email, check: w.no }) });
       var j = await r.json().catch(function(){ return {}; });
       if (j.gone) { localStorage.removeItem('sl_paywait'); return; }
+      if (j.paid && w.extra) {
+        localStorage.removeItem('sl_paywait');
+        messages.push({ from: 'staff', html: '✅ <b>Payment received — ' + gEsc(String(w.extra)) + ' extra person' + (w.extra > 1 ? 's' : '') + ' added to your room!</b><br>We will prepare an extra foam mattress, pillow and blanket for each. The confirmation is in your email. Enjoy your stay! 😊' });
+        gMsgSave(); renderMessages();
+        try { if (navigator.vibrate) navigator.vibrate(150); } catch (e) {}
+        return;
+      }
       if (j.paid) {
         localStorage.removeItem('sl_paywait');
         var nx = { code: String(w.no), until: j.until ? new Date(j.until).getTime() : 0, stay: null };
