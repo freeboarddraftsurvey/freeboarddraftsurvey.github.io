@@ -69,7 +69,8 @@ Deno.serve(async (req) => {
   const apply = body.apply && typeof body.apply === "object" ? body.apply : null;
   let applyText = "";
   const xn = Math.max(0, Math.min(4, parseInt(body.extra_persons) || 0));
-  let xNights = 0, due = Math.round(((pre > 0 ? Math.min(pre, total) : total) - paid) * 100) / 100;
+  // the booking page pays the prepayment first; once it is paid (or for a staff link) the rest of the balance is due
+  let xNights = 0, due = Math.round(((pre > 0 && paid < Math.min(pre, total) && !body.amount ? Math.min(pre, total) : total) - paid) * 100) / 100;
   if (xn) {
     const { data: rs } = await sb.from("booking_rooms").select("check_in,check_out,active,rate_plans(stay_type)").eq("booking_id", id);
     const end = Math.max(0, ...(rs || []).filter((r) => r.active !== false).map((r) => Date.parse(r.check_out) || 0));

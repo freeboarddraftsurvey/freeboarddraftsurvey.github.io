@@ -540,9 +540,12 @@ function barCls(b, nowT){
   return c;
 }
 // OTA badge on bookings (a letter in the OTA's color) so staff see at once where the booking came from
-var OTA_ICO = { agoda:['A','#5C2D91'], booking_com:['B','#003580'], hostelworld:['H','#F25922'], trip_com:['T','#287DFA'], expedia:['E','#FFC72C','#111'], airbnb:['A','#FF5A5F'], traveloka:['T','#0194F3'], hotelbeds:['H','#0E3B5C'], tripadvisor:['T','#00AA6C'] };
-function otaIco(src, big){ var o = OTA_ICO[src]; if(!o) return ''; var z = big ? 20 : 14;
-  return '<span title="'+esc(srcName(src))+'" style="display:inline-flex;align-items:center;justify-content:center;width:'+z+'px;height:'+z+'px;border-radius:4px;background:'+o[1]+';color:'+(o[2]||'#fff')+';font:700 '+(big?12:9)+'px/1 Arial,sans-serif;margin-right:4px;vertical-align:middle;flex:none;box-shadow:0 0 0 1px rgba(255,255,255,.7)">'+o[0]+'</span>'; }
+var OTA_ICO = { agoda:['A','#5C2D91','agoda.com'], booking_com:['B','#003580','booking.com'], hostelworld:['H','#F25922','hostelworld.com'], trip_com:['T','#287DFA','trip.com'], expedia:['E','#FFC72C','expedia.com'], airbnb:['A','#FF5A5F','airbnb.com'], traveloka:['T','#0194F3','traveloka.com'], hotelbeds:['H','#0E3B5C','hotelbeds.com'], tripadvisor:['T','#00AA6C','tripadvisor.com'] };
+var SRC_ICO = { official_site:['W','#c8102e','8hostel.com'], mobile_website:['W','#c8102e','8hostel.com'], facebook:['f','#1877F2','facebook.com'], walk_in:['Q','#111'], front_desk:['D','#111'] };
+function otaIco(src, big){ var o = OTA_ICO[src] || SRC_ICO[src]; if(!o) return ''; var z = big ? 20 : 15, tl = esc(srcName(src));
+  var letter = '<span title="'+tl+'" style="display:'+(o[2]?'none':'inline-flex')+';align-items:center;justify-content:center;width:'+z+'px;height:'+z+'px;border-radius:4px;background:'+o[1]+';color:#fff;font:700 '+(big?12:9)+'px/1 Arial,sans-serif;margin-right:4px;vertical-align:middle;flex:none">'+o[0]+'</span>';
+  if(!o[2]) return letter;
+  return '<img src="https://www.google.com/s2/favicons?domain='+o[2]+'&sz=64" alt="" title="'+tl+'" width="'+z+'" height="'+z+'" loading="lazy" style="width:'+z+'px;height:'+z+'px;border-radius:4px;background:#fff;margin-right:4px;vertical-align:middle;flex:none;box-shadow:0 0 0 1px rgba(255,255,255,.8)" onerror="this.style.display=\'none\';this.nextSibling.style.display=\'inline-flex\'">'+letter; }
 // OTA booking with money still to collect (e.g. Hostelworld: only the deposit is paid online)
 function otaDue(bk){ return !!(bk && OTA_ICO[bk.source] && Number(bk.total||0) - Number(bk.paid||0) > 0.5 && ['new','confirmed','checked_in'].indexOf(bk.status)>=0); }
 function payTxt(bk){
@@ -842,7 +845,7 @@ async function openBooking(brId){
   if(st==='new' || st==='confirmed') acts += '<button class="btn ok" data-a="in">Check-in</button>';
   if(st==='checked_in') acts += '<button class="btn" data-a="out">Check-out</button>';
   if(st==='checked_in' || st==='checked_out') acts += '<button class="btn sec" data-a="reg">🖨 Registration card</button>';
-  if(st==='new' || st==='confirmed' || st==='checked_in') acts += '<button class="btn sec" data-a="pay">'+t('add_payment')+'</button>'+(bal>0?'<button class="btn sec" data-a="plink">💳 Pay link</button>':'');
+
   if(st==='new' || st==='confirmed' || st==='checked_in') acts += '<button class="btn sec" data-a="move">⇄ Move room</button><button class="btn sec" data-a="upgrade">⬆ Upgrade room</button>';
   if(st==='new' || st==='confirmed' || st==='checked_in') acts += '<button class="btn sec" data-a="ext">⏱ Extend</button>';
   if(st==='new' || st==='confirmed') acts += '<button class="btn bad" data-a="noshow">No-show</button><button class="btn bad" data-a="cancel">Cancel</button>';
@@ -856,9 +859,7 @@ async function openBooking(brId){
     + '<div class="kv"><span>Source</span><span>'+otaIco(bk.source, true)+esc(srcName(bk.source))+'</span></div>'
     + '<div class="kv"><span>Phone</span><span>'+(g.phone?esc(g.phone):'<span class="dim">—</span>')+'</span></div>'
     + '<div class="kv"><span>Email</span><span>'+(g.email?esc(g.email):'<span class="dim">—</span>')+' <a class="lnk" data-a="contact" style="margin-left:6px;cursor:pointer">✎ '+(g.email||g.phone?'Edit':'Add email / phone')+'</a></span></div>'
-    + '<div class="kv"><span>Total</span><span><b>'+peso(bk.total)+'</b></span></div>'
-    + '<div class="kv"><span>'+t('paid_lbl')+'</span><span>'+peso(bk.paid)+'</span></div>'
-    + '<div class="kv"><span>'+t('balance')+'</span><span style="color:'+(bal>0?'var(--bad)':'var(--ok)')+'"><b>'+peso(bal)+'</b></span></div>'
+    + payCard(bk, bal, st)
     + (bk.notes?'<div class="kv"><span>Notes</span><span>'+esc(bk.notes)+'</span></div>':'')
     + (otaDue(bk) ? '<div style="margin-top:10px;padding:10px 12px;border-radius:10px;background:#FFF4E5;border:1px solid #F5C77E;color:#7A4B00;font-size:13px"><b>⚠ Balance to be paid: '+peso(bal)+'</b><br>'+esc(srcName(bk.source))+' collected only part online. Collect the balance with 💳 Pay link'+(g.email||g.phone?'':' (add the guest\'s email or phone first, or open the link here)')+'.</div>' : '')
     + '</div><div id="bkkeys"></div><div id="derr"></div><div class="row" style="flex-wrap:wrap;margin-top:12px">'+acts+'<button class="btn sec" data-a="folio">🧾 Folio</button><button class="btn sec" data-a="email">✉ Email</button><button class="btn sec" data-a="tags">Tags</button><button class="btn sec" data-a="close">'+t('close')+'</button></div>';
@@ -6690,6 +6691,19 @@ async function openFolio(bookingId){ var sh = openSheet('<div class="dim">'+t('l
 }
 // "Staff take online payments only" (Payment methods setting): staff (not owner/manager) only make or send the online pay link
 function staffOnlineOnly(){ var r = (S.staff||{}).role; return !!(S.psettings||{}).pay_staff_online_only && r!=='owner' && r!=='manager'; }
+// payment summary in the booking details: total, paid, balance, a bar and the two payment buttons
+function payCard(bk, bal, st){ var tot = Number(bk.total||0), pd = Number(bk.paid||0), pct = tot>0 ? Math.max(0, Math.min(100, Math.round(pd/tot*100))) : 0, live = st==='new' || st==='confirmed' || st==='checked_in', due = bal > 0.5;
+  return '<div style="margin:12px 0 4px;border:1px solid #e5e7eb;border-radius:14px;padding:14px 14px 12px;background:#fafafa">'
+    + '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px"><b style="font-size:14px;letter-spacing:.3px">PAYMENT</b>'
+    + '<span style="font-size:12px;font-weight:700;padding:3px 10px;border-radius:999px;'+(due?'background:#FDECEC;color:#B42318':'background:#E7F6EC;color:#1E7A35')+'">'+(due?'Balance due':'Paid in full ✓')+'</span></div>'
+    + '<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:12px;text-align:center">'
+    + [['Total', peso(tot), '#111'], [t('paid_lbl'), peso(pd), '#1E7A35'], [t('balance'), peso(Math.max(0, bal)), due?'#B42318':'#111']].map(function(x){ return '<div style="background:#fff;border:1px solid #eee;border-radius:10px;padding:8px 4px"><div style="font-size:11px;color:#6b7280;text-transform:uppercase;letter-spacing:.4px">'+x[0]+'</div><div style="font-size:16px;font-weight:700;color:'+x[2]+';margin-top:2px">'+x[1]+'</div></div>'; }).join('')
+    + '</div><div style="height:6px;background:#e5e7eb;border-radius:3px;margin-top:12px;overflow:hidden"><div style="height:100%;width:'+pct+'%;background:'+(due?'#F59E0B':'#22A355')+'"></div></div>'
+    + '<div style="font-size:11px;color:#6b7280;margin-top:4px">'+pct+'% paid</div>'
+    + (live ? '<div style="display:flex;gap:8px;margin-top:10px">'
+      + (due ? '<button class="btn" data-a="plink" style="flex:1;display:flex;align-items:center;justify-content:center;gap:6px;text-align:center;white-space:normal;line-height:1.2;background:#1E7A35">💳 Pay link</button>' : '')
+      + '<button class="btn sec" data-a="pay" style="flex:1;text-align:center;white-space:normal;line-height:1.2">+ '+t('add_payment')+'</button></div>' : '')
+    + '</div>'; }
 // add or fix the guest's email / phone (OTA bookings like Hostelworld often come without them) so the pay link can be sent
 function contactForm(b, bk){ var sh = document.getElementById('sheet'), $ = function(i){ return document.getElementById(i); }, g = bk.guests || {};
   sh.innerHTML = '<h3 style="margin:0 0 4px">Guest email & phone</h3><div class="dim">'+esc(guestName(bk))+' · Booking #'+esc(bk.booking_no)+'</div>'
@@ -6714,7 +6728,7 @@ async function payLinkSheet(bk, amt, back){ var sh = document.getElementById('sh
   var call = async function(notify){ var ss = await S.sb.auth.getSession(), tok = ss.data && ss.data.session && ss.data.session.access_token;
     var r = await fetch(SUPABASE_URL+'/functions/v1/xendit-invoice', { method:'POST', headers:{ 'Content-Type':'application/json', apikey:SUPABASE_KEY, Authorization:'Bearer '+(tok||SUPABASE_KEY) }, body:JSON.stringify({ booking_id:bk.id, amount:amt, notify:!!notify }) });
     var j = await r.json().catch(function(){ return {}; }); if(!r.ok || !j.invoice_url) throw new Error(j.error || 'The pay link could not be made'); return j; };
-  var j; try{ j = await call(false); }catch(e){ sh.innerHTML += '<div class="err">'+esc(errText(e))+'</div><button class="btn sec" id="pl_bk" style="margin-top:10px">Back</button>'; $('pl_bk').onclick = back; return; }
+  var j; try{ j = await call(false); }catch(e){ sh.innerHTML = '<h3 style="margin:0 0 4px">💳 Online pay link</h3><div class="dim">Booking #'+esc(bk.booking_no)+' · '+esc(guestName(bk))+'</div><div class="err" style="margin-top:12px">'+esc(errText(e))+'</div><button class="btn sec" id="pl_bk" style="margin-top:10px">Back</button>'; $('pl_bk').onclick = back; return; }
   var g = bk.guests || {};
   sh.innerHTML = '<h3 style="margin:0 0 4px">💳 Online pay link</h3><div class="dim">Booking #'+esc(bk.booking_no)+' · '+esc(guestName(bk))+'</div>'
     + '<div style="font-size:28px;font-weight:700;margin:12px 0 4px">'+peso(j.amount)+'</div><div class="dim" style="font-size:12px;word-break:break-all">'+esc(j.invoice_url)+'</div>'
@@ -6734,7 +6748,8 @@ function payForm2(bk, bal, after, refund, maxRef){ var sh = document.getElementB
   var onl = staffOnlineOnly(), PM = onl ? PAY_M.filter(function(m){ return m[0]==='ota'; }) : PAY_M;
   if(onl && refund){ sh.innerHTML = '<h3 style="margin:0 0 4px">Refund</h3><div class="dim" style="margin:10px 0">Only the owner or a manager can save refunds.</div><button class="btn sec" id="pf_cn">Back</button>'; $('pf_cn').onclick = after; return; }
   sh.innerHTML = '<h3 style="margin:0 0 4px">'+(refund?'Refund':'Add payment')+'</h3><div class="dim">'+(refund?'Paid so far: '+peso(maxRef):'Balance: '+peso(bal))+'</div><label>Amount, PHP</label><input id="pf_a" type="number" inputmode="decimal" value="'+(!refund && bal>0 ? Math.round(bal*100)/100 : '')+'" style="font-size:22px">'
-    + (refund ? '' : '<button class="btn '+(onl?'ok':'sec')+'" id="pf_link" style="width:100%;margin-top:12px">💳 Online pay link (Xendit) — send or open</button>')
+    + (refund ? '' : '<button class="btn" id="pf_link" style="width:100%;margin-top:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;white-space:normal;line-height:1.25;padding:12px 14px;background:#1E7A35;color:#fff"><span style="font-size:16px">💳 Online pay link</span><span style="font-size:12px;font-weight:400;opacity:.9">GCash · Maya · card · 7-Eleven — send to guest or open here</span></button>')
+    + (refund || onl ? '' : '<div style="display:flex;align-items:center;gap:8px;margin:14px 0 2px;color:#9ca3af;font-size:12px"><span style="flex:1;height:1px;background:#e5e7eb"></span>or save a payment received<span style="flex:1;height:1px;background:#e5e7eb"></span></div>')
     + (onl ? '<div class="dim" style="font-size:12px;margin-top:8px">Payments are online only. Use the pay link above'+(bk.source && bk.source!=='official_site' && bk.source!=='walk_in' ? ', or mark it as paid to the OTA below' : '')+'.</div>' : '')
     + '<label>Method</label><div id="pf_m" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px">'+PM.map(function(m, i){ return '<button type="button" class="chp" data-pm="'+m[0]+'" style="cursor:pointer;'+(i===0?'background:#111;color:#fff;border-color:#111':'')+'">'+m[1]+'</button>'; }).join('')+'</div>'
     + '<label>Reference (optional)</label><input id="pf_r" placeholder="GCash ref no., card last 4…">'
