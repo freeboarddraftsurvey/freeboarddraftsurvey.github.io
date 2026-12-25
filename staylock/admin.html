@@ -2095,6 +2095,15 @@ if (NATIVE) {
     try { StayLockNative.startScan(); } catch (e) { pairMsg('Could not start Bluetooth: ' + e.message, true); }
   };
 }
+// white-label names for devices found by Bluetooth: "StayLock 1", "StayLock 2"… (the number stays the same for the same lock on this phone)
+// and the door name when the lock is already ours. The factory name (e.g. a brand name in the lock) is never shown.
+function slNum(mac, kind){ var k = 'sl_devnum_' + (kind || 'lock'), m = {}; try { m = JSON.parse(localStorage.getItem(k) || '{}'); } catch (e) {}
+  mac = String(mac || '').toUpperCase(); if (!mac) return '';
+  if (!m[mac]) { var n = 0; Object.keys(m).forEach(function(x){ n = Math.max(n, m[x]); }); m[mac] = n + 1; try { localStorage.setItem(k, JSON.stringify(m)); } catch (e) {} }
+  return m[mac]; }
+function slName(mac, kind){ var n = slNum(mac, kind), base = (kind === 'gw' ? 'StayLock Air ' : 'StayLock ') + (n || '');
+  if (kind !== 'gw' && typeof rooms !== 'undefined') { var r = rooms.find(function(x){ return x.mac && x.mac === String(mac || '').toUpperCase(); }); if (r) base += ' · ' + r.name; }
+  return base; }
 function esc2(s){ return String(s == null ? '' : s).replace(/[&<>"]/g, function(c){ return { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c]; }); }
 function pairMsg(t, bad){ var f = document.getElementById('pair-found'); if (f) f.innerHTML = '<div style="padding:14px;border-radius:14px;background:' + (bad ? '#FBEAE6;color:#C1472B' : '#E7F0EA;color:#2F7A52') + ';font-size:14px;line-height:1.5">' + esc2(t) + '</div>' + (bad ? '<button onclick="renderPairScanning()" style="width:100%;margin-top:12px;padding:14px;border-radius:14px;background:#111;border:none;color:#fff;font-size:14px;font-weight:700">TRY AGAIN</button>' : ''); }
 function renderFound(){
@@ -2103,7 +2112,7 @@ function renderFound(){
   f.innerHTML = list.map(function(d){
     return '<div onclick="pairPick(\'' + d.mac + '\')" style="display:flex;align-items:center;gap:12px;padding:14px;border-radius:14px;border:1px solid #E4E5E8;margin-bottom:8px;background:#fff;cursor:pointer">' +
       '<div style="width:10px;height:10px;border-radius:999px;background:' + (d.settingMode ? '#3DDC6B' : '#C9CBCF') + '"></div>' +
-      '<div style="flex:1"><div style="font-weight:700;color:#111">' + esc2(d.name || 'Lock') + '</div><div style="font-size:12px;color:#6B6E74">' + esc2(d.mac) + ' · ' + (d.settingMode ? 'Ready to pair' : 'Already paired — reset first') + '</div></div>' +
+      '<div style="flex:1"><div style="font-weight:700;color:#111">' + esc2(slName(d.mac)) + '</div><div style="font-size:12px;color:#6B6E74">' + esc2(d.mac) + ' · ' + (d.settingMode ? 'Ready to pair' : 'Already paired — reset first') + '</div></div>' +
       '<div style="font-weight:700;color:#111">' + (d.settingMode ? 'Pair ›' : '') + '</div></div>';
   }).join('');
 }
@@ -2533,7 +2542,7 @@ async function gwOpen(i){
     var j = await gwCall({ action: 'gw_locks', id: g.id });
     document.getElementById('air-detail-count').textContent = 'Connected (' + j.locks.length + ')';
     document.getElementById('air-detail-list').innerHTML = (j.locks.length ? j.locks.map(function(l){
-      return '<div style="display:flex;align-items:center;gap:14px;padding:14px 20px;border-bottom:1px solid #EFEFF1"><div style="flex:1"><div style="font-size:16px;color:#111">' + esc2(l.name) + '</div><div style="font-size:12.5px;color:#8A8D93">' + esc2(l.device || '') + (l.rssi != null ? ' · signal ' + l.rssi : '') + '</div></div></div>'; }).join('')
+      return '<div style="display:flex;align-items:center;gap:14px;padding:14px 20px;border-bottom:1px solid #EFEFF1"><div style="flex:1"><div style="font-size:16px;color:#111">' + esc2(l.name) + '</div><div style="font-size:12.5px;color:#8A8D93">' + esc2(l.mac ? 'StayLock ' + slNum(l.mac) : 'StayLock') + (l.rssi != null ? ' · signal ' + l.rssi : '') + '</div></div></div>'; }).join('')
       : '<div style="padding:10px 20px 4px;font-size:13.5px;color:#8A8D93">No lock reached yet. It can take a few minutes after setup. Locks must be within about 10 meters.</div>') + del;
   } catch (e) { document.getElementById('air-detail-list').innerHTML = '<div style="padding:10px 20px;color:#C1472B">' + esc2(e.message) + '</div>' + del; }
 }
@@ -2562,7 +2571,7 @@ function gwFail(msg, notFound){
 function gwRenderFound(){
   var el = document.getElementById('gw-found'); if (!el) return;
   el.innerHTML = Object.keys(GW.found).map(function(m){ var d = GW.found[m];
-    return '<div onclick="gwPick(\'' + m + '\')" style="display:flex;align-items:center;gap:12px;padding:14px;margin-top:10px;border:1.5px solid ' + (d.settingMode ? '#111' : '#E4E5E8') + ';border-radius:14px;cursor:pointer;text-align:left"><div style="flex:1"><div style="font-size:15px;font-weight:700;color:#111">' + esc2(d.name || m) + '</div><div style="font-size:12.5px;color:' + (d.settingMode ? '#2F7A52' : '#C1472B') + '">' + (d.settingMode ? 'Ready to set up' : 'Found — tap CONNECT') + '</div></div><div style="font-size:13px;font-weight:700">CONNECT</div></div>'; }).join('');
+    return '<div onclick="gwPick(\'' + m + '\')" style="display:flex;align-items:center;gap:12px;padding:14px;margin-top:10px;border:1.5px solid ' + (d.settingMode ? '#111' : '#E4E5E8') + ';border-radius:14px;cursor:pointer;text-align:left"><div style="flex:1"><div style="font-size:15px;font-weight:700;color:#111">' + esc2(slName(m, 'gw')) + '</div><div style="font-size:12.5px;color:' + (d.settingMode ? '#2F7A52' : '#C1472B') + '">' + (d.settingMode ? 'Ready to set up' : 'Found — tap CONNECT') + '</div></div><div style="font-size:13px;font-weight:700">CONNECT</div></div>'; }).join('');
 }
 function gwPick(mac){
   // the setup-mode flag is not reliable on every model: try to connect anyway, the device answers if it can't

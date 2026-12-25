@@ -1314,7 +1314,7 @@ Deno.serve(async (req) => {
       return reply({ ok: true, locks: (r.list ?? []).map((x: Record<string, any>) => {
         // deno-lint-ignore no-explicit-any
         const m = (mine ?? []).find((y: any) => y.ttlock_lock_id === x.lockId) as any;
-        return { name: m?.doors?.[0]?.name ?? m?.name ?? x.lockAlias ?? x.lockName, device: x.lockName, rssi: x.rssi ?? null };
+        return { name: m?.doors?.[0]?.name ?? m?.name ?? ((/goki|ttlock|smartlock/i.test(String(x.lockAlias || "")) ? "" : x.lockAlias) || "StayLock (not set up)"), mac: x.lockMac ?? null, rssi: x.rssi ?? null };
       }) });
     }
     if (action === "gw_delete") {
