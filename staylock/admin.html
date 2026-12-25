@@ -2004,7 +2004,7 @@ async function liveDoors(){
       var loc = locById[d.location_id] || {};
       var lk = d.locks || null;
       var bat = lk && lk.battery != null ? lk.battery : null;
-      var r = { doorId: d.id, name: d.name, floor: floorShort(loc.floor_label), order: String(i + 1), common: d.kind === 'common', lockType: lk && lk.model === 'keypad' ? 'keypad' : undefined, paired: !!d.lock_id, battery: bat, syncedAt: lk && (lk.synced_at || lk.battery_at) || null };
+      var r = { doorId: d.id, name: d.name, floor: floorShort(loc.floor_label), order: String(i + 1), common: d.kind === 'common', lockType: lk && lk.model ? (lk.model === 'keypad' ? 'keypad' : 'lever') : undefined, paired: !!d.lock_id, battery: bat, syncedAt: lk && (lk.synced_at || lk.battery_at) || null };
       if (bat === null) { r.sub = d.lock_id ? 'Battery unknown' : 'No lock yet'; r.badge = d.lock_id ? '—' : 'Not paired'; r.badgeBg = '#EFEFF1'; r.badgeColor = '#6B6E74'; }
       else if (bat < 20) { r.sub = 'Needs attention'; r.badge = 'Low battery'; r.badgeBg = '#FBEAE6'; r.badgeColor = '#C1472B'; }
       else if (bat < 40) { r.sub = 'Battery low soon'; r.badge = bat + '%'; r.badgeBg = '#FBEFE3'; r.badgeColor = '#B5651D'; }
@@ -2045,7 +2045,7 @@ function offlineBoot(){
   var saved = []; try { saved = JSON.parse(StayLockNative.getKeys() || '{}').admin || []; } catch (e) {}
   if (!saved.length) { var er = document.getElementById('sl-err'); if (er) er.textContent = 'No internet. Sign in once with internet, then your doors also open here without internet.'; return; }
   rooms.length = 0;
-  saved.forEach(function(k, i){ rooms.push({ doorId: k.doorId, name: k.door, floor: k.floor || '', order: k.order || String(i + 1), common: !!k.common, lockType: k.model === 'keypad' ? 'keypad' : undefined,
+  saved.forEach(function(k, i){ rooms.push({ doorId: k.doorId, name: k.door, floor: k.floor || '', order: k.order || String(i + 1), common: !!k.common, lockType: k.model ? (k.model === 'keypad' ? 'keypad' : 'lever') : undefined,
     paired: true, battery: k.battery == null ? null : k.battery, syncedAt: k.syncedAt || null, sub: 'Offline · Bluetooth', badge: k.battery != null ? k.battery + '%' : '—', badgeBg: '#EFEFF1', badgeColor: '#6B6E74' }); });
   LIVE.mode = 'offline';
   var lg = document.getElementById('sl-login'); if (lg) lg.style.display = 'none';
@@ -2124,6 +2124,9 @@ async function pairUpload(ev){
     var j = {}; try { j = await r.json(); } catch (e) {}
     if (!r.ok || j.error) throw new Error(j.error || ('Error ' + r.status));
     PAIR.busy = false;
+    // show the lock type chosen at pairing right away (lever or square keypad)
+    var lt = pairingDevice && pairingDevice.lockType === 'keypad' ? 'keypad' : 'lever';
+    PAIR.door.lockType = lt; rooms.forEach(function(x){ if (x.doorId === PAIR.door.doorId) x.lockType = lt; });
     var f = document.getElementById('pair-found');
     if (f) f.innerHTML = '<div style="text-align:center;padding:20px 10px"><div style="width:72px;height:72px;margin:0 auto;border-radius:999px;background:#E7F0EA;display:flex;align-items:center;justify-content:center"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#2F7A52" stroke-width="2.4"><path d="M5 12l5 5 9-10"/></svg></div>' +
       '<div style="font-size:18px;font-weight:700;margin-top:14px">' + esc2(PAIR.door.name) + ' is paired</div><div style="font-size:13px;color:#6B6E74;margin-top:6px">Guest keys for this door are sent automatically.' + (j.sent ? ' (' + j.sent + ' sent now)' : '') + '</div>' +
@@ -3172,7 +3175,7 @@ if (STAFF) (function(){
   function staffOfflineBoot(){
     var S = staffSaved();
     rooms.length = 0;
-    S.forEach(function(k, i){ rooms.push({ doorId: k.doorId, name: k.door, floor: k.floor || '', order: String(i + 1), common: !!k.common, lockType: k.model === 'keypad' ? 'keypad' : undefined, paired: true,
+    S.forEach(function(k, i){ rooms.push({ doorId: k.doorId, name: k.door, floor: k.floor || '', order: String(i + 1), common: !!k.common, lockType: k.model ? (k.model === 'keypad' ? 'keypad' : 'lever') : undefined, paired: true,
       battery: k.battery == null ? null : k.battery, sub: 'Offline · Bluetooth', badge: k.common ? 'Common' : 'Shared', badgeBg: '#EFEFF1', badgeColor: '#4A4D52' }); });
     LIVE.mode = 'offline'; renderRooms();
     document.getElementById('sl-login').style.display = 'none';
@@ -3193,7 +3196,7 @@ if (STAFF) (function(){
       rooms.length = 0; STAFF.doors = {};
       j.doors.forEach(function(d, i){
         STAFF.doors[d.id] = d;
-        var r = { doorId: d.id, name: d.name, floor: floorShort(d.floor), order: String(i + 1), common: d.common, lockType: d.model === 'keypad' ? 'keypad' : undefined, paired: d.lock };
+        var r = { doorId: d.id, name: d.name, floor: floorShort(d.floor), order: String(i + 1), common: d.common, lockType: d.model ? (d.model === 'keypad' ? 'keypad' : 'lever') : undefined, paired: d.lock };
         if (!d.lock) { r.sub = 'No lock yet'; r.badge = 'Not ready'; r.badgeBg = '#EFEFF1'; r.badgeColor = '#6B6E74'; }
         else if (d.common) { r.sub = d.gateway ? 'Opens from this phone' : '15-minute PIN'; r.badge = 'Common'; r.badgeBg = '#EFEFF1'; r.badgeColor = '#4A4D52'; }
         else if (d.shared) { r.sub = 'Shared room · staff can open anytime'; r.badge = d.stay ? 'Guests in' : 'Shared'; r.badgeBg = '#EEF1FB'; r.badgeColor = '#2F4AA8'; }
