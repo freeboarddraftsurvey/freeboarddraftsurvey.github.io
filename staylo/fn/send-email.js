@@ -389,7 +389,7 @@ async function sendPayLink(sb: any, bookingId: string, url: string, amount: numb
       + `<div style="font-size:15px">Hi ${esc(g.first_name || "there")},</div><div style="font-size:14px;color:#444;line-height:1.5;margin-top:6px">Here is your payment link for booking <b>#${esc(String(b.booking_no))}</b>:</div>`
       + `<div style="font-size:14px;margin-top:10px">${esc(what || "Payment")}</div><div style="font-size:26px;font-weight:bold;margin:6px 0 16px">${peso(amount)}</div>`
       + `<a href="${esc(url)}" style="display:inline-block;background:#1E7A35;color:#fff;text-decoration:none;font-weight:bold;padding:14px 26px;border-radius:10px">Pay now</a>`
-      + `<div style="font-size:12px;color:#666;margin-top:12px;line-height:1.5">GCash, Maya, card, bank or over the counter (e.g. 7-Eleven). The link works for 24 hours. You get a confirmation email after paying.</div></div></div></body></html>`;
+      + `<div style="font-size:12px;color:#666;margin-top:12px;line-height:1.5">Pay online by QR, GCash, Maya, card or bank. The link works for 24 hours. You get a confirmation email after paying.</div></div></div></body></html>`;
     await brevo(g.email, who, "Payment link · booking " + b.booking_no + " · " + name, html, name, mail || null, []); done.push(g.email);
   }
   if (g.phone && await sendSms(g.phone, name + ": pay " + peso(amount).replace("₱", "PHP ") + " for booking #" + b.booking_no + " here: " + url)) done.push("SMS " + g.phone);

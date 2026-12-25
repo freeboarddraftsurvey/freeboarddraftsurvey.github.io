@@ -72,8 +72,23 @@ function contacts(b) {
   });
   return { email, phone };
 }
+// which OTA: the source fields first, then the guest's relay email (e.g. name@guest.booking.com, @agoda-messaging.com),
+// then any channel name anywhere in the booking data. Unknown channels are logged so we can add them.
+function otaIn(t) {
+  if (/agoda/.test(t)) return "agoda"; if (/booking\.?com/.test(t)) return "booking_com"; if (/trip\.?com|ctrip/.test(t)) return "trip_com";
+  if (/expedia|hotels\.com/.test(t)) return "expedia"; if (/hostelworld/.test(t)) return "hostelworld"; if (/airbnb/.test(t)) return "airbnb";
+  if (/traveloka/.test(t)) return "traveloka"; if (/hotelbeds/.test(t)) return "hotelbeds"; return "";
+}
 function source(b) {
   const p = (String((b.source || {}).code || "") + " " + String((b.source || {}).type || "") + " " + String((b.source || {}).sourceUrl || "")).toLowerCase();
+  const first = otaIn(p);
+  if (first) return first;
+  if (!/front ?desk|pms|booking ?engine|official|website|site/.test(p)) {
+    let all = ""; try { all = JSON.stringify(b).toLowerCase(); } catch (_) {}
+    const deep = otaIn(all.replace(/"(source|sourceurl)":\{[^}]*\}/g, ""));
+    if (deep) return deep;
+    try { console.log("exely channel not known:", JSON.stringify(b.source || null), "keys:", Object.keys(b).join(",")); } catch (_) {}
+  }
   if (/agoda/.test(p)) return "agoda"; if (/booking\.?com/.test(p)) return "booking_com"; if (/trip\.?com|ctrip/.test(p)) return "trip_com";
   if (/expedia|hotels\.com/.test(p)) return "expedia"; if (/hostelworld/.test(p)) return "hostelworld"; if (/airbnb/.test(p)) return "airbnb";
   if (/traveloka/.test(p)) return "traveloka"; if (/hotelbeds/.test(p)) return "hotelbeds"; if (/front ?desk|pms/.test(p)) return "front_desk";
@@ -122,7 +137,7 @@ async function apply(sb, p, cfg, own, b, modified, R) {
   const stays = (b.roomStays || []).map((rs) => ({ rt: (cfg.map || {})[String((rs.roomType || {}).id)] || null, ex: (rs.roomType || {}).name || "", a: t8((rs.stayDates || {}).arrivalDateTime), b: t8((rs.stayDates || {}).departureDateTime),
     adults: Math.max(1, Number((rs.guestCount || {}).adultCount) || (rs.guests || []).length || 1), price: money((rs.total || {}).priceAfterTax), plan: ((rs.ratePlans || [])[0] || {}).name || "" }))
     .filter((s) => s.a && s.b && s.b > s.a);
-  const { data: ex } = await sb.from("bookings").select("id,status,paid,booking_rooms(id,unit_id,room_type_id,check_in,check_out,active)").eq("property_id", p).eq("import_ref", ref).maybeSingle();
+  const { data: ex } = await sb.from("bookings").select("id,status,paid,source,booking_rooms(id,unit_id,room_type_id,check_in,check_out,active)").eq("property_id", p).eq("import_ref", ref).maybeSingle();
   const total = money((b.total || {}).priceAfterTax), prepaid = money((b.guaranteeInfo || {}).totalPrepaid);
 
   if (canc) {
@@ -157,6 +172,7 @@ async function apply(sb, p, cfg, own, b, modified, R) {
     }
     const src = source(b), pd = Math.max(paidFor(src, total, prepaid), Math.min(Number(ex.paid) || 0, total)); // keep payments taken at the front desk
     const patch = { ex_modified: modified, total, paid: pd };
+    if (ex.source === "channel_manager" && src !== "channel_manager") patch.source = src;   // the OTA is now known
     if (["new", "confirmed", "cancelled"].includes(ex.status)) patch.status = statusFor(src, total, pd);
     await sb.from("bookings").update(patch).eq("id", ex.id);
     if (ex.status === "cancelled") await sb.from("booking_rooms").update({ active: true }).eq("booking_id", ex.id);
