@@ -388,8 +388,13 @@
     "file": "media/reels/PortToPort_Reel_Tip13.mp4",
     "raw": "https://raw.githubusercontent.com/freeboarddraftsurvey/freeboarddraftsurvey.github.io/main/media/reels/PortToPort_Reel_Tip13.mp4",
     "caption": "🧭 Port to Port | Tip 13 · Did you know?: Ship's time and the date line\n\nFree passage planning app on your phone, made by a ship master ⚓\nApp: freeboarddraftsurvey.github.io/porttoport.html\n\n#seafarer #maritime #shipmaster #pinoyseaman #shipstime #dateline #ETA #freeboard",
-    "posted": false,
-    "batch": 2
+    "posted": true,
+    "batch": 2,
+    "links": {
+      "youtube": "https://youtube.com/shorts/e45zkM_3EGY",
+      "facebook": "https://www.facebook.com/reel/1570237524931429",
+      "instagram": "https://www.instagram.com/reel/DhXn32WTN6k/"
+    }
   },
   {
     "app": "Draft Survey",
