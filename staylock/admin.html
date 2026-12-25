@@ -463,7 +463,7 @@ function uiPrompt(t, v){ return uiDialog({ text: t, input: true, value: v, cance
     <div style="padding:8px 8px;display:flex;align-items:center;border-bottom:1px solid #E4E5E8">
       <button onclick="showScreen('air-list')" aria-label="Back" style="width:40px;height:40px;border:none;background:none;display:flex;align-items:center;justify-content:center;cursor:pointer"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg></button>
       <div id="air-detail-name" style="flex:1;text-align:center;font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:18px;color:#111111">02</div>
-      <button onclick="showInfoSheet('StayLock Air options', 'Renaming, Wi-Fi settings and removing this StayLock Air are done on the device, so they need it connected at 8 Hostel.')" aria-label="More" style="width:40px;height:40px;border:none;background:none;display:flex;align-items:center;justify-content:center;cursor:pointer"><svg width="22" height="22" viewBox="0 0 24 24" fill="#111111"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button>
+      <button onclick="gwOptions()" aria-label="More" style="width:40px;height:40px;border:none;background:none;display:flex;align-items:center;justify-content:center;cursor:pointer"><svg width="22" height="22" viewBox="0 0 24 24" fill="#111111"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button>
     </div>
     <div style="flex:1;overflow-y:auto">
       <div id="air-detail-art" style="display:flex;justify-content:center;padding:26px 0 6px"></div>
@@ -2550,6 +2550,46 @@ async function gwDelete(){
   var g = GW.cur; if (!g || !(await uiConfirm('Delete "' + g.name + '"?\n\nLocks stop working remotely through it. To use it again, replug its power and add it again.'))) return;
   try { var j = await gwCall({ action: 'gw_delete', id: g.id }); uiAlert(g.name + ' deleted.' + (j.warning ? '\n(Cloud note: ' + j.warning + ')' : '')); openAirList(); }
   catch (e) { uiAlert('Delete failed: ' + e.message); }
+}
+/* StayLock Air options: name, Wi-Fi, doors, firmware, tips, disconnect, about */
+async function gwOptions(){
+  var g = GW.cur;
+  if (LIVE.mode !== 'live' || !g) return showInfoSheet('StayLock Air options', 'Sign in to StayLock to manage this StayLock Air.');
+  var ov = document.getElementById('gw-opt') || document.createElement('div'); ov.id = 'gw-opt';
+  ov.setAttribute('style', 'position:fixed;inset:0;z-index:9000;background:#fff;display:flex;flex-direction:column;font-family:inherit');
+  var row = function(id, t, sub, arrow, red){ return '<div ' + (id ? 'data-o="' + id + '" ' : '') + 'style="display:flex;align-items:center;padding:18px 20px;border-bottom:1px solid #EFEFF1;' + (id ? 'cursor:pointer' : '') + '"><div style="flex:1;min-width:0"><div style="font-size:16.5px;color:' + (red ? '#C1472B' : '#111') + '">' + t + '</div>' + (sub ? '<div style="font-size:13.5px;color:#8A8D93;margin-top:3px;word-break:break-word">' + sub + '</div>' : '') + '</div>' + (arrow ? '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#A3A6AB" stroke-width="1.8"><path d="M9 6l6 6-6 6"/></svg>' : '') + '</div>'; };
+  var draw = function(i){
+    var fw = i.firmware ? esc2(i.firmware) : 'Unknown';
+    var fwSub = i.needUpgrade === 1 ? fw + ' · <b style="color:#C1472B">Update available</b>' : i.needUpgrade === 0 ? fw + ' · Up to date' : fw;
+    var lk = (i.lockNum != null ? i.lockNum : (document.getElementById('air-detail-count').textContent.match(/\d+/) || ['0'])[0]);
+    ov.innerHTML = '<div style="display:flex;align-items:center;padding:8px;border-bottom:1px solid #E4E5E8"><div style="width:40px"></div><div style="flex:1;text-align:center;font-family:\'Space Grotesk\',sans-serif;font-weight:700;font-size:18px">Options</div><button data-o="x" aria-label="Close" style="width:40px;height:40px;border-radius:999px;border:none;background:#EFEFF1;cursor:pointer">✕</button></div>'
+      + '<div style="flex:1;overflow-y:auto">'
+      + row('name', 'Name', esc2(i.name || g.name), true)
+      + row('', 'Wi-Fi name', esc2(i.network || 'Unknown') + ' · ' + (i.online ? '<span style="color:#2F7A52">Online</span>' : '<span style="color:#C1472B">Offline</span>'), false)
+      + row('doors', 'Doors', lk + (lk == 1 ? ' lock nearby' : ' locks nearby'), true)
+      + row('fw', 'Firmware', fwSub, true)
+      + row('tips', 'StayLock Air tips', '', true)
+      + row('del', 'Disconnect', 'Remove it here to use it in another property or set it up again.', true, true)
+      + row('', 'About', esc2([i.model, i.mac].filter(Boolean).join(' · ') || 'StayLock Air'), false)
+      + '</div>';
+    Array.prototype.forEach.call(ov.querySelectorAll('[data-o]'), function(b){ b.onclick = function(){ gwOpt(b.dataset.o, i, draw); }; });
+  };
+  draw({ name: g.name, network: g.network, online: g.online, lockNum: null });
+  document.body.appendChild(ov);
+  try { draw(await gwCall({ action: 'gw_info', id: g.id })); } catch (e) { /* keep the saved data */ }
+}
+async function gwOpt(k, i, draw){
+  var ov = document.getElementById('gw-opt'), g = GW.cur, close = function(){ if (ov) ov.remove(); };
+  if (k === 'x' || k === 'doors') return close();
+  if (k === 'tips') { close(); return openAirHelpPage2(); }
+  if (k === 'fw') return uiAlert(i.needUpgrade === 1 ? 'A new firmware is available for this StayLock Air.\n\nKeep it plugged in and online. Updating from the app is coming soon.' : i.needUpgrade === 0 ? 'This StayLock Air is up to date.' : 'Firmware status is not available right now. Make sure it is online.');
+  if (k === 'name') {
+    var n = await uiPrompt('New name for this StayLock Air', i.name || g.name); if (n == null || !n.trim()) return;
+    try { var j = await gwCall({ action: 'gw_rename', id: g.id, name: n.trim() }); g.name = j.name; i.name = j.name; document.getElementById('air-detail-name').textContent = j.name; draw(i); }
+    catch (e) { uiAlert('Rename failed: ' + e.message); }
+    return;
+  }
+  if (k === 'del') { close(); return gwDelete(); }
 }
 var _demoStartAirSearch = startAirSearch;
 startAirSearch = function(){

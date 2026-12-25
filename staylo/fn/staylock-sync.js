@@ -1000,7 +1000,7 @@ Deno.serve(async (req) => {
       });
       asUserDb = asUser;
       // door PINs, lock keys, gateways, staff messages: owner/manager only (not reception)
-      const BOSS_ONLY = ["lock_refresh", "lock_opt", "pin_list", "pin_create", "pin_delete", "lock_key", "init_lock", "import_locks", "delete_lock", "gw_cred", "gw_delete", "gw_done", "gw_list", "gw_locks", "chat_threads", "chat_list", "chat_send", "chat_settings", "staff_settings", "shout_preview", "shout_send", "shout_list", "shout_auto_save", "shout_ai", "test_sms"];
+      const BOSS_ONLY = ["lock_refresh", "lock_opt", "pin_list", "pin_create", "pin_delete", "lock_key", "init_lock", "import_locks", "delete_lock", "gw_cred", "gw_delete", "gw_done", "gw_list", "gw_locks", "gw_info", "gw_rename", "chat_threads", "chat_list", "chat_send", "chat_settings", "staff_settings", "shout_preview", "shout_send", "shout_list", "shout_auto_save", "shout_ai", "test_sms"];
       if (BOSS_ONLY.includes(action)) {
         const { data: boss } = await sb.from("staff").select("role,active").eq("id", who.user.id).maybeSingle();
         if (!boss || boss.active === false || !["owner", "manager"].includes(boss.role)) return reply({ error: "Only the owner or a manager can do this." }, 403);
@@ -1316,6 +1316,25 @@ Deno.serve(async (req) => {
         const m = (mine ?? []).find((y: any) => y.ttlock_lock_id === x.lockId) as any;
         return { name: m?.doors?.[0]?.name ?? m?.name ?? ((/goki|ttlock|smartlock/i.test(String(x.lockAlias || "")) ? "" : x.lockAlias) || "StayLock (not set up)"), mac: x.lockMac ?? null, rssi: x.rssi ?? null };
       }) });
+    }
+    if (action === "gw_info" || action === "gw_rename") {
+      const { data: g } = await sb.from("gateways").select("id,property_id,name,ttlock_gateway_id,network,online").eq("id", body.id).maybeSingle();
+      if (!g || !propIds.includes(g.property_id)) return reply({ error: "StayLock Air not found." }, 404);
+      if (action === "gw_rename") {
+        const name = String(body.name ?? "").trim().slice(0, 40);
+        if (!name) return reply({ error: "Enter a name." }, 400);
+        if (g.ttlock_gateway_id) await tt("/v3/gateway/rename", { clientId: CID, accessToken: at, gatewayId: g.ttlock_gateway_id, gatewayName: name, date: Date.now() });
+        await sb.from("gateways").update({ name }).eq("id", g.id);
+        return reply({ ok: true, name });
+      }
+      let c: Record<string, any> = {}, fw: Record<string, any> = {};
+      if (g.ttlock_gateway_id) {
+        try { c = ((await tt("/v3/gateway/list", { clientId: CID, accessToken: at, pageNo: 1, pageSize: 100, date: Date.now() })).list ?? []).find((x: { gatewayId: number }) => x.gatewayId === g.ttlock_gateway_id) ?? {}; } catch (_) { /* saved data only */ }
+        try { fw = await tt("/v3/gateway/upgradeCheck", { clientId: CID, accessToken: at, gatewayId: g.ttlock_gateway_id, date: Date.now() }); } catch (_) { /* unknown */ }
+      }
+      return reply({ ok: true, name: g.name, network: c.networkName ?? g.network ?? null, online: c.isOnline != null ? c.isOnline === 1 : !!g.online,
+        lockNum: c.lockNum ?? null, mac: c.gatewayMac ?? null, model: c.gatewayVersion != null ? "G" + c.gatewayVersion : null,
+        firmware: fw.version ?? null, needUpgrade: fw.needUpgrade ?? null });
     }
     if (action === "gw_delete") {
       const { data: g } = await sb.from("gateways").select("id,property_id,ttlock_gateway_id").eq("id", body.id).maybeSingle();
