@@ -45,11 +45,23 @@ Deno.serve(async (req) => {
       if (pw.length < 8) return bad("Password must be at least 8 characters");
       if (!name) return bad("Enter the staff name");
       const role = body.role === "manager" && me.role === "owner" ? "manager" : body.role === "housekeeping" ? "housekeeping" : "front_desk";
+      if (body.access_role) { const { data: ar } = await sb.from("access_roles").select("organization_id").eq("id", body.access_role).maybeSingle(); if (!ar || ar.organization_id !== me.organization_id) return bad("Role not found"); }
       const { data: cu, error } = await sb.auth.admin.createUser({ email, password: pw, email_confirm: true, user_metadata: { full_name: name } });
       if (error) return bad(/already|registered|exists/i.test(error.message) ? "This email already has a login" : error.message);
       const { error: e2 } = await sb.from("staff").insert({ id: cu.user.id, organization_id: me.organization_id, full_name: name, email, role, access_role: body.access_role || null, active: true });
       if (e2) { await sb.auth.admin.deleteUser(cu.user.id); return bad(e2.message); }
       return ok({ id: cu.user.id });
+    }
+    if (body.action === "update") {
+      const s = await sameOrg(body.id);
+      if (s.role === "owner") return bad("The owner account cannot be changed here");
+      if (s.role === "manager" && me.role !== "owner") return bad("Only the owner can change a manager");
+      const role = body.role === "manager" ? (me.role === "owner" ? "manager" : null) : (s.role === "housekeeping" ? "housekeeping" : "front_desk");
+      if (!role) return bad("Only the owner can make a manager");
+      if (body.access_role) { const { data: ar } = await sb.from("access_roles").select("organization_id").eq("id", body.access_role).maybeSingle(); if (!ar || ar.organization_id !== me.organization_id) return bad("Role not found"); }
+      const { error } = await sb.from("staff").update({ full_name: String(body.full_name || "").trim() || null, role, access_role: role === "manager" ? null : (body.access_role || null) }).eq("id", body.id);
+      if (error) return bad(error.message);
+      return ok({ done: true });
     }
     if (body.action === "password") {
       const s = await sameOrg(body.id); if (s.role === "owner" && s.id !== me.id) return bad("You cannot change the owner's password");
