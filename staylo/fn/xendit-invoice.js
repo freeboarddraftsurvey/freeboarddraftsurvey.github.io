@@ -49,12 +49,13 @@ Deno.serve(async (req) => {
   const xn = Math.max(0, Math.min(4, parseInt(body.extra_persons) || 0));
   let xNights = 0, due = Math.round(((pre > 0 ? Math.min(pre, total) : total) - paid) * 100) / 100;
   if (xn) {
-    const { data: rs } = await sb.from("booking_rooms").select("check_in,check_out,active").eq("booking_id", id);
+    const { data: rs } = await sb.from("booking_rooms").select("check_in,check_out,active,rate_plans(stay_type)").eq("booking_id", id);
     const end = Math.max(0, ...(rs || []).filter((r) => r.active !== false).map((r) => Date.parse(r.check_out) || 0));
     if (end <= Date.now()) return out({ error: "This stay has ended." }, 400);
     const { data: ps } = await sb.from("property_settings").select("settings").eq("property_id", b.property_id).maybeSingle();
     const price = Number(ps?.settings?.gkey?.extra_person_price) > 0 ? Number(ps.settings.gkey.extra_person_price) : 500;
-    xNights = nightsLeft(rs);
+    // short stay (hourly rate): one charge per extra person for the whole short stay
+    xNights = (rs || []).some((r) => r.active !== false && r.rate_plans?.stay_type === "hourly") ? 1 : nightsLeft(rs);
     due = xn * price * xNights;
   } else if (due <= 0) return out({ error: "This booking is already paid." }, 400);
   const kind = xn ? "_x" + xn + "n" + xNights + "_" : "";

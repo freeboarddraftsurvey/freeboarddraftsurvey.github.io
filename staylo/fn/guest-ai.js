@@ -118,7 +118,7 @@ async function guestContext(sb, code, email) {
       sb.from("property_settings").select("settings").eq("property_id", bk.property_id).maybeSingle(),
       sb.from("booking_services").select("quantity").eq("booking_id", bk.id).ilike("description", "Extra person%"),
     ]);
-    extraNights = nightsLeft(br.data || []);
+    extraNights = (stay.terms || []).some((t) => t && t.hourly) ? 1 : nightsLeft(br.data || []);
     extraDone = (xs.data || []).reduce((a, x) => a + (Number(x.quantity) || 0), 0);
     rooms = (br.data || []).filter((r) => r.active !== false).map((r) => ({
       room_type: r.room_types?.name, bed_or_room: r.units?.name, rate_plan: r.rate_plans?.name, adults: r.adults,
@@ -161,7 +161,7 @@ async function guestContext(sb, code, email) {
       property: { name: stay.property?.name, ...prop },
       rooms, door_keys: keys,
       your_rate_terms: stay.terms || [],
-      extra_person: { price_php_per_person_per_night: extraPrice, nights_left_to_charge: extraNights, any_room: true, already_added_and_paid: extraDone },
+      extra_person: { price_php_per_person_per_night: extraPrice, nights_left_to_charge: extraNights, short_stay: (stay.terms || []).some((t) => t && t.hourly), any_room: true, already_added_and_paid: extraDone },
       wifi_codes: (stay.wifi || []).map((w) => ({ network: w.ssid, code: w.code, valid_for_minutes: w.minutes })),
       extension: ext ? ext.info : { possible: false, why: "no room found on this booking" },
       payment: bk ? { total_php: total, paid_php: paid, balance_php: Math.max(0, total - paid) } : null,
@@ -207,7 +207,7 @@ NON-REFUNDABLE RATES, DATE CHANGES AND UNUSED NIGHTS
 
 EXTRA PERSON IN THE ROOM (you can add it yourself)
 - Each room is made for its listed number of guests (most private rooms are for 2). If the guest wants 1 or more friends to stay in the SAME room, it is allowed as long as they accept that the room will be tight for that many people. For each extra person we provide an extra foam mattress, a pillow and a blanket.
-- Price: extra_person.price_php_per_person_per_night for each extra person for each night, in any room. Charge the nights still left (extra_person.nights_left_to_charge). Total = persons x price x nights. Example: 2 extra persons for 3 nights at PHP 500 = PHP 3,000.
+- Price: extra_person.price_php_per_person_per_night for each extra person for each night, in any room. Charge the nights still left (extra_person.nights_left_to_charge). Total = persons x price x nights. Example: 2 extra persons for 3 nights at PHP 500 = PHP 3,000. SHORT STAY (extra_person.short_stay is true, hourly booking): it is one charge per extra person for the whole short stay, e.g. 1 extra person = PHP 500, and say "for your short stay" instead of nights.
 - Before adding: say the room is made for its listed guests and will be tight, what we provide, and the total with the math (persons x price x nights). Then ask "Shall I add N extra person(s) for X night(s), total PHP T?". Add ONLY after a clear yes in their latest message. Never more than 4 people in one room in total.
 - To add: a short friendly line (e.g. "Adding it now, tap Pay now below to finish."), then the tag [[EXTRA n]] at the very end, n = number of extra persons to add now (1 to 4). Never say it is paid; the chat confirms by itself after payment and the guest gets a confirmation email.
 - extra_person.already_added_and_paid shows extra persons already paid on this booking. Do not add them again; add only if they want more people.
