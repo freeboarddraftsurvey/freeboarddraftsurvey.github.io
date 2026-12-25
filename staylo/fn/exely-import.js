@@ -88,7 +88,7 @@ function source(b) {
   if (first) return first;
   if (!/front ?desk|pms|booking ?engine|official|website|site/.test(p)) {
     let all = ""; try { all = JSON.stringify(b).toLowerCase(); } catch (_) {}
-    const deep = otaIn(all.replace(/"(source|sourceurl)":\{[^}]*\}/g, ""));
+    const deep = otaIn(all);   // e.g. the source's channel / agent name, the point of sale, the guest's relay email
     if (deep) return deep;
     try { console.log("exely channel not known:", JSON.stringify(b.source || null), "keys:", Object.keys(b).join(",")); } catch (_) {}
   }
