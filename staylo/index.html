@@ -6229,7 +6229,8 @@ async function loadBkKeys(bkId, st, tried){ var box = document.getElementById('b
   }
   var body = L.length ? '<div class="kv"><span>PIN</span><span><b style="letter-spacing:.1em">'+esc(L[0].pin||'—')+'</b></span></div>' + (L[0].valid_from && new Date(L[0].valid_from) > new Date() ? '<div class="kv"><span>Key starts</span><span>'+esc(fmtDT(L[0].valid_from))+' <span class="dim">(check-in)</span></span></div>' : '') + (L[0].valid_to ? '<div class="kv"><span>Key works until</span><span>'+esc(fmtDT(L[0].valid_to))+' · <b>'+esc(lkLeft(L[0].valid_to))+'</b></span></div>' : '') + L.map(function(k){ return '<div class="kv"><span>'+esc(k.doors?k.doors.name:'?')+(k.pin && k.pin!==L[0].pin?' · <b>'+esc(k.pin)+'</b>':'')+'</span><span>'+lkStatus(k)+'</span></div>'+(k.last_error && k.status!=='active' ? '<div style="font-size:11.5px;color:#8A5A00;margin:-4px 0 6px">'+esc(k.last_error)+'</div>' : ''); }).join('')
     : '<div class="dim" style="font-size:12.5px;padding:6px 0">'+(st==='checked_in' ? 'No key — this unit has no door yet (Smart locks › Doors).' : 'Keys are made at check-in.')+'</div>';
-  box.innerHTML = head + body + (L.length ? '<button class="btn sec" style="padding:5px 10px;font-size:12.5px;margin-top:6px" id="bk_mail">✉ Send key to guest</button>' : '');
+  box.innerHTML = head + body + (L.length ? '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><button class="btn sec" style="padding:5px 10px;font-size:12.5px" id="bk_mail">✉ Send key to guest</button><button class="btn sec" style="padding:5px 10px;font-size:12.5px" id="bk_klink">🔗 Key link (OTA chat / WhatsApp)</button></div>' : '');
+  var kl = document.getElementById('bk_klink'); if(kl) kl.onclick = function(){ keyLinkSheet(bkId); };
   var bm = document.getElementById('bk_mail'); if(bm) bm.onclick = async function(){ bm.disabled = true; bm.textContent = 'Sending…';
     try{ var ss = await S.sb.auth.getSession(), tok = ss.data && ss.data.session && ss.data.session.access_token;
       var r = await fetch(SUPABASE_URL+'/functions/v1/staylock-sync', { method:'POST', headers:{ 'Content-Type':'application/json', apikey:SUPABASE_KEY, Authorization:'Bearer '+(tok||SUPABASE_KEY) }, body:JSON.stringify({ action:'send_key', booking_id:bkId, property_id:S.prop.id }) });
@@ -6705,6 +6706,25 @@ function payCard(bk, bal, st){ var tot = Number(bk.total||0), pd = Number(bk.pai
       + (due ? '<button class="btn" data-a="plink" style="flex:1;display:flex;align-items:center;justify-content:center;gap:6px;text-align:center;white-space:normal;line-height:1.2;background:#1E7A35">💳 Pay link</button>' : '')
       + '<button class="btn sec" data-a="pay" style="flex:1;text-align:center;white-space:normal;line-height:1.2">'+t('add_payment')+'</button></div>' : '')
     + '</div>'; }
+// private key link for guests with no email or phone (Agoda / Booking.com): paste it in the OTA chat, WhatsApp or Messenger
+async function keyLinkSheet(bkId){ var sh = document.getElementById('sheet'), $ = function(i){ return document.getElementById(i); };
+  var bq = await S.sb.from('bookings').select('id,booking_no,guests(first_name,last_name),booking_rooms(id,check_in,check_out,active)').eq('id', bkId).single();
+  var r = await S.sb.rpc('staff_key_link', { p_booking: bkId });
+  if(r.error || bq.error){ toast(errText(r.error || bq.error).indexOf('staff_key_link')>=0 ? 'Run staylo_staff_key_link.sql first' : errText(r.error || bq.error)); return; }
+  var bk = bq.data, g = bk.guests || {}, rs = (bk.booking_rooms||[]).filter(function(x){ return x.active!==false; }).sort(function(a, c){ return a.check_in < c.check_in ? -1 : 1; });
+  var url = 'https://book.8hostel.com/staylock/guest.html?code='+encodeURIComponent(r.data.no)+'&s='+r.data.token;
+  var msg = 'Hi '+(g.first_name||'there')+', welcome to '+((S.prop||{}).name||'8 Hostel')+'! 🔑\n\nYour digital room key and check-in info:\n'+url
+    + '\n\nOpen it on your phone when you arrive'+(rs[0]?' (check-in '+fmtDT(rs[0].check_in)+')':'')+'. It has your door codes, directions and a 24/7 front desk chat. Please keep this link private.';
+  sh.innerHTML = '<h3 style="margin:0 0 4px">🔗 Key link</h3><div class="dim">'+esc(guestName(bk))+' · Booking #'+esc(bk.booking_no)+'</div>'
+    + '<div class="dim" style="font-size:12px;margin-top:8px">For guests with no email or phone: paste this in the Agoda / Booking.com chat, WhatsApp or Messenger. Only this link opens the key. It stops at check-out.</div>'
+    + '<textarea id="kl_t" style="width:100%;min-height:150px;margin-top:10px;font-size:13px">'+esc(msg)+'</textarea>'
+    + '<div style="display:flex;flex-direction:column;gap:8px;margin-top:10px">'+(navigator.share?'<button class="btn ok" id="kl_sh">Share… (Messenger, WhatsApp, SMS)</button>':'')
+    + '<button class="btn sec" id="kl_cp">Copy message</button><button class="btn sec" id="kl_cu">Copy link only</button><button class="btn sec" id="kl_bk">Back</button></div>';
+  var cp = function(t){ try{ navigator.clipboard.writeText(t); toast('Copied'); }catch(e){ prompt('Copy', t); } };
+  $('kl_cp').onclick = function(){ cp($('kl_t').value); }; $('kl_cu').onclick = function(){ cp(url); };
+  if($('kl_sh')) $('kl_sh').onclick = function(){ navigator.share({ text:$('kl_t').value }).catch(function(){}); };
+  $('kl_bk').onclick = function(){ if(rs[0]) openBooking(rs[0].id); else closeSheet(); };
+}
 // change where the booking came from (e.g. a Channel Manager booking that is really Agoda)
 function srcForm(b, bk){ var sh = document.getElementById('sheet'), $ = function(i){ return document.getElementById(i); };
   var list = ['agoda','booking_com','hostelworld','trip_com','expedia','airbnb','traveloka','hotelbeds','channel_manager','official_site','walk_in','front_desk','facebook'];
