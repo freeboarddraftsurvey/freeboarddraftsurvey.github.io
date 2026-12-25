@@ -51,6 +51,9 @@ input,select,textarea{width:100%;padding:10px;border:1px solid var(--line);borde
 .dayh.we{background:#fafafa}
 .track{position:relative;height:42px;width:calc(var(--dw) * var(--nd));border-bottom:1px solid var(--line);background-image:linear-gradient(to right,var(--line) 1px,transparent 1px);background-size:var(--dw) 100%}
 .grp{background:#EFEFF1;font-size:12px;font-weight:700;color:#475569;padding:5px 8px;position:sticky;left:0;z-index:4}
+.bar.b-bal{outline:2px solid #dc2626;outline-offset:-1px;animation:balGlow 1.6s ease-in-out infinite}
+@keyframes balGlow{0%,100%{box-shadow:0 0 0 0 rgba(220,38,38,.55)}50%{box-shadow:0 0 8px 3px rgba(220,38,38,.75)}}
+@media(prefers-reduced-motion:reduce){.bar.b-bal{animation:none;box-shadow:0 0 6px 2px rgba(220,38,38,.6)}}
 .bar{position:absolute;top:4px;height:34px;border-radius:7px;color:#fff;font-size:11px;padding:3px 6px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;border:0;text-align:left;line-height:1.2;min-width:16px}
 @media(max-width:899px){.fdc2{flex-wrap:nowrap!important;overflow-x:auto}.fdc2 .btn,.fdc2 .chip{padding:8px 11px;font-size:14px;white-space:nowrap}.fdc2 input{min-width:0!important}.fdc2 .seg button{padding:7px 10px;font-size:13px}.fdc2 .ibtn{flex:none}}.cal-cap{height:24px;background:#f1f3f6;border-bottom:1px solid var(--line);cursor:pointer}.cal-cap span{position:sticky;left:0;z-index:4;background:#f1f3f6;display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 8px;font-size:12px;font-weight:700;white-space:nowrap;color:var(--text)}.cal-cap i{font-style:normal;color:var(--mute);font-weight:400}.bar{box-shadow:0 1px 2px #0002;font-weight:600;cursor:pointer;touch-action:pan-x pan-y;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}.track.droptg{background-color:#dcfce7!important;box-shadow:inset 0 0 0 2px #16a34a}.bar.lift{opacity:.45;transform:translateY(-3px) scale(1.04);box-shadow:0 0 0 3px #111,0 10px 22px #0005;z-index:7}.cal-grp .lbl b{font-size:12px;letter-spacing:.2px}.nowline{position:absolute;top:0;bottom:0;width:2px;background:var(--bad);z-index:3;pointer-events:none}
 .dim{color:var(--mute);font-size:13px}
@@ -537,6 +540,7 @@ function barCls(b, nowT){
   var bk = b.bookings || {}, st = bk.status, c;
   if(st==='checked_out') c = 'b-out'; else if(st==='checked_in') c = (new Date(b.check_out).getTime() < nowT ? 'b-due' : 'b-in'); else c = OTA_SRC.indexOf(bk.source)>=0 ? 'b-ota' : 'b-new';
   if (new Date(b.check_out) - new Date(b.check_in) < 20*36e5) c += ' b-hr';
+  if ((st==='new' || st==='confirmed' || st==='checked_in') && Number(bk.total||0) - Number(bk.paid||0) > 0.5) c += ' b-bal';   // money still to collect: red glow
   return c;
 }
 // OTA badge on bookings (a letter in the OTA's color) so staff see at once where the booking came from
