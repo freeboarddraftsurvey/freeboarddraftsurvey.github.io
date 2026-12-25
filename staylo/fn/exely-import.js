@@ -179,7 +179,14 @@ async function apply(sb, p, cfg, own, b, modified, R) {
     }
     const src = source(b), pd = Math.max(paidFor(src, total, prepaid), Math.min(Number(ex.paid) || 0, total)); // keep payments taken at the front desk
     const patch = { ex_modified: modified, total, paid: pd };
-    if (ex.source === "channel_manager" && src !== "channel_manager") patch.source = src;   // the OTA is now known
+    if (ex.source === "channel_manager" && src !== "channel_manager") {   // the OTA is now known
+      patch.source = src;
+      if (src === "hostelworld") {   // was counted as fully paid: Hostelworld only takes a deposit. Keep payments saved in Staylo.
+        const { data: pays } = await sb.from("payments").select("amount").eq("booking_id", ex.id).eq("status", "paid");
+        const own = (pays || []).reduce((a, x) => a + (Number(x.amount) || 0), 0);
+        patch.paid = Math.min(total, money(Math.min(prepaid, total) + own));
+      }
+    }
     const ct = contacts(b), gx = ex.guests || {}, gp = {};
     if (ct.email && !gx.email) gp.email = ct.email; if (ct.phone && !gx.phone) gp.phone = ct.phone;
     if (ex.guest_id && Object.keys(gp).length) await sb.from("guests").update(gp).eq("id", ex.guest_id);   // fill a missing email / phone
