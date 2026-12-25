@@ -21,7 +21,7 @@ Common Wi-Fi (if the guest has no personal Wi-Fi code below): name "8Hostel WIFI
 ADDRESS: 8 Hostel, Isabelle de Hidalgo Condominium, Quiapo, Manila. Units 102, 105, 614 and 921. Near universities, Quiapo Church and tourist spots.
 HOUSE RULES: no smoking; no visitors; keep noise low; shoes and slippers in the locker area; do not leave belongings unattended (8 Hostel is not responsible for lost items); rooms are mixed dorm pods, be friendly but careful; no firearms or weapons; report any damage right away.
 CANCELLATION: depends on the rate booked (see your_rate_terms). Flexible rates: free until 3 days before arrival; within 3 days the first night is charged; no-show is charged 100%. Non-refundable rates: no refund, no date change, unused nights cannot be moved to other dates.
-EXTRA PERSON: allowed in any room if the guests accept it will be tight; extra foam, pillow and blanket provided; fixed price per extra person for the whole stay (the chat can add it with a pay link).
+EXTRA PERSON: allowed in any room if the guests accept it will be tight; extra foam, pillow and blanket provided; fixed price per extra person per night (the chat can add it with a pay link).
 EXTEND STAY: ask the front desk chat on the key page. It checks the free rooms right away and can book the extra nights for the guest (pay link in the chat), or give a booking page link.
 CONTACT (reception): phone / WhatsApp / Viber +639454329372, Messenger "8Hostel".`;
 
@@ -33,6 +33,13 @@ const SAFETY = "Manila is a friendly, busy city. Like any big city, crowded plac
 const kmBetween = (a, b) => { const R = 6371, r = Math.PI / 180, dLa = (b.lat - a.lat) * r, dLo = (b.lng - a.lng) * r, x = Math.sin(dLa / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dLo / 2) ** 2; return Math.round(2 * R * Math.asin(Math.sqrt(x)) * 10) / 10; };
 const mapUrl = (to, from) => "https://www.google.com/maps/dir/?api=1" + (from ? "&origin=" + from.lat + "," + from.lng : "") + "&destination=" + encodeURIComponent(to);
 
+const nightsLeft = (rows) => { // nights still to come (Manila dates), at least 1
+  const live = (rows || []).filter((r) => r.active !== false && r.check_out);
+  if (!live.length) return 1;
+  const d = (t) => Date.parse(new Date(t).toLocaleDateString("en-CA", { timeZone: "Asia/Manila" }));
+  const from = Math.max(Date.now(), Math.min(...live.map((r) => Date.parse(r.check_in) || Date.now())));
+  return Math.max(1, Math.round((Math.max(...live.map((r) => d(r.check_out))) - d(from)) / 864e5));
+};
 let ADMIN = null, ADMIN_KEY = "";
 async function admin() {
   if (ADMIN) return ADMIN;
@@ -103,7 +110,7 @@ async function guestContext(sb, code, email) {
   if (error) throw new Error(error.message);
   if (!stay) return null;
   const { data: bk } = await sb.from("bookings").select("id,property_id,booking_no,status,total,paid,guests(first_name,last_name,email,phone)").eq("booking_no", stay.booking_no).limit(1).maybeSingle();
-  let rooms = [], prop = {}, kb = "", alertTo = "", ext = null, extensions = [], phone = "", promoCodes = [], extraPrice = 500, extraDone = 0;
+  let rooms = [], prop = {}, kb = "", alertTo = "", ext = null, extensions = [], phone = "", promoCodes = [], extraPrice = 500, extraDone = 0, extraNights = 1;
   if (bk) {
     const [br, p, ps, xs] = await Promise.all([
       sb.from("booking_rooms").select("check_in,check_out,adults,active,unit_id,room_type_id,room_types(name),rate_plans(name),units(name)").eq("booking_id", bk.id),
@@ -111,6 +118,7 @@ async function guestContext(sb, code, email) {
       sb.from("property_settings").select("settings").eq("property_id", bk.property_id).maybeSingle(),
       sb.from("booking_services").select("quantity").eq("booking_id", bk.id).ilike("description", "Extra person%"),
     ]);
+    extraNights = nightsLeft(br.data || []);
     extraDone = (xs.data || []).reduce((a, x) => a + (Number(x.quantity) || 0), 0);
     rooms = (br.data || []).filter((r) => r.active !== false).map((r) => ({
       room_type: r.room_types?.name, bed_or_room: r.units?.name, rate_plan: r.rate_plans?.name, adults: r.adults,
@@ -153,7 +161,7 @@ async function guestContext(sb, code, email) {
       property: { name: stay.property?.name, ...prop },
       rooms, door_keys: keys,
       your_rate_terms: stay.terms || [],
-      extra_person: { price_php_per_person: extraPrice, for: "the whole stay, any room", already_added_and_paid: extraDone },
+      extra_person: { price_php_per_person_per_night: extraPrice, nights_left_to_charge: extraNights, any_room: true, already_added_and_paid: extraDone },
       wifi_codes: (stay.wifi || []).map((w) => ({ network: w.ssid, code: w.code, valid_for_minutes: w.minutes })),
       extension: ext ? ext.info : { possible: false, why: "no room found on this booking" },
       payment: bk ? { total_php: total, paid_php: paid, balance_php: Math.max(0, total - paid) } : null,
@@ -199,8 +207,8 @@ NON-REFUNDABLE RATES, DATE CHANGES AND UNUSED NIGHTS
 
 EXTRA PERSON IN THE ROOM (you can add it yourself)
 - Each room is made for its listed number of guests (most private rooms are for 2). If the guest wants 1 or more friends to stay in the SAME room, it is allowed as long as they accept that the room will be tight for that many people. For each extra person we provide an extra foam mattress, a pillow and a blanket.
-- Price: extra_person.price_php_per_person for each extra person, for the whole stay, in any room. Example: 2 extra persons = 2 x the price.
-- Before adding: say the room is made for its listed guests and will be tight, what we provide, and the total. Then ask "Shall I add N extra person(s) for PHP T?". Add ONLY after a clear yes in their latest message. Never more than 4 people in one room in total.
+- Price: extra_person.price_php_per_person_per_night for each extra person for each night, in any room. Charge the nights still left (extra_person.nights_left_to_charge). Total = persons x price x nights. Example: 2 extra persons for 3 nights at PHP 500 = PHP 3,000.
+- Before adding: say the room is made for its listed guests and will be tight, what we provide, and the total with the math (persons x price x nights). Then ask "Shall I add N extra person(s) for X night(s), total PHP T?". Add ONLY after a clear yes in their latest message. Never more than 4 people in one room in total.
 - To add: a short friendly line (e.g. "Adding it now, tap Pay now below to finish."), then the tag [[EXTRA n]] at the very end, n = number of extra persons to add now (1 to 4). Never say it is paid; the chat confirms by itself after payment and the guest gets a confirmation email.
 - extra_person.already_added_and_paid shows extra persons already paid on this booking. Do not add them again; add only if they want more people.
 - An extra person who is paid for is a registered guest of the room, not a visitor. Without paying, the no-visitors rule applies.
@@ -314,14 +322,15 @@ async function addExtra(sb, ctx, n, backUrl) {
     if (/ended|cancel|not found/i.test(j.error || "")) throw new Error(j.error);
     await alertOwner(ctx, "Extra person in the chat", k + " extra person(s) for booking #" + ctx.data.booking_no + " — the online pay link failed, please send payment details").catch(() => {});
   }
-  return { no: ctx.data.booking_no, total: Number(j.amount) || k * ctx.extraPrice, url: j.invoice_url || null, room: k + " extra person" + (k > 1 ? "s" : ""), nights: 0, extra: k, pay_name: "at the hostel" };
+  const nt = Number(j.nights) || ctx.data.extra_person.nights_left_to_charge || 1;
+  return { no: ctx.data.booking_no, total: Number(j.amount) || k * ctx.extraPrice * nt, url: j.invoice_url || null, room: k + " extra person" + (k > 1 ? "s" : ""), nights: nt, extra: k, pay_name: "at the hostel" };
 }
 
 // has the guest paid an extension made in this chat?
 async function payCheck(sb, ctx, no) {
   if (String(no) === String(ctx.data.booking_no)) { // extra person payment on the guest's own booking
     const { data: iv } = await sb.from("xendit_invoices").select("external_id,status").eq("booking_id", ctx.bookingId).order("created_at", { ascending: false }).limit(5);
-    const x = (iv || []).find((y) => /_x\d+_\d+$/.test(y.external_id || ""));
+    const x = (iv || []).find((y) => /_x\d+(n\d+)?_\d+$/.test(y.external_id || ""));
     return { paid: !!x && x.status === "paid", extra: true, gone: !x || x.status === "expired" };
   }
   const x = (ctx.extensions || []).find((b) => String(b.booking_no) === String(no));

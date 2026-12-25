@@ -359,7 +359,7 @@ function priceLines(ctx: any, stay: string) {
 
 // ---------- extra person confirmation: sent by xendit-webhook after the guest pays for extra person(s) in the chat ----------
 // deno-lint-ignore no-explicit-any
-async function sendExtra(sb: any, bookingId: string, persons: number, amount: number) {
+async function sendExtra(sb: any, bookingId: string, persons: number, amount: number, nights = 1) {
   const ctx = await context(sb, bookingId), b = ctx.b, g = ctx.g || {};
   if (!g.email) return { skipped: "no guest email" };
   // deno-lint-ignore no-explicit-any
@@ -388,6 +388,7 @@ async function sendExtra(sb: any, bookingId: string, persons: number, amount: nu
     + row("Check-in", esc(first.check_in ? fmtD(first.check_in) + " " + fmtT(first.check_in) : ""))
     + row("Check-out", esc(last.check_out ? fmtD(last.check_out) + " " + fmtT(last.check_out) : ""))
     + row("Extra persons added now", String(n))
+    + row("Nights", String(Math.max(1, nights | 0)))
     + (allX > n ? row("Extra persons on this booking", String(allX)) : "")
     + row("Amount paid", peso(amount), true)
     + `</table>`
@@ -571,7 +572,7 @@ Deno.serve(async (req) => {
       if (!sb) return bad("Server key not available");
       const { data: sec } = await sb.from("staylock_private").select("v").eq("k", "cron_secret").maybeSingle();
       if (!sec?.v || sec.v !== syncSec) return bad("forbidden", 403);
-      return ok(await sendExtra(sb, String(body.booking_id), Number(body.persons) || 1, Number(body.amount) || 0));
+      return ok(await sendExtra(sb, String(body.booking_id), Number(body.persons) || 1, Number(body.amount) || 0, Number(body.nights) || 1));
     }
     if (syncSec && body.booking_id) {
       if (!sb) return bad("Server key not available");
