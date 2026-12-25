@@ -188,9 +188,9 @@
     <div id="welcome-sub" style="color:#8A8D93;font-size:14px;margin-top:-14px">Guest Key</div>
     <div style="width:100%;margin-top:10px">
       <div class="field-label" style="color:#F5F5F6">Booking code</div>
-      <input id="booking-code" class="field-input" type="text" autocapitalize="characters" placeholder="From your confirmation email" />
-      <div class="field-label" style="color:#F5F5F6;margin-top:14px">Email or mobile number used for booking</div>
-      <input id="booking-email" class="field-input" type="text" inputmode="email" autocomplete="email" autocapitalize="off" placeholder="you@example.com, 09XX XXX XXXX or share code" />
+      <input id="booking-code" class="field-input" type="text" autocapitalize="characters" placeholder="Staylo, Agoda, Booking.com or Exely booking no." />
+      <div class="field-label" style="color:#F5F5F6;margin-top:14px">Email, mobile number or last name</div>
+      <input id="booking-email" class="field-input" type="text" inputmode="email" autocomplete="email" autocapitalize="off" placeholder="you@example.com, 09XX XXX XXXX or your last name" />
       <div id="code-error" style="display:none;color:#8A8D93;font-size:13px;margin-top:8px;text-align:left">Code not found — check your confirmation email and try again.</div>
     </div>
     <button id="code-btn" class="primary-btn" style="margin-top:6px" onclick="submitBookingCode()">CONTINUE</button>
@@ -1630,6 +1630,7 @@ function gFmtDay(d){ var x = new Date(d + 'T00:00:00'); return x.toLocaleDateStr
   if (m && sh) { var go = function(){ var c = document.getElementById('booking-code'), e = document.getElementById('booking-email'); if (!c || !e) return; c.value = decodeURIComponent(m[1]); e.value = /^[A-Za-z0-9]{8}$/.test(sh[1]) ? sh[1].toUpperCase() : decodeURIComponent(sh[1]);
       var tryGo = function(n){ if (window.supabase) submitBookingCode(); else if (n < 40) setTimeout(function(){ tryGo(n + 1); }, 150); }; tryGo(0); };
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go); else go(); return; }
+  if (!m) m = /[?&]ref=([^&]+)/.exec(location.search);   // e.g. from the Exely welcome email
   if (m) { var run = function(){ var el = document.getElementById('booking-code'); if (el) el.value = decodeURIComponent(m[1]); }; if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', run); else run(); } })();
 function gCodeMsg(t){
   var e = document.getElementById('code-error');
@@ -1653,7 +1654,16 @@ async function submitBookingCode(){
     else gCodeMsg('Something went wrong. Try again.');
     return;
   }
-  if (!res.data) { gCodeMsg('Code not found — check your confirmation email and try again.'); return; }
+  if (!res.data && /[a-z]/i.test(email) && email.indexOf('@') < 0) {
+    // booked on Agoda / Booking.com / Hostelworld: booking number + last name → a key link for this stay
+    var f = await LIVE.sb.rpc('guest_find', { p_ref: code, p_last: email });
+    if (f.data && f.data.code && f.data.token) {
+      code = String(f.data.code); email = String(f.data.token);
+      document.getElementById('booking-code').value = code; document.getElementById('booking-email').value = email;
+      res = await LIVE.sb.rpc('guest_stay', { p_code: code, p_email: email });
+    }
+  }
+  if (!res.data) { gCodeMsg('Not found — check the booking number and the email, mobile or last name you booked with.'); return; }
   LIVE.code = code; LIVE.email = email;
   if (G_APP && gStayEnded(res.data)) { gCodeMsg(res.data.status === 'checked_out' ? 'This stay is already checked out.' : 'This stay has ended.'); return; }
   gSaveKey(res.data); gAppRemember();
