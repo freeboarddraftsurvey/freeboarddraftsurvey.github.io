@@ -65,11 +65,14 @@ const t8 = (s) => { s = String(s || ""); if (!s) return null; if (!/[zZ]|[+-]\d\
 function walk(o, f, k = "") { if (o && typeof o === "object") { for (const [kk, v] of Object.entries(o)) walk(v, f, kk); } else f(k, o); }
 function contacts(b) {
   let email = null, phone = null;
-  walk(b.customer || {}, (k, v) => {
+  const look = (o) => walk(o || {}, (k, v) => {
     if (typeof v !== "string") return;
     if (!email && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v.trim())) email = v.trim().toLowerCase();
     else if (!phone && /phone/i.test(k) && /\d{7,}/.test(v.replace(/\D/g, ""))) phone = v.trim();
   });
+  look(b.customer);
+  // OTA bookings often keep the guest's relay email elsewhere (e.g. name@guest.booking.com): look in the rest of the booking
+  if (!email || !phone) { const rest = { ...b }; delete rest.customer; look(rest); }
   return { email, phone };
 }
 // which OTA: the source fields first, then the guest's relay email (e.g. name@guest.booking.com, @agoda-messaging.com),
@@ -137,7 +140,7 @@ async function apply(sb, p, cfg, own, b, modified, R) {
   const stays = (b.roomStays || []).map((rs) => ({ rt: (cfg.map || {})[String((rs.roomType || {}).id)] || null, ex: (rs.roomType || {}).name || "", a: t8((rs.stayDates || {}).arrivalDateTime), b: t8((rs.stayDates || {}).departureDateTime),
     adults: Math.max(1, Number((rs.guestCount || {}).adultCount) || (rs.guests || []).length || 1), price: money((rs.total || {}).priceAfterTax), plan: ((rs.ratePlans || [])[0] || {}).name || "" }))
     .filter((s) => s.a && s.b && s.b > s.a);
-  const { data: ex } = await sb.from("bookings").select("id,status,paid,source,booking_rooms(id,unit_id,room_type_id,check_in,check_out,active)").eq("property_id", p).eq("import_ref", ref).maybeSingle();
+  const { data: ex } = await sb.from("bookings").select("id,status,paid,source,guest_id,guests(email,phone),booking_rooms(id,unit_id,room_type_id,check_in,check_out,active)").eq("property_id", p).eq("import_ref", ref).maybeSingle();
   const total = money((b.total || {}).priceAfterTax), prepaid = money((b.guaranteeInfo || {}).totalPrepaid);
 
   if (canc) {
@@ -173,6 +176,9 @@ async function apply(sb, p, cfg, own, b, modified, R) {
     const src = source(b), pd = Math.max(paidFor(src, total, prepaid), Math.min(Number(ex.paid) || 0, total)); // keep payments taken at the front desk
     const patch = { ex_modified: modified, total, paid: pd };
     if (ex.source === "channel_manager" && src !== "channel_manager") patch.source = src;   // the OTA is now known
+    const ct = contacts(b), gx = ex.guests || {}, gp = {};
+    if (ct.email && !gx.email) gp.email = ct.email; if (ct.phone && !gx.phone) gp.phone = ct.phone;
+    if (ex.guest_id && Object.keys(gp).length) await sb.from("guests").update(gp).eq("id", ex.guest_id);   // fill a missing email / phone
     if (["new", "confirmed", "cancelled"].includes(ex.status)) patch.status = statusFor(src, total, pd);
     await sb.from("bookings").update(patch).eq("id", ex.id);
     if (ex.status === "cancelled") await sb.from("booking_rooms").update({ active: true }).eq("booking_id", ex.id);
@@ -220,6 +226,11 @@ async function sync(sb, p, cfg, firstNos = []) {
     if (body && body.hasMoreData && body.continueToken) cont = body.continueToken; else break;
   }
   sums.sort((a, b) => Date.parse(a.modifiedDateTime || 0) - Date.parse(b.modifiedDateTime || 0));
+  // read again (15 per run) the coming "Channel Manager" bookings, so their OTA, email and phone are filled in
+  try {
+    const { data: cm } = await sb.from("bookings").select("import_ref").eq("property_id", p).eq("source", "channel_manager").like("import_ref", "exely:%").in("status", ["new", "confirmed", "checked_in"]).limit(15);
+    for (const x of cm || []) { const n = String(x.import_ref).slice(6); if (n && !firstNos.includes(n)) firstNos.push(n); }
+  } catch (_) {}
   for (const n of firstNos) if (!sums.some((s) => String(s.number) === String(n))) sums.unshift({ number: n, modifiedDateTime: new Date().toISOString() });
 
   // skip bookings already copied with the same change time
