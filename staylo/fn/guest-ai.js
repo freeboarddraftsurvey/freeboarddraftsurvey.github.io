@@ -110,14 +110,16 @@ async function guestContext(sb, code, email) {
   if (error) throw new Error(error.message);
   if (!stay) return null;
   const { data: bk } = await sb.from("bookings").select("id,property_id,booking_no,status,total,paid,guests(first_name,last_name,email,phone)").eq("booking_no", stay.booking_no).limit(1).maybeSingle();
-  let rooms = [], prop = {}, kb = "", alertTo = "", ext = null, extensions = [], phone = "", promoCodes = [], extraPrice = 500, extraDone = 0, extraNights = 1;
+  let rooms = [], prop = {}, kb = "", alertTo = "", ext = null, extensions = [], phone = "", promoCodes = [], extraPrice = 500, extraDone = 0, extraNights = 1, paidOpts = null;
   if (bk) {
-    const [br, p, ps, xs] = await Promise.all([
+    const [br, p, ps, xs, xo] = await Promise.all([
       sb.from("booking_rooms").select("check_in,check_out,adults,active,unit_id,room_type_id,room_types(name),rate_plans(name),units(name)").eq("booking_id", bk.id),
       sb.from("properties").select("*").eq("id", bk.property_id).maybeSingle(),
       sb.from("property_settings").select("settings").eq("property_id", bk.property_id).maybeSingle(),
       sb.from("booking_services").select("quantity").eq("booking_id", bk.id).ilike("description", "Extra person%"),
+      sb.rpc("guest_extras_options", { p_booking: bk.id }).then((r) => r, () => ({ data: null })),
     ]);
+    paidOpts = xo.data || null;
     extraNights = (stay.terms || []).some((t) => t && t.hourly) ? 1 : nightsLeft(br.data || []);
     extraDone = (xs.data || []).reduce((a, x) => a + (Number(x.quantity) || 0), 0);
     rooms = (br.data || []).filter((r) => r.active !== false).map((r) => ({
@@ -161,6 +163,7 @@ async function guestContext(sb, code, email) {
       property: { name: stay.property?.name, ...prop },
       rooms, door_keys: keys,
       your_rate_terms: stay.terms || [],
+      paid_extras_options: paidOpts,
       extra_person: { price_php_per_person_per_night: extraPrice, nights_left_to_charge: extraNights, short_stay: (stay.terms || []).some((t) => t && t.hourly), any_room: true, already_added_and_paid: extraDone },
       wifi_codes: (stay.wifi || []).map((w) => ({ network: w.ssid, code: w.code, valid_for_minutes: w.minutes })),
       extension: ext ? ext.info : { possible: false, why: "no room found on this booking" },
@@ -213,6 +216,14 @@ EXTRA PERSON IN THE ROOM (you can add it yourself)
 - extra_person.already_added_and_paid shows extra persons already paid on this booking. Do not add them again; add only if they want more people.
 - An extra person who is paid for is a registered guest of the room, not a visitor. Without paying, the no-visitors rule applies.
 
+LATE CHECK-OUT, EARLY CHECK-IN, EXTRA SERVICES, ROOM UPGRADE (you can add them yourself, the guest pays online)
+- paid_extras_options in the booking JSON lists what this guest can add, with prices for THIS booking: late_checkout and early_checkin (time ranges "from"-"to" and the price for that range), services (price each; charged: once, room_night, guest_night or guest), upgrades (room types free for their whole stay, extra_cost). If it is null or can_add is false, nothing can be added online: say so and offer the team ([[TEAM]]).
+- Only offer what is listed, with the listed price. Never invent a price or a room. If a range is not listed (e.g. late check-out until 18:00 is not offered), say it is not available.
+- Before adding: say exactly what it is, the new time or room, and the price. Ask "Shall I add it for PHP X?". Add ONLY after a clear yes in their latest message. You may add several things at once.
+- To add: a short friendly line, then at the very end the tag [[ADD {json}]] with only these keys: "late": "HH:MM" (the new check-out time, inside a listed late_checkout range), "early": "HH:MM" (new check-in time, inside a listed early_checkin range), "svc": [{"id": "<service id>", "q": 1}], "upgrade": "<room_type_id>". Example: [[ADD {"late":"15:00"}]] or [[ADD {"upgrade":"…","svc":[{"id":"…","q":2}]}]].
+- A Pay now button appears. Nothing changes on the booking until it is paid; then the booking is updated by itself, the door code follows the new times, and the guest gets an email and SMS. Never say it is done or paid before that.
+- Extending by more nights is still the extension booking ([[BOOK]] / [[BOOKH]]), and extra persons are [[EXTRA n]].
+
 TOUR GUIDE (you are also the guest's friendly local Manila guide)
 - Help with things to do, how to get somewhere, food, cafés, bars, shopping, culture, costs and safety, like a local friend who knows Quiapo and Manila well.
 - Use the TOUR GUIDE DATA below first (spots, ride options, fares). For restaurants and bars you may suggest well-known places and areas (e.g. Binondo for Chinese food and dumplings, Quiapo Muslim town for halal food, Intramuros cafés, Malate/Remedios Circle or Poblacion Makati for bars) and say to check Google Maps for current hours. Never invent exact prices, hours or addresses you are not sure of.
@@ -222,7 +233,7 @@ TOUR GUIDE (you are also the guest's friendly local Manila guide)
 - Keep it fun and short (2 to 6 lines). Encourage them to enjoy, and gently remind about bags and phones in crowded places when relevant.
 
 WHEN A PERSON MUST ACT
-Some things you cannot do yourself: refunds, changing or cancelling a booking, an early check-in decision (a later check-out is an extension: book hours or nights yourself), a lock or room that is broken after troubleshooting, safety or medical emergencies, lost items, complaints. For those: reassure the guest, say you have passed it to the team and they will follow up, and give the emergency number 911 for real emergencies. Then put the tag [[TEAM]] on the very last line, followed by a one-line summary for the owner. The guest will not see that line.
+Some things you cannot do yourself: refunds, changing dates or cancelling a booking, an early check-in or late check-out or upgrade that is NOT in paid_extras_options (a later check-out by hours can also be an extension: book hours yourself), a lock or room that is broken after troubleshooting, safety or medical emergencies, lost items, complaints. For those: reassure the guest, say you have passed it to the team and they will follow up, and give the emergency number 911 for real emergencies. Then put the tag [[TEAM]] on the very last line, followed by a one-line summary for the owner. The guest will not see that line.
 
 HOSTEL INFORMATION
 ${HOUSE.replace("+639454329372", ctx.phone)}
@@ -326,11 +337,29 @@ async function addExtra(sb, ctx, n, backUrl) {
   return { no: ctx.data.booking_no, total: Number(j.amount) || k * ctx.extraPrice * nt, url: j.invoice_url || null, room: k + " extra person" + (k > 1 ? "s" : ""), nights: nt, extra: k, pay_name: "at the hostel" };
 }
 
+// Paid extras (late check-out, early check-in, services, upgrade): pay link only; xendit-webhook adds them after payment
+async function addPaid(sb, ctx, apply, backUrl) {
+  const a = {};
+  if (/^\d{1,2}:\d{2}$/.test(String(apply.late || ""))) a.late = String(apply.late);
+  if (/^\d{1,2}:\d{2}$/.test(String(apply.early || ""))) a.early = String(apply.early);
+  if (/^[0-9a-f-]{36}$/i.test(String(apply.upgrade || ""))) a.upgrade = String(apply.upgrade);
+  if (Array.isArray(apply.svc)) a.svc = apply.svc.filter((x) => x && /^[0-9a-f-]{36}$/i.test(String(x.id))).slice(0, 10).map((x) => ({ id: String(x.id), q: Math.max(1, Math.min(20, Number(x.q) || 1)) }));
+  if (!Object.keys(a).length) throw new Error("Nothing to add.");
+  const r = await fetch(Deno.env.get("SUPABASE_URL") + "/functions/v1/xendit-invoice", { method: "POST", headers: { "Content-Type": "application/json", apikey: ADMIN_KEY }, body: JSON.stringify({ booking_id: ctx.bookingId, apply: a, return_url: backUrl }) });
+  const j = await r.json().catch(() => ({}));
+  if (j.error) throw new Error(j.error);
+  if (j.applied) return { applied: true, text: j.text };
+  if (!j.invoice_url) {
+    await alertOwner(ctx, "Paid extra in the chat", (j.text || JSON.stringify(a)) + " for booking #" + ctx.data.booking_no + " — the online pay link failed, please send payment details").catch(() => {});
+  }
+  return { no: ctx.data.booking_no, total: Number(j.amount) || 0, url: j.invoice_url || null, room: j.text || "Extras", nights: 0, add: j.text || "your extras", pay_name: "at the hostel" };
+}
+
 // has the guest paid an extension made in this chat?
 async function payCheck(sb, ctx, no) {
   if (String(no) === String(ctx.data.booking_no)) { // extra person payment on the guest's own booking
     const { data: iv } = await sb.from("xendit_invoices").select("external_id,status").eq("booking_id", ctx.bookingId).order("created_at", { ascending: false }).limit(5);
-    const x = (iv || []).find((y) => /_x\d+(n\d+)?_\d+$/.test(y.external_id || ""));
+    const x = (iv || []).find((y) => /_(x\d+(n\d+)?|a)_\d+$/.test(y.external_id || ""));
     return { paid: !!x && x.status === "paid", extra: true, gone: !x || x.status === "expired" };
   }
   const x = (ctx.extensions || []).find((b) => String(b.booking_no) === String(no));
@@ -426,6 +455,14 @@ Deno.serve(async (req) => {
       try { const u = new URL(String(body.back || "")); if (["book.8hostel.com", "freeboarddraftsurvey.github.io"].includes(u.hostname)) back = u.toString(); } catch (_) {}
       try { book = await addExtra(sb, ctx, Number(xm[1]), back); }
       catch (e) { text += "\n\nSorry, I could not add it: " + String(e.message || e).slice(0, 200); }
+    }
+    const am = text.match(/\[\[ADD\s+(\{[\s\S]*?\})\s*\]\]/i);
+    if (am) {
+      text = text.replace(am[0], "").trim();
+      let back = "https://book.8hostel.com/staylock/guest.html";
+      try { const u = new URL(String(body.back || "")); if (["book.8hostel.com", "freeboarddraftsurvey.github.io"].includes(u.hostname)) back = u.toString(); } catch (_) {}
+      try { const res = await addPaid(sb, ctx, JSON.parse(am[1]), back); if (res.applied) text += "\n\n✅ Added to your booking (free): " + res.text + "."; else book = res; }
+      catch (e) { text += "\n\nSorry, I could not add it: " + String(e.message || e).replace(/^.*?ERROR:\s*/, "").slice(0, 200); }
     }
     let map = null;
     const mm = text.match(/\[\[MAP\s+([^\]]{1,80})\]\]/i);

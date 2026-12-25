@@ -357,6 +357,73 @@ function priceLines(ctx: any, stay: string) {
 }
 
 
+// ---------- SMS (same phone gateway and secrets as staylock-sync) ----------
+function phPhone(raw: string): string | null {
+  const d = String(raw || "").replace(/[^0-9+]/g, "");
+  if (d.startsWith("+")) return d.length >= 11 ? d : null;
+  if (d.startsWith("09") && d.length === 11) return "+63" + d.slice(1);
+  if (d.startsWith("63") && d.length === 12) return "+" + d;
+  if (d.startsWith("9") && d.length === 10) return "+63" + d;
+  return null;
+}
+async function sendSms(phone: string, text: string): Promise<boolean> {
+  const u = Deno.env.get("SMSGATE_USER"), pw = Deno.env.get("SMSGATE_PASS"), to = phPhone(phone);
+  if (!u || !pw || !to) return false;
+  if (Deno.env.get("SMS_ABROAD") !== "yes" && !/^\+639\d{9}$/.test(to)) return false; // texts abroad cost extra: foreign guests get the email
+  try {
+    const r = await fetch("https://api.sms-gate.app/3rdparty/v1/message", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Basic " + btoa(u + ":" + pw) },
+      body: JSON.stringify({ textMessage: { text }, phoneNumbers: [to], ...(Number(Deno.env.get("SMSGATE_SIM")) ? { simNumber: Number(Deno.env.get("SMSGATE_SIM")) } : {}) }) });
+    return r.ok;
+  } catch (_) { return false; }
+}
+
+// ---------- pay link (Staylo "Online pay link" / guest chat) and "booking updated" after paid extras ----------
+// deno-lint-ignore no-explicit-any
+async function sendPayLink(sb: any, bookingId: string, url: string, amount: number, what: string) {
+  if (!/^https:\/\/checkout(-staging)?\.xendit\.co\//.test(url)) return { skipped: "not a payment link" };
+  const ctx = await context(sb, bookingId), b = ctx.b, g = ctx.g || {}, name = ctx.p.name || "8 Hostel", mail = (ctx.st.pmain || {}).email_guest || "";
+  const who = [g.first_name, g.last_name].filter(Boolean).join(" "), done: string[] = [];
+  if (g.email) {
+    const html = `<!doctype html><html><body style="margin:0;background:#f4f4f5;font-family:Arial,Helvetica,sans-serif;color:#111"><div style="max-width:560px;margin:0 auto;padding:18px 12px"><div style="background:#fff;border-radius:12px;padding:24px 22px">`
+      + `<div style="font-size:20px;font-weight:bold">${esc(name)}</div><table style="width:100%;border-collapse:collapse;margin:12px 0 16px"><tr><td style="width:70px;height:3px;background:#c8102e;font-size:0">&nbsp;</td><td style="height:3px;background:#111;font-size:0">&nbsp;</td></tr></table>`
+      + `<div style="font-size:15px">Hi ${esc(g.first_name || "there")},</div><div style="font-size:14px;color:#444;line-height:1.5;margin-top:6px">Here is your payment link for booking <b>#${esc(String(b.booking_no))}</b>:</div>`
+      + `<div style="font-size:14px;margin-top:10px">${esc(what || "Payment")}</div><div style="font-size:26px;font-weight:bold;margin:6px 0 16px">${peso(amount)}</div>`
+      + `<a href="${esc(url)}" style="display:inline-block;background:#1E7A35;color:#fff;text-decoration:none;font-weight:bold;padding:14px 26px;border-radius:10px">Pay now</a>`
+      + `<div style="font-size:12px;color:#666;margin-top:12px;line-height:1.5">GCash, Maya, card, bank or over the counter (e.g. 7-Eleven). The link works for 24 hours. You get a confirmation email after paying.</div></div></div></body></html>`;
+    await brevo(g.email, who, "Payment link · booking " + b.booking_no + " · " + name, html, name, mail || null, []); done.push(g.email);
+  }
+  if (g.phone && await sendSms(g.phone, name + ": pay " + peso(amount).replace("₱", "PHP ") + " for booking #" + b.booking_no + " here: " + url)) done.push("SMS " + g.phone);
+  return done.length ? { sent: done.join(" + ") } : { skipped: "This guest has no email or phone" };
+}
+// deno-lint-ignore no-explicit-any
+async function sendUpdate(sb: any, bookingId: string, text: string, amount: number) {
+  const ctx = await context(sb, bookingId), b = ctx.b, g = ctx.g || {}, name = ctx.p.name || "8 Hostel", pm = ctx.st.pmain || {}, mail = pm.email_guest || "";
+  const failed = /^NOT ADDED/.test(text), why = failed ? text.replace(/^NOT ADDED:\s*/, "").replace(/^.*?ERROR:\s*/, "") : "";
+  // deno-lint-ignore no-explicit-any
+  const live = ctx.brs.filter((r: any) => r.active !== false), first = live[0] || ctx.br, last = live[live.length - 1] || ctx.br;
+  const { data: u } = first.unit_id ? await sb.from("units").select("name").eq("id", first.unit_id).maybeSingle() : { data: null };
+  const { data: rt } = first.room_type_id ? await sb.from("room_types").select("name").eq("id", first.room_type_id).maybeSingle() : { data: null };
+  const bal = Math.max(0, Number(b.total || 0) - Number(b.paid || 0)), who = [g.first_name, g.last_name].filter(Boolean).join(" "), done: string[] = [];
+  const row = (a: string, v: string, bold?: boolean) => `<tr><td style="padding:8px 0;color:#555;border-bottom:1px solid #eee">${a}</td><td style="padding:8px 0;text-align:right;border-bottom:1px solid #eee;${bold ? "font-weight:bold;font-size:17px;color:#111" : ""}">${v}</td></tr>`;
+  const html = `<!doctype html><html><body style="margin:0;background:#f4f4f5;font-family:Arial,Helvetica,sans-serif;color:#111"><div style="max-width:560px;margin:0 auto;padding:18px 12px"><div style="background:#fff;border-radius:12px;padding:24px 22px">`
+    + `<div style="font-size:20px;font-weight:bold">${esc(name)}</div><table style="width:100%;border-collapse:collapse;margin:12px 0 16px"><tr><td style="width:70px;height:3px;background:#c8102e;font-size:0">&nbsp;</td><td style="height:3px;background:#111;font-size:0">&nbsp;</td></tr></table>`
+    + (failed
+      ? `<div style="font-size:11px;letter-spacing:2px;color:#c8102e;font-weight:bold">PAYMENT RECEIVED — PLEASE READ</div><div style="font-size:14px;color:#444;line-height:1.5;margin-top:8px">Hi ${esc(g.first_name || "there")}, we received your payment of <b>${peso(amount)}</b>, but we could not add it to your booking: ${esc(why)}. Our team will contact you to fix it or refund you.</div>`
+      : `<div style="font-size:11px;letter-spacing:2px;color:#1E7A35;font-weight:bold">BOOKING UPDATED — PAYMENT CONFIRMED</div><div style="font-size:14px;color:#444;line-height:1.5;margin-top:8px">Hi ${esc(g.first_name || "there")}, thank you! Your payment is received and your booking is updated.</div>`)
+    + `<table style="width:100%;border-collapse:collapse;font-size:14px;margin-top:14px">`
+    + row("Booking No.", esc(String(b.booking_no || ""))) + (failed ? "" : row("Added", esc(text)))
+    + row("Room", esc([rt?.name, u?.name].filter(Boolean).join(" · ") || "Your room"))
+    + row("Check-in", esc(first.check_in ? fmtD(first.check_in) + " " + fmtT(first.check_in) : ""))
+    + row("Check-out", esc(last.check_out ? fmtD(last.check_out) + " " + fmtT(last.check_out) : ""))
+    + row("Amount paid now", peso(amount), true) + row("Booking total", peso(b.total)) + row(bal > 0 ? "Remaining balance" : "Balance", bal > 0 ? peso(bal) : "Paid in full ✓")
+    + `</table><div style="font-size:12px;color:#777;margin-top:14px">Your door code follows the new times by itself. Questions? Use the front desk chat on your key page${mail ? " or email " + esc(mail) : ""}.</div></div></div></body></html>`;
+  if (g.email) { await brevo(g.email, who, (failed ? "Payment received · action needed · booking " : "Booking updated · ") + b.booking_no + " · " + name, html, name, mail || null, failed && mail ? [mail] : []); done.push(g.email); }
+  const sms = failed ? name + ": we received " + peso(amount).replace("₱", "PHP ") + " for booking #" + b.booking_no + " but could not add it. Our team will contact you."
+    : name + ": paid " + peso(amount).replace("₱", "PHP ") + ". Booking #" + b.booking_no + " updated: " + text.slice(0, 90) + ". Check-out " + (last.check_out ? fmtD(last.check_out) + " " + fmtT(last.check_out) : "") + ".";
+  if (g.phone && await sendSms(g.phone, sms)) done.push("SMS " + g.phone);
+  return { sent: done.join(" + ") || "nobody" };
+}
+
 // ---------- extra person confirmation: sent by xendit-webhook after the guest pays for extra person(s) in the chat ----------
 // deno-lint-ignore no-explicit-any
 async function sendExtra(sb: any, bookingId: string, persons: number, amount: number, nights = 1) {
@@ -566,6 +633,14 @@ Deno.serve(async (req) => {
       const { data: sec } = await sb.from("staylock_private").select("v").eq("k", "cron_secret").maybeSingle();
       if (!sec?.v || sec.v !== syncSec) return bad("forbidden", 403);
       return ok(await sendReceipt(sb, String(body.payment_id)));
+    }
+    // pay link (from xendit-invoice) and booking updated after paid extras (from xendit-webhook)
+    if (syncSec && (body.type === "paylink" || body.type === "update") && body.booking_id) {
+      if (!sb) return bad("Server key not available");
+      const { data: sec } = await sb.from("staylock_private").select("v").eq("k", "cron_secret").maybeSingle();
+      if (!sec?.v || sec.v !== syncSec) return bad("forbidden", 403);
+      if (body.type === "paylink") return ok(await sendPayLink(sb, String(body.booking_id), String(body.url || ""), Number(body.amount) || 0, String(body.what || "").slice(0, 160)));
+      return ok(await sendUpdate(sb, String(body.booking_id), String(body.text || "").slice(0, 300), Number(body.amount) || 0));
     }
     // extra person confirmation (from xendit-webhook)
     if (syncSec && body.type === "extra" && body.booking_id) {

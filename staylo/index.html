@@ -836,7 +836,7 @@ async function openBooking(brId){
   if(st==='new' || st==='confirmed') acts += '<button class="btn ok" data-a="in">Check-in</button>';
   if(st==='checked_in') acts += '<button class="btn" data-a="out">Check-out</button>';
   if(st==='checked_in' || st==='checked_out') acts += '<button class="btn sec" data-a="reg">🖨 Registration card</button>';
-  if(st==='new' || st==='confirmed' || st==='checked_in') acts += '<button class="btn sec" data-a="pay">'+t('add_payment')+'</button>';
+  if(st==='new' || st==='confirmed' || st==='checked_in') acts += '<button class="btn sec" data-a="pay">'+t('add_payment')+'</button>'+(bal>0?'<button class="btn sec" data-a="plink">💳 Pay link</button>':'');
   if(st==='new' || st==='confirmed' || st==='checked_in') acts += '<button class="btn sec" data-a="move">⇄ Move room</button><button class="btn sec" data-a="upgrade">⬆ Upgrade room</button>';
   if(st==='new' || st==='confirmed' || st==='checked_in') acts += '<button class="btn sec" data-a="ext">⏱ Extend</button>';
   if(st==='new' || st==='confirmed') acts += '<button class="btn bad" data-a="noshow">No-show</button><button class="btn bad" data-a="cancel">Cancel</button>';
@@ -863,6 +863,7 @@ async function openBooking(brId){
 async function bookingAction(a, b, bk, bal){
   if(a==='close'){ closeSheet(); return; }
   if(a==='pay'){ payForm2(bk, bal, function(){ openFolio(bk.id); }); return; }
+  if(a==='plink'){ payLinkSheet(bk, bal, function(){ openBooking(b.id); }); return; }
   if(a==='folio'){ openFolio(bk.id); return; }
   if(a==='move'){ moveRoomForm(b, bk, 'move'); return; }
   if(a==='upgrade'){ moveRoomForm(b, bk, 'up'); return; }
@@ -2408,6 +2409,7 @@ async function renderPayMethods(){
   m.innerHTML = '<div style="padding:16px 18px;max-width:760px"><h2 style="font-weight:400;font-size:28px;margin:6px 0 14px">Payment methods</h2>'
     + '<div style="background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:14px 16px;margin-bottom:14px"><b style="font-size:15px">How it works</b><div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px;font-size:13px">'
     + [['1','Add how guests can pay','e.g. Pay at the hostel, GCash'],['2','Say how much they pay now','0% = pay on arrival, 100% = pay in full'],['3','Guests pick one','on the booking page; your note shows there and in the email']].map(function(x){ return '<div style="flex:1;min-width:150px;display:flex;gap:8px"><span style="flex:none;width:24px;height:24px;border-radius:50%;background:#111;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:12px">'+x[0]+'</span><div><b>'+x[1]+'</b><div class="dim">'+x[2]+'</div></div></div>'; }).join('')+'</div></div>'
+    + '<div style="background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:14px 16px;margin-bottom:14px"><label style="display:flex;gap:10px;align-items:flex-start;margin:0;cursor:pointer"><input type="checkbox" id="pm_onl" style="width:auto;margin-top:3px"'+(ps.pay_staff_online_only?' checked':'')+'><span><b>Staff take online payments only</b><div class="dim" style="font-size:12px">Hides cash, GCash, card and other "paid at reception" payments from staff in Staylo. Staff send or open the online pay link (Xendit) instead. The owner and managers still see everything.</div></span></label></div>'
     + '<button class="btn" id="pm_new" style="margin-bottom:12px">+ Add payment method</button>'
     + (list.length ? '<div style="display:flex;flex-direction:column;gap:10px">'+list.map(function(x,i){ var pl = plansOf(x), note = (cm.pay[x.id]||{}).desc;
         return '<div style="background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:12px 14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><div style="display:flex;flex-direction:column;gap:4px"><button class="ibtn ring" data-pu="'+i+'"'+(i?'':' disabled')+' title="Move up">'+ic('up',13)+'</button><button class="ibtn ring" data-pd="'+i+'"'+(i<list.length-1?'':' disabled')+' title="Move down">'+ic('down',13)+'</button></div>'
@@ -2443,6 +2445,7 @@ async function renderPayMethods(){
       if(await save({ paymethods:L, comments:cm })){ closeSheet(); toast('Saved. Publish the website so the booking page shows it.'); renderPayMethods(); } };
   };
   $('pm_new').onclick = function(){ edit(null); };
+  $('pm_onl').onchange = async function(){ if(await save({ pay_staff_online_only:this.checked })) toast(this.checked ? 'Staff: online payments only' : 'Staff can save reception payments'); };
   Array.prototype.forEach.call(m.querySelectorAll('[data-pe]'), function(b){ b.onclick = function(){ edit(list.find(function(z){ return z.id===b.dataset.pe; })); }; });
 }
 async function renderPayMethodsOld(){
@@ -6677,13 +6680,41 @@ async function openFolio(bookingId){ var sh = openSheet('<div class="dim">'+t('l
       try{ var r = await S.sb.from('booking_services').insert({ booking_id:bk.id, property_id:S.prop.id, service_id:(!disc && $('ac_sv') && $('ac_sv').value) || null, description:(disc?'Discount: ':'')+d, quantity:q, amount:amt }); if(r.error) throw r.error; await setTotal(amt); toast('Saved'); refresh(); }catch(e){ this.disabled = false; $('ac_er').innerHTML = '<div class="err">'+esc(errText(e))+'</div>'; } }; };
   $('fo_add').onclick = function(){ addCharge(false); }; if($('fo_disc')) $('fo_disc').onclick = function(){ addCharge(true); };
 }
+// "Staff take online payments only" (Payment methods setting): staff (not owner/manager) only make or send the online pay link
+function staffOnlineOnly(){ var r = (S.staff||{}).role; return !!(S.psettings||{}).pay_staff_online_only && r!=='owner' && r!=='manager'; }
+// online pay link (Xendit): open it here (guest pays on this phone, or at 7-Eleven), copy it, or send it to the guest by email + SMS
+async function payLinkSheet(bk, amt, back){ var sh = document.getElementById('sheet'), $ = function(i){ return document.getElementById(i); };
+  sh.innerHTML = '<h3 style="margin:0 0 4px">💳 Online pay link</h3><div class="dim">Booking #'+esc(bk.booking_no)+' · '+esc(guestName(bk))+'</div><div class="dim" style="margin-top:10px">Making the link…</div>';
+  var call = async function(notify){ var ss = await S.sb.auth.getSession(), tok = ss.data && ss.data.session && ss.data.session.access_token;
+    var r = await fetch(SUPABASE_URL+'/functions/v1/xendit-invoice', { method:'POST', headers:{ 'Content-Type':'application/json', apikey:SUPABASE_KEY, Authorization:'Bearer '+(tok||SUPABASE_KEY) }, body:JSON.stringify({ booking_id:bk.id, amount:amt, notify:!!notify }) });
+    var j = await r.json().catch(function(){ return {}; }); if(!r.ok || !j.invoice_url) throw new Error(j.error || 'The pay link could not be made'); return j; };
+  var j; try{ j = await call(false); }catch(e){ sh.innerHTML += '<div class="err">'+esc(errText(e))+'</div><button class="btn sec" id="pl_bk" style="margin-top:10px">Back</button>'; $('pl_bk').onclick = back; return; }
+  var g = bk.guests || {};
+  sh.innerHTML = '<h3 style="margin:0 0 4px">💳 Online pay link</h3><div class="dim">Booking #'+esc(bk.booking_no)+' · '+esc(guestName(bk))+'</div>'
+    + '<div style="font-size:28px;font-weight:700;margin:12px 0 4px">'+peso(j.amount)+'</div><div class="dim" style="font-size:12px;word-break:break-all">'+esc(j.invoice_url)+'</div>'
+    + '<div class="dim" style="font-size:12px;margin-top:8px">GCash, Maya, card, bank or over the counter (7-Eleven). Works for 24 hours. When it is paid, Staylo saves the payment and emails the receipt by itself.</div>'
+    + '<div style="display:flex;flex-direction:column;gap:8px;margin-top:14px">'
+    + '<button class="btn ok" id="pl_send">✉ Send to guest (email'+(g.phone?' + SMS':'')+')</button>'
+    + '<button class="btn sec" id="pl_open">Open the link here (guest pays now / 7-Eleven)</button>'
+    + '<button class="btn sec" id="pl_copy">Copy link</button><button class="btn sec" id="pl_bk">Back</button></div><div id="pl_er"></div>';
+  $('pl_open').onclick = function(){ window.open(j.invoice_url, '_blank'); };
+  $('pl_copy').onclick = function(){ try{ navigator.clipboard.writeText(j.invoice_url); toast('Link copied'); }catch(e){ prompt('Copy the link', j.invoice_url); } };
+  $('pl_bk').onclick = back;
+  $('pl_send').onclick = async function(){ if(!g.email && !g.phone){ $('pl_er').innerHTML = '<div class="err">This guest has no email or phone. Open the link here instead, or add the email in the booking.</div>'; return; }
+    this.disabled = true; try{ await call(true); stEmail({ booking_id:bk.id, type:'confirm', force:true }).catch(function(){}); toast('Pay link sent to the guest'); this.textContent = '✓ Sent'; }catch(e){ this.disabled = false; $('pl_er').innerHTML = '<div class="err">'+esc(errText(e))+'</div>'; } };
+}
 function payForm2(bk, bal, after, refund, maxRef){ var sh = document.getElementById('sheet'), $ = function(i){ return document.getElementById(i); };
+  var onl = staffOnlineOnly(), PM = onl ? PAY_M.filter(function(m){ return m[0]==='ota'; }) : PAY_M;
+  if(onl && refund){ sh.innerHTML = '<h3 style="margin:0 0 4px">Refund</h3><div class="dim" style="margin:10px 0">Only the owner or a manager can save refunds.</div><button class="btn sec" id="pf_cn">Back</button>'; $('pf_cn').onclick = after; return; }
   sh.innerHTML = '<h3 style="margin:0 0 4px">'+(refund?'Refund':'Add payment')+'</h3><div class="dim">'+(refund?'Paid so far: '+peso(maxRef):'Balance: '+peso(bal))+'</div><label>Amount, PHP</label><input id="pf_a" type="number" inputmode="decimal" value="'+(!refund && bal>0 ? Math.round(bal*100)/100 : '')+'" style="font-size:22px">'
-    + '<label>Method</label><div id="pf_m" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px">'+PAY_M.map(function(m, i){ return '<button type="button" class="chp" data-pm="'+m[0]+'" style="cursor:pointer;'+(i===0?'background:#111;color:#fff;border-color:#111':'')+'">'+m[1]+'</button>'; }).join('')+'</div>'
+    + (refund ? '' : '<button class="btn '+(onl?'ok':'sec')+'" id="pf_link" style="width:100%;margin-top:12px">💳 Online pay link (Xendit) — send or open</button>')
+    + (onl ? '<div class="dim" style="font-size:12px;margin-top:8px">Payments are online only. Use the pay link above'+(bk.source && bk.source!=='official_site' && bk.source!=='walk_in' ? ', or mark it as paid to the OTA below' : '')+'.</div>' : '')
+    + '<label>Method</label><div id="pf_m" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px">'+PM.map(function(m, i){ return '<button type="button" class="chp" data-pm="'+m[0]+'" style="cursor:pointer;'+(i===0?'background:#111;color:#fff;border-color:#111':'')+'">'+m[1]+'</button>'; }).join('')+'</div>'
     + '<label>Reference (optional)</label><input id="pf_r" placeholder="GCash ref no., card last 4…">'
     + '<label style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" id="pf_pr" style="width:auto"'+(refund?'':' checked')+'> Print receipt</label>'
     + '<div id="pf_er"></div><div class="row" style="gap:8px;margin-top:14px"><button class="btn '+(refund?'bad':'ok')+' grow" id="pf_sv">'+(refund?'Save refund':'Save payment')+'</button><button class="btn sec" id="pf_cn">Back</button></div>';
-  var meth = 'cash'; Array.prototype.forEach.call(sh.querySelectorAll('[data-pm]'), function(b){ b.onclick = function(){ meth = b.dataset.pm; Array.prototype.forEach.call(sh.querySelectorAll('[data-pm]'), function(z){ var on = z.dataset.pm===meth; z.style.background = on?'#111':''; z.style.color = on?'#fff':''; z.style.borderColor = on?'#111':''; }); }; });
+  var meth = PM[0][0]; if($('pf_link')) $('pf_link').onclick = function(){ var a = parseFloat($('pf_a').value); payLinkSheet(bk, a>0 ? a : bal, function(){ payForm2(bk, bal, after, refund, maxRef); }); };
+  Array.prototype.forEach.call(sh.querySelectorAll('[data-pm]'), function(b){ b.onclick = function(){ meth = b.dataset.pm; Array.prototype.forEach.call(sh.querySelectorAll('[data-pm]'), function(z){ var on = z.dataset.pm===meth; z.style.background = on?'#111':''; z.style.color = on?'#fff':''; z.style.borderColor = on?'#111':''; }); }; });
   $('pf_cn').onclick = after;
   $('pf_sv').onclick = async function(){ var a = parseFloat($('pf_a').value); if(!(a>0)){ $('pf_er').innerHTML = '<div class="err">Enter the amount.</div>'; return; } if(refund && a>maxRef+0.01){ $('pf_er').innerHTML = '<div class="err">Refund is more than what was paid.</div>'; return; }
     this.disabled = true; var amt = refund ? -a : a;
@@ -7778,7 +7809,8 @@ function openNewBooking(pre){
     + '<label>'+t('first')+'</label><input id="f_fn" autocomplete="off"><label>'+t('last')+'</label><input id="f_ln" autocomplete="off">'
     + '<div class="row"><div class="grow"><label>Phone</label><input id="f_ph" inputmode="tel"></div><div class="grow"><label>Email</label><input id="f_em" type="email"></div></div>'
     + '<label>'+t('price_total')+'</label><input id="f_price" type="number" inputmode="decimal"><div class="dim" id="f_pnote"></div>'
-    + '<div class="row"><div class="grow"><label>'+t('paid_now')+'</label><input id="f_paid" type="number" inputmode="decimal" placeholder="0"></div><div class="grow"><label>Method</label><select id="f_pm"><option value="cash">Cash</option><option value="gcash">GCash</option><option value="card">Card</option><option value="bank">Bank</option></select></div></div>'
+    + (staffOnlineOnly() ? '<div class="dim" style="font-size:12px;margin-top:10px">Payment: save the booking, then open it and tap 💳 Pay link (online payments only).</div><input id="f_paid" type="hidden" value="0"><input id="f_pm" type="hidden" value="cash">'
+      : '<div class="row"><div class="grow"><label>'+t('paid_now')+'</label><input id="f_paid" type="number" inputmode="decimal" placeholder="0"></div><div class="grow"><label>Method</label><select id="f_pm"><option value="cash">Cash</option><option value="gcash">GCash</option><option value="card">Card</option><option value="bank">Bank</option></select></div></div>')
     + '<label>Notes</label><textarea id="f_notes" rows="2"></textarea>'
     + '<label class="row" style="color:var(--text);font-size:14px"><input type="checkbox" id="f_ci" style="width:auto"> '+t('walkin_ci')+'</label>'
     + '<div id="f_err"></div><div class="row" style="margin-top:14px"><button class="btn grow" id="f_save">'+t('save_booking')+'</button><button class="btn sec" id="f_cancel">Cancel</button></div>');

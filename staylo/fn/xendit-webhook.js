@@ -30,7 +30,7 @@ Deno.serve(async (req) => {
   let e = {}; try { e = await req.json(); } catch (_) {}
   const ext = String(e.external_id || ""), st = String(e.status || "").toUpperCase();
   if (!ext.startsWith("staylo_")) return out({ ok: true, skipped: "not a Staylo invoice" });
-  const { data: inv } = await sb.from("xendit_invoices").select("id,booking_id,property_id,amount,status").eq("external_id", ext).maybeSingle();
+  const { data: inv } = await sb.from("xendit_invoices").select("id,booking_id,property_id,amount,status,apply").eq("external_id", ext).maybeSingle();
   if (!inv) return out({ ok: true, skipped: "unknown invoice" });
 
   if (st === "EXPIRED") { await sb.from("xendit_invoices").update({ status: "expired" }).eq("id", inv.id).eq("status", "pending"); return out({ ok: true }); }
@@ -63,6 +63,13 @@ Deno.serve(async (req) => {
     } catch (_) {}
     return out({ ok: true, extra: n });
   }
+  // paid extras from the guest chat / Staylo (early check-in, late check-out, services, upgrade): add them first (the receipt then shows the right total)
+  let added = "";
+  if (inv.apply) {
+    const { data: ax, error: ae } = await sb.rpc("guest_extras_core", { p_booking: inv.booking_id, p_extras: inv.apply, p_apply: true });
+    if (ae) { console.log("extras not added:", ae.message); added = "NOT ADDED: " + ae.message; }
+    else added = ax?.text || "";
+  }
   await sb.from("payments").insert({ booking_id: inv.booking_id, property_id: inv.property_id, amount: amt, method: "xendit", status: "paid",
     provider_ref: ref });
   const { data: b } = await sb.from("bookings").select("paid,status").eq("id", inv.booking_id).maybeSingle();
@@ -77,7 +84,9 @@ Deno.serve(async (req) => {
     if (sec && sec.v) {
       const H = { "Content-Type": "application/json", "x-sync-secret": sec.v }, F = Deno.env.get("SUPABASE_URL") + "/functions/v1/";
       await Promise.all([
-        fetch(F + "send-email", { method: "POST", headers: H, body: JSON.stringify({ booking_id: inv.booking_id, type: "confirm", force: true }) }),
+        fetch(F + "send-email", { method: "POST", headers: H, body: JSON.stringify(inv.apply
+          ? { booking_id: inv.booking_id, type: "update", text: added, amount: amt }
+          : { booking_id: inv.booking_id, type: "confirm", force: true }) }),
         fetch(F + "staylock-sync", { method: "POST", headers: H, body: JSON.stringify({ action: "sync", cron: true }) }),
       ]);
     }
