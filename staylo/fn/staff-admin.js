@@ -32,11 +32,50 @@ Deno.serve(async (req) => {
     const u = createClient(Deno.env.get("SUPABASE_URL"), anon, { global: { headers: { Authorization: "Bearer " + jwt } }, auth: { persistSession: false } });
     const { data: who } = await u.auth.getUser(jwt);
     if (!who?.user) return bad("Please log in to Staylo", 401);
-    const { data: me } = await u.from("staff").select("id,organization_id,role,active").eq("id", who.user.id).maybeSingle();
-    if (!me || me.active === false || !["owner", "manager"].includes(me.role)) return bad("Only the owner or a manager can manage staff", 403);
+    const { data: me } = await u.from("staff").select("id,organization_id,role,active,access_role,full_name").eq("id", who.user.id).maybeSingle();
+    const body = await req.json().catch(() => ({}));
+    if (!me || me.active === false) return bad("Please log in to Staylo", 401);
+    const boss = ["owner", "manager"].includes(me.role);
+
+    // ---- staff with the "pin_view" role permission see a guest's door PIN: password again + selfie, every view is logged ----
+    if (body.action === "pin_reveal" || body.action === "pin_log") {
+      const sb = await admin();
+      if (!sb) return bad("Server key not available. Add secret STAYLO_SERVICE_KEY, then try again.");
+      const { data: bk } = await sb.from("bookings").select("id,booking_no,property_id,properties(organization_id)").eq("id", String(body.booking_id || "")).maybeSingle();
+      if (!bk || bk.properties?.organization_id !== me.organization_id) return bad("Booking not found", 404);
+      if (body.action === "pin_log") {
+        if (!boss) return bad("Only the owner or a manager can see this", 403);
+        const { data: lg } = await sb.from("pin_views").select("staff_name,at,selfie").eq("booking_id", bk.id).order("at", { ascending: false }).limit(20);
+        const out = [];
+        for (const x of lg || []) { let url = null; if (x.selfie) { const { data: su } = await sb.storage.from("pin-selfies").createSignedUrl(x.selfie, 900); url = su?.signedUrl || null; } out.push({ name: x.staff_name, at: x.at, selfie: url }); }
+        return ok({ views: out });
+      }
+      if (!boss) {
+        let perms = [];
+        if (me.access_role) { const { data: ar } = await sb.from("access_roles").select("perms,organization_id").eq("id", me.access_role).maybeSingle(); if (ar && ar.organization_id === me.organization_id) perms = ar.perms || []; }
+        if (!perms.includes("pin_view")) return bad("Your role cannot see guest PINs. Ask the owner.", 403);
+      }
+      const pw = String(body.password || ""), pic = String(body.selfie || "");
+      if (!pw) return bad("Enter your password");
+      const m = pic.match(/^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/);
+      if (!m || m[2].length < 2000) return bad("Take a selfie first");
+      if (m[2].length > 1400000) return bad("The selfie is too big, try again");
+      const chk = createClient(Deno.env.get("SUPABASE_URL"), anon, { auth: { persistSession: false, autoRefreshToken: false } });
+      const { error: pe } = await chk.auth.signInWithPassword({ email: who.user.email, password: pw });
+      if (pe) return bad("Wrong password", 403);
+      const bytes = Uint8Array.from(atob(m[2]), (c) => c.charCodeAt(0));
+      const path = me.organization_id + "/" + bk.id + "/" + Date.now() + "_" + me.id + "." + (m[1] === "jpeg" ? "jpg" : m[1]);
+      const { error: ue } = await sb.storage.from("pin-selfies").upload(path, bytes, { contentType: "image/" + m[1], upsert: false });
+      if (ue) return bad("Could not save the selfie: " + ue.message);
+      const { error: le } = await sb.from("pin_views").insert({ organization_id: me.organization_id, booking_id: bk.id, staff_id: me.id, staff_name: me.full_name || who.user.email, selfie: path });
+      if (le) return bad("Could not save the log: " + le.message);
+      const { data: ks } = await sb.from("guest_access").select("pin,status,doors(name,kind)").eq("booking_id", bk.id).in("status", ["pending", "active", "failed"]);
+      return ok({ keys: (ks || []).map((k) => ({ door: k.doors?.name || "Door", common: k.doors?.kind === "common", pin: k.pin })) });
+    }
+
+    if (!boss) return bad("Only the owner or a manager can manage staff", 403);
     const sb = await admin();
     if (!sb) return bad("Server key not available. Add secret STAYLO_SERVICE_KEY (Supabase > Project Settings > API Keys > secret key), then try again.");
-    const body = await req.json().catch(() => ({}));
     const sameOrg = async (id) => { const { data } = await sb.from("staff").select("id,organization_id,role").eq("id", id).maybeSingle(); if (!data || data.organization_id !== me.organization_id) throw new Error("Staff not found"); return data; };
 
     if (body.action === "create") {

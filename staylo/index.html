@@ -6251,6 +6251,35 @@ function bkWifiHtml(W, start){
     + (W.length>1 ? '<details style="border-top:1px solid #F0F0F2"><summary style="padding:9px 14px;font-size:12.5px;color:#4A4D52;cursor:pointer">All Wi-Fi codes ('+W.length+(phones>1?', '+phones+' phones':'')+')</summary>'
         + W.map(function(w){ return '<div style="display:flex;align-items:center;gap:10px;padding:6px 14px 6px 60px"><span style="flex:1;font-size:12.5px;color:#6B6E74">'+esc(lbl(w))+'</span>'+dots(w.code)+eye(w.code)+'</div>'; }).join('') + '</details>' : '');
 }
+// staff (role permission "pin_view"): password + selfie on a phone, then the server logs it and gives the PINs
+function isPhone(){ return /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) && (window.matchMedia ? matchMedia('(pointer:coarse)').matches : true); }
+function pinRevealFlow(bkId, box){
+  if(!isPhone()){ uiAlert('Open this booking on your phone to see the guest PIN.\n\nA selfie is required, so it works on mobile only.'); return; }
+  var ov = document.createElement('div'); ov.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center';
+  ov.innerHTML = '<div style="background:#fff;width:100%;max-width:460px;border-radius:20px 20px 0 0;padding:20px 18px 24px">'
+    + '<div style="display:flex;align-items:center;gap:8px;font-weight:800;font-size:17px">'+BKI.key+'Show guest PIN</div>'
+    + '<div style="font-size:12.5px;color:#6B6E74;margin:6px 0 14px">For your safety and the guest\'s, your name, the time and your selfie are saved.</div>'
+    + '<label style="font-size:12.5px;color:#4A4D52">Your Staylo password</label><input id="pv_pw" type="password" autocomplete="current-password" style="width:100%;box-sizing:border-box;padding:12px;border:1px solid #D6D7DA;border-radius:12px;margin:4px 0 12px;font-size:16px">'
+    + '<div id="pv_pic" style="display:none;margin-bottom:10px;text-align:center"><img id="pv_img" style="width:120px;height:120px;object-fit:cover;border-radius:60px;border:3px solid #111"></div>'
+    + '<label class="btn sec" style="width:100%;box-sizing:border-box;display:flex;align-items:center;justify-content:center;gap:8px;padding:12px;cursor:pointer">'+BKI.card+'<span id="pv_lbl">Take selfie</span><input id="pv_cam" type="file" accept="image/*" capture="user" style="display:none"></label>'
+    + '<div id="pv_err" style="color:#B3261E;font-size:13px;min-height:18px;margin:10px 0 4px"></div>'
+    + '<div style="display:flex;gap:8px"><button class="btn sec" id="pv_no" style="flex:1;padding:12px">Cancel</button><button class="btn" id="pv_go" style="flex:2;padding:12px" disabled>Show PIN</button></div></div>';
+  document.body.appendChild(ov);
+  var pic = null, q = function(i){ return ov.querySelector('#'+i); };
+  var ready = function(){ q('pv_go').disabled = !(pic && q('pv_pw').value); };
+  q('pv_pw').oninput = ready;
+  q('pv_no').onclick = function(){ ov.remove(); };
+  q('pv_cam').onchange = function(){ var f = this.files && this.files[0]; if(!f) return; var img = new Image(), url = URL.createObjectURL(f);
+    img.onload = function(){ var k = Math.min(1, 480 / Math.max(img.width, img.height)), c = document.createElement('canvas'); c.width = Math.round(img.width*k); c.height = Math.round(img.height*k);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); pic = c.toDataURL('image/jpeg', 0.8); URL.revokeObjectURL(url);
+      q('pv_img').src = pic; q('pv_pic').style.display = 'block'; q('pv_lbl').textContent = 'Take again'; ready(); };
+    img.onerror = function(){ q('pv_err').textContent = 'Could not read the photo, try again.'; }; img.src = url; };
+  q('pv_go').onclick = async function(){ var b = this; b.disabled = true; b.textContent = 'Checking…'; q('pv_err').textContent = '';
+    try{ var j = await staffCall({ action:'pin_reveal', booking_id:bkId, password:q('pv_pw').value, selfie:pic }); ov.remove();
+      (j.keys||[]).forEach(function(k){ Array.prototype.forEach.call(box.querySelectorAll('[data-pinc]'), function(el){ if(el.dataset.pinc === k.door) el.textContent = k.pin || '—'; }); });
+      var bs = document.getElementById('bk_pinshow'); if(bs){ bs.disabled = true; bs.innerHTML = BKI.eye+'PIN shown · saved in the log'; }
+    }catch(e){ q('pv_err').textContent = errText(e); b.disabled = false; b.textContent = 'Show PIN'; } };
+}
 function bkWifiWire(box){ Array.prototype.forEach.call(box.querySelectorAll('[data-wfe],[data-wf]'), function(el){ el.onclick = function(){ var c = el.dataset.wfe || el.dataset.wf, t = el.dataset.wf ? el : el.previousElementSibling;
   if(!t || !t.dataset.wf) return; var open = t.textContent === c; t.textContent = open ? '•'.repeat(Math.min(8, c.length)) : c; }; }); }
 async function loadBkKeys(bkId, st, tried){ var box = document.getElementById('bkkeys'); if(!box) return; var hidePin = !!S.perms; // staff: key status only, the PIN is for the admin
@@ -6266,9 +6295,11 @@ async function loadBkKeys(bkId, st, tried){ var box = document.getElementById('b
   if(hidePin){
     box.innerHTML = '<div class="row" style="align-items:center;margin-top:14px"><b style="flex:1;display:flex;align-items:center;gap:8px;font-size:15px">'+BKI.key+'Door keys</b></div>' + (L.length ? '<div style="border:1px solid #E4E5E8;border-radius:14px;overflow:hidden;margin-top:8px;background:#fff">'
       + (L[0].valid_to ? '<div style="display:flex;justify-content:space-between;padding:10px 14px;background:#F7F8FA;font-size:12.5px;color:#4A4D52"><span>Works until '+esc(fmtDT(L[0].valid_to))+'</span><span>PIN: admin only</span></div>' : '')
-      + L.map(function(k, i){ var x = kSt(k), common = k.doors && k.doors.kind==='common'; return '<div style="display:flex;align-items:center;gap:12px;padding:12px 14px;'+(i?'border-top:1px solid #F0F0F2':'')+'"><div style="width:34px;height:34px;border-radius:10px;background:#F4F5F7;color:#111;display:flex;align-items:center;justify-content:center;flex:0 0 auto">'+(common?BKI.building:BKI.door)+'</div><div style="flex:1;font-weight:700;font-size:14px">'+esc(k.doors?k.doors.name:'?')+'</div><b style="color:'+x[1]+';font-size:12.5px">'+esc(x[0])+'</b></div>'; }).join('')
+      + L.map(function(k, i){ var x = kSt(k), common = k.doors && k.doors.kind==='common'; return '<div style="display:flex;align-items:center;gap:12px;padding:12px 14px;'+(i?'border-top:1px solid #F0F0F2':'')+'"><div style="width:34px;height:34px;border-radius:10px;background:#F4F5F7;color:#111;display:flex;align-items:center;justify-content:center;flex:0 0 auto">'+(common?BKI.building:BKI.door)+'</div><div style="flex:1;min-width:0"><div style="font-weight:700;font-size:14px">'+esc(k.doors?k.doors.name:'?')+'</div><b style="color:'+x[1]+';font-size:11.5px">'+esc(x[0])+'</b></div>'+(canTab('pin_view') ? '<div data-pinc="'+esc(k.doors?k.doors.name:'')+'" style="font:700 19px/1 ui-monospace,Menlo,monospace;letter-spacing:.14em">••••••</div>' : '')+'</div>'; }).join('')
+      + (canTab('pin_view') ? '<div style="padding:10px 14px;border-top:1px solid #F0F0F2"><button class="btn sec" id="bk_pinshow" style="width:100%;display:flex;align-items:center;justify-content:center;gap:8px;padding:10px">'+BKI.eye+'Show guest PIN</button><div style="font-size:11px;color:#6B6E74;margin-top:6px;text-align:center">Needs your password and a selfie. Phone only. Every view is saved.</div></div>' : '')
       + bkWifiHtml(W, L[0].valid_from) + '</div>' : '<div class="dim" style="font-size:12.5px;padding:6px 0">'+(st==='checked_in' ? 'No key for this room yet.' : 'Keys are made when the booking is confirmed.')+'</div>');
     bkWifiWire(box);
+    var ps = document.getElementById('bk_pinshow'); if(ps) ps.onclick = function(){ pinRevealFlow(bkId, box); };
     return;
   }
   // one card: when the keys work, then each door with its own PIN (large, easy to read to the guest) and its status
@@ -6288,6 +6319,10 @@ async function loadBkKeys(bkId, st, tried){ var box = document.getElementById('b
     : '<div class="dim" style="font-size:12.5px;padding:6px 0">'+(st==='checked_in' ? 'No key — this unit has no door yet (Smart locks › Doors).' : 'Keys are made at check-in.')+'</div>';
   box.innerHTML = head + body + (L.length ? '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px"><button class="btn sec" style="padding:9px 10px;font-size:13px;display:flex;align-items:center;justify-content:center;gap:6px" id="bk_mail">'+BKI.mail+'Send key</button><button class="btn sec" style="padding:9px 10px;font-size:13px;display:flex;align-items:center;justify-content:center;gap:6px" id="bk_klink">'+BKI.key+'Key link</button></div>' : '');
   bkWifiWire(box);
+  if(L.length) staffCall({ action:'pin_log', booking_id:bkId }).then(function(j){ var v = (j && j.views) || []; if(!v.length || !document.body.contains(box)) return;
+    var d = document.createElement('div'); d.style.cssText = 'margin-top:8px;border:1px solid #E4E5E8;border-radius:14px;padding:10px 14px;background:#fff';
+    d.innerHTML = '<div style="font-size:11.5px;color:#6B6E74;letter-spacing:.06em;margin-bottom:4px">PIN VIEWED BY STAFF</div>' + v.map(function(x){ return '<div style="display:flex;align-items:center;gap:8px;padding:5px 0;font-size:13px"><b style="flex:1">'+esc(x.name||'Staff')+'</b><span class="dim">'+esc(fmtDT(x.at))+'</span>'+(x.selfie ? '<a href="'+esc(x.selfie)+'" target="_blank" rel="noopener" class="lnk">Selfie</a>' : '')+'</div>'; }).join('');
+    var kb = box.querySelector('[id="bk_mail"]'); box.insertBefore(d, kb ? kb.parentNode : null); }, function(){});
   var kl = document.getElementById('bk_klink'); if(kl) kl.onclick = function(){ keyLinkSheet(bkId); };
   var bm = document.getElementById('bk_mail'); if(bm) bm.onclick = async function(){ bm.disabled = true; bm.textContent = 'Sending…';
     try{ var ss = await S.sb.auth.getSession(), tok = ss.data && ss.data.session && ss.data.session.access_token;
@@ -6587,6 +6622,7 @@ function customStayForm(){
 var PERM_DEF = { front_desk:['today','cal','shift','hk','tasks','list','newbk','rb_list','gm_g','keys','dlog','wifi'], housekeeping:['hk','tasks'] };
 function permCatalog(){ var tab = function(){ return function(){}; }; var G = simpleMenu(tab), out = [];
   G.forEach(function(g){ var it = []; g.items.forEach(function(x){ if(x[2] && x[2]!=='_blank') it.push([x[2], x[0]]); else if(x[0]==='New booking') it.push(['newbk','New booking (create)']); }); if(it.length) out.push([g.l, it]); });
+  out.push(['Guest door PIN', [['pin_view','See the guest\'s door PIN in booking details (staff password + selfie, phone only; every view is logged)']]]);
   return out; }
 function canTab(k){ return !S.perms || S.perms.indexOf(k)>=0; }
 function firstTab(){ if(!S.perms) return null; var order = ['today','cal','list','hk','tasks','gm_g','rb_list']; for(var i = 0; i<order.length; i++) if(canTab(order[i])) return order[i]; return S.perms[0] || 'today'; }
