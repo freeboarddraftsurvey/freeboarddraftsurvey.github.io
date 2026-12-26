@@ -75,6 +75,18 @@ function contacts(b) {
   if (!email || !phone) { const rest = { ...b }; delete rest.customer; look(rest); }
   return { email, phone };
 }
+// the room Exely put the guest in (e.g. "819"), if the booking data has it. Only used when it matches a Staylo room name.
+function exRoom(rs) {
+  let n = null;
+  const skip = { roomType: 1, ratePlans: 1, ratePlan: 1, guests: 1, guestCount: 1, total: 1, stayDates: 1, services: 1, taxes: 1, dailyRates: 1, extraStay: 1, cancellation: 1 };
+  const look = (o) => { if (!o || typeof o !== "object" || n) return; for (const [k, v] of Object.entries(o)) { if (n) return; if (skip[k]) continue;
+    if ((typeof v === "string" || typeof v === "number") && /^(room|room_?(number|name|no)|physical_?room(_?(number|name))?|number|name)$/i.test(k)) { const t = String(v).trim(); if (/^[A-Za-z0-9-]{1,10}$/.test(t)) n = t; }
+    else if (v && typeof v === "object") look(v); } };
+  look(rs);
+  return n;
+}
+// the shape of the data, values hidden (for the logs, no guest details)
+const shape = (o, d = 0) => d > 4 ? "…" : Array.isArray(o) ? (o.length ? [shape(o[0], d + 1)] : []) : o && typeof o === "object" ? Object.fromEntries(Object.entries(o).map(([k, v]) => [k, shape(v, d + 1)])) : typeof o;
 // which OTA: the source fields first, then the guest's relay email (e.g. name@guest.booking.com, @agoda-messaging.com),
 // then any channel name anywhere in the booking data. Unknown channels are logged so we can add them.
 function otaIn(t) {
@@ -112,13 +124,19 @@ const money = (x) => { const n = Number(x); return isFinite(n) ? Math.round(n * 
 // pick a free room of this type that is not one of the Staylo-only rooms.
 // Checks every row of those rooms (active or not) on its saved "stay", the same thing the database checks.
 const rng = (x) => { const m = String(x || "").match(/"?([0-9][^",)\]]*)"?\s*,\s*"?([0-9][^",)\]]*)"?/); return m ? [Date.parse(m[1].replace(" ", "T").replace(/([+-]\d\d)$/, "$1:00")), Date.parse(m[2].replace(" ", "T").replace(/([+-]\d\d)$/, "$1:00"))] : null; };
-async function pickUnit(sb, p, rt, own, a, b, skipRow) {
-  const { data: us } = await sb.from("units").select("id,name,status").eq("property_id", p).eq("room_type_id", rt).eq("active", true).order("name");
+async function pickUnit(sb, p, rt, own, a, b, skipRow, want) {
+  let { data: us } = await sb.from("units").select("id,name,status").eq("property_id", p).eq("room_type_id", rt).eq("active", true).order("name");
+  if (want && !(us || []).some((u) => String(u.name).trim().toLowerCase() === String(want).toLowerCase())) {   // Exely's room may be of another Staylo type
+    const { data: o } = await sb.from("units").select("id,name,status").eq("property_id", p).eq("active", true).ilike("name", String(want));
+    if (o && o.length === 1) us = [o[0], ...(us || [])];
+  }
   const cand = (us || []).filter((u) => u.status !== "out_of_order" && own.indexOf(u.id) < 0);
   if (!cand.length) return null;
   const win = "[" + new Date(a - 3600e3).toISOString() + "," + new Date(b + 3600e3).toISOString() + ")";
   const { data: busy } = await sb.from("booking_rooms").select("id,unit_id,active,stay,check_in,check_out").in("unit_id", cand.map((u) => u.id)).filter("stay", "ov", win);
   const rows = (busy || []).filter((x) => x.id !== skipRow).map((x) => { const r = rng(x.stay) || [Date.parse(x.check_in), Date.parse(x.check_out)]; return { unit_id: x.unit_id, s: r[0], e: r[1], active: x.active !== false }; });
+  const w = want && cand.find((c) => String(c.name).trim().toLowerCase() === String(want).toLowerCase());
+  if (w && !rows.some((x) => x.unit_id === w.id && x.active && x.s < b && a < x.e)) return w.id;   // the same room as in Exely
   for (const gap of [3600e3, 0]) {
     const u = cand.find((c) => !rows.some((x) => x.unit_id === c.id && x.s < b + (x.active ? gap : 0) && a - (x.active ? gap : 0) < x.e));
     if (u) return u.id;
@@ -142,7 +160,7 @@ async function apply(sb, p, cfg, own, b, modified, R) {
   const no = String(b.number), ref = "exely:" + no;
   const canc = /cancel/i.test(String(b.status || ""));
   const stays = (b.roomStays || []).map((rs) => ({ rt: (cfg.map || {})[String((rs.roomType || {}).id)] || null, ex: (rs.roomType || {}).name || "", a: t8((rs.stayDates || {}).arrivalDateTime), b: t8((rs.stayDates || {}).departureDateTime),
-    adults: Math.max(1, Number((rs.guestCount || {}).adultCount) || (rs.guests || []).length || 1), price: money((rs.total || {}).priceAfterTax), plan: ((rs.ratePlans || [])[0] || {}).name || "" }))
+    adults: Math.max(1, Number((rs.guestCount || {}).adultCount) || (rs.guests || []).length || 1), price: money((rs.total || {}).priceAfterTax), plan: ((rs.ratePlans || [])[0] || {}).name || "", room: exRoom(rs) }))
     .filter((s) => s.a && s.b && s.b > s.a);
   const { data: ex } = await sb.from("bookings").select("id,status,paid,source,guest_id,guests(email,phone),booking_rooms(id,unit_id,room_type_id,check_in,check_out,active)").eq("property_id", p).eq("import_ref", ref).maybeSingle();
   const total = money((b.total || {}).priceAfterTax), prepaid = money((b.guaranteeInfo || {}).totalPrepaid);
@@ -156,6 +174,7 @@ async function apply(sb, p, cfg, own, b, modified, R) {
     return;
   }
   if (!stays.length) return;
+  if ((R.logged || 0) < 3 && (!stays[0].room || !contacts(b).email)) { R.logged = (R.logged || 0) + 1; try { console.log("exely booking " + no + " room=" + (stays[0].room || "none") + " email=" + (contacts(b).email ? "yes" : "none") + " shape: " + JSON.stringify(shape({ customer: b.customer, roomStay: (b.roomStays || [])[0], other: Object.keys(b) }))); } catch (_) {} }
   if (!ex && Math.max(...stays.map((s) => s.b)) < Date.now() - 6 * 3600e3) return; // old stay: not needed for keys
   const unmapped = stays.filter((s) => !s.rt);
   if (unmapped.length) { R.unmapped.add(unmapped[0].ex); if (!ex) return; }
@@ -165,12 +184,19 @@ async function apply(sb, p, cfg, own, b, modified, R) {
     let changed = false;
     for (let i = 0; i < stays.length && i < rows.length; i++) {
       const s = stays[i], r = rows[i]; if (!s.rt) continue;
-      if (Date.parse(r.check_in) === s.a && Date.parse(r.check_out) === s.b && r.room_type_id === s.rt) continue;
+      let want = null, wantId = null;
+      if (s.room) { const { data: wu } = await sb.from("units").select("id").eq("property_id", p).eq("active", true).ilike("name", s.room).limit(2); if (wu && wu.length === 1 && wu[0].id !== r.unit_id) { want = s.room; wantId = wu[0].id; } }
+      const same = Date.parse(r.check_in) === s.a && Date.parse(r.check_out) === s.b && r.room_type_id === s.rt;
       let uid = r.unit_id;
-      if (r.room_type_id !== s.rt || !uid) uid = await pickUnit(sb, p, s.rt, own, s.a, s.b, r.id);
-      else {
+      if (want && same) {   // only the room moved in Exely: move it here too if that room is free, else keep the room it has
+        const got = await pickUnit(sb, p, s.rt, own, s.a, s.b, r.id, want);
+        if (got !== wantId) continue;
+        uid = got;
+      } else if (same) continue;
+      else if (want || r.room_type_id !== s.rt || !uid) uid = (await pickUnit(sb, p, s.rt, own, s.a, s.b, r.id, want)) || (r.room_type_id === s.rt ? uid : null);
+      if (uid && uid === r.unit_id && !same) {
         const { data: clash } = await sb.from("booking_rooms").select("id").eq("unit_id", uid).eq("active", true).neq("id", r.id).lt("check_in", new Date(s.b).toISOString()).gt("check_out", new Date(s.a).toISOString()).limit(1);
-        if (clash && clash.length) uid = await pickUnit(sb, p, s.rt, own, s.a, s.b, r.id);
+        if (clash && clash.length) uid = await pickUnit(sb, p, s.rt, own, s.a, s.b, r.id, s.room);
       }
       const upd = { room_type_id: s.rt, unit_id: uid, check_in: new Date(s.a).toISOString(), check_out: new Date(s.b).toISOString(), adults: s.adults };
       let ur = await sb.from("booking_rooms").update(upd).eq("id", r.id);
@@ -207,7 +233,7 @@ async function apply(sb, p, cfg, own, b, modified, R) {
   const rows = [];
   for (const s of stays) {
     if (!s.rt) continue;
-    const uid = await pickUnit(sb, p, s.rt, own, s.a, s.b, null);
+    const uid = await pickUnit(sb, p, s.rt, own, s.a, s.b, null, s.room);
     if (!uid) R.noroom++;
     rows.push({ booking_id: ins.data.id, property_id: p, room_type_id: s.rt, unit_id: uid, check_in: new Date(s.a).toISOString(), check_out: new Date(s.b).toISOString(), adults: s.adults, price: s.price, active: true });
   }
@@ -241,6 +267,10 @@ async function sync(sb, p, cfg, firstNos = []) {
   try {
     const { data: cm } = await sb.from("bookings").select("import_ref").eq("property_id", p).eq("source", "channel_manager").like("import_ref", "exely:%").in("status", ["new", "confirmed", "checked_in"]).limit(15);
     for (const x of cm || []) { const n = String(x.import_ref).slice(6); if (n && !firstNos.includes(n)) firstNos.push(n); }
+    // bookings arriving in the next 2 days: follow a room moved in Exely and fill a missing email / phone
+    const { data: soon } = await sb.from("booking_rooms").select("bookings!inner(import_ref,status)").eq("property_id", p).eq("active", true)
+      .gte("check_out", new Date().toISOString()).lte("check_in", new Date(Date.now() + 2 * 86400e3).toISOString()).like("bookings.import_ref", "exely:%").in("bookings.status", ["new", "confirmed"]).limit(15);
+    for (const x of soon || []) { const n = String((x.bookings || {}).import_ref || "").slice(6); if (n && !firstNos.includes(n)) firstNos.push(n); }
   } catch (_) {}
   for (const n of firstNos) if (!sums.some((s) => String(s.number) === String(n))) sums.unshift({ number: n, modifiedDateTime: new Date().toISOString() });
 
