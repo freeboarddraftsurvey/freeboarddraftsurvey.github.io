@@ -3347,7 +3347,8 @@ if (STAFF) (function(){
   }
   var BTN = 'width:100%;margin-top:12px;padding:15px;border:none;border-radius:14px;font-weight:700;font-size:15.5px;';
   window.staffTimeIn = async function(auto){
-    if (window._tinBusy || (auto && Date.now() - (window._tinLater || 0) < 30 * 60e3)) return; window._tinBusy = true;
+    // the sheet is already open (e.g. back from the camera): keep it and the selfie, never draw it again
+    if (window._tinBusy || (auto && (tin || Date.now() - (window._tinLater || 0) < 30 * 60e3))) return; window._tinBusy = true;
     try {
       var j = await call({ action: 'sl_att_me', token: STAFF.token });
       if (j.done) { if (!auto) tinShow('<div style="font-size:40px">✓</div><div style="font-weight:700;font-size:18px;margin-top:4px">You timed in at ' + new Date(j.done.time_in).toLocaleTimeString('en-PH', { hour: 'numeric', minute: '2-digit' }) + '</div><div style="font-size:13.5px;color:#6B6E74;margin-top:6px">Shift ' + j.shift + (j.done.late_min > 0 ? ' · late ' + j.done.late_min + ' min' : ' · on time') + '</div><button style="' + BTN + 'background:#111;color:#FFF" id="tin-ok">OK</button>'); }
