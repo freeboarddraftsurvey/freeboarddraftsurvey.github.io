@@ -231,8 +231,13 @@ const fmtS = (d: string) => new Date(d).toLocaleString("en-US", { timeZone: TZ, 
 
 // Wi-Fi code(s) for the booking from the voucher pool (wifi_codes.txt). Never stops the key email.
 const wifiLen = (m: number) => m % 1440 === 0 ? `${m / 1440} day${m === 1440 ? "" : "s"}` : m % 60 === 0 ? `${m / 60} hour${m === 60 ? "" : "s"}` : `${m} min`;
+// "Day 2", or "Phone 2 · Day 1" when the guest has codes for more than one phone (one code per phone per day)
 // deno-lint-ignore no-explicit-any
-async function wifiFor(sb: any, bookingId: string): Promise<{ code: string; ssid: string; minutes: number }[]> {
+const wifiLabels = (list: any[]) => { const many = list.some((w) => (w.phone || 1) > 1), seen: Record<number, number> = {};
+  return list.map((w) => { const ph = w.phone || 1; seen[ph] = (seen[ph] || 0) + 1; const perPhone = list.filter((x) => (x.phone || 1) === ph).length;
+    return (many ? `Phone ${ph}` : "") + (perPhone > 1 ? (many ? " · " : "") + `Day ${seen[ph]}` : (many ? "" : wifiLen(w.minutes))); }); };
+// deno-lint-ignore no-explicit-any
+async function wifiFor(sb: any, bookingId: string): Promise<{ code: string; ssid: string; minutes: number; phone?: number }[]> {
   try {
     const r = await sb.rpc("wifi_assign", { p_booking: bookingId });
     if (r.error) { if (!/wifi_assign|does not exist|schema cache/i.test(r.error.message || "")) console.error("wifi:", r.error.message); return []; }
@@ -259,9 +264,9 @@ async function sendKeyEmail(sb: any, bookingId: string, force: boolean) {
   const wifi = await wifiFor(sb, bookingId);
   const wifiHtml = wifi.length ? `<div style="margin:16px 0 0;padding:14px;background:#EEF4FF;border-radius:12px">
 <div style="font-size:12px;letter-spacing:1.5px;color:#1D4E89;font-weight:700">FREE WI-FI</div>
-<div style="font-size:14px;margin:6px 0 10px;line-height:1.5">Join the Wi-Fi <b>${escH(wifi[0].ssid)}</b>. A page opens: type the code below.${wifi.length > 1 ? " When a code ends, use the next one." : ""}</div>
-${wifi.map((w, i) => `<div style="display:flex;justify-content:space-between;align-items:center;background:#fff;border-radius:10px;padding:10px 12px;margin-top:6px"><span style="font-size:13px;color:#4A4D52">${wifi.length > 1 ? `Code ${i + 1} · ` : ""}${escH(wifiLen(w.minutes))}</span><b style="font:700 20px/1 monospace;letter-spacing:2px">${escH(w.code)}</b></div>`).join("")}
-<div style="font-size:12px;color:#6B6E74;margin-top:8px">The time starts when you first log in. One device per code.</div></div>` : "";
+<div style="font-size:14px;margin:6px 0 10px;line-height:1.5">Join the Wi-Fi <b>${escH(wifi[0].ssid)}</b>. A page opens: type the code below.${wifi.length > 1 ? " Each code works for 1 day on 1 phone: when it ends, use the next one." : ""}</div>
+${wifi.map((w, i) => `<div style="display:flex;justify-content:space-between;align-items:center;background:#fff;border-radius:10px;padding:10px 12px;margin-top:6px"><span style="font-size:13px;color:#4A4D52">${escH(wifiLabels(wifi)[i])}</span><b style="font:700 20px/1 monospace;letter-spacing:2px">${escH(w.code)}</b></div>`).join("")}
+<div style="font-size:12px;color:#6B6E74;margin-top:8px">The day starts when you first log in. One phone per code. Need codes for more phones (up to 6)? Ask the chat on your key page.</div></div>` : "";
   // deno-lint-ignore no-explicit-any
   list.sort((a: any, b: any) => (a.doors?.kind === "common" ? 0 : 1) - (b.doors?.kind === "common" ? 0 : 1));
   const from0 = list[0].valid_from, to0 = list[0].valid_to;
@@ -292,7 +297,7 @@ ${wifiHtml}
         const extra = {
           // deno-lint-ignore no-explicit-any
           keys: list.map((k: any) => ({ door: k.doors?.name || "Door", pin: k.pin, common: k.doors?.kind === "common", model: k.doors?.locks?.model || "lever" })),
-          wifi: wifi.map((w) => ({ ssid: w.ssid, code: w.code, label: wifiLen(w.minutes) })),
+          wifi: wifi.map((w, i) => ({ ssid: w.ssid, code: w.code, label: wifiLabels(wifi)[i] })),
           from: fmtW(from0), to: fmtW(to0), early: new Date(from0).getTime() > Date.now() + 5 * 60 * 1000, link,
         };
         const rr = await fetch(`${Deno.env.get("SUPABASE_URL")}/functions/v1/send-email`, {

@@ -110,7 +110,7 @@ async function guestContext(sb, code, email) {
   if (error) throw new Error(error.message);
   if (!stay) return null;
   const { data: bk } = await sb.from("bookings").select("id,property_id,booking_no,status,total,paid,guests(first_name,last_name,email,phone)").eq("booking_no", stay.booking_no).limit(1).maybeSingle();
-  let rooms = [], prop = {}, kb = "", alertTo = "", ext = null, extensions = [], phone = "", promoCodes = [], extraPrice = 500, extraDone = 0, extraNights = 1, paidOpts = null;
+  let wifiNow = [], rooms = [], prop = {}, kb = "", alertTo = "", ext = null, extensions = [], phone = "", promoCodes = [], extraPrice = 500, extraDone = 0, extraNights = 1, paidOpts = null;
   if (bk) {
     const [br, p, ps, xs, xo] = await Promise.all([
       sb.from("booking_rooms").select("check_in,check_out,adults,active,unit_id,room_type_id,room_types(name),rate_plans(name),units(name)").eq("booking_id", bk.id),
@@ -120,6 +120,7 @@ async function guestContext(sb, code, email) {
       sb.rpc("guest_extras_options", { p_booking: bk.id }).then((r) => r, () => ({ data: null })),
     ]);
     paidOpts = xo.data || null;
+    try { const { data: wq } = await sb.from("wifi_codes").select("code,minutes,phone_set,given_at").eq("booking_id", bk.id).eq("status", "given").order("phone_set").order("given_at"); wifiNow = wq || []; } catch (_) { /* no Wi-Fi codes table */ }
     extraNights = (stay.terms || []).some((t) => t && t.hourly) ? 1 : nightsLeft(br.data || []);
     extraDone = (xs.data || []).reduce((a, x) => a + (Number(x.quantity) || 0), 0);
     rooms = (br.data || []).filter((r) => r.active !== false).map((r) => ({
@@ -165,7 +166,9 @@ async function guestContext(sb, code, email) {
       your_rate_terms: stay.terms || [],
       paid_extras_options: paidOpts,
       extra_person: { price_php_per_person_per_night: extraPrice, nights_left_to_charge: extraNights, short_stay: (stay.terms || []).some((t) => t && t.hourly), any_room: true, already_added_and_paid: extraDone },
-      wifi_codes: (stay.wifi || []).map((w) => ({ network: w.ssid, code: w.code, valid_for_minutes: w.minutes })),
+      wifi: { max_phones: 6, phones_now: wifiNow.reduce((a, w) => Math.max(a, w.phone_set || 1), 0),
+        codes: wifiNow.length ? wifiNow.map((w) => ({ phone: w.phone_set || 1, network: (stay.wifi || [])[0]?.ssid || "8Hostel WIFI", code: w.code, works_for: "1 day from first login, 1 phone" }))
+          : (stay.wifi || []).map((w) => ({ phone: 1, network: w.ssid, code: w.code, valid_for_minutes: w.minutes })) },
       extension: ext ? ext.info : { possible: false, why: "no room found on this booking" },
       payment: bk ? { total_php: total, paid_php: paid, balance_php: Math.max(0, total - paid) } : null,
       promos_now: promoCodes.map((x) => x.title + " (code " + x.code + ", applied automatically when you book for the guest)"),
@@ -223,6 +226,12 @@ LATE CHECK-OUT, EARLY CHECK-IN, EXTRA SERVICES, ROOM UPGRADE (you can add them y
 - To add: a short friendly line, then at the very end the tag [[ADD {json}]] with only these keys: "late": "HH:MM" (the new check-out time, inside a listed late_checkout range), "early": "HH:MM" (new check-in time, inside a listed early_checkin range), "svc": [{"id": "<service id>", "q": 1}], "upgrade": "<room_type_id>". Example: [[ADD {"late":"15:00"}]] or [[ADD {"upgrade":"…","svc":[{"id":"…","q":2}]}]].
 - A Pay now button appears. Nothing changes on the booking until it is paid; then the booking is updated by itself, the door code follows the new times, and the guest gets an email and SMS. Never say it is done or paid before that.
 - Extending by more nights is still the extension booking ([[BOOK]] / [[BOOKH]]), and extra persons are [[EXTRA n]].
+
+WI-FI CODES (you can give more yourself, free)
+- wifi.codes in the booking JSON are this guest's personal Wi-Fi codes: one code per phone per day of the stay (each code works 1 day from first login, on 1 phone). "phone" = which phone it is for. Join the Wi-Fi network named there, a page opens, type the code. When a day's code ends, use that phone's next code.
+- The guest may ask for codes for more phones (laptop, tablet, a friend's phone in the room). Maximum 6 phones per booking (wifi.max_phones); wifi.phones_now is how many they have now. Always say: up to 6 phones in total, and the codes last until check-out.
+- To give codes: a short line, then at the very end the tag [[WIFI n]], n = the TOTAL number of phones they want now (phones_now + extra, at most 6). Example: they have 1 and want 2 more → [[WIFI 3]]. The new codes are shown to the guest by themselves; never invent a code.
+- If they already have 6, say kindly that 6 phones is the maximum. If wifi.codes is empty, give the common Wi-Fi from the house info and use [[TEAM]] only if they still cannot connect.
 
 TOUR GUIDE (you are also the guest's friendly local Manila guide)
 - Help with things to do, how to get somewhere, food, cafés, bars, shopping, culture, costs and safety, like a local friend who knows Quiapo and Manila well.
@@ -463,6 +472,19 @@ Deno.serve(async (req) => {
       try { const u = new URL(String(body.back || "")); if (["book.8hostel.com", "freeboarddraftsurvey.github.io"].includes(u.hostname)) back = u.toString(); } catch (_) {}
       try { const res = await addPaid(sb, ctx, JSON.parse(am[1]), back); if (res.applied) text += "\n\n✅ Added to your booking (free): " + res.text + "."; else book = res; }
       catch (e) { text += "\n\nSorry, I could not add it: " + String(e.message || e).replace(/^.*?ERROR:\s*/, "").slice(0, 200); }
+    }
+    const wm = text.match(/\[\[WIFI\s+(\d+)\]\]/i);
+    if (wm) {
+      text = text.replace(wm[0], "").trim();
+      try {
+        const want = Math.max(1, Math.min(6, Number(wm[1]) || 1)), before = new Set((ctx.data.wifi?.codes || []).map((w) => w.code));
+        const { data: wl, error: we } = await sb.rpc("wifi_assign", { p_booking: ctx.bookingId, p_phones: want });
+        if (we) throw new Error(we.message);
+        const fresh = (wl || []).filter((w) => !before.has(w.code));
+        if (fresh.length) text += "\n\n📶 Wi-Fi " + (fresh[0].ssid || "") + ", new codes (1 day each, 1 phone per code):\n" + fresh.map((w) => "Phone " + (w.phone || 1) + ": " + w.code).join("\n");
+        else if ((wl || []).length) text += "\n\n📶 You already have Wi-Fi codes for " + Math.max(...wl.map((w) => w.phone || 1)) + " phone(s). The maximum is 6.";
+        else { text += "\n\nSorry, no Wi-Fi codes are left right now. I told the team."; team = team || "Wi-Fi codes ran out: guest asked for " + want + " phone(s)"; }
+      } catch (e) { text += "\n\nSorry, I could not get Wi-Fi codes now: " + String(e.message || e).slice(0, 150); }
     }
     let map = null;
     const mm = text.match(/\[\[MAP\s+([^\]]{1,80})\]\]/i);
