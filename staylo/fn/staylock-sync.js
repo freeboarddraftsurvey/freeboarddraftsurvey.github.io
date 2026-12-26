@@ -1546,10 +1546,24 @@ Deno.serve(async (req) => {
           done++; continue;
         }
         if (lock.has_gateway) {
-          if (r.ttlock_pwd_id) {
-            await ttRetry("/v3/keyboardPwd/change", { clientId: CID, accessToken: at, lockId, keyboardPwdId: r.ttlock_pwd_id, startDate: start, endDate: end, changeType: 2, date: Date.now() });
-            await sb.from("guest_access").update({ status: "active", needs_sync: false, last_error: null }).eq("id", r.id);
-          } else {
+          let pwdId = r.ttlock_pwd_id;
+          if (pwdId) {
+            try {
+              await ttRetry("/v3/keyboardPwd/change", { clientId: CID, accessToken: at, lockId, keyboardPwdId: pwdId, startDate: start, endDate: end, changeType: 2, date: Date.now() });
+              await sb.from("guest_access").update({ status: "active", needs_sync: false, last_error: null }).eq("id", r.id);
+            } catch (ce) {
+              // the lock cloud will not change a code that was never used on the lock (-3008) or that is gone:
+              // remove the old code and put the same PIN on again with the new times
+              if (!/-3008|never been used|not exist/i.test(String((ce as Error).message ?? ce))) throw ce;
+              try { await ttRetry("/v3/keyboardPwd/delete", { clientId: CID, accessToken: at, lockId, keyboardPwdId: pwdId, deleteType: 2, date: Date.now() }); } catch (_) { /* already gone */ }
+              await sb.from("guest_access").update({ ttlock_pwd_id: null }).eq("id", r.id);
+              pwdId = null;
+            }
+          }
+          if (!pwdId && r.ttlock_pwd_id) {
+            const j = await ttRetry("/v3/keyboardPwd/add", { clientId: CID, accessToken: at, lockId, keyboardPwd: r.pin, keyboardPwdName: (r.label || "Guest").slice(0, 30), startDate: start, endDate: end, addType: 2, date: Date.now() });
+            await sb.from("guest_access").update({ status: "active", ttlock_pwd_id: j.keyboardPwdId, needs_sync: false, last_error: null }).eq("id", r.id);
+          } else if (!pwdId) {
             const j = await ttRetry("/v3/keyboardPwd/add", { clientId: CID, accessToken: at, lockId, keyboardPwd: r.pin, keyboardPwdName: (r.label || "Guest").slice(0, 30), startDate: start, endDate: end, addType: 2, date: Date.now() });
             await sb.from("guest_access").update({ status: "active", ttlock_pwd_id: j.keyboardPwdId, needs_sync: false, last_error: null }).eq("id", r.id);
             if (r.booking_id) toMail.add(r.booking_id);
