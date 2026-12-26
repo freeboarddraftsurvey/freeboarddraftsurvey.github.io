@@ -1519,6 +1519,10 @@ Deno.serve(async (req) => {
 
     let done = 0, waiting = 0, failed = 0;
     const toMail = new Set<string>();
+    // doors with no gateway get their code from the lock cloud (we cannot choose it): do those first,
+    // so the other doors of the same booking (common doors with a gateway) get that same PIN — one PIN for the guest
+    // deno-lint-ignore no-explicit-any
+    (rows ?? []).sort((x: any, y: any) => (x.doors?.locks?.has_gateway ? 1 : 0) - (y.doors?.locks?.has_gateway ? 1 : 0));
     for (const r of rows ?? []) {
       // deno-lint-ignore no-explicit-any
       const lock = (r as any).doors?.locks;
@@ -1574,6 +1578,22 @@ Deno.serve(async (req) => {
           if (!j.keyboardPwd) throw new Error("No code from the lock cloud");
           await sb.from("guest_access").update({ status: "active", pin: String(j.keyboardPwd), ttlock_pwd_id: j.keyboardPwdId ?? null, needs_sync: false, last_error: null, notified_at: null }).eq("id", r.id);
           if (r.booking_id) toMail.add(r.booking_id);
+          // same PIN on this booking's doors that have a gateway (common doors), so the guest has one PIN
+          if (r.booking_id) {
+            const pin = String(j.keyboardPwd);
+            const { data: sib } = await sb.from("guest_access").select("id,pin,ttlock_pwd_id,doors!inner(locks(ttlock_lock_id,has_gateway))")
+              .eq("booking_id", r.booking_id).neq("id", r.id).in("status", ["pending", "active", "failed"]);
+            // deno-lint-ignore no-explicit-any
+            for (const x of (sib ?? []) as any[]) {
+              const xl = x.doors?.locks;
+              if (!xl?.has_gateway || x.pin === pin) continue;
+              if (x.ttlock_pwd_id) { try { await ttRetry("/v3/keyboardPwd/delete", { clientId: CID, accessToken: at, lockId: xl.ttlock_lock_id, keyboardPwdId: x.ttlock_pwd_id, deleteType: 2, date: Date.now() }); } catch (_) { /* already gone */ } }
+              await sb.from("guest_access").update({ pin, ttlock_pwd_id: null, status: "pending", needs_sync: true, last_error: null }).eq("id", x.id);
+              // deno-lint-ignore no-explicit-any
+              const mem = (rows ?? []).find((y: any) => y.id === x.id) as any;
+              if (mem) { mem.pin = pin; mem.ttlock_pwd_id = null; }
+            }
+          }
         }
         done++;
       } catch (e) {
