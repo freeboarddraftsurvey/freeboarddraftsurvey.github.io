@@ -2690,7 +2690,8 @@ async function loadStaff(){
       + '<div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><div style="font-weight:700;font-size:15.5px;color:#111">' + pinEsc(st.name) + '</div>'
       + '<span style="font-size:11.5px;font-weight:700;padding:4px 9px;border-radius:999px;background:' + (st.active ? '#E7F0EA;color:#2F7A52' : '#EFEFF1;color:#6B6E74') + '">' + (st.active ? 'Active' : 'Off') + '</span></div>'
       + '<div style="font-size:13px;color:#4A4D52;margin-top:4px">' + pinEsc(st.email) + '</div>'
-      + '<div style="font-size:12.5px;color:#6B6E74;margin-top:6px">' + pinEsc(Array.isArray(st.perms) ? sfPresetName(st.perms) : 'Full access') + ' · shift ' + sh + ' · ' + n + ' door' + (n === 1 ? '' : 's') + '</div></div>';
+      + '<div style="display:flex;align-items:flex-end;gap:10px;margin-top:6px"><div style="flex:1;font-size:12.5px;color:#6B6E74">' + pinEsc(Array.isArray(st.perms) ? sfPresetName(st.perms) : 'Full access') + ' · shift ' + sh + ' · ' + n + ' door' + (n === 1 ? '' : 's') + '</div>'
+      + '<button onclick="event.stopPropagation();deleteStaff(\'' + st.id + '\')" aria-label="Delete staff" style="flex:0 0 auto;display:flex;align-items:center;gap:5px;padding:7px 11px;border:1px solid #F3C9C9;border-radius:10px;background:#FFF;color:#C1272D;font-weight:700;font-size:13px"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#C1272D" stroke-width="2"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>Delete</button></div></div>';
   });
   box.innerHTML = h;
   loadShared();
@@ -2747,7 +2748,7 @@ function sfRender(){
       + '<label style="' + lab + '">Email (they sign in with this)<input id="sf-email" type="email" style="' + inp + '" value="' + pinEsc(em) + '" placeholder="name@gmail.com"></label>'
       + '<label style="' + lab + '">Phone (for the Call button)<input id="sf-phone" type="tel" style="' + inp + '" value="' + pinEsc(st._phone != null ? st._phone : (st.phone || '')) + '"></label>'
       + '<label style="display:flex;align-items:center;gap:10px;margin-top:16px;font-size:14.5px;font-weight:700"><input id="sf-active" type="checkbox" ' + ((st._active != null ? st._active : st.active) ? 'checked' : '') + ' style="width:20px;height:20px;accent-color:#111">Active (can sign in)</label>'
-      + (id ? '<button onclick="deleteStaff()" style="width:100%;margin-top:18px;padding:13px;border:1px solid #F3C9C9;border-radius:14px;background:#FFF;color:#C1272D;font-weight:700;font-size:14.5px">Remove staff</button>' : '');
+      + (id ? '<button onclick="deleteStaff(staffEdit.id)" style="width:100%;margin-top:18px;padding:13px;border:1px solid #F3C9C9;border-radius:14px;background:#FFF;color:#C1272D;font-weight:700;font-size:14.5px">Delete staff</button>' : '');
   } else if (SF.tab === 'perms') {
     h += '<div style="font-size:13px;color:#6B6E74;margin:12px 0 10px">Pick a preset, or tick each permission yourself.</div><div style="display:flex;gap:8px;overflow-x:auto;padding-bottom:4px">'
       + SL_PRESETS.map(function(p){ var on = sfPresetName(Object.keys(SF.perms)) === p[1];
@@ -2811,10 +2812,12 @@ async function saveStaff(){
   if (r.error) return uiAlert(/duplicate|unique/i.test(r.error.message) ? 'This email is already on the staff list.' : /perms|last_login/.test(r.error.message) ? 'Run staylock_team_shoutout.sql in Supabase first.' : r.error.message);
   closeStaffForm(); loadStaff();
 }
-async function deleteStaff(){
-  if (!(await uiConfirm('Remove ' + staffEdit.name + '? They can no longer sign in. Their past door log stays.'))) return;
-  var r = await LIVE.sb.from('sl_staff').delete().eq('id', staffEdit.id);
+async function deleteStaff(id){
+  var st = id ? staffRows.filter(function(x){ return x.id === id; })[0] : staffEdit; if (!st || !st.id) return;
+  if (!(await uiConfirm('Delete ' + st.name + ' (' + st.email + ')?\n\nThey can no longer sign in to StayLock Staff or open doors. Their past door log stays.'))) return;
+  var r = await LIVE.sb.from('sl_staff').delete().eq('id', st.id).select('id');
   if (r.error) return uiAlert(r.error.message);
+  if (!r.data || !r.data.length) return uiAlert('Could not delete. Only the owner or a manager can delete staff.');
   closeStaffForm(); loadStaff();
 }
 
