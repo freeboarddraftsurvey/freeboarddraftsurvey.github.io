@@ -7,6 +7,10 @@ import android.os.Build;
 import android.os.Bundle;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebChromeClient;
+import android.webkit.ValueCallback;
+import android.net.Uri;
+import android.provider.MediaStore;
+import androidx.core.content.FileProvider;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
@@ -135,7 +139,41 @@ public class MainActivity extends AppCompatActivity {
                 if (url != null && url.startsWith("https://") && (url.contains("admin.html") || url.contains("guest.html")) && online()) savePage(url);
             }
         });
-        web.setWebChromeClient(new WebChromeClient());
+        web.setWebChromeClient(new WebChromeClient() {
+            // <input type="file">: selfie for time in, photos and files in messages
+            @Override
+            public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams p) {
+                if (fileCb != null) fileCb.onReceiveValue(null);
+                fileCb = cb; camUri = null;
+                boolean image = false;
+                for (String t : p.getAcceptTypes()) if (t != null && t.startsWith("image")) image = true;
+                Intent cam = null;
+                if (image) {
+                    try {
+                        File dir = new File(getCacheDir(), "cam"); dir.mkdirs();
+                        camUri = FileProvider.getUriForFile(MainActivity.this, getPackageName() + ".files", new File(dir, "shot_" + System.currentTimeMillis() + ".jpg"));
+                        cam = new Intent(MediaStore.ACTION_IMAGE_CAPTURE).putExtra(MediaStore.EXTRA_OUTPUT, camUri)
+                            .addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                        if (p.isCaptureEnabled()) {   // selfie: ask for the front camera (most phones honour one of these)
+                            cam.putExtra("android.intent.extras.CAMERA_FACING", 1);
+                            cam.putExtra("android.intent.extras.LENS_FACING_FRONT", 1);
+                            cam.putExtra("android.intent.extra.USE_FRONT_CAMERA", true);
+                        }
+                    } catch (Exception e) { cam = null; camUri = null; }
+                }
+                Intent go;
+                if (cam != null && p.isCaptureEnabled()) go = cam;
+                else {
+                    Intent pick;
+                    try { pick = p.createIntent(); } catch (Exception e) { pick = new Intent(Intent.ACTION_GET_CONTENT).setType("*/*").addCategory(Intent.CATEGORY_OPENABLE); }
+                    go = Intent.createChooser(pick, "Choose");
+                    if (cam != null) go.putExtra(Intent.EXTRA_INITIAL_INTENTS, new Intent[]{cam});
+                }
+                try { startActivityForResult(go, REQ_FILE); }
+                catch (Exception e) { fileCb.onReceiveValue(null); fileCb = null; camUri = null; }
+                return true;
+            }
+        });
         web.addJavascriptInterface(new Bridge(), "StayLockNative");
         if (BuildConfig.GUEST) QuickOpen.refresh(this);   // show / hide the OPEN notification for the stay
         if (!online() && loadSavedPage()) return;   // no internet: the same app screens, saved on this phone
@@ -297,6 +335,22 @@ public class MainActivity extends AppCompatActivity {
             if (ContextCompat.checkSelfPermission(this, p) != PackageManager.PERMISSION_GRANTED) return false;
         }
         return true;
+    }
+
+    private ValueCallback<Uri[]> fileCb;
+    private Uri camUri;
+    private static final int REQ_FILE = 7301;
+
+    @Override
+    protected void onActivityResult(int code, int result, Intent data) {
+        super.onActivityResult(code, result, data);
+        if (code != REQ_FILE || fileCb == null) return;
+        Uri[] out = null;
+        if (result == RESULT_OK) {
+            if (data != null && (data.getData() != null || data.getClipData() != null)) out = WebChromeClient.FileChooserParams.parseResult(result, data);
+            else if (camUri != null) out = new Uri[]{camUri};   // photo from the camera
+        }
+        fileCb.onReceiveValue(out); fileCb = null; camUri = null;
     }
 
     @Override

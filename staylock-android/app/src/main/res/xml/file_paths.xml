@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <!-- selfie / photo taken for a web page (time in, messages) -->
+    <cache-path name="cam" path="cam/" />
+</paths>
