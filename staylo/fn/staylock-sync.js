@@ -1010,6 +1010,10 @@ Deno.serve(async (req) => {
         const { data: boss } = await sb.from("staff").select("role,active").eq("id", who.user.id).maybeSingle();
         if (!boss || boss.active === false || !["owner", "manager"].includes(boss.role)) return reply({ error: "Only the owner or a manager can do this." }, 403);
       }
+      if (action === "send_key") {   // staff need "Send door keys" ticked on their role (staylo_staff_perms.sql)
+        const { data: can, error: ce } = await asUser.rpc("staylo_can", { p_perm: "send_key" });
+        if (!ce && can === false) return reply({ error: "Your role cannot send door keys. Ask the owner." }, 403);
+      }
       const { data: props, error: pErr } = await asUser.from("properties").select("id");
       if (pErr) return reply({ error: "Could not read your property: " + pErr.message }, 403);
       propIds = (props ?? []).map((p: { id: string }) => p.id);
