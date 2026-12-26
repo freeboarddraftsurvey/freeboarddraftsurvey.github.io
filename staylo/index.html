@@ -839,7 +839,7 @@ function renderMore(){
 async function openBooking(brId){
   var sh = openSheet('<div class="dim">'+t('loading')+'</div>');
   var r = await S.sb.from('booking_rooms')
-    .select('id,unit_id,room_type_id,rate_plan_id,check_in,check_out,price,adults,booking_id,active,bookings(id,booking_no,status,source,paid,total,notes,booked_at,guest_id,guests(first_name,last_name,phone,email))')
+    .select('id,unit_id,room_type_id,rate_plan_id,check_in,check_out,price,adults,booking_id,active,bookings(id,booking_no,status,source,paid,total,notes,booked_at,guest_id,import_ref,guests(first_name,last_name,phone,email))')
     .eq('id', brId).single();
   if(r.error){ sh.innerHTML = '<div class="err">'+esc(errText(r.error))+'</div>'; return; }
   var b = r.data, bk = b.bookings, g = bk.guests || {}, u = unitById(b.unit_id), rt = rtById(b.room_type_id);
@@ -867,6 +867,7 @@ async function openBooking(brId){
     + '<div class="kv"><span>Source</span><span>'+otaIco(bk.source, true)+esc(srcName(bk.source))+' <a class="lnk" data-a="src" style="margin-left:6px;cursor:pointer">✎</a></span></div>'
     + '<div class="kv"><span>Phone</span><span>'+(g.phone?esc(g.phone):'<span class="dim">—</span>')+'</span></div>'
     + '<div class="kv"><span>Email</span><span>'+(g.email?esc(g.email):'<span class="dim">—</span>')+' <a class="lnk" data-a="contact" style="margin-left:6px;cursor:pointer">✎ '+(g.email||g.phone?'Edit':'Add email / phone')+'</a></span></div>'
+    + (/^exely:/.test(bk.import_ref||'') && (!g.email || !g.phone) ? '<div style="text-align:right;margin:-2px 0 6px"><a class="lnk" id="bk_exre" style="cursor:pointer;font-size:13px">↻ Get email / phone from Exely</a></div>' : '')
     + payCard(bk, bal, st)
     + (bk.notes?'<div class="kv"><span>Notes</span><span>'+esc(bk.notes)+'</span></div>':'')
     + (otaDue(bk) ? '<div style="margin-top:10px;padding:10px 12px;border-radius:10px;background:#FFF4E5;border:1px solid #F5C77E;color:#7A4B00;font-size:13px"><b>⚠ Balance to be paid: '+peso(bal)+'</b><br>'+esc(srcName(bk.source))+' collected only part online. Collect the balance with 💳 Pay link'+(g.email||g.phone?'':' (add the guest\'s email or phone first, or open the link here)')+'.</div>' : '')
@@ -876,6 +877,9 @@ async function openBooking(brId){
     + '<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px">'+tiles.join('')+'</div>'
     + '<div style="display:flex;align-items:center;gap:8px;margin-top:14px;padding-top:10px;border-top:1px solid #F0F0F2">'+danger+'<span style="flex:1"></span><button class="btn sec" data-a="close" style="padding:9px 18px">'+t('close')+'</button></div>';
   loadBkKeys(bk.id, st);
+  var exr = document.getElementById('bk_exre'); if(exr) exr.onclick = async function(){ exr.textContent = 'Reading Exely…';
+    try{ var j = await exsCall('/one', { number:String(bk.import_ref).slice(6) }); toast(j.email || j.phone ? 'Updated from Exely' : 'Exely sent no email / phone for this booking'); openBooking(brId); }
+    catch(e){ exr.textContent = '↻ Get email / phone from Exely'; toast(errText(e)); } };
   Array.prototype.forEach.call(sh.querySelectorAll('[data-a]'), function(btn){
     btn.onclick = function(){ if(btn.dataset.a==='email'){ var sent = bk.emails_sent||{}; popMenu(btn, [['confirm','Booking confirmation'+(sent.confirm?' ✓':'')],['welcome','Welcome email'+(sent.welcome?' ✓':'')],['feedback','Feedback email'+(sent.feedback?' ✓':'')]], null, false, async function(v){ toast('Sending…'); try{ var j = await stEmail({ booking_id:bk.id, type:v }); toast(j.sent ? 'Email sent to '+j.sent : (j.skipped||'Not sent')); }catch(e){ toast(errText(e)); } }); return; } if(btn.dataset.a==='tags'){ openTags(bk.id); return; } bookingAction(btn.dataset.a, b, bk, bal); };
   });

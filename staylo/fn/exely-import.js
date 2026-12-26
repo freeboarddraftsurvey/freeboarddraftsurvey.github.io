@@ -148,8 +148,9 @@ async function guestId(sb, p, b) {
   const c = b.customer || {}, { email, phone } = contacts(b);
   const first = String(c.firstName || "").trim() || "Guest", last = String(c.lastName || "").trim() || null;
   let q = null;
-  if (email) q = await sb.from("guests").select("id").eq("property_id", p).ilike("email", email).limit(1);
-  else if (phone) q = await sb.from("guests").select("id").eq("property_id", p).eq("phone", phone).limit(1);
+  // same guest only when the name matches too: OTAs give many guests one shared email/phone (e.g. lodgingsupport@trip.com)
+  if (email) q = await sb.from("guests").select("id").eq("property_id", p).ilike("email", email).ilike("first_name", first).limit(1);
+  else if (phone) q = await sb.from("guests").select("id").eq("property_id", p).eq("phone", phone).ilike("first_name", first).limit(1);
   if (q && q.data && q.data.length) return q.data[0].id;
   const ins = await sb.from("guests").insert({ property_id: p, first_name: first, last_name: last, email, phone }).select("id").single();
   return ins.data ? ins.data.id : null;
@@ -269,7 +270,7 @@ async function sync(sb, p, cfg, firstNos = []) {
     for (const x of cm || []) { const n = String(x.import_ref).slice(6); if (n && !firstNos.includes(n)) firstNos.push(n); }
     // bookings arriving in the next 2 days: follow a room moved in Exely and fill a missing email / phone
     const { data: soon } = await sb.from("booking_rooms").select("bookings!inner(import_ref,status)").eq("property_id", p).eq("active", true)
-      .gte("check_out", new Date().toISOString()).lte("check_in", new Date(Date.now() + 2 * 86400e3).toISOString()).like("bookings.import_ref", "exely:%").in("bookings.status", ["new", "confirmed"]).limit(15);
+      .gte("check_out", new Date().toISOString()).lte("check_in", new Date(Date.now() + 2 * 86400e3).toISOString()).like("bookings.import_ref", "exely:%").in("bookings.status", ["new", "confirmed", "checked_in"]).limit(20);
     for (const x of soon || []) { const n = String((x.bookings || {}).import_ref || "").slice(6); if (n && !firstNos.includes(n)) firstNos.push(n); }
   } catch (_) {}
   for (const n of firstNos) if (!sums.some((s) => String(s.number) === String(n))) sums.unshift({ number: n, modifiedDateTime: new Date().toISOString() });
@@ -351,6 +352,24 @@ Deno.serve(async (req) => {
       try { res[r.property_id] = await sync(sb, r.property_id, cfg); } catch (e) { await failNote(sb, r.property_id, e); res[r.property_id] = { error: String(e.message || e) }; }
     }
     return out({ ok: true, res });
+  }
+
+  if (path === "/one") {   // read one booking from Exely again now (contacts, room) — from the booking page in Staylo
+    const p = String(body.property_id || ""), no = String(body.number || "").trim();
+    if (!(await staffOk(req, p))) return out({ error: "Please sign in again." }, 401);
+    if (!/^[0-9A-Za-z-]{6,40}$/.test(no)) return out({ error: "No Exely number on this booking." }, 400);
+    const cfg = await cfgOf(sb, p);
+    try {
+      const d = await exGet(`${RES}/properties/${exPid(cfg)}/bookings/${encodeURIComponent(no)}`);
+      const b = d && (d.booking || d);
+      if (!b || !b.number) return out({ error: "Exely did not find booking " + no }, 404);
+      const R = { added: 0, updated: 0, cancelled: 0, noroom: 0, checked: 1, unmapped: new Set(), more: false, logged: 9 };
+      const { data: ex } = await sb.from("bookings").select("ex_modified").eq("property_id", p).eq("import_ref", "exely:" + no).maybeSingle();
+      await apply(sb, p, cfg, Array.isArray(cfg.own) ? cfg.own : [], b, ex?.ex_modified || new Date().toISOString(), R);
+      const ct = contacts(b);
+      return out({ ok: true, email: !!ct.email, phone: !!ct.phone, room: exRoom((b.roomStays || [])[0] || {}) || null,
+        shape: ct.email && ct.phone ? undefined : shape({ customer: b.customer, other: Object.keys(b) }) });
+    } catch (e) { return out({ error: String(e.message || e) }, 500); }
   }
 
   if (path === "/now" || path === "/types") {
