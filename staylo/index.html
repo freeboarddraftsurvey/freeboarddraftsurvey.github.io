@@ -878,7 +878,9 @@ async function openBooking(brId){
     + '<div style="display:flex;align-items:center;gap:8px;margin-top:14px;padding-top:10px;border-top:1px solid #F0F0F2">'+danger+'<span style="flex:1"></span><button class="btn sec" data-a="close" style="padding:9px 18px">'+t('close')+'</button></div>';
   loadBkKeys(bk.id, st);
   var exr = document.getElementById('bk_exre'); if(exr) exr.onclick = async function(){ exr.textContent = 'Reading Exely…';
-    try{ var j = await exsCall('/one', { number:String(bk.import_ref).slice(6) }); toast(j.email || j.phone ? 'Updated from Exely' : 'Exely sent no email / phone for this booking'); openBooking(brId); }
+    try{ var j = await exsCall('/one', { number:String(bk.import_ref).slice(6) }); if(j.email || j.phone){ toast('Updated from Exely'); openBooking(brId); return; }
+      exr.textContent = '↻ Get email / phone from Exely';
+      uiAlert('Exely did not send an email or phone for this booking.\n\nPlease screenshot this and send it to support:\n\n' + JSON.stringify(j.shape || {}, null, 1).slice(0, 1500)); }
     catch(e){ exr.textContent = '↻ Get email / phone from Exely'; toast(errText(e)); } };
   Array.prototype.forEach.call(sh.querySelectorAll('[data-a]'), function(btn){
     btn.onclick = function(){ if(btn.dataset.a==='email'){ var sent = bk.emails_sent||{}; popMenu(btn, [['confirm','Booking confirmation'+(sent.confirm?' ✓':'')],['welcome','Welcome email'+(sent.welcome?' ✓':'')],['feedback','Feedback email'+(sent.feedback?' ✓':'')]], null, false, async function(v){ toast('Sending…'); try{ var j = await stEmail({ booking_id:bk.id, type:v }); toast(j.sent ? 'Email sent to '+j.sent : (j.skipped||'Not sent')); }catch(e){ toast(errText(e)); } }); return; } if(btn.dataset.a==='tags'){ openTags(bk.id); return; } bookingAction(btn.dataset.a, b, bk, bal); };
