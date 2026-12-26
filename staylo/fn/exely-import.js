@@ -65,11 +65,15 @@ const t8 = (s) => { s = String(s || ""); if (!s) return null; if (!/[zZ]|[+-]\d\
 function walk(o, f, k = "") { if (o && typeof o === "object") { for (const [kk, v] of Object.entries(o)) walk(v, f, kk); } else f(k, o); }
 function contacts(b) {
   let email = null, phone = null;
-  const look = (o) => walk(o || {}, (k, v) => {
-    if (typeof v !== "string") return;
-    if (!email && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v.trim())) email = v.trim().toLowerCase();
-    else if (!phone && /phone/i.test(k) && /\d{7,}/.test(v.replace(/\D/g, ""))) phone = v.trim();
-  });
+  // look at every value; the key path counts, so {phones:[{value:"0951…"}]} or {contacts:{mobile:…}} are found too
+  const look = (o, path = "") => {
+    if (o == null) return;
+    if (Array.isArray(o)) { o.forEach((x) => look(x, path)); return; }
+    if (typeof o === "object") { for (const [k, v] of Object.entries(o)) look(v, path + "." + k); return; }
+    const v = String(o).trim();
+    if (!email && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v)) email = v.toLowerCase();
+    else if (!phone && /phone|tel|mobile|cell/i.test(path) && !/email/i.test(path) && /^\+?[\d\s().-]{7,20}$/.test(v) && v.replace(/\D/g, "").length >= 7) phone = v;
+  };
   look(b.customer);
   // OTA bookings often keep the guest's relay email elsewhere (e.g. name@guest.booking.com): look in the rest of the booking
   if (!email || !phone) { const rest = { ...b }; delete rest.customer; look(rest); }
