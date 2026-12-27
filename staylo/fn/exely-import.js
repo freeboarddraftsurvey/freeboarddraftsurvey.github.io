@@ -339,8 +339,9 @@ async function sync(sb, p, cfg, firstNos = []) {
 // the front desk typed the email / phone after the key was made: send that key now (only keys never sent before)
 async function mailLate(sb, p) {
   try {
-    const { data } = await sb.from("guest_access").select("booking_id,bookings!inner(import_ref,status,guests(email,phone))").eq("property_id", p).eq("status", "active").is("notified_at", null)
+    const { data, error } = await sb.from("guest_access").select("booking_id,bookings!inner(import_ref,status,guests(email,phone))").eq("property_id", p).eq("status", "active").is("notified_at", null)
       .gt("valid_to", new Date().toISOString()).lt("updated_at", new Date(Date.now() - 2 * 60000).toISOString()).like("bookings.import_ref", "exely:%").in("bookings.status", ["new", "confirmed", "checked_in"]).limit(200);
+    if (error) throw error;
     const ids = [...new Set((data || []).filter((x) => { const g = (x.bookings || {}).guests || {}; return g.email || g.phone; }).map((x) => x.booking_id))].slice(0, 10);
     if (ids.length) await sendKeysNow(sb, ids);
   } catch (e) { console.log("late key email:", String(e && e.message || e)); }
