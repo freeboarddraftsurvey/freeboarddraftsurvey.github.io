@@ -1527,7 +1527,8 @@ Deno.serve(async (req) => {
     if (error) throw error;
 
     let done = 0, waiting = 0, failed = 0;
-    const toMail = new Set<string>();
+    // mail: bookings whose email / phone came after the key was made (from exely-import)
+    const toMail = new Set<string>(cronSecret && Array.isArray(body.mail) ? body.mail.map(String).slice(0, 20) : []);
     // doors with no gateway get their code from the lock cloud (we cannot choose it): do those first,
     // so the other doors of the same booking (common doors with a gateway) get that same PIN — one PIN for the guest
     // deno-lint-ignore no-explicit-any

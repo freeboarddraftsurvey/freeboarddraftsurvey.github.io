@@ -3,6 +3,7 @@
 // Read only: nothing is ever written to Exely.
 //
 // Secrets (Supabase › Edge Functions › Secrets):  EXELY_CLIENT_ID, EXELY_CLIENT_SECRET   (optional EXELY_PROPERTY_ID, default 503803)
+//   EXELY_PMS_KEY = key of the "Exely PMS External API" (guest email + phone). Exely › Property management › Settings › Integrations
 // Needs the SQL file staylo_exely_sync.sql (state table, 5-minute schedule, "Staylo-only rooms").
 // Turn it on in Staylo › Settings › Exely live sync.
 //
@@ -16,7 +17,8 @@ const AUTH = "https://connect.hopenapi.com/auth/token";
 const RES = "https://connect.hopenapi.com/api/read-reservation/v1";
 const CONTENT = "https://connect.hopenapi.com/api/content/v1";
 const PMS = "https://connect.hopenapi.com/api/pms/v2";   // has the guest's phones and emails (Read Reservation API has names only)
-const MAX_DETAILS = 60; // booking details per run (Exely allows 200 a minute)
+const PMSX = "https://connect.hopenapi.com/api/exelypms/v1";   // Exely PMS External API (key: Property management › Settings › Integrations)
+const MAX_DETAILS = 80; // booking details per run (Exely allows 200 a minute)
 const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-sync-secret", "Access-Control-Allow-Methods": "POST, GET, OPTIONS", "Content-Type": "application/json" };
 const out = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: cors });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -72,7 +74,7 @@ function contacts(b) {
     if (Array.isArray(o)) { o.forEach((x) => look(x, path)); return; }
     if (typeof o === "object") { for (const [k, v] of Object.entries(o)) look(v, path + "." + k); return; }
     const v = String(o).trim();
-    if (!email && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v)) email = v.toLowerCase();
+    if (!email && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v) && !/^(no-?reply|donotreply|lodgingsupport|support)[@.+_-]/i.test(v)) email = v.toLowerCase();
     else if (!phone && /phone|tel|mobile|cell/i.test(path) && !/email/i.test(path) && /^\+?[\d\s().-]{7,20}$/.test(v) && v.replace(/\D/g, "").length >= 7) phone = v;
   };
   look(b.customer);
@@ -168,13 +170,25 @@ async function addPmsContacts(cfg, b, force = false) {
   const c = contacts(b);
   if ((c.email && c.phone) || !b.number || String(b.status || "").toLowerCase() === "cancelled") return;
   const k = String(b.number), t = PMS_SEEN.get(k);
-  if (!force && t && Date.now() - t.at < 6 * 3600e3) { b.__pms = t.v; return; }
-  let v;
-  try {
-    const d = await exGet(`${PMS}/properties/${exPid(cfg)}/reservations/${encodeURIComponent(k)}`);
-    const cu = ((d && (d.reservation || d)) || {}).customer || {};
+  // errors: try again after 30 minutes. No email / phone yet: read again on every run, the front desk may type it later.
+  if (!force && t && t.v.error && Date.now() - t.at < 30 * 60000) { b.__pms = t.v; return; }
+  const errs = [], full = (v) => v && (v.emails.length || v.phones.length);
+  let v = null;
+  // 1) Exely PMS External API: its own key, returns the guest's emails and phones for front desk, website and OTA bookings
+  const key = (Deno.env.get("EXELY_PMS_KEY") || "").trim();
+  if (key) try {
+    const r = await fetch(`${PMSX}/bookings/${encodeURIComponent(k)}`, { headers: { "X-API-KEY": key, Accept: "application/json" } });
+    if (!r.ok) throw new Error("Exely " + r.status + " on PMS External API" + (r.status === 401 ? " (wrong EXELY_PMS_KEY)" : "") + ": " + (await r.text()).replace(/\s+/g, " ").slice(0, 120));
+    const d = await r.json(), cu = (d && d.customer) || {};
     v = { emails: cu.emails || [], phones: cu.phones || [] };
-  } catch (e) { v = { error: String(e.message || e).slice(0, 160) }; }
+  } catch (e) { errs.push(String(e.message || e).slice(0, 200)); } else errs.push("EXELY_PMS_KEY is not set in Supabase secrets");
+  // 2) the newer PMS API with the normal Exely login
+  if (!full(v)) try {
+    const d = await exGet(`${PMS}/properties/${exPid(cfg)}/reservations/${encodeURIComponent(k)}`);
+    const cu = ((d && (d.reservation || d)) || {}).customer || {}, v2 = { emails: cu.emails || [], phones: cu.phones || [] };
+    if (!v || full(v2)) v = v2;
+  } catch (e) { errs.push(String(e.message || e).slice(0, 160)); }
+  if (!v) v = { error: errs.join(" | ") };
   PMS_SEEN.set(k, { at: Date.now(), v }); b.__pms = v;
 }
 
@@ -292,7 +306,7 @@ async function sync(sb, p, cfg, firstNos = []) {
     for (const x of cm || []) { const n = String(x.import_ref).slice(6); if (n && !firstNos.includes(n)) firstNos.push(n); }
     // bookings arriving in the next 2 days: follow a room moved in Exely and fill a missing email / phone
     const { data: soon } = await sb.from("booking_rooms").select("bookings!inner(import_ref,status)").eq("property_id", p).eq("active", true)
-      .gte("check_out", new Date().toISOString()).lte("check_in", new Date(Date.now() + 2 * 86400e3).toISOString()).like("bookings.import_ref", "exely:%").in("bookings.status", ["new", "confirmed", "checked_in"]).limit(20);
+      .gte("check_out", new Date().toISOString()).lte("check_in", new Date(Date.now() + 2 * 86400e3).toISOString()).like("bookings.import_ref", "exely:%").in("bookings.status", ["new", "confirmed", "checked_in"]).order("check_in", { ascending: false }).limit(40);
     for (const x of soon || []) { const n = String((x.bookings || {}).import_ref || "").slice(6); if (n && !firstNos.includes(n)) firstNos.push(n); }
   } catch (_) {}
   for (const n of firstNos) if (!sums.some((s) => String(s.number) === String(n))) sums.unshift({ number: n, modifiedDateTime: new Date().toISOString() });
@@ -316,16 +330,26 @@ async function sync(sb, p, cfg, firstNos = []) {
     await apply(sb, p, cfg, own, b, mod, R);
   }
   if (R.added || R.updated || R.cancelled) await sendKeysNow(sb); // keys to the locks + email/SMS now, not at the next 2-minute run
+  await mailLate(sb, p);
   const last = { at: startedAt.toISOString(), added: R.added, updated: R.updated, cancelled: R.cancelled, checked: R.checked, noroom: R.noroom, unmapped: [...R.unmapped], more: R.more, error: null };
   await sb.from("exely_sync_state").upsert({ property_id: p, since: newSince, last, updated_at: new Date().toISOString() });
   return last;
 }
 
-async function sendKeysNow(sb) {
+// the front desk typed the email / phone after the key was made: send that key now (only keys never sent before)
+async function mailLate(sb, p) {
+  try {
+    const { data } = await sb.from("guest_access").select("booking_id,bookings!inner(import_ref,status,guests(email,phone))").eq("property_id", p).eq("status", "active").is("notified_at", null)
+      .gt("valid_to", new Date().toISOString()).lt("updated_at", new Date(Date.now() - 2 * 60000).toISOString()).like("bookings.import_ref", "exely:%").in("bookings.status", ["new", "confirmed", "checked_in"]).limit(200);
+    const ids = [...new Set((data || []).filter((x) => { const g = (x.bookings || {}).guests || {}; return g.email || g.phone; }).map((x) => x.booking_id))].slice(0, 10);
+    if (ids.length) await sendKeysNow(sb, ids);
+  } catch (e) { console.log("late key email:", String(e && e.message || e)); }
+}
+async function sendKeysNow(sb, mail = []) {
   try {
     const { data: sec } = await sb.from("staylock_private").select("v").eq("k", "cron_secret").maybeSingle();
     if (!sec) return;
-    await fetch(Deno.env.get("SUPABASE_URL") + "/functions/v1/staylock-sync", { method: "POST", headers: { "Content-Type": "application/json", "x-sync-secret": sec.v }, body: JSON.stringify({ action: "sync", cron: true }) });
+    await fetch(Deno.env.get("SUPABASE_URL") + "/functions/v1/staylock-sync", { method: "POST", headers: { "Content-Type": "application/json", "x-sync-secret": sec.v }, body: JSON.stringify({ action: "sync", cron: true, mail }) });
   } catch (_) {}
 }
 async function cfgOf(sb, p) {
@@ -389,6 +413,7 @@ Deno.serve(async (req) => {
       const { data: ex } = await sb.from("bookings").select("ex_modified").eq("property_id", p).eq("import_ref", "exely:" + no).maybeSingle();
       await addPmsContacts(cfg, b, true);
       await apply(sb, p, cfg, Array.isArray(cfg.own) ? cfg.own : [], b, ex?.ex_modified || new Date().toISOString(), R);
+      await mailLate(sb, p);
       const ct = contacts(b);
       return out({ ok: true, email: !!ct.email, phone: !!ct.phone, room: exRoom((b.roomStays || [])[0] || {}) || null,
         pms_error: b.__pms?.error || null,   // Exely's own message (no guest details), e.g. "Exely 403 on /api/pms/v2/…"
