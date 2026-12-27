@@ -175,20 +175,32 @@ async function addPmsContacts(cfg, b, force = false) {
   const errs = [], full = (v) => v && (v.emails.length || v.phones.length);
   let v = null;
   // 1) Exely PMS External API: its own key, returns the guest's emails and phones for front desk, website and OTA bookings
-  const key = (Deno.env.get("EXELY_PMS_KEY") || "").trim();
+  // clean the pasted key: hidden characters, spaces, quotes, "X-API-KEY:" in front
+  const key = (Deno.env.get("EXELY_PMS_KEY") || "").replace(/[^\x21-\x7e]/g, "").replace(/^["']+|["']+$/g, "").replace(/^x-api-key[:=]/i, "");
   if (key) try {
     const r = await fetch(`${PMSX}/bookings/${encodeURIComponent(k)}`, { headers: { "X-API-KEY": key, Accept: "application/json" } });
-    if (!r.ok) throw new Error("Exely " + r.status + " on PMS External API" + (r.status === 401 ? " (wrong EXELY_PMS_KEY)" : "") + ": " + (await r.text()).replace(/\s+/g, " ").slice(0, 120));
+    if (!r.ok) throw new Error("Exely " + r.status + " on PMS External API" + (r.status === 401 ? " (key not accepted; the saved key has " + key.length + " characters)" : "") + ": " + (await r.text()).replace(/\s+/g, " ").slice(0, 120));
     const d = await r.json(), cu = (d && d.customer) || {};
     v = { emails: cu.emails || [], phones: cu.phones || [] };
   } catch (e) { errs.push(String(e.message || e).slice(0, 200)); } else errs.push("EXELY_PMS_KEY is not set in Supabase secrets");
-  // 2) the newer PMS API with the normal Exely login
-  if (!full(v)) try {
-    const d = await exGet(`${PMS}/properties/${exPid(cfg)}/reservations/${encodeURIComponent(k)}`);
-    const cu = ((d && (d.reservation || d)) || {}).customer || {}, v2 = { emails: cu.emails || [], phones: cu.phones || [] };
-    if (!v || full(v2)) v = v2;
-  } catch (e) { errs.push(String(e.message || e).slice(0, 160)); }
-  if (!v) v = { error: errs.join(" | ") };
+  // 2) the newer PMS API with the normal Exely login: both addresses from Exely's own documentation
+  const n2 = encodeURIComponent(k), api = PMS.replace(/\/v2$/, "");
+  for (const u of [`${PMS}/properties/${exPid(cfg)}/reservations/${n2}?languageCode=en`, `${api}/reservations/${n2}?languageCode=en`]) {
+    if (full(v)) break;
+    try {
+      const d = await exGet(u);
+      if (!d) { errs.push("Exely 404 on " + u.slice(28, 48)); continue; }
+      const cu = (d.reservation || d).customer || {}, v2 = { emails: cu.emails || [], phones: cu.phones || [] };
+      if (!v || full(v2)) v = v2;
+    } catch (e) { errs.push(String(e.message || e).slice(0, 150)); }
+  }
+  // the "Get email / phone from Exely" button only: does Exely's guest search work? (counts only, no guest details)
+  if (force && !full(v)) try {
+    const d = await exGet(`${PMS}/properties/${exPid(cfg)}/guests/search?languageCode=en&maxPageSize=20&name=${encodeURIComponent(String((b.customer || {}).lastName || (b.customer || {}).firstName || ""))}`);
+    const gs = (d && d.guests) || [];
+    errs.push("Guest search works: " + gs.length + " found, " + gs.filter((g) => (g.emails || []).length || (g.phones || []).length).length + " with email/phone");
+  } catch (e) { errs.push("Guest search: " + String(e.message || e).slice(0, 120)); }
+  if (!v) v = { error: errs.join("\n\n") }; else if (!full(v)) v.note = "Exely answered, but this guest has no email or phone there." + (errs.length ? "\n\n" + errs.join("\n\n") : "");
   PMS_SEEN.set(k, { at: Date.now(), v }); b.__pms = v;
 }
 
@@ -417,7 +429,7 @@ Deno.serve(async (req) => {
       await mailLate(sb, p);
       const ct = contacts(b);
       return out({ ok: true, email: !!ct.email, phone: !!ct.phone, room: exRoom((b.roomStays || [])[0] || {}) || null,
-        pms_error: b.__pms?.error || null,   // Exely's own message (no guest details), e.g. "Exely 403 on /api/pms/v2/…"
+        pms_error: b.__pms?.error || b.__pms?.note || null,   // Exely's own message (no guest details), e.g. "Exely 403 on /api/pms/v2/…"
         shape: ct.email && ct.phone ? undefined : shape({ customer: b.customer, pms: b.__pms?.error ? undefined : b.__pms, other: Object.keys(b) }) });
     } catch (e) { return out({ error: String(e.message || e) }, 500); }
   }
