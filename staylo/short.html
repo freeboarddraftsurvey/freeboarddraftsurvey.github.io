@@ -481,7 +481,7 @@ function findKey(){
     + '<div class="fld"><input id="fk_p" type="tel" autocomplete="tel" placeholder="09XX XXX XXXX"></div><div id="fk_c" style="display:none" class="fld"><input id="fk_k" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="6-digit code" style="letter-spacing:6px;font-weight:700;text-align:center"></div>'
     + '<div id="fk_m" class="mut sm" style="margin-top:8px"></div><button class="sel2" id="fk_b" style="width:100%;margin-top:12px">Text me a code</button><button class="lk" id="fk_n" style="display:none;margin-top:10px">Send a new code</button></div>', 'acc');
   var g = function(i){ return d.querySelector('#' + i); }, st = 0, b = g('fk_b'), m = g('fk_m'), ph = '';
-  var call = async function(o){ var r = await fetch(URL_ + '/functions/v1/staylock-sync', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: KEY }, body: JSON.stringify(o) }), j = {};
+  var call = async function(o){ var r = await fetch(URL_ + '/functions/v1/find-key', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: KEY }, body: JSON.stringify(o) }), j = {};
     try { j = await r.json(); } catch (x) {} if (!r.ok || j.error || !j.ok) throw new Error(j.error || 'Something went wrong. Please ask the front desk.'); return j; };
   g('fk_n').onclick = function(){ st = 0; g('fk_c').style.display = this.style.display = 'none'; g('fk_k').value = ''; g('fk_p').readOnly = false; m.textContent = ''; b.textContent = 'Text me a code'; };
   b.onclick = async function(){
