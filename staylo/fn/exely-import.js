@@ -52,7 +52,7 @@ async function exGet(url) {
     const r = await fetch(url, { headers: { Authorization: "Bearer " + (await exToken()), Accept: "application/json" } });
     if (r.status === 429) { await sleep(1500 * (i + 1)); continue; }
     if (r.status === 404) return null;
-    if (!r.ok) throw new Error("Exely " + r.status + " on " + url.replace(/^https:\/\/[^/]+/, ""));
+    if (!r.ok) { let m = ""; try { m = (await r.text()).replace(/\s+/g, " ").slice(0, 160); } catch (_) {} throw new Error("Exely " + r.status + " on " + url.replace(/^https:\/\/[^/]+/, "").replace(/\/properties\/[^/]+\/(reservations|bookings)\/.*/, "/properties/…/$1/…") + (m ? " — " + m : "")); }
     return await r.json();
   }
   throw new Error("Exely is busy (too many requests). Try again in a minute.");
@@ -391,7 +391,8 @@ Deno.serve(async (req) => {
       await apply(sb, p, cfg, Array.isArray(cfg.own) ? cfg.own : [], b, ex?.ex_modified || new Date().toISOString(), R);
       const ct = contacts(b);
       return out({ ok: true, email: !!ct.email, phone: !!ct.phone, room: exRoom((b.roomStays || [])[0] || {}) || null,
-        shape: ct.email && ct.phone ? undefined : shape({ customer: b.customer, pms: b.__pms?.error ? { error: b.__pms.error } : b.__pms, other: Object.keys(b) }) });
+        pms_error: b.__pms?.error || null,   // Exely's own message (no guest details), e.g. "Exely 403 on /api/pms/v2/…"
+        shape: ct.email && ct.phone ? undefined : shape({ customer: b.customer, pms: b.__pms?.error ? undefined : b.__pms, other: Object.keys(b) }) });
     } catch (e) { return out({ error: String(e.message || e) }, 500); }
   }
 
