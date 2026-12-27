@@ -50,6 +50,19 @@ const DARK = ["#111111", "#a07a2c", "#3aa335", "#4a4a4a", "#b0201c", "#d68a00"];
 const RED = "#b0201c";
 
 // cancellation terms in plain words, from Staylo > Cancellation policy (terms saved in settings, or the simple columns)
+// door codes in one small card that fits a phone: same code on every door = shown once on top, else each door has its own
+function keysCard(keys) {
+  const one = keys.length > 1 && keys.every((k) => k.pin === keys[0].pin), tick = "&#10003;&#65038;";
+  const press = (k) => `<span style="font-size:12px;color:#777777;white-space:nowrap">then press <b style="color:#111111">${k.model === "keypad" ? "#" : tick}</b></span>`;
+  const code = (p, size) => `<span style="font-family:Consolas,Menlo,monospace;font-size:${size}px;line-height:1.2;font-weight:700;letter-spacing:2px;color:#111111;white-space:nowrap">${esc(p)}</span>`;
+  const rows = keys.map((k, i) => { const line = i || one ? "border-top:1px solid #eeeeee;" : "";
+    return `<tr><td style="${line}padding:10px 12px;font-size:14px;line-height:1.35"><b>${esc(k.door)}</b>${k.common ? `<br><span style="font-size:11px;color:#777777">Shared door</span>` : ""}</td><td align="right" style="${line}padding:10px 12px;text-align:right;white-space:nowrap">${one ? "" : code(k.pin, 18) + "<br>"}${press(k)}</td></tr>`; }).join("");
+  const how = (keys.some((k) => k.model !== "keypad") ? `<b>${tick}</b> Lever lock: touch the round keypad, type the code, press ${tick} in the middle.<br>` : "")
+    + (keys.some((k) => k.model === "keypad") ? `<b>#</b> Square keypad: type the code, press # (lower right).` : "");
+  return `<table cellpadding="0" cellspacing="0" style="width:100%;border-collapse:separate;border-spacing:0;border:1px solid #dddddd;border-radius:10px;background:#ffffff">`
+    + (one ? `<tr><td colspan="2" align="center" style="padding:14px 12px;text-align:center"><span style="font-size:11px;color:#777777;letter-spacing:1px">ONE CODE FOR ALL DOORS</span><br>${code(keys[0].pin, 28)}</td></tr>` : "")
+    + rows + `</table><div style="font-size:12px;color:#555555;line-height:1.5;margin-top:8px">${how}</div>`;
+}
 function cancelLines(cp, st) {
   if (!cp) return [];
   // deno-lint-ignore no-explicit-any
@@ -191,7 +204,7 @@ function render(type, ctx) {
     } else if (s.k === "keys" && (x0.keys || []).length) {
       x = h2("Your door codes")
         + (x0.early ? `<div style="background:#FBE9E7;color:${RED};border-radius:8px;padding:10px 12px;font-size:13px;margin-bottom:10px"><b>Note:</b> your code is ready, but it only opens the door from your check-in time: <b>${esc(x0.from)}</b>.</div>` : "")
-        + x0.keys.map((k) => `<table style="width:100%;border-collapse:collapse;margin-top:8px"><tr><td style="padding:12px 14px;${proKey ? "background:#ffffff;border:2px solid #111111;border-right:1px solid #dddddd" : "background:#F4F4F5"};border-radius:10px 0 0 10px;font-size:14px"><b>${esc(k.door)}</b>${k.common ? `<div style="font-size:11px;color:${RED};letter-spacing:1px">SHARED DOOR</div>` : ""}</td><td style="padding:12px 16px;${proKey ? "background:#ffffff;color:#111111;border:2px solid #111111;border-left:0" : "background:#111111;color:#ffffff"};border-radius:0 10px 10px 0;text-align:right;white-space:nowrap;font:700 22px/1 monospace;letter-spacing:3px">${esc(k.pin)}<span style="color:${RED}">${k.model === "keypad" ? "#" : " ✓"}</span></td></tr></table><div style="font-size:12px;color:#555;margin:4px 2px 0">${k.model === "keypad" ? "Square keypad: type the code, then press <b>#</b> (lower right)." : "Lever lock: touch the round keypad, type the code, then press the <b>✓</b> button in the middle."}</div>`).join("")
+        + keysCard(x0.keys)
         + `<div style="font-size:13px;color:#555;margin-top:10px">Works from <b>${esc(x0.from)}</b> until <b>${esc(x0.to)}</b></div>`
         + howtoBtn(x0.keys.every((k) => k.model === "keypad") ? "keypad" : x0.keys.every((k) => k.model !== "keypad") ? "lever" : "");
     } else if (s.k === "wifi" && (x0.wifi || []).length) {
