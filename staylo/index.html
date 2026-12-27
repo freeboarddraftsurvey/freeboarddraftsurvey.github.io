@@ -1569,7 +1569,11 @@ function openCompany(c, tab){
 
 // ---------- settings page (like Exely) ----------
 S.stt = { tab:'main', ref:null };
-async function savePS(patch){ await loadTagList(); S.psettings = Object.assign({}, S.psettings||{}, patch); return S.sb.from('property_settings').upsert({ property_id:S.prop.id, settings:S.psettings }); }
+// extras, transfers, early/late check-in, payment methods and notes: the live booking page follows at once (no Publish needed)
+var BE_KEYS = ['svc_meta','svc_groups','tr_list','tr_vehicles','ci_rules','ci_main','paymethods','comments'];
+async function savePS(patch){ await loadTagList(); S.psettings = Object.assign({}, S.psettings||{}, patch);
+  if(S.psettings.ws_pub && !patch.ws_pub && BE_KEYS.some(function(k){ return patch[k]!==undefined; })){ try{ var part = await bePart(S.psettings), pub = Object.assign({}, S.psettings.ws_pub); pub.be = Object.assign({}, pub.be||{}, part); S.psettings.ws_pub = pub; }catch(e){ console.warn('booking page not updated', e); } }
+  return S.sb.from('property_settings').upsert({ property_id:S.prop.id, settings:S.psettings }); }
 var REFD = [
   { id:'pos', n:'Point of sale', locked:1, def:'via front desk', items:['via front desk','via phone','via distribution channel','Official site','Fax','Email','Mobile version of site','Facebook','TripAdvisor','Extranet booking','Mobile extranet'] },
   { id:'purpose', n:'Purpose of visit', def:'Tourism', items:['Tourism','Business','Visiting relatives','Education','Treatment','Shopping','Transit','Religion','Event','Other'] },
@@ -2470,7 +2474,7 @@ async function renderPayMethods(){
       var y = Object.assign({}, o, { id:o.id||('pm'+Date.now()), name:nm, prepay:pp, rps:rps });
       cm.pay[y.id] = Object.assign({}, cm.pay[y.id]||{}, { desc:$('pf_d').value.trim(), close:$('pf_c').value.trim() });
       var L = x ? list.map(function(z){ return z.id===y.id ? y : z; }) : list.concat([y]);
-      if(await save({ paymethods:L, comments:cm })){ closeSheet(); toast('Saved. Publish the website so the booking page shows it.'); renderPayMethods(); } };
+      if(await save({ paymethods:L, comments:cm })){ closeSheet(); toast(S.psettings.ws_pub ? 'Saved — live on the booking page' : 'Saved. Publish the website so the booking page shows it.'); renderPayMethods(); } };
   };
   $('pm_new').onclick = function(){ edit(null); };
   $('pm_onl').onchange = async function(){ if(await save({ pay_staff_online_only:this.checked })) toast(this.checked ? 'Staff: online payments only' : 'Staff can save reception payments'); };
@@ -2537,7 +2541,7 @@ async function renderComments(){
     + box('Why join our loyalty program','One benefit per line. Shown when guests sign in on the booking page.','gn_l',lo.benefits||CM_LOY.join('\n'),'',4)
     + '<div id="gn_er"></div><button class="btn" id="gn_ok">Save</button></div>';
   $('gn_ok').onclick = async function(){ cm.open = $('gn_o').value.trim(); cm.close = $('gn_c').value.trim(); cm.loyal = Object.assign({ head:'Join our loyalty program' }, lo, { benefits:$('gn_l').value.trim() });
-    var r = await savePS({ comments:cm }); if(r && r.error){ $('gn_er').innerHTML = '<div class="err">'+esc(errText(r.error))+'</div>'; return; } toast('Saved. Publish the website so the booking page shows it.'); };
+    var r = await savePS({ comments:cm }); if(r && r.error){ $('gn_er').innerHTML = '<div class="err">'+esc(errText(r.error))+'</div>'; return; } toast(S.psettings.ws_pub ? 'Saved — live on the booking page' : 'Saved. Publish the website so the booking page shows it.'); };
 }
 async function renderCommentsOld(){
   var m = document.getElementById('main'), P = S.cm, $ = function(id){ return document.getElementById(id); }; await loadTagList();
@@ -2631,7 +2635,7 @@ async function renderCheckinRules(){
     if(!id){ var ins = await S.sb.from('checkin_rules').insert({ property_id:S.prop.id, name:'Main rule', description:null }).select('id').single(); if(ins.error){ er.innerHTML = '<div class="err">'+esc(errText(ins.error))+'</div>'; return; } id = ins.data.id; }
     var st2 = Object.assign({}, store); st2[id] = { early:{ main:true, time:mainIn, surch:true, allow:D.early.on, bands:ciBands('early', D.early.o, mainIn) }, late:{ main:true, time:mainOut, surch:true, allow:D.late.on, bands:ciBands('late', D.late.o, mainOut) } };
     var r2 = await savePS({ ci_rules:st2, ci_main:id }); if(r2.error){ er.innerHTML = '<div class="err">'+esc(errText(r2.error))+'</div>'; return; }
-    S.cirD = null; toast('Saved. Publish the website so the booking page shows it.'); await reloadSetup(); renderCheckinRules(); };
+    S.cirD = null; toast(S.psettings.ws_pub ? 'Saved — live on the booking page' : 'Saved. Publish the website so the booking page shows it.'); await reloadSetup(); renderCheckinRules(); };
 }
 
 // ---------- cancellation policy (like Exely) ----------
@@ -2787,7 +2791,7 @@ async function renderExtraServices(){
       else { var up = await S.sb.from('services').update(row).eq('id', id); if(up.error){ er.innerHTML = '<div class="err">'+esc(errText(up.error))+'</div>'; return; } }
       meta[id] = Object.assign({ type:'general' }, meta[id]||{}, { charge:c, desc:$('sf_d').value.trim(), photos:photos, group:$('sf_g').value, pos:Object.assign({ pms:true }, (meta[id]||{}).pos||{}, { be:$('sf_be').checked }) });
       var r2 = await savePS({ svc_meta:meta }); if(r2 && r2.error){ er.innerHTML = '<div class="err">'+esc(errText(r2.error))+'</div>'; return; }
-      closeSheet(); toast('Saved. Publish the website so the booking page shows it.'); await reloadSetup(); renderExtraServices(); };
+      closeSheet(); toast(S.psettings.ws_pub ? 'Saved — live on the booking page' : 'Saved. Publish the website so the booking page shows it.'); await reloadSetup(); renderExtraServices(); };
   };
   $('sv_new').onclick = function(){ edit(null); };
   Array.prototype.forEach.call(m.querySelectorAll('[data-sve]'), function(b){ b.onclick = function(){ edit(rows.find(function(z){ return z.id===b.dataset.sve; })); }; });
@@ -2939,7 +2943,7 @@ async function renderTransfers(){
         return { vehicle:v.id, prices:[{ cur:'PHP', val:r.p }] }; });
       var y = Object.assign({}, o, { dir:(document.querySelector('[name=tfd]:checked')||{}).value||'from', place:pl, desc:$('tf_d').value.trim(), on:$('tf_on').checked, fees:fees });
       var L = t ? trs.map(function(z){ return z.id===y.id ? y : z; }) : trs.concat([y]);
-      if(await save(L, V)){ closeSheet(); toast('Saved. Publish the website so the booking page shows it.'); renderTransfers(); } };
+      if(await save(L, V)){ closeSheet(); toast(S.psettings.ws_pub ? 'Saved — live on the booking page' : 'Saved. Publish the website so the booking page shows it.'); renderTransfers(); } };
   };
   $('tf_new').onclick = function(){ edit(null); };
   Array.prototype.forEach.call(m.querySelectorAll('[data-tfe]'), function(b){ b.onclick = function(){ edit(trs.find(function(z){ return z.id===b.dataset.tfe; })); }; });
@@ -4508,13 +4512,15 @@ function wsMerge(a, b){ if(Array.isArray(b) || typeof b!=='object' || !b) return
 async function wsLoad(){ await loadTagList(); if(!S.ws.d) S.ws.d = wsMerge(wsDefault(), (S.psettings||{}).ws || {}); return S.ws.d; }
 async function wsSave(msg){ var r = await savePS({ ws:S.ws.d }); if(r && r.error){ toast(errText(r.error)); return false; } S.ws.dirty = false; if(msg!==false) toast(msg||'Saved'); return true; }
 function wsShrink(file, max, cb){ if(file.size>10*1024*1024){ toast('Max file size is 10 MB.'); return; } var fr = new FileReader(); fr.onload = function(){ var im = new Image(); im.onload = function(){ var k = Math.min(1, max/Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.round(im.width*k); c.height = Math.round(im.height*k); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); cb(/png|webp|gif|svg/i.test(file.type||'') ? c.toDataURL('image/png') : c.toDataURL('image/jpeg', .72)); }; im.src = fr.result; }; fr.readAsDataURL(file); }
+// what guests can add or choose on the booking page (from Settings)
+async function bePart(ps){ var sv = await S.sb.from('services').select('id,name,price,per,active').eq('active', true).order('name'); if(sv.error) throw sv.error; var meta = ps.svc_meta||{}, grps = exGroups();
+    return { svc:(sv.data||[]).filter(function(x){ var mt = meta[x.id]||{}; return !(mt.pos && mt.pos.be===false); }).map(function(x){ var mt = meta[x.id]||{}, g = grps.find(function(z){ return z.id===mt.group; }); return { id:x.id, name:x.name, price:Number(x.price)||0, per:x.per||'', ch:mt.charge||(x.per==='night'?'room_night':x.per==='guest'?'guest':x.per==='item'?'item':'room'), desc:mt.desc||'', group:g?g.name:'Other services', photo:(mt.photos||[])[0]||'' }; }),
+      tr:(ps.tr_list||[]).filter(function(t){ return t.on; }).map(function(t){ var veh = ps.tr_vehicles||[], fees = (t.fees||[]).map(function(f){ var v = veh.find(function(z){ return z.id===f.vehicle; })||{}, pr = (f.prices||[]).find(function(p){ return p.cur==='PHP'; }); return { v:v.name||'Vehicle', cap:v.cap||'', php:pr?pr.val:null }; }); return { id:t.id, place:t.place, dir:t.dir, desc:t.desc||'', fees:fees }; }),
+      pay:(ps.paymethods||[]).map(function(p){ return { name:p.name, prepay:p.prepay||0 }; }), ci_x:(function(){ var R = ps.ci_rules||{}, id = ps.ci_main || Object.keys(R)[0], x = id && R[id]; if(!x) return null; return { early:x.early&&x.early.allow!==false ? ciOpts('early', x.early) : [], late:x.late&&x.late.allow!==false ? ciOpts('late', x.late) : [] }; })(), cm:(function(){ var c = ps.comments||{}, o = { open:c.open||'', close:c.close||'', pay:{} }; (ps.paymethods||[]).forEach(function(p){ var x = (c.pay||{})[p.id]; if(x) o.pay[p.name] = { desc:x.desc||'', pre:x.pre||'', close:x.close||'' }; }); return o; })(), ci:(S.prop&&S.prop.default_check_in)||'14:00', co:(S.prop&&S.prop.default_check_out)||'12:00' }; }
 async function wsPublish(){ var D = S.ws.d, P = JSON.parse(JSON.stringify(D)), ps = S.psettings||{};
   var rv = (ps.rm_rev||[]).filter(function(r){ return r.p; }); P.rev = { avg: rv.length ? Math.round(rv.reduce(function(a, r){ return a+r.r; }, 0)/rv.length*100)/100 : null, n:rv.length, list:rv.slice(0,12).map(function(r){ return { r:r.r, d:r.d, g:r.g, s:r.s, txt:(r.txt||'')[0]==='(' ? '' : r.txt }; }) };
   P.plans = (S.plans||[]).filter(function(p){ return !(D.sec.offers.off||{})[p.id]; }).map(function(p){ return { id:p.id, name:p.name }; });
-  try{ var sv = await S.sb.from('services').select('id,name,price,per,active').eq('active', true).order('name'); var meta = ps.svc_meta||{}, grps = exGroups();
-    P.be = { svc:(sv.data||[]).filter(function(x){ var mt = meta[x.id]||{}; return !(mt.pos && mt.pos.be===false); }).map(function(x){ var mt = meta[x.id]||{}, g = grps.find(function(z){ return z.id===mt.group; }); return { id:x.id, name:x.name, price:Number(x.price)||0, per:x.per||'', ch:mt.charge||(x.per==='night'?'room_night':x.per==='guest'?'guest':x.per==='item'?'item':'room'), desc:mt.desc||'', group:g?g.name:'Other services', photo:(mt.photos||[])[0]||'' }; }),
-      tr:(ps.tr_list||[]).filter(function(t){ return t.on; }).map(function(t){ var veh = ps.tr_vehicles||[], fees = (t.fees||[]).map(function(f){ var v = veh.find(function(z){ return z.id===f.vehicle; })||{}, pr = (f.prices||[]).find(function(p){ return p.cur==='PHP'; }); return { v:v.name||'Vehicle', cap:v.cap||'', php:pr?pr.val:null }; }); return { id:t.id, place:t.place, dir:t.dir, desc:t.desc||'', fees:fees }; }),
-      pay:(ps.paymethods||[]).map(function(p){ return { name:p.name, prepay:p.prepay||0 }; }), ci_x:(function(){ var R = ps.ci_rules||{}, id = ps.ci_main || Object.keys(R)[0], x = id && R[id]; if(!x) return null; return { early:x.early&&x.early.allow!==false ? ciOpts('early', x.early) : [], late:x.late&&x.late.allow!==false ? ciOpts('late', x.late) : [] }; })(), cm:(function(){ var c = ps.comments||{}, o = { open:c.open||'', close:c.close||'', pay:{} }; (ps.paymethods||[]).forEach(function(p){ var x = (c.pay||{})[p.id]; if(x) o.pay[p.name] = { desc:x.desc||'', pre:x.pre||'', close:x.close||'' }; }); return o; })(), ci:(S.prop&&S.prop.default_check_in)||'14:00', co:(S.prop&&S.prop.default_check_out)||'12:00' }; }catch(e){}
+  try{ P.be = await bePart(ps); }catch(e){}
   try{ var ids = (S.rts||[]).map(function(r){ return r.id; }); if(ids.length){ var rp = await S.sb.from('room_type_photos').select('room_type_id,storage_path,sort_order').in('room_type_id', ids).order('sort_order'); var rph = {}; (rp.data||[]).forEach(function(z){ var rt = S.rts.find(function(r){ return r.id===z.room_type_id; }); if(!rt) return; var k = String(rt.name).toLowerCase(); (rph[k] = rph[k]||[]).push(phUrl(z.storage_path)); (rph[z.room_type_id] = rph[z.room_type_id]||[]).push(phUrl(z.storage_path)); }); P.be = P.be||{}; P.be.rph = rph; } }catch(e){}
   P.be = P.be||{}; P.be.cfg = beOut(); P.be.amen = amOut(); P.be.rts = (S.rts||[]).filter(function(r){ return r.active!==false; }).map(function(r){ return { id:r.id, name:r.name, max_guests:r.max_guests, am:rtAmen(r) }; });
   P.ts = new Date().toISOString(); S.ws.d.pubAt = P.ts; var r = await savePS({ ws:S.ws.d, ws_pub:P }); if(r && r.error){ toast(errText(r.error)); return; } S.ws.dirty = false; toast('Published'); return P; }
