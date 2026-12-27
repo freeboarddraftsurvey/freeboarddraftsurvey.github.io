@@ -391,20 +391,21 @@ async function book(){
   await fetch(URL_ + '/functions/v1/staylock-sync', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: KEY },
     body: JSON.stringify({ action: 'sci_short', booking_id: bk.booking_id, selfie: Q.self, id_photo: Q.idp || null, discreet: Q.disc }) }).catch(function(){});
   if (Q.disc) try { sessionStorage.setItem('sl_disc', JSON.stringify({ id: bk.booking_id, no: String(bk.booking_no), ph: v('f_phone') })); } catch (e) {}
+  if (Q.pay === 'desk') await sb.rpc('public_short_desk', { p_booking: bk.booking_id });
   fetch(URL_ + '/functions/v1/staylock-sync', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: KEY }, keepalive: true,
     body: JSON.stringify({ action: 'short_confirm', booking_id: bk.booking_id, pay: Q.pay }) }).catch(function(){});
   var LG = { l: v('f_last'), p: v('f_phone'), e: v('f_email') };
-  var ok = function(t){ M.innerHTML = head() + '<div class="okb"><b style="font-size:18px">Booked! #' + esc(bk.booking_no) + '</b><div style="margin-top:8px">' + t + '</div>' + (Q.disc ? pinBox(bk.booking_id, bk.booking_no, LG.p) : emhFixBox(bk.booking_no, LG.l, LG.p, LG.e)) + '</div>'; window.scrollTo(0, 0); };
+  var ok = function(t, wait){ M.innerHTML = head() + '<div class="okb"><b style="font-size:18px">' + (wait ? 'Waiting for payment' : 'Booked!') + ' #' + esc(bk.booking_no) + '</b><div style="margin-top:8px">' + t + '</div>' + (Q.disc ? pinBox(bk.booking_id, bk.booking_no, LG.p) : emhFixBox(bk.booking_no, LG.l, LG.p, LG.e)) + '</div>'; window.scrollTo(0, 0); };
   if (Q.pay === 'desk') { ok('Total <b>' + peso(bk.total) + '</b>. Please pay at the front desk — show this number. Your door code is ' + (Q.disc ? 'shown below and sent by SMS' : 'sent (email / SMS)') + ' right after you pay.'); return; }
   var payNow = async function(){
-    M.innerHTML = head() + '<div class="pw">Opening payment…</div>';
+    M.innerHTML = head() + '<div class="pw">Opening payment…<br><span class="mut" style="font-size:13px">Please pay within 30 minutes. We confirm your booking after the payment.</span></div>';
     try {
       var f = await fetch(URL_ + '/functions/v1/xendit-invoice', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: KEY },
         body: JSON.stringify({ booking_id: bk.booking_id, return_url: location.origin + location.pathname + '?done=' + bk.booking_no }) });
       var j = await f.json(); if (j.invoice_url) { location.href = j.invoice_url; return; }
       throw new Error(j.error || 'No payment link');
     } catch (e) {
-      ok('Total <b>' + peso(bk.total) + '</b>. The payment page did not open. ' + (payOf(x).desk ? 'Try again, or pay at the front desk.' : 'Please try again.') + ' Your door code is sent right after payment.<button class="sel" id="py_again" style="margin-top:12px">Try payment again</button>');
+      ok('Total <b>' + peso(bk.total) + '</b>. The payment page did not open. ' + (payOf(x).desk ? 'Try again, or pay at the front desk.' : 'Please try again.') + ' Your door code is sent right after payment.<button class="sel" id="py_again" style="margin-top:12px">Try payment again</button>', true);
       document.getElementById('py_again').onclick = payNow;
     }
   };

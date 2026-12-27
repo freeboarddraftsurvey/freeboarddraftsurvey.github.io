@@ -278,6 +278,8 @@ function copies(st, type) { const r = rowFor(st, type); return String(r?.copy ||
 async function sendFor(sb, bookingId, type, force) {
   const ctx = await context(sb, bookingId);
   const to = ctx.g?.email; if (!to) throw new Error("This guest has no email");
+  // booked on the website but not paid yet: no confirmation. xendit-webhook asks again after the payment.
+  if (type === "confirm" && ctx.b.pay_hold) return { skipped: "waiting for payment" };
   const sent = ctx.b.emails_sent || {};
   if (!force && sent[type]) return { skipped: "already sent" };
   const r = rowFor(ctx.st, type);
@@ -558,6 +560,15 @@ async function ownerNewBooking(sb: any, bookingId: string) {
   const html = ownerShell(`New booking #${b.booking_no}`, `<table style="width:100%;border-collapse:collapse;font-size:14px">${rows.map((r) => `<tr><td style="padding:6px 0;color:#666;width:120px;vertical-align:top">${esc(r[0])}</td><td style="padding:6px 0">${esc(r[1])}</td></tr>`).join("")}</table>`);
   await brevoMany(ownerTo(ctx.st), `New booking #${b.booking_no} · ${g.first_name || "Guest"} · ${br.check_in ? fmtD(br.check_in) : ""}`, html, ctx.p.name);
 }
+// deno-lint-ignore no-explicit-any
+async function ownerOnce(sb: any, id: string) {
+  try {
+    const { data: b } = await sb.from("bookings").select("source,paid,emails_sent").eq("id", id).maybeSingle();
+    if (!b || b.source !== "official_site" || !(Number(b.paid) > 0) || (b.emails_sent || {}).owner) return;
+    await ownerNewBooking(sb, id);
+    await sb.from("bookings").update({ emails_sent: Object.assign({}, b.emails_sent || {}, { owner: new Date().toISOString() }) }).eq("id", id);
+  } catch (e) { console.log("owner alert failed", e); }
+}
 // a day like "today 00:00" in Manila → ISO
 const dayAt = (word: string, hhmm: string) => { const off = { yesterday: -1, today: 0, tomorrow: 1, dayafter: 2 }[word] ?? 0; const d = dayKey(new Date(Date.now() + off * 864e5)); return new Date(`${d}T${(hhmm || "00:00").slice(0, 5)}:00+08:00`).toISOString(); };
 // deno-lint-ignore no-explicit-any
@@ -667,6 +678,8 @@ Deno.serve(async (req) => {
       const { data: sec } = await sb.from("staylock_private").select("v").eq("k", "cron_secret").maybeSingle();
       if (!sec?.v || sec.v !== syncSec) return bad("forbidden", 403);
       if (type === "key") return ok(await sendKey(sb, body.booking_id, body.extra));
+      // paid website booking: tell the owner too (once)
+      if (type === "confirm" && body.force) await ownerOnce(sb, String(body.booking_id));
       return ok(await sendFor(sb, body.booking_id, type, !!body.force));
     }
 
@@ -699,8 +712,9 @@ Deno.serve(async (req) => {
     // public call from the booking page: only the confirmation, only for a fresh website booking, only once
     if (type !== "confirm") return bad("forbidden", 403);
     if (!sb) return bad("Server key not available");
-    const { data: b } = await sb.from("bookings").select("id,source,booked_at,emails_sent").eq("id", body.booking_id).maybeSingle();
+    const { data: b } = await sb.from("bookings").select("*").eq("id", body.booking_id).maybeSingle();
     if (!b || b.source !== "official_site" || Date.now() - new Date(b.booked_at).getTime() > 15 * 60 * 1000) return bad("forbidden", 403);
+    if (b.pay_hold) return ok({ skipped: "waiting for payment" });
     const res = await sendFor(sb, b.id, "confirm", false);
     if (!(b.emails_sent || {}).owner) { try { await ownerNewBooking(sb, b.id); await sb.from("bookings").update({ emails_sent: Object.assign({}, b.emails_sent || {}, (await sb.from("bookings").select("emails_sent").eq("id", b.id).single()).data?.emails_sent || {}, { owner: new Date().toISOString() }) }).eq("id", b.id); } catch (e) { console.log("owner alert failed", e); } }
     return ok(res);

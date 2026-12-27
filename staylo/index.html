@@ -6999,7 +6999,7 @@ async function liveShow(bk, kind){ if(!bk || !bk.id) return; var key = bk.id+':'
   clearTimeout(S.live.t); S.live.t = setTimeout(function(){ if(['cal','today','list'].indexOf(S.tab)>=0 && !document.getElementById('sheet')) renderTab(); }, 1500); }
 function liveStart(){ if(S.live.ch || !S.sb || !S.prop) return; S.live.last = new Date().toISOString();
   try{ S.live.ch = S.sb.channel('staylo-bk-'+S.prop.id).on('postgres_changes', { event:'*', schema:'public', table:'bookings', filter:'property_id=eq.'+S.prop.id }, function(p){ var n = p.new||{}, o = p.old||{};
-      if(p.eventType==='INSERT') liveShow(n, 'new'); else if(p.eventType==='UPDATE' && n.status==='cancelled' && o.status!=='cancelled') liveShow(n, 'cancel'); }).subscribe(); }catch(e){}
+      if(p.eventType==='INSERT') liveShow(n, 'new'); else if(p.eventType==='UPDATE' && n.status==='confirmed' && (n.source==='official_site' || n.source==='walk_in') && Date.now()-new Date(n.booked_at||0).getTime()<180000) liveShow(n, 'new'); else if(p.eventType==='UPDATE' && n.status==='cancelled' && o.status!=='cancelled') liveShow(n, 'cancel'); }).subscribe(); }catch(e){}
   // backup check every 90 seconds (if live connection is blocked)
   S.live.poll = setInterval(async function(){ try{ var since = S.live.last; S.live.last = new Date().toISOString(); var r = await S.sb.from('bookings').select('id,booking_no,status,source,total,guest_id,booked_at').eq('property_id', S.prop.id).gt('booked_at', since).limit(20); (r.data||[]).forEach(function(b){ liveShow(b, 'new'); }); }catch(e){} }, 90000); }
 // ---------- Night audit ----------

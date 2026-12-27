@@ -59,6 +59,10 @@ Deno.serve(async (req) => {
 
   const { data: b } = await sb.from("bookings").select("id,booking_no,property_id,status,total,paid,prepay_due,currency,guests(first_name,last_name,email,phone),properties(name)").eq("id", id).maybeSingle();
   if (!b || ["cancelled", "no_show"].includes(b.status)) return out({ error: "Booking not found" }, 404);
+  // website booking that waits for this payment (SQL staylo_paid_first.sql): the pay page closes 5 minutes before the room is given free
+  const { data: hb } = await sb.from("bookings").select("pay_hold").eq("id", id).maybeSingle();
+  const left = hb && hb.pay_hold ? Math.floor((Date.parse(hb.pay_hold) - Date.now()) / 1000) - 300 : 0;
+  if (hb && hb.pay_hold && left < 60) return out({ error: "The time to pay is over. Please book again." }, 410);
   // who asks: the server (guest chat) or a signed-in Staylo staff member may send the link to the guest
   const tok = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, ""), ak = req.headers.get("apikey") || "";
   let trusted = !!ADMIN_KEY && (ak === ADMIN_KEY || tok === ADMIN_KEY);
@@ -111,7 +115,7 @@ Deno.serve(async (req) => {
   const ext = "staylo_" + b.booking_no + (kind || "_") + Date.now();
   const what = xn ? xn + " extra person" + (xn > 1 ? "s" : "") + " x " + xNights + " night" + (xNights > 1 ? "s" : "") + " · booking #" + b.booking_no
     : apply ? (applyText.slice(0, 120) + " · booking #" + b.booking_no) : (body.amount ? "Payment for booking #" : "Room booking #") + b.booking_no;
-  const inv = { external_id: ext, amount: due, currency: b.currency || "PHP", description: what + " · " + name, invoice_duration: 86400,
+  const inv = { external_id: ext, amount: due, currency: b.currency || "PHP", description: what + " · " + name, invoice_duration: left || 86400,
     // Xendit's own "complete your order" emails are off: the guest gets 8 Hostel's emails (booking + confirmation) instead
     customer_notification_preference: { invoice_created: [], invoice_reminder: [], invoice_paid: [] },
     customer: { given_names: g.first_name || "Guest", surname: g.last_name || undefined, email: g.email || undefined, mobile_number: g.phone && /^\+?\d{10,15}$/.test(String(g.phone).replace(/[\s-]/g, "")) ? String(g.phone).replace(/[\s-]/g, "") : undefined },

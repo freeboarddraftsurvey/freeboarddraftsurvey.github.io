@@ -433,10 +433,10 @@ async function submit(){
   if(!OLD) fetch(URL_+'/functions/v1/send-email',{method:'POST',headers:{'Content-Type':'application/json',apikey:KEY},body:JSON.stringify({booking_id:bk.booking_id,type:'confirm'}),keepalive:true}).catch(function(){});
   if(!(+bk.prepay>0)){ M.innerHTML=head()+'<div class="okb"><b>Booking confirmed! #'+esc(bk.booking_no)+'</b><br>Total '+peso(bk.total)+'. Pay at the hostel. A confirmation will be sent to your email.'+tail+(ST.lastG?emhFixBox(bk.booking_no,ST.lastG.l,ST.lastG.p,ST.lastG.e):'')+'</div>'; return; }
   if(!bk.online){ M.innerHTML=head()+'<div class="okb"><b>Booking received! #'+esc(bk.booking_no)+'</b><br>Total '+peso(bk.total)+'. To be paid now: '+peso(bk.prepay)+' by '+esc(bk.pay_name||pm.name)+'. The hostel will send you the payment details by email.'+tail+'</div>'; return; }
-  M.innerHTML=head()+'<div class="pw">Opening payment…</div>';
+  M.innerHTML=head()+'<div class="pw">Opening payment…<br><span class="mut sm">Please pay within 30 minutes. We confirm your booking after the payment.</span></div>';
   try{ var f=await fetch(URL_+'/functions/v1/xendit-invoice',{method:'POST',headers:{'Content-Type':'application/json',apikey:KEY},body:JSON.stringify({booking_id:bk.booking_id,return_url:location.origin+location.pathname+'?done='+bk.booking_no})});
     var j=await f.json(); if(j.invoice_url){ location.href=j.invoice_url; return; } throw new Error(j.error||'No payment link'); }
-  catch(e){ M.innerHTML=head()+'<div class="okb"><b>Booking received! #'+esc(bk.booking_no)+'</b><br>Total '+peso(bk.total)+'. Online payment is not available right now. Please pay at the hostel, we are holding your room.'+tail+'</div>'; }
+  catch(e){ M.innerHTML=head()+'<div class="err"><b>Not booked yet.</b> The payment page did not open. Please try again in a few minutes, or chat with us on WhatsApp.</div>'; }
 }
 
 init();
