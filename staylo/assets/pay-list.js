@@ -1,5 +1,5 @@
 // List of the online payments we accept (short.html, book.html). Change the names here and both pages follow.
-// Use: PayList.chips() inside the "pay online" box. The button opens the full list.
+// Use: PayList.link() inside the "pay online" box. The button opens the full list.
 (function(){
   var S = function(p){ return '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" style="flex:none">' + p + '</svg>'; };
   var LIST = [
@@ -20,7 +20,7 @@
     document.body.appendChild(d);
   };
   document.addEventListener('click', function(e){ if (e.target.closest && e.target.closest('[data-paylist]')) { e.preventDefault(); open(); } });
-  window.PayList = { open: open, chips: function(){
-    return '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:10px">' + ['GCash', 'Maya', 'Visa', 'Mastercard', 'QR Ph'].map(chip).join('') + '</div>'
-      + '<button type="button" data-paylist style="margin-top:10px;display:inline-flex;align-items:center;gap:7px;border:1.5px solid currentColor;border-radius:999px;background:none;color:inherit;font-family:inherit;font-size:13px;font-weight:600;padding:8px 15px;cursor:pointer">See all payment options ›</button>'; } };
+  // small text button, for next to "Pay online"
+  window.PayList = { open: open, link: function(){
+    return '<button type="button" data-paylist style="border:0;background:none;color:inherit;font-family:inherit;font-size:13px;font-weight:500;padding:4px 0;cursor:pointer;text-decoration:underline;text-underline-offset:4px;white-space:nowrap">See options</button>'; } };
 })();
