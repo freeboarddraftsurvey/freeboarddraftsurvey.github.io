@@ -14,6 +14,22 @@
     if (!phone) return ph ? 'Please type your mobile number (09XX XXX XXXX). We text your door code there.' : 'Please type your phone or WhatsApp number.';
     return '';
   };
+  // ---------- red glow on every box that is empty or wrong ----------
+  // CR.need([['f_first', isWrong, 'First name'], …]) → '' when all is fine, else the names of the red boxes.
+  // The page jumps to the first red box; a box stops being red as soon as the guest fills it.
+  CR.need = function(L){
+    if (!document.getElementById('cr_css')) { var s = document.createElement('style'); s.id = 'cr_css';
+      s.textContent = '.cr-miss{border-color:#E3121B!important;box-shadow:0 0 0 2px #E3121B,0 0 14px 3px rgba(227,18,27,.45)!important;border-radius:12px;animation:crglow 1s ease-in-out 3}.cr-miss:focus{outline:0!important}@keyframes crglow{50%{box-shadow:0 0 0 3px #E3121B,0 0 24px 9px rgba(227,18,27,.6)}}@media(prefers-reduced-motion:reduce){.cr-miss{animation:none}}';
+      document.head.appendChild(s); }
+    document.querySelectorAll('.cr-miss').forEach(function(e){ e.classList.remove('cr-miss'); });
+    var first = null, names = [];
+    L.forEach(function(x){ var e = document.getElementById(x[0]); if (!e || !x[1]) return;
+      var box = e.closest('.fl') || (e.type === 'checkbox' ? e.closest('label') : null) || e, off = function(){ box.classList.remove('cr-miss'); };
+      box.classList.add('cr-miss'); names.push(x[2]); if (!first) first = e;
+      ['input', 'change', 'click'].forEach(function(t){ if (t !== 'click' || !/^(INPUT|SELECT)$/.test(e.tagName)) e.addEventListener(t, off, { once: true }); }); });
+    if (first) { first.scrollIntoView({ block: 'center', behavior: 'smooth' }); if (/^(INPUT|SELECT)$/.test(first.tagName) && first.type !== 'checkbox') first.focus({ preventScroll: true }); }
+    return names.join(', ');
+  };
   // ---------- photo picker that works on old and new phones ----------
   // Shows 2 buttons: "Take a photo" (camera) and "Choose from gallery" (for phones where the camera button does nothing).
   // Reads the photo in 2 ways (old phones fail on one), makes it smaller, gives back a JPEG (done(dataUrl)).

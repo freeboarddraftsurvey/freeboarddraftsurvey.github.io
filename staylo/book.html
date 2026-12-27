@@ -133,6 +133,7 @@ body.t-cinema:not(.lt) .sbox2,body.t-cinema:not(.lt) .mini2{background:#141416;b
 
 @media(min-width:760px){body.t-cinema .rp{flex:0 0 46%}body.t-cinema .card:has([data-info]){display:grid;grid-template-columns:44% 1fr;align-items:stretch}body.t-cinema .card:has([data-info])>.ph{aspect-ratio:auto;min-height:280px;height:100%}body.t-cinema .card:has([data-info])>.bd{display:flex;flex-direction:column;justify-content:center;padding:26px 30px}}
 .dtag{display:inline-flex;gap:4px;align-items:center;margin-top:6px;background:#e8f6ec;color:#166534;border:1px solid #bbf7d0;border-radius:999px;padding:4px 10px;font:inherit;font-size:13px;font-weight:700;cursor:pointer}.old{text-decoration:line-through;color:var(--mut);font-size:15px;font-weight:400;margin-right:6px}.disc{display:inline-block;background:#111;color:#fff;font-size:12px;font-weight:700;padding:3px 9px;border-radius:999px;margin:4px 6px 4px 0}.okn{background:#ecfdf5;border:1px solid #a7f3d0;color:#065f46;border-radius:10px;padding:10px 12px;margin:10px 0;font-size:14px}
+.rmn{margin-top:12px}.rmn>div{font-size:12.5px;color:var(--mut);margin-bottom:6px}.rmn button{border:1.5px solid var(--line);background:var(--bg);color:var(--tx);border-radius:10px;padding:9px 14px;margin:0 6px 6px 0;font:700 14.5px var(--font),system-ui;cursor:pointer}.rmn button.on{border-color:var(--p);background:var(--p);color:#fff}
 </style><link rel="icon" type="image/png" href="assets/8-icon-64.png"><link rel="apple-touch-icon" href="assets/8-icon-192.png"><meta name="theme-color" content="#ffffff">
 <style>#ldr{position:fixed;inset:0;z-index:100000;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;transition:opacity .35s}#ldr.off{opacity:0;pointer-events:none}#ldr img{width:92px;height:auto;animation:ldrp 1.2s ease-in-out infinite}#ldr .t{font:600 14px system-ui,sans-serif;color:#444;min-height:20px;text-align:center;padding:0 20px;transition:opacity .3s}#ldr .d{display:flex;gap:6px}#ldr .d i{width:8px;height:8px;border-radius:50%;background:#e3121b;animation:ldrb 1s infinite}#ldr .d i:nth-child(2){animation-delay:.15s}#ldr .d i:nth-child(3){animation-delay:.3s}@keyframes ldrp{50%{transform:scale(1.08)}}@keyframes ldrb{0%,80%,100%{opacity:.25;transform:translateY(0)}40%{opacity:1;transform:translateY(-5px)}}</style>
 </head><body>
@@ -149,7 +150,7 @@ body.t-cinema:not(.lt) .sbox2,body.t-cinema:not(.lt) .mini2{background:#141416;b
 <div class="wrap" id="m"><div class="pw">Loading…</div></div>
 <div class="foot" id="foot" style="display:none"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="assets/contact-rule.js"></script>
+<script src="assets/contact-rule.js?v=2"></script>
 <script src="assets/pay-list.js"></script>
 <script>
 // In-page dialogs (instead of the browser's alert / confirm / prompt, which show the site address)
@@ -282,11 +283,29 @@ async function quote(email){ var r=await sb.rpc('public_quote',{p_property:P.pro
       return {rooms:(o.data||[]).filter(function(x){return x.free>0&&x.total!=null;}).map(function(x){ return {room_type_id:x.room_type_id,name:x.name,description:x.description,max_guests:x.max_guests,free:x.free,from:x.total,plans:plans().map(function(p){return {id:x.rate_plan_id,name:p.name,base:x.total,total:x.total,pct:0,pays:pays};})}; })}; }
     return {error:r.error}; }
   return r.data||{rooms:[]}; }
+
+/* ---------- room numbers: the guest sees which rooms are free and chooses one (SQL staylo_room_number.sql) ---------- */
+var FR = {}, UN = {};   // free rooms per search, chosen room per room type
+function rmName(n){ return /^\d+$/.test(n) ? 'Room ' + n : n; }
+function rmOf(rt){ var L = (FR[rmKey()] || {})[rt] || []; return L.filter(function(u){ return u.id === UN[rt]; })[0] || L[0] || null; }
+function rmChips(rt, max){ var L = (FR[rmKey()] || {})[rt] || [], cur = rmOf(rt); if (!L.length) return '';
+  L = L.slice(0, Math.max(1, max || L.length)); if (L.indexOf(cur) < 0) cur = L[0];
+  return '<div>' + (L.length > 1 ? (L.every(function(u){ return /^\d+$/.test(u.name); }) ? 'Choose your room number' : 'Choose your room or bed') : 'Your room') + '</div>'
+    + L.map(function(u){ return '<button type="button" data-un="' + esc(rt + '|' + u.id) + '"' + (u === cur ? ' class="on"' : '') + '>' + esc(rmName(u.name)) + '</button>'; }).join(''); }
+function rmSlot(rt, max){ return '<div class="rmn" data-rms="' + esc(rt) + '" data-max="' + (max || 0) + '">' + rmChips(rt, max) + '</div>'; }
+async function rmLoad(){ var k = rmKey(); if (!FR[k]) { var r = await sb.rpc('public_free_rooms', rmArgs()); if (r.error || !r.data) return; FR[k] = r.data; }
+  if (k === rmKey()) document.querySelectorAll('[data-rms]').forEach(function(e){ e.innerHTML = rmChips(e.dataset.rms, +e.dataset.max); }); }
+document.addEventListener('click', function(e){ var b = e.target.closest && e.target.closest('[data-un]'); if (!b) return; var k = b.dataset.un.split('|'); UN[k[0]] = k[1];
+  b.parentNode.querySelectorAll('[data-un]').forEach(function(o){ o.classList.toggle('on', o === b); }); });
+function rmKey(){ return Q.d+'|'+Q.n; }
+function rmArgs(){ return {p_property:P.property_id,p_in:Q.d,p_nights:Q.n}; }
 async function run(){
+  FR={};
   Q.searched=true; M.innerHTML=head()+searchBox(false)+'<div class="pw">Searching…</div>'; wireSearch();
   var r=await quote(ST.email);
   if(r.error){ M.innerHTML=head()+searchBox(true)+'<div class="err">'+msg(r.error)+'</div>'; wireSearch(); return; }
   LOY=r.loyalty||null; ST.cst=r.code||null; ROWS=(r.rooms||[]).map(function(x){ x.plans.forEach(function(p){ p.total=+p.total; p.base=+p.base; }); x.total=+x.from; return x; }).sort(function(a,b){return a.total-b.total;});
+  if(!OLD&&!ST.ext) try{ await rmLoad(); }catch(e){}
   if(ST.room){ var rr=ROWS.find(function(x){return x.room_type_id===ST.room.room_type_id;}); if(rr){ ST.room=rr; if(ST.plan){ ST.plan=rr.plans.find(function(p){return p.id===ST.plan.id;})||rr.plans[0]; } } else { ST.step=0; ST.room=null; ST.plan=null; } }
   render(); }
 function roomsStep(){
@@ -297,13 +316,13 @@ function roomsStep(){
   ROWS.forEach(function(x,i){ var badge=(bl.length?bl.indexOf(x.room_type_id)>=0:i===0)?SV('trophy')+'Bestseller':(x.free<=2?x.free+' room'+(x.free>1?'s':'')+' left':'');
     var b0=best(x), nph=photos(x.name,x.room_type_id).length, fc=(x.plans||[]).some(function(p){ return p.cancel&&p.cancel.free_h!=null; });
     out+='<div class="card rc">'+slider(x.name,badge,x.room_type_id).replace('<div class="ph" data-sl>','<div class="ph" data-sl>'+(nph>1?'<span class="pc">'+SV('camera')+nph+'</span>':''))+'<div class="bd"><div class="nm2"><h3>'+esc(x.name)+'</h3><button class="circ" data-info="'+i+'" aria-label="Room details">i</button></div><div class="chips"><span>'+SV('users')+'Up to '+x.max_guests+' guest'+(x.max_guests>1?'s':'')+'</span>'+(fc?'<span class="g">'+SV('check')+'Free cancellation</span>':'')+'</div>'+(function(){ var a=roomAm(x); return a.length?'<div class="ami">'+a.slice(0,5).map(function(t){ return '<span title="'+esc(t)+'">'+amIcon(t)+'</span>'; }).join('')+(a.length>5?'<span class="more" data-info="'+i+'">+'+(a.length-5)+'</span>':'')+'</div>':''; })()+(x.free<=2?'<div class="hot">'+SV('flame')+(x.free===1?'Last room left at this price!':'Only '+x.free+' rooms left. Book now!')+'</div>':x.free<=4?'<div class="hot warm">Popular. Only '+x.free+' left</div>':'')
-      +'<div class="pr2"><div><div class="mut sm">'+(x.plans.length>1?'From':'Price')+' · '+Q.n+' night'+(Q.n>1?'s':'')+', '+Q.a+' guest'+(Q.a>1?'s':'')+'</div><div class="big">'+(b0.pct>0&&b0.base>b0.total?'<s>'+peso(Math.round(b0.base))+'</s>':'')+peso(b0.total)+'</div>'+dscBtn(b0)+(Q.n>1?'<div class="mut sm">'+peso(Math.round(b0.total/Q.n))+' per night</div>':'')+'</div><button class="sel2" data-room="'+i+'">Choose room</button></div></div></div>';
+      +(ST.ext?'':rmSlot(x.room_type_id,x.free))+'<div class="pr2"><div><div class="mut sm">'+(x.plans.length>1?'From':'Price')+' · '+Q.n+' night'+(Q.n>1?'s':'')+', '+Q.a+' guest'+(Q.a>1?'s':'')+'</div><div class="big">'+(b0.pct>0&&b0.base>b0.total?'<s>'+peso(Math.round(b0.base))+'</s>':'')+peso(b0.total)+'</div>'+dscBtn(b0)+(Q.n>1?'<div class="mut sm">'+peso(Math.round(b0.total/Q.n))+' per night</div>':'')+'</div><button class="sel2" data-room="'+i+'">Choose room</button></div></div></div>';
     if(i===1 && rv.n && cf.rev!==false){ var f=(rv.list||[])[0]; out+='<div class="card"><div class="bd"><div class="rv"><div class="sc">'+rv.avg+'<small>/10</small></div><div><b>'+(rv.avg>=9?'Superb':rv.avg>=8?'Excellent':rv.avg>=7?'Very good':'Good')+'</b><div class="mut">'+rv.n+' reviews</div></div></div>'+(f?'<p><b>'+f.r+'/10 '+esc(f.g)+'</b> <span class="mut">'+esc(f.d)+'</span><br>'+esc(String(f.txt||'').slice(0,140))+(String(f.txt||'').length>140?'…':'')+'</p>':'')+'<a class="sel sec" style="display:block;text-align:center;text-decoration:none" href="site.html#/reviews">SEE ALL '+rv.n+' REVIEWS</a></div></div>'; } });
   var gone=((BE&&BE.rts)||[]).filter(function(r){ return !ROWS.some(function(x){ return x.room_type_id===r.id || String(x.name).toLowerCase()===String(r.name).toLowerCase(); }); });
   gone.forEach(function(r){ var L=photos(r.name, r.id); out+='<div class="card rc so"><div class="ph">'+(L[0]?'<img src="'+L[0]+'" alt="">':'')+'<span class="sob">NOT AVAILABLE</span></div><div class="bd"><div class="nm2"><h3>'+esc(r.name)+'</h3></div><div class="mut sm">Not available here for '+dd(Q.d)+' – '+dd(co())+' with '+Q.a+' guest'+(Q.a>1?'s':'')+'. Try other dates or choose another room.</div></div></div>'; });
   return out; }
 function plans(){ var L=(W&&W.plans)||[]; return L.length?L:[{id:'std',name:'Standard rate'}]; }
-function miniRoom(){ var x=ST.room, L=photos(x.name, x.room_type_id); return '<div class="mini2"><div class="ph">'+(L[0]?'<img src="'+L[0]+'" alt="">':esc(x.name.charAt(0)))+'</div><div><div class="mut sm">Your room</div><b>'+esc(x.name)+'</b><div class="mut sm">'+wd(Q.d)+' → '+wd(co())+' · '+Q.a+' guest'+(Q.a>1?'s':'')+'</div></div><button class="chg" id="bk2">Change</button></div>'; }
+function miniRoom(){ var x=ST.room, L=photos(x.name, x.room_type_id); return '<div class="mini2"><div class="ph">'+(L[0]?'<img src="'+L[0]+'" alt="">':esc(x.name.charAt(0)))+'</div><div><div class="mut sm">Your room</div><b>'+esc(x.name)+(!ST.ext&&rmOf(x.room_type_id)?' · '+esc(rmName(rmOf(x.room_type_id).name)):'')+'</b><div class="mut sm">'+wd(Q.d)+' → '+wd(co())+' · '+Q.a+' guest'+(Q.a>1?'s':'')+'</div></div><button class="chg" id="bk2">Change</button></div>'; }
 function best(x){ return x.plans.reduce(function(a,p){ return !a||p.total<a.total?p:a; },null)||{total:x.total,base:x.total,pct:0}; }
 function priceHTML(p){ return (p.pct>0&&p.base>p.total?'<span class="old">'+peso(p.base)+'</span>':'')+peso(p.total); }
 function discTags(p){ var o=''; if(p.promo&&p.promo_pct>0) o+='<span class="disc">−'+(+p.promo_pct)+'% '+esc(p.promo)+'</span>'; if(p.loyalty_pct>0) o+='<span class="disc">−'+(+p.loyalty_pct)+'% Member</span>'; return o; }
@@ -416,7 +435,8 @@ function crWire(){ var c=document.getElementById('c'); if(!c) return; var f=func
 async function submit(){
   var b=this, g=function(i){return document.getElementById(i).value.trim();}, er=document.getElementById('er'); er.innerHTML='';
   var ph=document.getElementById('c').selectedIndex===0;
-  if(!g('f')||!g('l')){ er.innerHTML='<div class="err">Please fill in your first and last name.</div>'; er.scrollIntoView({block:'center'}); return; }
+  var e2x=g('e').toLowerCase()!==g('e2').toLowerCase(), miss=CR.need([['f',!g('f'),'First name'],['l',!g('l'),'Last name'],['p',!g('p'),'Phone'],['e',!CR.isEmail(g('e')),'Email'],['e2',!g('e2')||e2x,'Email again'],['cn2',!document.getElementById('cn2').checked,'Consent']]);
+  if(miss){ er.innerHTML='<div class="err">Please fill in the red boxes: <b>'+esc(miss)+'</b>.'+(g('e2')&&e2x?'<br>The two emails are not the same.':'')+'</div>'; return; }
   var bad=CR.check(ph,g('p'),g('e')); if(bad){ er.innerHTML='<div class="err">'+esc(bad)+'</div>'; er.scrollIntoView({block:'center'}); return; }
   if(g('e').toLowerCase()!==g('e2').toLowerCase()){ er.innerHTML='<div class="err">The two emails are not the same. Please check your email, we send your booking and door code there.</div>'; er.scrollIntoView({block:'center'}); return; }
   ST.lastG={l:g('l'),p:g('p'),e:g('e')};
@@ -426,7 +446,9 @@ async function submit(){
   b.disabled=true; b.textContent='Booking…'; var r;
   var a2={p_property:P.property_id,p_room_type:ST.room.room_type_id,p_plan:ST.plan.id,p_in:Q.d,p_nights:Q.n,p_adults:Q.a,p_first:g('f'),p_last:g('l'),p_email:g('e'),p_phone:g('p'),p_code:(ST.cst==='ok'?ST.promo:null)||null,p_pay:pm.i,p_mobile:isMob(),p_notes:notes};
   var xs={svc:Object.keys(ST.svc).filter(function(k){return ST.svc[k]>0;}).map(function(k){return {id:k,q:ST.svc[k]};})}; if(ST.tr&&ST.trv!=null) xs.tr={id:ST.tr,i:ST.trv,when:ST.trd||''}; if(ST.ce) xs.early=ST.ce; if(ST.cl) xs.late=ST.cl;
-  if(!OLD){ r=await sb.rpc('public_book2',Object.assign({p_extras:xs},a2)); if(r.error&&(r.error.code==='PGRST202'||/p_extras/.test(r.error.message||''))) r=await sb.rpc('public_book2',a2); }
+  var un=!OLD&&!ST.ext?rmOf(ST.room.room_type_id):null;
+  if(un) r=await sb.rpc('public_book_room',Object.assign({p_unit:un.id,p_extras:xs},a2));
+  else if(!OLD){ r=await sb.rpc('public_book2',Object.assign({p_extras:xs},a2)); if(r.error&&(r.error.code==='PGRST202'||/p_extras/.test(r.error.message||''))) r=await sb.rpc('public_book2',a2); }
   else { r=await sb.rpc('public_book',{p_property:P.property_id,p_room_type:ST.room.room_type_id,p_in:Q.d,p_nights:Q.n,p_adults:Q.a,p_first:g('f'),p_last:g('l'),p_email:g('e'),p_phone:g('p'),p_notes:'Rate plan: '+ST.plan.name+' | Payment: '+pm.name+(ST.promo?' | Promo code: '+ST.promo:'')+' | '+notes}); if(r.data){ r.data.online=!!pm.online&&pm.prepay>0; r.data.prepay=pm.prepay?r.data.total:0; r.data.pay_name=pm.name; } }
   if(r.error){ var m=r.error.message||''; b.disabled=false; b.textContent='Book'; if(m.indexOf('taken')>=0||m.indexOf('available')>=0){ ST.step=0; ST.room=null; ST.plan=null; await run(); uiAlert(m); return; } er.innerHTML='<div class="err">'+esc(m)+'</div>'; return; }
   var bk=r.data; FT.style.display='none'; window.scrollTo(0,0); var cmx=BE.cm||{}, pcm=(cmx.pay||{})[bk.pay_name||pm.name]||{}, tail=[cmx.open,pcm.close,cmx.close].filter(Boolean).map(function(t){return '<p class="mut sm" style="white-space:pre-line;margin:10px 0 0">'+esc(t)+'</p>';}).join('');

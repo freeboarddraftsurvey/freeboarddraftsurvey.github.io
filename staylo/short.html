@@ -173,6 +173,7 @@ body.mn.mn .wrap{max-width:560px}body.mn.mn .wrap.list{max-width:860px}
 .sn{min-height:112px;border:1px solid var(--line);border-radius:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;cursor:pointer;text-align:center;padding:10px;overflow:hidden;font-size:14px}.sn .svi{width:24px;height:24px;margin-bottom:6px}
 .py{display:flex;align-items:center;gap:12px;border:1px solid var(--line);border-radius:14px;padding:15px 16px;cursor:pointer;font-weight:600}.py+.py{margin-top:10px}.py.on{border-color:var(--tx)}.py i{width:18px;height:18px;border:1.5px solid var(--mut);border-radius:50%;flex:none}.py.on i{border:5.5px solid var(--tx)}.py span{flex:1}
 .nt{font-size:12.5px;color:var(--mut);margin-top:8px;line-height:1.5}
+.rmn{margin-top:12px}.rmn>div{font-size:12.5px;color:var(--mut);margin-bottom:6px}.rmn button{border:1.5px solid var(--line);background:var(--bg);color:var(--tx);border-radius:10px;padding:9px 14px;margin:0 6px 6px 0;font:700 14.5px var(--font),system-ui;cursor:pointer}.rmn button.on{border-color:var(--p);background:var(--p);color:#fff}
 </style><link rel="icon" type="image/png" href="assets/8-icon-64.png"><link rel="apple-touch-icon" href="assets/8-icon-192.png"><meta name="theme-color" content="#ffffff">
 <style>#ldr{position:fixed;inset:0;z-index:100000;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;transition:opacity .35s}#ldr.off{opacity:0;pointer-events:none}#ldr img{width:92px;height:auto;animation:ldrp 1.2s ease-in-out infinite}#ldr .t{font:600 14px system-ui,sans-serif;color:#444;min-height:20px;text-align:center;padding:0 20px;transition:opacity .3s}#ldr .d{display:flex;gap:6px}#ldr .d i{width:8px;height:8px;border-radius:50%;background:#e3121b;animation:ldrb 1s infinite}#ldr .d i:nth-child(2){animation-delay:.15s}#ldr .d i:nth-child(3){animation-delay:.3s}@keyframes ldrp{50%{transform:scale(1.08)}}@keyframes ldrb{0%,80%,100%{opacity:.25;transform:translateY(0)}40%{opacity:1;transform:translateY(-5px)}}</style>
 </head><body>
@@ -188,7 +189,7 @@ body.mn.mn .wrap{max-width:560px}body.mn.mn .wrap.list{max-width:860px}
 <div class="top"><div class="in"><a class="b" id="brand" href="site.html">8 Hostel</a><a class="back" href="site.html">← Website</a></div></div>
 <div class="wrap" id="m"><div class="pw">Loading…</div></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="assets/contact-rule.js"></script>
+<script src="assets/contact-rule.js?v=2"></script>
 <script src="assets/pay-list.js"></script>
 <script src="assets/vision-check.js"></script>
 <script>
@@ -253,7 +254,25 @@ async function init(){
   await search();
 }
 
+
+/* ---------- room numbers: the guest sees which rooms are free and chooses one (SQL staylo_room_number.sql) ---------- */
+var FR = {}, UN = {};   // free rooms per search, chosen room per room type
+function rmName(n){ return /^\d+$/.test(n) ? 'Room ' + n : n; }
+function rmOf(rt){ var L = (FR[rmKey()] || {})[rt] || []; return L.filter(function(u){ return u.id === UN[rt]; })[0] || L[0] || null; }
+function rmChips(rt, max){ var L = (FR[rmKey()] || {})[rt] || [], cur = rmOf(rt); if (!L.length) return '';
+  L = L.slice(0, Math.max(1, max || L.length)); if (L.indexOf(cur) < 0) cur = L[0];
+  return '<div>' + (L.length > 1 ? (L.every(function(u){ return /^\d+$/.test(u.name); }) ? 'Choose your room number' : 'Choose your room or bed') : 'Your room') + '</div>'
+    + L.map(function(u){ return '<button type="button" data-un="' + esc(rt + '|' + u.id) + '"' + (u === cur ? ' class="on"' : '') + '>' + esc(rmName(u.name)) + '</button>'; }).join(''); }
+function rmSlot(rt, max){ return '<div class="rmn" data-rms="' + esc(rt) + '" data-max="' + (max || 0) + '">' + rmChips(rt, max) + '</div>'; }
+async function rmLoad(){ var k = rmKey(); if (!FR[k]) { var r = await sb.rpc('public_free_rooms', rmArgs()); if (r.error || !r.data) return; FR[k] = r.data; }
+  if (k === rmKey()) document.querySelectorAll('[data-rms]').forEach(function(e){ e.innerHTML = rmChips(e.dataset.rms, +e.dataset.max); }); }
+document.addEventListener('click', function(e){ var b = e.target.closest && e.target.closest('[data-un]'); if (!b) return; var k = b.dataset.un.split('|'); UN[k[0]] = k[1];
+  b.parentNode.querySelectorAll('[data-un]').forEach(function(o){ o.classList.toggle('on', o === b); }); });
+function rmKey(){ return Q.start + '|' + Q.hours; }
+function rmArgs(){ return { p_property: P.property_id, p_start: startDate().toISOString(), p_hours: Q.hours }; }
+
 async function search(){
+  FR = {};
   M.innerHTML = head() + '<div class="pw">Checking free rooms…</div>';
   var r = await sb.rpc('public_short_quote', { p_property: P.property_id, p_start: startDate().toISOString(), p_adults: Q.adults, p_token: TOK || null, p_code: Q.code || null });
   if (r.error) { M.innerHTML = head() + '<div class="err">' + msg(r.error) + '</div>'; return; }
@@ -293,12 +312,12 @@ function render(){
     o += '<div class="card rc' + (free ? '' : ' so') + '">' + slider(x.name, badge, x.room_type_id)
       + '<div class="bd"><h3>' + esc(x.name) + '</h3><div class="mut sm">Up to ' + x.max_guests + ' guest' + (x.max_guests > 1 ? 's' : '') + '</div>'
       + (x.description ? '<div class="ds">' + esc(x.description) + '</div>' : '')
-      + (free ? '' : hoursAvail(x))
+      + (free ? rmSlot(x.room_type_id, x.free) : hoursAvail(x))
       + '<div class="pl"><div><div class="am">' + (Number(x.pct) > 0 && x.base > x.total ? '<s>' + peso(Math.round(x.base)) + '</s>' : '') + peso(x.total) + '</div>' + (dscBtn(x) || '<div class="mut sm">' + x.hours + ' hours</div>') + '</div>'
       + (free ? '<button class="pb" data-pick="' + x.room_type_id + '">Book</button>'
               : (x.free_from ? '<button class="pb g" data-at="' + esc(x.free_from) + '">Free from ' + esc(fmtH(x.free_from)) + '</button>' : '<button class="pb g" disabled>Full</button>')) + '</div></div></div>';
   });
-  M.innerHTML = o + '</div><div class="pw">© Staylo Booking Engine</div>'; M.classList.add('list'); wireSliders(); wireSearch();
+  M.innerHTML = o + '</div><div class="pw">© Staylo Booking Engine</div>'; M.classList.add('list'); wireSliders(); wireSearch(); rmLoad();
 }
 
 function wireSearch(){ var g = function(i){ return document.getElementById(i); };
@@ -327,7 +346,7 @@ function details(){
   M.classList.remove('list');
   M.innerHTML = '<div class="bh"><button id="bk" aria-label="Back"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button><h1>Your booking</h1></div>'
     + '<div class="sm1"><div class="rt"><div class="ph">' + (L[0] ? '<img src="' + esc(L[0]) + '" alt="">' : esc(x.name.charAt(0))) + '</div><div><b>' + esc(x.name) + '</b><div class="mut sm">' + x.hours + ' hours · ' + Q.adults + ' guest' + (Q.adults > 1 ? 's' : '') + '</div></div></div>'
-    + '<div style="margin-top:10px">' + k('Check-in', esc(fmtT(st))) + k('Check-out', esc(fmtT(end))) + (Number(x.pct) > 0 && x.base > x.total ? k('Discount', dscBtn(x)) : '') + k('Total', peso(x.total), 't') + '</div></div>'
+    + '<div style="margin-top:10px">' + (rmOf(x.room_type_id) ? k('Room', '<b>' + esc(rmName(rmOf(x.room_type_id).name)) + '</b>') : '') + k('Check-in', esc(fmtT(st))) + k('Check-out', esc(fmtT(end))) + (Number(x.pct) > 0 && x.base > x.total ? k('Discount', dscBtn(x)) : '') + k('Total', peso(x.total), 't') + '</div></div>'
     + '<h2>Your details</h2>'
     + '<div class="sg"><button type="button" class="on" data-bt="normal">Normal</button><button type="button" data-bt="private">Private</button></div>'
     + '<div class="nt"><span id="f_crn"></span> <a href="#" id="f_btw" style="color:inherit">What is Private?</a></div>'
@@ -378,14 +397,17 @@ async function book(){
   var x = current(), v = function(id){ return document.getElementById(id).value.trim(); }, er = document.getElementById('f_err'), b = document.getElementById('f_go'), lbl = b.textContent;
   er.innerHTML = '';
   var ph = document.getElementById('f_c').selectedIndex === 0;
-  if (!v('f_first')) { er.innerHTML = '<div class="err">Please fill in your name.</div>'; return; }
+  var miss = CR.need([['f_first', !v('f_first'), 'First name'], ['f_email', !Q.disc && !CR.isEmail(v('f_email')), 'Email'],
+    ['f_phone', Q.disc ? !CR.isPHMobile(v('f_phone')) : !v('f_phone'), 'Mobile number'], ['f_self', !Q.self, 'Selfie']]);
   var bad = Q.disc ? (CR.isPHMobile(v('f_phone')) ? '' : 'Private booking needs a Philippine mobile number (09XX XXX XXXX). Your door code is sent there by SMS.') : CR.check(ph, v('f_phone'), v('f_email'));
+  if (miss) { er.innerHTML = '<div class="err">Please fill in the red boxes: <b>' + esc(miss) + '</b>.' + (bad && (v('f_email') || Q.disc) && v('f_phone') ? '<br>' + esc(bad) : '') + '</div>'; return; }
   if (bad) { er.innerHTML = '<div class="err">' + esc(bad) + '</div>'; return; }
   if (!Q.self) { er.innerHTML = '<div class="err">Please take a selfie (tap the Selfie box). It is required for check-in.</div>'; return; }
   b.disabled = true; b.textContent = 'Booking…';
-  var r = await sb.rpc('public_short_book', { p_property: P.property_id, p_room_type: x.room_type_id, p_plan: x.rate_plan_id, p_start: startDate().toISOString(), p_adults: Q.adults,
-    p_first: v('f_first'), p_last: v('f_last'), p_email: Q.disc ? '' : v('f_email'), p_phone: v('f_phone'), p_token: Q.disc ? null : (TOK || null), p_code: Q.code || null });
-  if (r.error) { b.disabled = false; b.textContent = lbl; er.innerHTML = '<div class="err">' + msg(r.error) + '</div>'; return; }
+  var un = rmOf(x.room_type_id), ba = { p_property: P.property_id, p_room_type: x.room_type_id, p_plan: x.rate_plan_id, p_start: startDate().toISOString(), p_adults: Q.adults,
+    p_first: v('f_first'), p_last: v('f_last'), p_email: Q.disc ? '' : v('f_email'), p_phone: v('f_phone'), p_token: Q.disc ? null : (TOK || null), p_code: Q.code || null };
+  var r = un ? await sb.rpc('public_short_book_room', Object.assign({ p_unit: un.id }, ba)) : await sb.rpc('public_short_book', ba);
+  if (r.error) { FR = {}; b.disabled = false; b.textContent = lbl; er.innerHTML = '<div class="err">' + msg(r.error) + '</div>'; return; }
   var bk = r.data;
   b.textContent = 'Saving check-in…';
   await fetch(URL_ + '/functions/v1/staylock-sync', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: KEY },

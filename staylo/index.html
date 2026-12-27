@@ -848,6 +848,7 @@ async function openBooking(brId){
   var st = bk.status, acts = '', tiles = [], live = st==='new' || st==='confirmed' || st==='checked_in';
   var tile = function(a, ic, l){ return '<button class="bkt" data-a="'+a+'">'+ic+'<span>'+l+'</span></button>'; };
   if(st==='new' || st==='confirmed') acts = '<button class="btn ok" data-a="in" style="width:100%;display:flex;align-items:center;justify-content:center;gap:8px;padding:13px">'+BKI.login+'Check-in</button>';
+  if(st==='checked_out' && new Date(b.check_out).getTime() > Date.now()-864e5) acts = '<button class="btn sec" data-a="undo" style="width:100%;display:flex;align-items:center;justify-content:center;gap:8px;padding:13px">'+BKI.login+'Undo check-out (back to checked in)</button>';
   if(st==='checked_in') acts = '<button class="btn" data-a="out" style="width:100%;display:flex;align-items:center;justify-content:center;gap:8px;padding:13px">'+BKI.logout+'Check-out</button>';
   if(live) tiles.push(tile('move', BKI.move, 'Move room'), tile('upgrade', BKI.upgrade, 'Upgrade'), tile('ext', BKI.extend, 'Extend'));
   tiles.push(tile('folio', BKI.folio, 'Folio'), tile('email', BKI.mail, 'Email'));
@@ -908,6 +909,23 @@ async function bookingAction(a, b, bk, bal){
         await S.sb.from('units').update({status:'dirty'}).eq('id', b.unit_id);
         await S.sb.from('cleaning_tasks').insert({ property_id: S.prop.id, unit_id: b.unit_id });
         var uu = unitById(b.unit_id); if(uu) uu.status='dirty';
+      }
+    }
+    else if(a==='undo'){
+      if(!(await uiConfirm('Checked out by mistake? The guest goes back to Checked in and the door key works again until the planned check-out.'))) return;
+      // the database gives the planned check-out time back; it refuses if the room is already sold to another guest
+      res = await S.sb.from('bookings').update({ status:'checked_in' }).eq('id', bk.id);
+      if(res.error && (res.error.code==='23P01' || /exclusion|overlap/i.test(res.error.message||''))){ document.getElementById('derr').innerHTML = '<div class="err">This room is already booked by another guest for that time. Move or cancel the other booking first, then try again.</div>'; return; }
+      if(!res.error){
+        S.sb.from('bookings').update({ checked_out_at:null }).eq('id', bk.id).then(function(){});
+        await S.sb.from('cleaning_tasks').update({ status:'done', done_at:new Date().toISOString() }).eq('unit_id', b.unit_id).eq('kind', 'cleaning').neq('status', 'done');
+        await S.sb.from('units').update({ status:'clean' }).eq('id', b.unit_id);
+        var ub = unitById(b.unit_id); if(ub) ub.status = 'clean';
+        var nb = await S.sb.from('booking_rooms').select('check_out').eq('id', b.id).maybeSingle();
+        closeSheet(); renderTab(); lkSync(true);
+        if(nb.data && new Date(nb.data.check_out).getTime() <= Date.now()) uiAlert('Back to Checked in. The planned check-out time has already passed, so the door key does not work. Tap Extend if the guest stays longer.');
+        else toast('Back to Checked in ✓');
+        return;
       }
     }
     else if(a==='cancel' || a==='noshow'){
