@@ -15,6 +15,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 const AUTH = "https://connect.hopenapi.com/auth/token";
 const RES = "https://connect.hopenapi.com/api/read-reservation/v1";
 const CONTENT = "https://connect.hopenapi.com/api/content/v1";
+const PMS = "https://connect.hopenapi.com/api/pms/v2";   // has the guest's phones and emails (Read Reservation API has names only)
 const MAX_DETAILS = 60; // booking details per run (Exely allows 200 a minute)
 const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-sync-secret", "Access-Control-Allow-Methods": "POST, GET, OPTIONS", "Content-Type": "application/json" };
 const out = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: cors });
@@ -161,7 +162,24 @@ async function guestId(sb, p, b) {
 }
 
 // one Exely booking → Staylo
+// the Read Reservation API sends only the guest's name: get phone and email from the PMS API (same Exely login, "PMS API" ticked)
+const PMS_SEEN = new Map();
+async function addPmsContacts(cfg, b, force = false) {
+  const c = contacts(b);
+  if ((c.email && c.phone) || !b.number || String(b.status || "").toLowerCase() === "cancelled") return;
+  const k = String(b.number), t = PMS_SEEN.get(k);
+  if (!force && t && Date.now() - t.at < 6 * 3600e3) { b.__pms = t.v; return; }
+  let v;
+  try {
+    const d = await exGet(`${PMS}/properties/${exPid(cfg)}/reservations/${encodeURIComponent(k)}`);
+    const cu = ((d && (d.reservation || d)) || {}).customer || {};
+    v = { emails: cu.emails || [], phones: cu.phones || [] };
+  } catch (e) { v = { error: String(e.message || e).slice(0, 160) }; }
+  PMS_SEEN.set(k, { at: Date.now(), v }); b.__pms = v;
+}
+
 async function apply(sb, p, cfg, own, b, modified, R) {
+  await addPmsContacts(cfg, b);
   const no = String(b.number), ref = "exely:" + no;
   const canc = /cancel/i.test(String(b.status || ""));
   const stays = (b.roomStays || []).map((rs) => ({ rt: (cfg.map || {})[String((rs.roomType || {}).id)] || null, ex: (rs.roomType || {}).name || "", a: t8((rs.stayDates || {}).arrivalDateTime), b: t8((rs.stayDates || {}).departureDateTime),
@@ -369,10 +387,11 @@ Deno.serve(async (req) => {
       if (!b || !b.number) return out({ error: "Exely did not find booking " + no }, 404);
       const R = { added: 0, updated: 0, cancelled: 0, noroom: 0, checked: 1, unmapped: new Set(), more: false, logged: 9 };
       const { data: ex } = await sb.from("bookings").select("ex_modified").eq("property_id", p).eq("import_ref", "exely:" + no).maybeSingle();
+      await addPmsContacts(cfg, b, true);
       await apply(sb, p, cfg, Array.isArray(cfg.own) ? cfg.own : [], b, ex?.ex_modified || new Date().toISOString(), R);
       const ct = contacts(b);
       return out({ ok: true, email: !!ct.email, phone: !!ct.phone, room: exRoom((b.roomStays || [])[0] || {}) || null,
-        shape: ct.email && ct.phone ? undefined : shape({ customer: b.customer, other: Object.keys(b) }) });
+        shape: ct.email && ct.phone ? undefined : shape({ customer: b.customer, pms: b.__pms?.error ? { error: b.__pms.error } : b.__pms, other: Object.keys(b) }) });
     } catch (e) { return out({ error: String(e.message || e) }, 500); }
   }
 
