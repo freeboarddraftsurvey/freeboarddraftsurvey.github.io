@@ -156,6 +156,7 @@ body.t-cinema:not(.lt) .sbox2,body.t-cinema:not(.lt) .mini2{background:#141416;b
 <div class="wrap" id="m"><div class="pw">Loading…</div></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="assets/contact-rule.js"></script>
+<script src="assets/pay-list.js"></script>
 <script src="assets/vision-check.js"></script>
 <script>
 // Short stay booking page (3 / 6 / 12 hours). Same look as the booking engine (book.html).
@@ -320,7 +321,7 @@ function details(){
     + '<div id="f_id" style="flex:1;min-height:130px;border:2px dashed #cfd2d6;border-radius:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;cursor:pointer;text-align:center;padding:8px;overflow:hidden"><div style="font-size:30px">🪪</div><b style="font-size:13.5px">Photo of ID</b><span class="mut sm">Optional</span></div>'
     + '</div><div class="mut sm" style="margin-top:8px">Kept private. Only the front desk can see it.</div></div></div>'
     + '<div class="card"><div class="bd"><h3 style="margin:0 0 6px">Payment</h3>'
-    + (po.online ? '<div class="pay' + (p0 === 'online' ? ' on' : '') + '" data-pay="online"><b>Pay online now</b><div class="mut sm">GCash, card or bank. Your door code is sent right after payment.</div></div>' : '')
+    + (po.online ? '<div class="pay' + (p0 === 'online' ? ' on' : '') + '" data-pay="online"><b>Pay online now</b><div class="mut sm">GCash, card or bank. Your door code is sent right after payment.</div>' + (window.PayList ? PayList.chips() : '') + '</div>' : '')
     + (po.desk ? '<div class="pay' + (p0 === 'desk' ? ' on' : '') + '" data-pay="desk"><b>Pay at the front desk</b><div class="mut sm">Your door code is sent right after you pay.</div></div>' : '')
     + '<div id="f_err"></div><button class="sel" id="f_go">' + payLbl(p0) + peso(x.total) + '</button></div></div><div class="pw">© Staylo Booking Engine</div>';
   window.scrollTo(0, 0); Q.pay = p0;
