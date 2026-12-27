@@ -277,7 +277,7 @@ function searchBox(){
     + '<label><span>' + SV('users') + 'Guests</span><select id="q_ad"><option value="1"' + (Q.adults === 1 ? ' selected' : '') + '>1</option><option value="2"' + (Q.adults === 2 ? ' selected' : '') + '>2</option></select></label></div>'
     + (HOURS.length ? '<div class="sg">' + HOURS.map(function(n){ return '<button type="button" data-h="' + n + '"' + (n === Q.hours ? ' class="on"' : '') + '>' + n + ' hours</button>'; }).join('') + '</div>' : '')
     + '<div class="lks"><button type="button" class="lb' + (Q.code ? ' on' : '') + '" id="pr_b">' + SV('tag') + '<span>' + (Q.code ? esc(Q.code) + '<small>Tap to change</small>' : 'Promo code<small>Tap to enter</small>') + '</span></button>'
-    + '<button type="button" class="lb' + (MEMBER ? ' on' : '') + '" id="lg_b">' + SV('user') + '<span>' + (MEMBER ? esc((MEMBER.name || '').split(' ')[0] || 'My card') + '<small>' + esc(MEMBER.level || 'Member') + '</small>' : 'Member login<small>Get member price</small>') + '</span></button></div>'; }
+    + '<button type="button" class="lb' + (MEMBER ? ' on' : '') + '" id="lg_b">' + SV('user') + '<span>' + (MEMBER ? esc((MEMBER.name || '').split(' ')[0] || 'My card') + '<small>' + esc(MEMBER.level || 'Member') + '</small>' : 'Member login<small>Get member price</small>') + '</span></button></div>' + findBtn('Already booked? Find my key'); }
 
 // which stay lengths are still free in this room type right now (3 h, 6 h, 12 h …)
 function hoursAvail(x){ var L = ROWS.filter(function(r){ return r.room_type_id === x.room_type_id; }).sort(function(a, b){ return a.hours - b.hours; }); if (L.length < 2) return '';
@@ -390,11 +390,11 @@ async function book(){
   b.textContent = 'Saving check-in…';
   await fetch(URL_ + '/functions/v1/staylock-sync', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: KEY },
     body: JSON.stringify({ action: 'sci_short', booking_id: bk.booking_id, selfie: Q.self, id_photo: Q.idp || null, discreet: Q.disc }) }).catch(function(){});
-  if (Q.disc) try { sessionStorage.setItem('sl_disc', JSON.stringify({ id: bk.booking_id, no: String(bk.booking_no) })); } catch (e) {}
+  if (Q.disc) try { sessionStorage.setItem('sl_disc', JSON.stringify({ id: bk.booking_id, no: String(bk.booking_no), ph: v('f_phone') })); } catch (e) {}
   fetch(URL_ + '/functions/v1/staylock-sync', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: KEY }, keepalive: true,
     body: JSON.stringify({ action: 'short_confirm', booking_id: bk.booking_id, pay: Q.pay }) }).catch(function(){});
   var LG = { l: v('f_last'), p: v('f_phone'), e: v('f_email') };
-  var ok = function(t){ M.innerHTML = head() + '<div class="okb"><b style="font-size:18px">Booked! #' + esc(bk.booking_no) + '</b><div style="margin-top:8px">' + t + '</div>' + (Q.disc ? pinBox(bk.booking_id) : emhFixBox(bk.booking_no, LG.l, LG.p, LG.e)) + '</div>'; window.scrollTo(0, 0); };
+  var ok = function(t){ M.innerHTML = head() + '<div class="okb"><b style="font-size:18px">Booked! #' + esc(bk.booking_no) + '</b><div style="margin-top:8px">' + t + '</div>' + (Q.disc ? pinBox(bk.booking_id, bk.booking_no, LG.p) : emhFixBox(bk.booking_no, LG.l, LG.p, LG.e)) + '</div>'; window.scrollTo(0, 0); };
   if (Q.pay === 'desk') { ok('Total <b>' + peso(bk.total) + '</b>. Please pay at the front desk — show this number. Your door code is ' + (Q.disc ? 'shown below and sent by SMS' : 'sent (email / SMS)') + ' right after you pay.'); return; }
   var payNow = async function(){
     M.innerHTML = head() + '<div class="pw">Opening payment…</div>';
@@ -455,16 +455,54 @@ function privNotice(onYes){
   d.onclick = function(e){ var a = e.target.getAttribute && e.target.getAttribute('data-a'); if (e.target === d || a) d.remove(); if (a === 'yes' && onYes) onYes(); };
   document.body.appendChild(d);
 }
+// the door code card: same look after payment and in "Find my key"
+function keyCard(j, no, ph){
+  var f = function(x){ return x ? new Date(x).toLocaleString('en-PH', { timeZone: 'Asia/Manila', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : ''; };
+  var pins = j.keys.filter(function(k, i, a){ return a.findIndex(function(z){ return z.pin === k.pin; }) === i; });
+  var last4 = String(ph || '').replace(/\D/g, '').slice(-4), easy = last4.length === 4 && pins.every(function(k){ return String(k.pin) === last4; });
+  var sq = j.keys.some(function(k){ return k.model === 'keypad'; }), lv = j.keys.some(function(k){ return k.model !== 'keypad'; }), one = pins.length === 1 && sq && lv;   // one code for both kinds of lock: the steps below say # or ✓
+  return '<div class="mut sm">Your door code</div>' + pins.map(function(k){ return '<div style="font:800 40px/1.2 monospace;letter-spacing:6px;margin:6px 0">' + esc(k.pin) + (one ? '' : '<span style="color:#E3121B">' + (k.model === 'keypad' ? '#' : ' ✓') + '</span>') + '</div>' + (pins.length > 1 ? '<div class="mut sm">' + esc(k.door) + '</div>' : ''); }).join('')
+    + '<div class="sm" style="margin-top:6px">Valid ' + esc(f(j.from)) + ' to ' + esc(f(j.to)) + '</div>'
+    + '<div style="margin-top:12px;background:#FFF7E6;border-radius:12px;padding:10px 12px;color:#7A4B00;font-size:14px;line-height:1.5"><b>Save your code before you close this page.</b><br>Take a screenshot' + (easy ? ', or just remember it: the last 4 digits of your mobile number.' : ' or write it down.') + '</div>'
+    + '<div class="mut sm" style="margin-top:10px">' + (sq ? 'Square keypad: type the code, then press <b>#</b> (lower right).<br>' : '') + (lv ? 'Lever lock: touch the round keypad, type the code, then press the <b>✓</b> in the middle.<br>' : '') + '<a href="howto.html" target="_blank">▶ Watch how to open the door</a></div>'
+    + '<a class="pb w" style="display:block;box-sizing:border-box;text-align:center;text-decoration:none" href="' + esc(keyUrl(no)) + '">Open my key</a>' + copyBtn(no);
+}
+// no phone or email inside the link: whoever opens it must still type the mobile number or email of the booking
+function keyUrl(no){ return new URL('../staylock/guest.html?code=' + encodeURIComponent(no), location.href).href; }
+function copyBtn(no){ return '<button type="button" class="pb g" data-cpk="' + esc(no) + '" style="width:100%;margin-top:10px">Copy my key link</button><div class="nt">To open the link, type the mobile number or email you booked with.</div>'; }
+document.addEventListener('click', function(e){ var b = e.target.closest && e.target.closest('[data-cpk],[data-find]'); if (!b) return;
+  if (b.hasAttribute('data-find')) { findKey(); return; }
+  var u = keyUrl(b.dataset.cpk), done = function(){ b.textContent = '✓ Link copied'; setTimeout(function(){ b.textContent = 'Copy my key link'; }, 2500); };
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(u).then(done, function(){ prompt('Copy this link:', u); }); else prompt('Copy this link:', u); });
+function findBtn(t){ return '<button type="button" class="lb" data-find style="width:100%;margin-top:10px">' + SV('lock') + '<span>' + t + '<small>We text you a code</small></span></button>'; }
+// closed the page? mobile number -> code by SMS -> door code again
+function findKey(){
+  var d = modal('<div class="mh"><h3>Find my key</h3><button class="circ" data-x aria-label="Close">✕</button></div><div id="fk_f"><p class="mut">Type the mobile number you booked with. We text you a 6-digit code.</p>'
+    + '<div class="fld"><input id="fk_p" type="tel" autocomplete="tel" placeholder="09XX XXX XXXX"></div><div id="fk_c" style="display:none" class="fld"><input id="fk_k" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="6-digit code" style="letter-spacing:6px;font-weight:700;text-align:center"></div>'
+    + '<div id="fk_m" class="mut sm" style="margin-top:8px"></div><button class="sel2" id="fk_b" style="width:100%;margin-top:12px">Text me a code</button><button class="lk" id="fk_n" style="display:none;margin-top:10px">Send a new code</button></div>', 'acc');
+  var g = function(i){ return d.querySelector('#' + i); }, st = 0, b = g('fk_b'), m = g('fk_m'), ph = '';
+  var call = async function(o){ var r = await fetch(URL_ + '/functions/v1/staylock-sync', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: KEY }, body: JSON.stringify(o) }), j = {};
+    try { j = await r.json(); } catch (x) {} if (!r.ok || j.error || !j.ok) throw new Error(j.error || 'Something went wrong. Please ask the front desk.'); return j; };
+  g('fk_n').onclick = function(){ st = 0; g('fk_c').style.display = this.style.display = 'none'; g('fk_k').value = ''; g('fk_p').readOnly = false; m.textContent = ''; b.textContent = 'Text me a code'; };
+  b.onclick = async function(){
+    if (!st) { ph = g('fk_p').value.trim(); if (!CR.isPHMobile(ph)) { m.innerHTML = '<span style="color:#c8102e">Type a Philippine mobile number (09XX XXX XXXX).</span>'; return; } }
+    else if (!/^\d{6}$/.test(g('fk_k').value.trim())) { m.innerHTML = '<span style="color:#c8102e">Type the 6-digit code.</span>'; return; }
+    b.disabled = true; m.textContent = '';
+    try {
+      if (!st) { await call({ action: 'guest_key_code', phone: ph }); st = 1; g('fk_p').readOnly = true; g('fk_c').style.display = g('fk_n').style.display = ''; b.textContent = 'Show my key';
+        m.textContent = 'If this number has a booking, the code arrives by SMS in a minute or two. No SMS? Ask the front desk.'; g('fk_k').focus(); }
+      else { var j = await call({ action: 'guest_key_find', phone: ph, code: g('fk_k').value.trim() });
+        g('fk_f').innerHTML = (j.stays || []).map(function(s){ return '<div style="padding:14px 0;text-align:center"><b>Booking #' + esc(s.booking_no) + '</b>' + (s.keys.length ? '<div style="margin-top:8px">' + keyCard(s, s.booking_no, ph) + '</div>' : '<div class="mut sm" style="margin-top:6px">Your door code is not ready yet. It turns on after payment. Already paid? Try again in a few minutes or ask the front desk.</div>') + '</div>'; }).join('') || '<p class="mut">No active booking for this number. Please ask the front desk.</p>'; }
+    } catch (x) { m.innerHTML = '<span style="color:#c8102e">' + msg(x) + '</span>'; }
+    b.disabled = false; };
+}
 // shows the door code on screen as soon as the key is ready (after payment)
-function pinBox(id){
+function pinBox(id, no, ph){
   setTimeout(function(){ var n = 0, t = function(){ var box = document.getElementById('pinbox'); if (!box) return;
     fetch(URL_ + '/functions/v1/staylock-sync', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: KEY }, body: JSON.stringify({ action: 'short_pin', booking_id: id }) })
       .then(function(r){ return r.json(); }).then(function(j){
         if (j.keys && j.keys.length) {
-          var f = function(x){ return x ? new Date(x).toLocaleString('en-PH', { timeZone: 'Asia/Manila', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : ''; };
-          var pins = j.keys.filter(function(k, i, a){ return a.findIndex(function(z){ return z.pin === k.pin; }) === i; });
-          box.innerHTML = '<div class="mut sm">Your door code</div>' + pins.map(function(k){ return '<div style="font:800 40px/1.2 monospace;letter-spacing:6px;margin:6px 0">' + esc(k.pin) + '<span style="color:#E3121B">' + (k.model === 'keypad' ? '#' : ' ✓') + '</span></div>' + (pins.length > 1 ? '<div class="mut sm">' + esc(k.door) + '</div>' : ''); }).join('')
-            + '<div class="sm" style="margin-top:6px">Valid ' + esc(f(j.from)) + ' to ' + esc(f(j.to)) + '</div><div class="mut sm" style="margin-top:6px">📸 Take a screenshot.<br>' + (pins.some(function(k){ return k.model === 'keypad'; }) ? 'Square keypad: type the code, then press <b>#</b> (lower right).<br>' : '') + (pins.some(function(k){ return k.model !== 'keypad'; }) ? 'Lever lock: touch the round keypad, type the code, then press the <b>✓</b> in the middle.<br>' : '') + '<a href="howto.html" target="_blank">▶ Watch how to open the door</a></div>';
+          box.innerHTML = keyCard(j, no, ph);
           return;
         }
         if (j.error) { box.innerHTML = '<div class="mut sm">Your door code is sent by SMS after payment. Questions? Ask the front desk.</div>'; return; }
@@ -474,9 +512,9 @@ function pinBox(id){
 }
 function doneScreen(no){
   var dsc = null; try { dsc = JSON.parse(sessionStorage.getItem('sl_disc') || 'null'); } catch (e) {}
-  if (dsc && dsc.no === String(no)) { M.innerHTML = head() + '<div class="okb"><b style="font-size:18px">Thank you!</b><div style="margin-top:8px">Booking #' + esc(no) + ' (Private). As soon as your payment is confirmed, your door code shows here.</div>' + pinBox(dsc.id) + '</div>'; return; }
-  M.innerHTML = head() + '<div class="okb"><b style="font-size:18px">Thank you!</b><div style="margin-top:8px">Booking #' + esc(no) + '. As soon as your payment is confirmed, your <b>door code</b> is sent to your email.</div></div>'
-    + '<a class="sel" style="display:block;text-align:center;text-decoration:none" href="../staylock/guest.html?code=' + encodeURIComponent(no) + '">Open my key</a>';
+  if (dsc && dsc.no === String(no)) { M.innerHTML = head() + '<div class="okb"><b style="font-size:18px">Thank you!</b><div style="margin-top:8px">Booking #' + esc(no) + ' (Private). As soon as your payment is confirmed, your door code shows here.</div>' + pinBox(dsc.id, dsc.no, dsc.ph) + '</div>'; return; }
+  M.innerHTML = head() + '<div class="okb"><b style="font-size:18px">Thank you!</b><div style="margin-top:8px">Booking #' + esc(no) + '. As soon as your payment is confirmed, your <b>door code</b> is sent by email or SMS.</div></div>'
+    + '<a class="sel" style="display:block;text-align:center;text-decoration:none" href="../staylock/guest.html?code=' + encodeURIComponent(no) + '">Open my key</a>' + copyBtn(no) + findBtn('Closed the page? Find my key');
 }
 
 init();

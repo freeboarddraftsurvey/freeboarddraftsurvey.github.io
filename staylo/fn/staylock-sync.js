@@ -21,6 +21,8 @@
 //                                 links it to the door, then sends keys
 //   { action: "send_key", booking_id } -> emails the guest their door codes now
 //   { action: "short_confirm", booking_id, pay } -> short stay QR page: confirmation email
+//   { action: "guest_key_code", phone } -> "Find my key": 6-digit code by SMS to the mobile number of the booking
+//   { action: "guest_key_find", phone, code } -> right code: shows the door PIN again
 //   { action: "short_code", email } -> short stay page: 6-digit member login code by email
 //   { action: "monitor" }      -> reads door log + battery from every lock
 //                                 (also runs by itself every 15 min)
@@ -846,6 +848,59 @@ Deno.serve(async (req) => {
       const u = await sb.from("bookings").update(up).eq("id", bk.id);
       if (u.error) return reply({ error: u.error.message }, 500);
       return reply({ ok: true, checked_in: up.status === "checked_in", check_in: br.check_in || null, balance: Math.max(0, Number(bk.total || 0) - Number(bk.paid || 0)) });
+    }
+
+    // ---------- "Find my key": the guest closed the page. Mobile number -> code by SMS -> door PIN again ----------
+    if (action === "guest_key_code" || action === "guest_key_find") {
+      const to = phPhone(body.phone);
+      if (!to || !/^\+639\d{9}$/.test(to)) return reply({ error: "Type your Philippine mobile number (09XX XXX XXXX)." }, 400);
+      const { data: salt } = await sb.from("staylock_private").select("v").eq("k", "otp_salt").maybeSingle();
+      if (!salt?.v) return reply({ error: "Find my key is not set up yet. Please ask the front desk." }, 500);
+      const id = "key:" + to, d10 = (v: unknown) => String(v ?? "").replace(/\D/g, "").slice(-10);
+      const hash = (c: string) => md5(id + ":" + c + ":" + salt.v);
+      // stays with this mobile number that are not over yet (numbers are saved in different ways: 0917 123 4567, +63917…)
+      const stays = async () => {
+        const { data: gs, error } = await sb.from("guests").select("id,phone").ilike("phone", "%" + d10(to).split("").join("%") + "%").order("id", { ascending: false }).limit(200);
+        if (error) throw new Error(error.message);
+        // deno-lint-ignore no-explicit-any
+        const ids = (gs ?? []).filter((g: any) => d10(g.phone) === d10(to)).map((g: any) => g.id);
+        if (!ids.length) return [];
+        const { data: bks, error: e2 } = await sb.from("bookings").select("id,booking_no,booking_rooms!inner(check_in,check_out,active)").in("guest_id", ids)
+          .not("status", "in", "(cancelled,no_show,checked_out)").gt("booking_rooms.check_out", new Date().toISOString()).limit(20);
+        if (e2) throw new Error(e2.message);
+        // deno-lint-ignore no-explicit-any
+        return (bks ?? []).filter((b: any) => (b.booking_rooms || []).some((r: any) => r.active !== false));
+      };
+
+      if (action === "guest_key_code") {
+        // same answer with or without a booking, so nobody can check if a number has a stay here
+        const same = { ok: true };
+        if (!(await stays()).length) { wrongTry(ip); return reply(same); }
+        const { data: last } = await sb.from("short_login").select("sent_at").eq("email", id).maybeSingle();
+        if (last && Date.now() - new Date(last.sent_at).getTime() < 60e3) return reply(same);   // the code sent a moment ago still works
+        const code = String(100000 + (globalThis.crypto.getRandomValues(new Uint32Array(1))[0] % 900000));
+        const up = await sb.from("short_login").upsert({ email: id, code_hash: hash(code), expires: new Date(Date.now() + 10 * 60e3).toISOString(), tries: 0, sent_at: new Date().toISOString() });
+        if (up.error) throw new Error(up.error.message);
+        // no hostel name: the guest may have booked Private
+        if (!(await sendSms(to, `Your verification code is ${code}. It works for 10 minutes. Do not share it.`).catch(() => false))) console.error("find my key: SMS not sent");
+        return reply(same);
+      }
+
+      const no = { error: "Wrong or expired code. Please try again, or ask for a new code." };
+      const { data: r } = await sb.from("short_login").select("code_hash,expires,tries").eq("email", id).maybeSingle();
+      if (!r || new Date(r.expires).getTime() < Date.now() || r.tries >= 5) { wrongTry(ip); return reply(no, 400); }
+      // count the try first, so many guesses at the same moment cannot pass the limit of 5
+      const { data: mine } = await sb.from("short_login").update({ tries: r.tries + 1 }).eq("email", id).eq("tries", r.tries).select("email");
+      if (!mine?.length || hash(String(body.code || "").trim()) !== r.code_hash) { wrongTry(ip); return reply(no, 400); }
+      const out = [];
+      for (const b of await stays()) {
+        const { data: keys, error } = await sb.from("guest_access").select("pin,valid_from,valid_to,doors(name,locks(model))").eq("booking_id", b.id).eq("status", "active").gt("valid_to", new Date().toISOString());
+        if (error) throw new Error(error.message);
+        // deno-lint-ignore no-explicit-any
+        out.push({ booking_no: b.booking_no, keys: (keys ?? []).map((k: any) => ({ door: k.doors?.name || "Door", pin: k.pin, model: k.doors?.locks?.model || "lever" })), from: keys?.[0]?.valid_from || null, to: keys?.[0]?.valid_to || null });
+      }
+      await sb.from("short_login").delete().eq("email", id);   // one use only
+      return reply({ ok: true, stays: out });
     }
 
     if (action === "short_code") {
