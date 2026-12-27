@@ -1354,7 +1354,7 @@
     openGSheet('Door codes', '<div style="padding:8px 0 24px">' + stayKeys.map(function(k){
       return '<div style="display:flex;align-items:center;gap:16px;padding:12px 20px"><div style="width:56px;height:56px;border-radius:999px;background:#2E3A8C;display:flex;align-items:center;justify-content:center">' + (k.common ? GIC.door : GIC.bed).replace(/#FFFFFF/g,'#8FA2FF') + '</div>' +
         '<div><div style="font-size:15px;color:#A3A6AB">' + k.name + '</div><div style="font-size:24px;font-weight:700;color:#FFFFFF;letter-spacing:.06em">' + k.pin + '<span style="font-size:15px;color:#8A8D93;font-weight:400;letter-spacing:0"> &nbsp;' + endKey(k.lockType, true) + '</span>' + '</div></div></div>';
-    }).join('') + '<div style="padding:6px 20px 0;font-size:12.5px;color:#8A8D93">Sample codes. Real PINs are sent once the locks are connected.</div></div>');
+    }).join('') + '<div style="padding:6px 20px 0;font-size:12.5px;color:#8A8D93">' + (LIVE_KEYS ? 'Your codes work only from check-in until check-out.' : 'Sample codes. Real PINs are sent once the locks are connected.') + '</div></div>');
   }
   function openLocationSheet(){
     var map = '<svg viewBox="0 0 360 300" width="100%" style="display:block;background:#202124">' +
