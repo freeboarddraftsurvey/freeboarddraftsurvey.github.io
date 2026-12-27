@@ -6,15 +6,16 @@
 -- =====================================================================
 create or replace function staylock_pick_pin(p_booking uuid)
 returns text language plpgsql security definer set search_path = public as $$
-declare v_prop uuid; v_guest uuid; v_name text; v_tel text; v_pin text; i int := 0;
+declare v_prop uuid; v_guest uuid; v_name text; v_tel text; v_src text; v_pin text; i int := 0;
 begin
-  select bk.property_id, g.id, lower(trim(coalesce(g.first_name,'') || ' ' || coalesce(g.last_name,''))), regexp_replace(coalesce(g.phone,''), '\D', '', 'g')
-    into v_prop, v_guest, v_name, v_tel
+  select bk.property_id, g.id, lower(trim(coalesce(g.first_name,'') || ' ' || coalesce(g.last_name,''))), regexp_replace(coalesce(g.phone,''), '\D', '', 'g'), bk.source::text
+    into v_prop, v_guest, v_name, v_tel, v_src
     from bookings bk left join guests g on g.id = bk.guest_id where bk.id = p_booking;
-  -- a phone shared by guests with other names is the OTA's support line (Trip.com...): all of them would get one PIN, so do not use it
-  if length(v_tel) >= 7 and not exists (select 1 from guests o where o.property_id = v_prop and o.id <> v_guest
+  -- booked with us (short stay, website, front desk): the guest typed this phone, so always use it.
+  -- OTA bookings only: a phone shared by guests with other names is the OTA's support line (Trip.com...), so do not use it
+  if length(v_tel) >= 7 and (coalesce(v_src,'') in ('walk_in','official_site','mobile_website','front_desk','facebook','telegram') or not exists (select 1 from guests o where o.property_id = v_prop and o.id <> v_guest
         and right(regexp_replace(coalesce(o.phone,''), '\D', '', 'g'), 9) = right(v_tel, 9)
-        and lower(trim(coalesce(o.first_name,'') || ' ' || coalesce(o.last_name,''))) <> v_name) then
+        and lower(trim(coalesce(o.first_name,'') || ' ' || coalesce(o.last_name,''))) <> v_name)) then
     v_pin := right(v_tel, 4);
   end if;
   -- the same PIN cannot be on a lock twice: also count old keys not yet removed from the lock
@@ -80,4 +81,17 @@ begin
 end $$;
 revoke execute on function staylock_sync_booking(uuid) from public, anon, authenticated;
 
-select 'OK: new guest PINs are 4 digits' as result;
+-- result: the last 10 bookings with a key, and why each PIN was chosen
+select k.booking_no as booking, k.guest, k.last4 as phone_last4, k.pin,
+       case when k.pin = k.last4 then 'Phone number'
+            when length(k.tel) < 7 then 'No phone: random'
+            when u.no is not null then 'Random: ' || k.last4 || ' is still on the lock for booking #' || u.no
+            else 'Random: made with the old rule' end as why
+  from (select distinct on (bk.id) bk.id, bk.property_id, bk.booking_no, trim(coalesce(g.first_name,'') || ' ' || coalesce(g.last_name,'')) guest,
+               regexp_replace(coalesce(g.phone,''), '\D', '', 'g') tel, right(regexp_replace(coalesce(g.phone,''), '\D', '', 'g'), 4) last4, ga.pin
+          from guest_access ga join bookings bk on bk.id = ga.booking_id left join guests g on g.id = bk.guest_id
+         where ga.pin is not null and ga.status in ('pending','active','failed') order by bk.id) k
+  left join lateral (select b2.booking_no no from guest_access g2 left join bookings b2 on b2.id = g2.booking_id
+         where g2.property_id = k.property_id and g2.pin = k.last4 and g2.booking_id is distinct from k.id
+           and (g2.status in ('pending','active','failed') or g2.needs_sync) limit 1) u on true
+ order by k.booking_no desc limit 10;
