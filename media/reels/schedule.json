@@ -405,8 +405,13 @@
     "file": "media/reels/DraftSurvey_Reel_Tip12.mp4",
     "raw": "https://raw.githubusercontent.com/freeboarddraftsurvey/freeboarddraftsurvey.github.io/main/media/reels/DraftSurvey_Reel_Tip12.mp4",
     "caption": "📐 Draft Survey | Tip 12 · How it works: The ship's constant\n\nFree draft survey app on your phone — works offline. Made by a ship master ⚓\nfreeboarddraftsurvey.github.io\n\n#seafarer #maritime #chiefofficer #cargosurveyor #pinoyseaman #shipsconstant #chiefofficer #loading #freeboard",
-    "posted": false,
-    "batch": 2
+    "posted": true,
+    "batch": 2,
+    "links": {
+      "youtube": "https://youtube.com/shorts/JXpcOz0HW20",
+      "facebook": "https://www.facebook.com/reel/1703331577952133",
+      "instagram": "https://www.instagram.com/reel/DhcxtkXBC5n/"
+    }
   },
   {
     "app": "Port to Port",
