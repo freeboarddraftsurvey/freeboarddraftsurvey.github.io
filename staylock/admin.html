@@ -2208,21 +2208,45 @@ async function optTime(){
         catch (e) { optErr('Adjust Time', e); } }]]);
   } catch (e) { optErr('Adjust Time', e); }
 }
-// Passage Mode: lock stays open all day or between two times
-function optPassage(){
+// Passage Mode: the door stays open on the chosen days, all day or between two times. Shows what is on the lock now.
+var PM_D = [[1,'Mon'],[2,'Tue'],[3,'Wed'],[4,'Thu'],[5,'Fri'],[6,'Sat'],[7,'Sun']];
+function pmT(t){ var h = +t.slice(0, 2); return (h % 12 || 12) + ':' + t.slice(3) + (h < 12 ? ' AM' : ' PM'); }
+function pmText(c){ return (c.days.length === 7 ? 'Every day' : PM_D.filter(function(x){ return c.days.indexOf(x[0]) >= 0; }).map(function(x){ return x[1]; }).join(', ')) + ', ' + (c.all_day ? 'all day' : pmT(c.start) + ' to ' + pmT(c.end) + (c.start > c.end ? ' the next day' : '')); }
+async function optPassage(){
   if (!optLive()) return optNotLive('Passage Mode');
-  var i = 'style="width:100%;padding:12px;border:1px solid #DDD;border-radius:10px;font:inherit;margin-top:4px;box-sizing:border-box"';
-  var d = optSheet('Passage Mode', '<div style="color:#6B6E74;margin-bottom:10px">The lock stays open (no code needed) for the time you choose. Use for common areas, not guest rooms.</div>'
-    + '<label style="display:flex;gap:8px;align-items:center;padding:6px 0"><input type="radio" name="pm" value="off" checked> Off (normal locking)</label>'
-    + '<label style="display:flex;gap:8px;align-items:center;padding:6px 0"><input type="radio" name="pm" value="all"> On, all day</label>'
-    + '<label style="display:flex;gap:8px;align-items:center;padding:6px 0"><input type="radio" name="pm" value="hours"> On, between times (every day)</label>'
-    + '<div style="display:flex;gap:10px;margin-top:6px"><label style="flex:1;font-size:13px;color:#6B6E74">From<input id="pm-s" type="time" value="08:00" ' + i + '></label><label style="flex:1;font-size:13px;color:#6B6E74">To<input id="pm-e" type="time" value="18:00" ' + i + '></label></div>'
-    + '<label style="display:flex;gap:8px;align-items:center;padding:10px 0 0"><input type="checkbox" id="pm-a"> Unlock right away when it starts</label>',
-    [['Cancel'], ['Save', async function(b){ var v = (d.querySelector('input[name=pm]:checked') || {}).value;
-      b.textContent = 'Saving…'; b.disabled = true;
-      try { await lockOpt('passage', { on: v !== 'off', all_day: v === 'all', start: d.querySelector('#pm-s').value, end: d.querySelector('#pm-e').value, auto_unlock: d.querySelector('#pm-a').checked });
-        optSheet('Passage Mode', '<div style="color:#2F7A52;font-weight:700">✓ Saved on the lock</div><div style="color:#6B6E74;margin-top:4px">' + (v === 'off' ? 'Passage mode is off.' : v === 'all' ? 'The lock stays open all day.' : 'Open every day ' + d.querySelector('#pm-s').value + ' to ' + d.querySelector('#pm-e').value + '.') + '</div>'); }
-      catch (e) { optErr('Passage Mode', e); } }]]);
+  var room = currentRoom, c;
+  optBusy('Passage Mode', 'Checking the lock…');
+  try { c = await lockOpt('passage_get'); }
+  catch (e) { return optErr('Passage Mode', /Unknown option/.test(e.message) ? 'Update needed: deploy the new staylock-sync in Supabase first.' : e); }
+  if (c.supported === false) return optSheet('Passage Mode', '<div style="color:#6B6E74">This lock model has no Passage Mode.</div>');
+  var inp = 'style="width:100%;padding:12px;border:1px solid #DDD;border-radius:10px;font:inherit;margin-top:4px;box-sizing:border-box"', lab = 'style="display:flex;gap:10px;align-items:center;padding:9px 0"';
+  var d = optSheet('Passage Mode', '<div style="padding:12px 14px;border-radius:12px;font-weight:700;background:' + (c.on ? '#FBEFE3;color:#B5651D' : '#E7F0EA;color:#2F7A52') + '">' + (c.on ? 'Passage Mode is ON' : 'Passage Mode is OFF · door locks by itself') + (c.on ? '<div style="font-weight:500;font-size:13px">' + esc2(pmText(c)) + '</div>' : '') + '</div>'
+    + (room.common ? '' : '<div style="margin-top:10px;color:#C1472B;font-size:13.5px"><b>Careful:</b> this is a guest room. Anyone can enter while the door stays open.</div>')
+    + '<div style="font-weight:700;margin-top:14px">Keep the door open</div>'
+    + '<label ' + lab + '><input type="radio" name="pm" value="all"' + (c.all_day ? ' checked' : '') + '> All day (24 hours)</label>'
+    + '<label ' + lab + '><input type="radio" name="pm" value="hours"' + (c.all_day ? '' : ' checked') + '> Only between these times</label>'
+    + '<div id="pm-h" style="display:' + (c.all_day ? 'none' : 'flex') + ';gap:10px"><label style="flex:1;font-size:13px;color:#6B6E74">From<input id="pm-s" type="time" value="' + c.start + '" ' + inp + '></label><label style="flex:1;font-size:13px;color:#6B6E74">To<input id="pm-e" type="time" value="' + c.end + '" ' + inp + '></label></div>'
+    + '<div style="font-weight:700;margin:14px 0 8px">Days</div><div id="pm-d" style="display:flex;gap:6px;flex-wrap:wrap">' + PM_D.map(function(x){ return '<button type="button" data-d="' + x[0] + '" aria-pressed="' + (c.days.indexOf(x[0]) >= 0) + '">' + x[1] + '</button>'; }).join('') + '</div>'
+    + (c.auto_supported ? '<label ' + lab.replace('9px 0', '14px 0 0') + '><input type="checkbox" id="pm-a"' + (c.auto_unlock ? ' checked' : '') + '> Open by itself when the time starts</label>'
+      : '<div style="font-size:13px;color:#6B6E74;margin-top:12px">This lock does not open by itself when the time starts. Open it once (code, app or OPEN), then it stays open.</div>')
+    + '<label ' + lab + '><input type="checkbox" id="pm-n"> Open the door now too</label>'
+    + '<style>#pm-d button{border:1.5px solid #DDD;background:#fff;color:#111;border-radius:10px;padding:10px 11px;font:600 13px Inter,sans-serif}#pm-d button[aria-pressed=true]{background:#111;border-color:#111;color:#fff}</style>',
+    [c.on ? ['Turn OFF', function(){ save(false); }] : ['Cancel'], [c.on ? 'Save changes' : 'Turn ON', function(){ save(true); }]]);
+  d.querySelectorAll('[name=pm]').forEach(function(r){ r.onchange = function(){ d.querySelector('#pm-h').style.display = r.value === 'hours' ? 'flex' : 'none'; }; });
+  d.querySelectorAll('[data-d]').forEach(function(b){ b.onclick = function(){ b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') !== 'true'); }; });
+  async function save(on){
+    var v = { on: on, all_day: d.querySelector('[name=pm]:checked').value === 'all', start: d.querySelector('#pm-s').value, end: d.querySelector('#pm-e').value, auto_unlock: !!(d.querySelector('#pm-a') || {}).checked, open_now: d.querySelector('#pm-n').checked,
+      days: Array.prototype.filter.call(d.querySelectorAll('[data-d]'), function(b){ return b.getAttribute('aria-pressed') === 'true'; }).map(function(b){ return +b.dataset.d; }) };
+    if (on && !v.days.length) return uiAlert('Choose at least one day.');
+    if (on && !v.all_day && (!v.start || !v.end || v.start === v.end)) return uiAlert('Choose a start time and an end time.');
+    if (currentRoom !== room) return d.remove();
+    optBusy('Passage Mode', 'Saving on the lock… this can take up to a minute. Do not touch the keypad.');
+    try { var r = await lockOpt('passage', v);
+      var warn = function(t){ return '<div style="color:#C1472B;font-weight:600;margin-top:8px">' + t + '</div>'; };
+      optSheet('Passage Mode', '<div style="color:#2F7A52;font-weight:700">✓ Saved on the lock</div><div style="margin-top:4px">' + (on ? 'ON: ' + esc2(pmText(v)) + '.' : 'OFF: the door locks by itself again.') + '</div>'
+        + (r.now === 'opened' ? '<div style="margin-top:6px">The door was opened now.</div>' : r.now === 'locked' ? '<div style="margin-top:6px">The door was locked now.</div>' : r.now === 'open_failed' ? warn('The door did not open now. Open it once with a code or the app.') : r.now === 'lock_failed' ? warn('Please lock the door by hand once and check it. It may still be open.') : on && !r.auto ? '<div style="margin-top:6px;color:#6B6E74">Open the door once during this time. After that it stays open.</div>' : '')); }
+    catch (e) { optErr('Passage Mode', e); }
+  }
 }
 async function optAdminPin(pin){
   optBusy('Admin PIN', 'Sending the new admin PIN to the lock…');

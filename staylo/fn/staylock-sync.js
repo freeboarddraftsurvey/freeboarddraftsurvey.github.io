@@ -1391,7 +1391,7 @@ Deno.serve(async (req) => {
     }
 
     // ---------- lock Options menu (3 dots): everything the lock cloud can do through the gateway ----------
-    // op: info | time | passage | admin_pin | cards | autolock
+    // op: info | time | passage_get | passage | admin_pin | cards | autolock
     if (action === "lock_opt") {
       const { data: d } = await sb.from("doors").select("id,property_id,lock_id,locks(id,ttlock_lock_id,has_gateway,model)").eq("id", body.door_id).maybeSingle();
       if (!d || !propIds.includes(d.property_id)) return reply({ error: "Door not found." }, 404);
@@ -1423,6 +1423,19 @@ Deno.serve(async (req) => {
           // deno-lint-ignore no-explicit-any
           return reply({ ok: true, cards: (j?.list || []).map((c: any) => ({ name: c.cardName || "Card", number: String(c.cardNumber || "").slice(-4), from: c.startDate, to: c.endDate })) });
         }
+        // what the lock cloud says about a feature: true / false, null = unknown
+        const bit = (v: unknown, n: number): boolean | null => { try { return v ? ((BigInt("0x" + String(v)) >> BigInt(n)) & 1n) === 1n : null; } catch (_) { return null; } };
+        if (op === "passage_get") {
+          const [det, c] = await Promise.all([call("/v3/lock/detail"), call("/v3/lock/getPassageModeConfiguration").catch(() => null)]);
+          // deno-lint-ignore no-explicit-any
+          let L: any[] = []; try { L = typeof c?.cyclicConfig === "string" ? JSON.parse(c.cyclicConfig) : c?.cyclicConfig || []; } catch (_) { /* no schedule */ }
+          const hm = (m: number) => String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0");
+          const all = L.find((x) => x.isAllDay === 1), late = L.find((x) => x.isAllDay !== 1 && x.endTime >= 1439), early = L.find((x) => x.isAllDay !== 1 && x.startTime === 0 && x !== late);
+          const p = all || late || L[0] || null;
+          return reply({ ok: true, supported: bit(det.featureValue, 22), auto_supported: bit(det.featureValue, 46) === true, on: (c?.passageMode ?? det.passageMode) === 1,
+            auto_unlock: (c?.autoUnlock ?? det.passageModeAutoUnlock) === 1, all_day: p ? p.isAllDay === 1 : true, days: p?.weekDays?.length ? p.weekDays : [1, 2, 3, 4, 5, 6, 7],
+            start: p && p.isAllDay !== 1 ? hm(p.startTime) : "08:00", end: p && p.isAllDay !== 1 ? (p === late ? (early ? hm(early.endTime) : "00:00") : hm(p.endTime)) : "18:00" });
+        }
         // everything below writes to the lock: needs the gateway
         if (!lk.has_gateway) {
           const g = await call("/v3/gateway/listByLock").catch(() => ({ list: [] }));
@@ -1435,14 +1448,46 @@ Deno.serve(async (req) => {
           return reply({ ok: true, lockTime: r?.date ?? Date.now() });
         }
         if (op === "passage") {
-          const on = !!body.on, allDay = body.all_day !== false;
-          const toMin = (t: unknown) => { const m = /^(\d{1,2}):(\d{2})$/.exec(String(t || "")); return m ? +m[1] * 60 + +m[2] : null; };
-          const st = toMin(body.start), en = toMin(body.end);
-          if (on && !allDay && (st === null || en === null || st >= en)) return reply({ error: "Please choose a start time before the end time." }, 400);
-          await call("/v3/lock/configPassageMode", { passageMode: on ? 1 : 2, type: 2, isAllDay: allDay ? 1 : 2, weekDays: JSON.stringify([1, 2, 3, 4, 5, 6, 7]),
-            autoUnlock: body.auto_unlock ? 1 : 2, ...(on && !allDay ? { startDate: st, endDate: en } : {}) });
+          const on = !!body.on, D7 = [1, 2, 3, 4, 5, 6, 7];
+          const toMin = (t: unknown) => { const m = /^(\d{1,2}):(\d{2})$/.exec(String(t || "")); return m && +m[1] < 24 && +m[2] < 60 ? +m[1] * 60 + +m[2] : null; };
+          const days: number[] = Array.isArray(body.days) ? D7.filter((x) => body.days.map(Number).includes(x)) : D7;
+          const allDay = body.all_day !== false, st = toMin(body.start), en = toMin(body.end);
+          const cfg: Record<string, unknown>[] = [];
+          if (on) {
+            if (!days.length) return reply({ error: "Please choose at least one day." }, 400);
+            if (allDay) cfg.push({ isAllDay: 1, weekDays: days });
+            else if (st === null || en === null || st === en) return reply({ error: "Please choose a start time and an end time." }, 400);
+            else if (st < en) cfg.push({ isAllDay: 2, startTime: st, endTime: en, weekDays: days });
+            else {   // over midnight, e.g. 10 PM to 6 AM: until 11:59 PM, then from 12 AM the next day
+              cfg.push({ isAllDay: 2, startTime: st, endTime: 1439, weekDays: days });
+              if (en > 0) cfg.push({ isAllDay: 2, startTime: 0, endTime: en, weekDays: days.map((x) => x % 7 + 1).sort() });
+            }
+          }
+          const det = await call("/v3/lock/detail"), can = bit(det.featureValue, 22), canAuto = bit(det.featureValue, 46) === true;
+          if (can === false) return reply({ error: "This lock model has no Passage Mode." }, 400);
+          const auto = on && canAuto && !!body.auto_unlock;
+          // the gateway talks to the lock by Bluetooth, so one try can fail: try 3 times
+          let bad = "";
+          for (let n = 0; n < 3; n++) {
+            if (n) await new Promise((r) => setTimeout(r, 3000));
+            try {
+              await call("/v3/lock/configurePassageMode", { passageMode: on ? 1 : 2, type: 2, ...(on ? { cyclicConfig: JSON.stringify(cfg) } : {}), ...(canAuto ? { autoUnlock: auto ? 1 : 2 } : {}) });
+              bad = ""; break;
+            } catch (e) { bad = (e as Error).message; if (!/error (1|-3002|-3003|-3037|-2012|-4037):/.test(bad)) break; }
+          }
+          if (bad) {
+            const g = await call("/v3/gateway/listByLock").catch(() => ({ list: [] }));
+            // deno-lint-ignore no-explicit-any
+            const sig = ((g?.list) || []).map((x: any) => x.rssi).filter((x: unknown) => typeof x === "number").sort((a: number, b: number) => b - a)[0];
+            const why = /error 1:/.test(bad) ? "The gateway could not finish it on the lock (tried 3 times)." : bad;
+            return reply({ error: `Not changed. ${why}${sig !== undefined ? ` Gateway signal: ${sig} dBm (${sig > -75 ? "strong" : sig >= -85 ? "medium" : "weak"}).` : ""} Do not touch the keypad while saving. Check the batteries and the gateway, then try again.` }, 502);
+          }
           await sb.from("locks").update({ passage_mode: on, passage_from: on && !allDay ? body.start : null, passage_to: on && !allDay ? body.end : null }).eq("id", lk.id);
-          return reply({ ok: true });
+          // On: open the door now only when asked. Off: the lock can still be open, so lock it now.
+          let now = "";
+          if (on && body.open_now) { try { await call("/v3/lock/unlock"); now = "opened"; } catch (_) { now = "open_failed"; } }
+          if (!on) { try { await call("/v3/lock/lock"); now = "locked"; } catch (_) { now = "lock_failed"; } }
+          return reply({ ok: true, now, auto });
         }
         if (op === "admin_pin") {
           const pw = String(body.pin || "");
