@@ -666,7 +666,14 @@
     var text = input.value.trim();
     if (!text) return;
     input.value = '';
-    if (LIVE && LIVE.code && LIVE.email && navigator.onLine !== false) gAskAI(text); else gAsk(gIntent(text), text);
+    if (LIVE && LIVE.code && LIVE.email && navigator.onLine !== false) gAskAI(text);
+    else if (gIntent(text) && gIntent(text) !== 'unknown' && gReply(gIntent(text), text).indexOf('I am not sure about that one') < 0) gAsk(gIntent(text), text);
+    else {
+      // no booking signed in (demo) or no internet: say why the AI front desk cannot answer
+      messages.push({ from: 'guest', text: text });
+      messages.push({ from: 'staff', html: (LIVE && LIVE.code && LIVE.email ? 'You are offline. Please connect to the internet and send it again.' : '<b>You are not signed in to a booking.</b><br>To upgrade, extend or book here, please sign in with your booking number and your email, mobile number or last name. Then I can check the rooms for you.') + '<br><br>Or message our team:' + gDeskBtns(text) });
+      gMsgSave(); renderMessages();
+    }
   }
   // AI front desk: knows this guest's booking (guest-ai function). Offline or on error: the instant answers below.
   function gPlain(h){ var d = document.createElement('div'); d.innerHTML = String(h || '').replace(/<br\s*\/?>/gi, '\n').replace(/<a [^>]*>.*?<\/a>/gi, ''); return (d.textContent || '').trim(); }
