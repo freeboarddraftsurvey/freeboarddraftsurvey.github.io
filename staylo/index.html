@@ -6322,6 +6322,15 @@ function bkKeyBtnsWire(bkId){
 }
 function bkWifiWire(box){ Array.prototype.forEach.call(box.querySelectorAll('[data-wfe],[data-wf]'), function(el){ el.onclick = function(){ var c = el.dataset.wfe || el.dataset.wf, t = el.dataset.wf ? el : el.previousElementSibling;
   if(!t || !t.dataset.wf) return; var open = t.textContent === c; t.textContent = open ? '•'.repeat(Math.min(8, c.length)) : c; }; }); }
+// why a checked-in guest has no key
+async function noKeyWhy(bkId){
+  var r = await S.sb.from('booking_rooms').select('unit_id,check_out').eq('booking_id', bkId).eq('active', true), L = r.data || [];
+  if(r.error) return 'No key for this room yet.';
+  if(!L.length || L.some(function(x){ return !x.unit_id; })) return '<b style="color:#C1472B">No key: this booking has no room.</b><br>Tap Move room or Upgrade and choose the room again.';
+  if(L.every(function(x){ return new Date(x.check_out).getTime() <= Date.now(); })) return '<b style="color:#C1472B">No key: the check-out time already passed</b> ('+esc(fmtDT(L[0].check_out))+').<br>If the guest stays, tap Extend. If not, tap Check-out.';
+  var u = unitById(L[0].unit_id);
+  return '<b style="color:#C1472B">No key for '+esc(u ? u.name : 'this room')+'.</b><br>Check that it is ticked for its door: Smart locks › Doors.';
+}
 async function loadBkKeys(bkId, st, tried){ var box = document.getElementById('bkkeys'); if(!box) return; var hidePin = !!S.perms; // staff: key status only, the PIN is for the admin
   var r = await S.sb.from('guest_access').select('id,status,valid_from,valid_to,needs_sync,last_error,doors(name,kind)').eq('booking_id', bkId).in('status', ['pending','active','failed']);
   if(r.error){ box.innerHTML = lkMissing(r.error) ? '' : '<div class="dim" style="font-size:12.5px">'+esc(errText(r.error))+'</div>'; return; }
@@ -6337,7 +6346,7 @@ async function loadBkKeys(bkId, st, tried){ var box = document.getElementById('b
       + (L[0].valid_to ? '<div style="display:flex;justify-content:space-between;padding:10px 14px;background:#F7F8FA;font-size:12.5px;color:#4A4D52"><span>Works until '+esc(fmtDT(L[0].valid_to))+'</span><span>PIN: admin only</span></div>' : '')
       + L.map(function(k, i){ var x = kSt(k), common = k.doors && k.doors.kind==='common'; return '<div style="display:flex;align-items:center;gap:12px;padding:12px 14px;'+(i?'border-top:1px solid #F0F0F2':'')+'"><div style="width:34px;height:34px;border-radius:10px;background:#F4F5F7;color:#111;display:flex;align-items:center;justify-content:center;flex:0 0 auto">'+(common?BKI.building:BKI.door)+'</div><div style="flex:1;min-width:0"><div style="font-weight:700;font-size:14px">'+esc(k.doors?k.doors.name:'?')+'</div><b style="color:'+x[1]+';font-size:11.5px">'+esc(x[0])+'</b></div>'+(canTab('pin_view') ? '<div data-pinc="'+esc(k.doors?k.doors.name:'')+'" style="font:700 19px/1 ui-monospace,Menlo,monospace;letter-spacing:.14em">••••••</div>' : '')+'</div>'; }).join('')
       + (canTab('pin_view') ? '<div style="padding:10px 14px;border-top:1px solid #F0F0F2"><button class="btn sec" id="bk_pinshow" style="width:100%;display:flex;align-items:center;justify-content:center;gap:8px;padding:10px">'+BKI.eye+'Show guest PIN</button><div style="font-size:11px;color:#6B6E74;margin-top:6px;text-align:center">Needs your password and a selfie. Phone only. Every view is saved.</div></div>' : '')
-      + bkWifiHtml(W, L[0].valid_from) + '</div>' + (canTab('send_key') ? bkKeyBtns() : '') : '<div class="dim" style="font-size:12.5px;padding:6px 0">'+(st==='checked_in' ? 'No key for this room yet.' : 'Keys are made when the booking is confirmed.')+'</div>');
+      + bkWifiHtml(W, L[0].valid_from) + '</div>' + (canTab('send_key') ? bkKeyBtns() : '') : '<div class="dim" style="font-size:12.5px;padding:6px 0">'+(st==='checked_in' ? await noKeyWhy(bkId) : 'Keys are made when the booking is confirmed.')+'</div>');
     bkWifiWire(box); bkKeyBtnsWire(bkId);
     var ps = document.getElementById('bk_pinshow'); if(ps) ps.onclick = function(){ pinRevealFlow(bkId, box); };
     return;
@@ -6356,7 +6365,7 @@ async function loadBkKeys(bkId, st, tried){ var box = document.getElementById('b
             + (k.last_error && k.status!=='active' ? '<div style="font-size:11.5px;color:#8A5A00;padding:0 14px 10px 60px;margin-top:-6px">'+esc(k.last_error)+'</div>' : ''); }).join('')
       + bkWifiHtml(W, L[0].valid_from)
       + '<div style="padding:8px 14px 10px;font-size:11.5px;color:#6B6E74;border-top:1px solid #F0F0F2">Keypad: type the PIN, then # (room lock: then ✓).</div></div>'
-    : '<div class="dim" style="font-size:12.5px;padding:6px 0">'+(st==='checked_in' ? 'No key — this unit has no door yet (Smart locks › Doors).' : 'Keys are made at check-in.')+'</div>';
+    : '<div class="dim" style="font-size:12.5px;padding:6px 0">'+(st==='checked_in' ? await noKeyWhy(bkId) : 'Keys are made at check-in.')+'</div>';
   box.innerHTML = head + body + (L.length ? bkKeyBtns() : '');
   bkWifiWire(box); bkKeyBtnsWire(bkId);
   if(L.length) staffCall({ action:'pin_log', booking_id:bkId }).then(function(j){ var v = (j && j.views) || []; if(!v.length || !document.body.contains(box)) return;

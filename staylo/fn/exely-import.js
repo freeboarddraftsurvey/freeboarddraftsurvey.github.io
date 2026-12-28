@@ -228,32 +228,46 @@ async function apply(sb, p, cfg, own, b, modified, R) {
   const unmapped = stays.filter((s) => !s.rt);
   if (unmapped.length) { R.unmapped.add(unmapped[0].ex); if (!ex) return; }
 
+  // Exely wins only when Exely itself changed. A room, date or price changed by staff in Staylo (Move, Upgrade, Extend) stays.
+  // booking_rooms.ex_sig / bookings.ex_money = what Exely said last time (SQL staylo_exely_keep.sql; without it: as before)
+  const sigOf = (s) => [s.a, s.b, s.rt, s.room || ""].join("|"), moneySig = total + "|" + prepaid;
+  const { data: sg, error: sgErr } = await sb.from("booking_rooms").select("id,ex_sig").eq("booking_id", ex ? ex.id : "00000000-0000-0000-0000-000000000000");
+  const hasSig = !sgErr, sigs = {}; for (const x of sg || []) sigs[x.id] = x.ex_sig;
+
   if (ex) { // changed booking: follow the new dates / room type
     const rows = (ex.booking_rooms || []).filter((r) => r.active !== false);
     let changed = false;
     for (let i = 0; i < stays.length && i < rows.length; i++) {
       const s = stays[i], r = rows[i]; if (!s.rt) continue;
+      const sig = sigOf(s), old = sigs[r.id], wait = "?" + r.unit_id + "|" + sig;   // "?" = Exely moved the room, but it was not free yet
+      const save = async (v) => { if (hasSig && old !== v) await sb.from("booking_rooms").update({ ex_sig: v }).eq("id", r.id); };
+      if (hasSig && r.unit_id && old && old !== wait && (old === sig || old === "keep" || (old[0] === "?" && old.endsWith("|" + sig)))) { await save(sig); continue; }
+      if (hasSig && r.unit_id && old && old.split("|").length === 4 && old.split("|").slice(2).join("|") === sig.split("|").slice(2).join("|")) {   // Exely changed only the dates: keep the Staylo room
+        const dr = await sb.from("booking_rooms").update({ check_in: new Date(s.a).toISOString(), check_out: new Date(s.b).toISOString(), adults: s.adults, ex_sig: sig }).eq("id", r.id);
+        if (!dr.error) { changed = true; continue; }
+      }
       let want = null, wantId = null;
       if (s.room) { const { data: wu } = await sb.from("units").select("id").eq("property_id", p).eq("active", true).ilike("name", s.room).limit(2); if (wu && wu.length === 1 && wu[0].id !== r.unit_id) { want = s.room; wantId = wu[0].id; } }
       const same = Date.parse(r.check_in) === s.a && Date.parse(r.check_out) === s.b && r.room_type_id === s.rt;
       let uid = r.unit_id;
       if (want && same) {   // only the room moved in Exely: move it here too if that room is free, else keep the room it has
         const got = await pickUnit(sb, p, s.rt, own, s.a, s.b, r.id, want);
-        if (got !== wantId) continue;
+        if (got !== wantId) { await save(wait); continue; }
         uid = got;
-      } else if (same) continue;
+      } else if (same) { await save(sig); continue; }
       else if (want || r.room_type_id !== s.rt || !uid) uid = (await pickUnit(sb, p, s.rt, own, s.a, s.b, r.id, want)) || (r.room_type_id === s.rt ? uid : null);
       if (uid && uid === r.unit_id && !same) {
         const { data: clash } = await sb.from("booking_rooms").select("id").eq("unit_id", uid).eq("active", true).neq("id", r.id).lt("check_in", new Date(s.b).toISOString()).gt("check_out", new Date(s.a).toISOString()).limit(1);
         if (clash && clash.length) uid = await pickUnit(sb, p, s.rt, own, s.a, s.b, r.id, s.room);
       }
-      const upd = { room_type_id: s.rt, unit_id: uid, check_in: new Date(s.a).toISOString(), check_out: new Date(s.b).toISOString(), adults: s.adults };
+      const upd = { room_type_id: s.rt, unit_id: uid, check_in: new Date(s.a).toISOString(), check_out: new Date(s.b).toISOString(), adults: s.adults, ...(hasSig ? { ex_sig: sig } : {}) };
       let ur = await sb.from("booking_rooms").update(upd).eq("id", r.id);
       if (ur.error && ur.error.code === "23P01") { upd.unit_id = null; R.noroom++; ur = await sb.from("booking_rooms").update(upd).eq("id", r.id); }
       changed = true;
     }
     const src = source(b), pd = Math.max(paidFor(src, total, prepaid), Math.min(Number(ex.paid) || 0, total)); // keep payments taken at the front desk
-    const patch = { ex_modified: modified, total, paid: pd };
+    const { data: mo } = hasSig ? await sb.from("bookings").select("ex_money").eq("id", ex.id).maybeSingle() : { data: null };
+    const patch = mo && mo.ex_money === moneySig ? { ex_modified: modified } : { ex_modified: modified, total, paid: pd, ...(hasSig ? { ex_money: moneySig } : {}) };
     if (ex.source === "channel_manager" && src !== "channel_manager") {   // the OTA is now known
       patch.source = src;
       if (src === "hostelworld") {   // was counted as fully paid: Hostelworld only takes a deposit. Keep payments saved in Staylo.
@@ -275,7 +289,7 @@ async function apply(sb, p, cfg, own, b, modified, R) {
   // new booking
   const gid = await guestId(sb, p, b);
   const src = source(b), pd = paidFor(src, total, prepaid);
-  const ins = await sb.from("bookings").insert({ property_id: p, guest_id: gid, status: statusFor(src, total, pd), source: src, channel_ref: b.externalNumber ? String(b.externalNumber) : null,
+  const ins = await sb.from("bookings").insert({ ...(hasSig ? { ex_money: moneySig } : {}), property_id: p, guest_id: gid, status: statusFor(src, total, pd), source: src, channel_ref: b.externalNumber ? String(b.externalNumber) : null,
     booked_at: b.createdDateTime ? new Date(t8(b.createdDateTime) || Date.now()).toISOString() : new Date().toISOString(), currency: b.currencyCode || "PHP", total, paid: pd,
     import_ref: ref, ex_modified: modified, notes: "From Exely No. " + no + (b.externalNumber ? " (channel No. " + b.externalNumber + ")" : "") + (stays[0].plan ? " | Rate plan: " + stays[0].plan : "") }).select("id").single();
   if (ins.error) throw new Error("Saving booking " + no + ": " + ins.error.message);
@@ -284,7 +298,7 @@ async function apply(sb, p, cfg, own, b, modified, R) {
     if (!s.rt) continue;
     const uid = await pickUnit(sb, p, s.rt, own, s.a, s.b, null, s.room);
     if (!uid) R.noroom++;
-    rows.push({ booking_id: ins.data.id, property_id: p, room_type_id: s.rt, unit_id: uid, check_in: new Date(s.a).toISOString(), check_out: new Date(s.b).toISOString(), adults: s.adults, price: s.price, active: true });
+    rows.push({ booking_id: ins.data.id, property_id: p, room_type_id: s.rt, unit_id: uid, check_in: new Date(s.a).toISOString(), check_out: new Date(s.b).toISOString(), adults: s.adults, price: s.price, active: true, ...(hasSig ? { ex_sig: sigOf(s) } : {}) });
   }
   let ri = await sb.from("booking_rooms").insert(rows);
   if (ri.error && ri.error.code === "23P01") { // room taken after all: save without a room, staff picks one
