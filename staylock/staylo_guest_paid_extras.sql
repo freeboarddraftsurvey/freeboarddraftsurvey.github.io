@@ -8,7 +8,7 @@
 alter table xendit_invoices add column if not exists apply jsonb;
 
 -- price check (p_apply = false) or add to the booking (p_apply = true)
--- p_extras: { "early": "11:00", "late": "17:00", "svc": [{ "id": "...", "q": 1 }], "upgrade": "<room type id>" }
+-- p_extras: { "early": "11:00", "late": "17:00", "svc": [{ "id": "...", "q": 1 }], "upgrade": "<room type id>", "unit": "<room id the guest chose>" }
 create or replace function public.guest_extras_core(p_booking uuid, p_extras jsonb, p_apply boolean default false)
 returns jsonb language plpgsql volatile security definer set search_path = public as $$
 declare b bookings; br record; pr properties; st jsonb; rul jsonb; rid uuid; night numeric; nights int; it jsonb; qn int; mul int; sv record;
@@ -73,8 +73,10 @@ begin
       and not exists (select 1 from booking_rooms x join bookings xb on xb.id = x.booking_id
         where x.unit_id = u.id and coalesce(x.active, true) and xb.status not in ('cancelled', 'no_show', 'checked_out')
           and x.check_in < t_out and x.check_out > t_in)
-      order by u.name limit 1;
+      order by (u.id::text = coalesce(p_extras->>'unit', '')) desc, u.name limit 1;   -- the room the guest chose first
     if up_unit is null then raise exception 'Sorry, no % room is free for your whole stay.', up_name; end if;
+    -- before payment the chosen room must be free. After payment: if it was taken meanwhile, another room of the same type.
+    if not p_apply and coalesce(p_extras->>'unit', '') <> '' and up_unit::text <> p_extras->>'unit' then raise exception 'Sorry, this room was just taken. Please choose another room.'; end if;
     nd := case when hourly then 1 else nights end;
     select sum(case when coalesce(br.adults, 1) >= 2 then coalesce(price_2, price_1) else price_1 end), count(*)
       into np, qn from daily_rates
@@ -82,7 +84,7 @@ begin
         and rate_date in (select (d_in + g)::date from generate_series(0, nd - 1) g);
     if np is null or qn < nd then raise exception 'There is no price for % on your dates. Please message us.', up_name; end if;
     u_amt := greatest(0, round(np - coalesce(br.price, 0), 2));
-    lines := lines || jsonb_build_object('d', 'Room upgrade to ' || up_name, 'a', u_amt);
+    lines := lines || jsonb_build_object('d', 'Room upgrade to ' || up_name || (select case when name ~ '^\d+$' then ' · Room ' else ' · ' end || name from units where id = up_unit), 'a', u_amt);
   end if;
 
   -- extra services: price from the services table
@@ -127,7 +129,7 @@ create or replace function public.guest_extras_options(p_booking uuid)
 returns jsonb language plpgsql stable security definer set search_path = public as $$
 declare b bookings; br record; pr properties; st jsonb; rul jsonb; rid uuid; night numeric; nights int; hourly boolean; d_in date; d_out date;
         early jsonb := '[]'; late jsonb := '[]'; svc jsonb := '[]'; ups jsonb := '[]'; bd jsonb; r record; np numeric; nc int; nd int;
-        fmt text := 'HH24:MI';
+        fmt text := 'HH24:MI'; rooms jsonb;
 begin
   select * into b from bookings where id = p_booking; if b.id is null then return null; end if;
   select * into br from booking_rooms where booking_id = b.id and coalesce(active, true) order by check_in limit 1;
@@ -162,14 +164,16 @@ begin
     into svc from services s where s.property_id = b.property_id and s.active and coalesce(s.price, 0) > 0;
   nd := case when hourly then 1 else nights end;
   for r in select t.id, t.name, t.max_guests from room_types t where t.property_id = b.property_id and coalesce(t.active, true) and t.id <> br.room_type_id loop
-    if not exists (select 1 from units u where u.room_type_id = r.id and coalesce(u.active, true) and coalesce(u.status, '') not in ('out_of_order', 'ooo')
+    select jsonb_agg(jsonb_build_object('id', u.id, 'room', u.name, 'clean_now', coalesce(u.status, '') <> 'dirty') order by u.name) into rooms
+      from units u where u.room_type_id = r.id and u.property_id = b.property_id and coalesce(u.active, true) and coalesce(u.status, '') not in ('out_of_order', 'ooo')
         and not exists (select 1 from booking_rooms x join bookings xb on xb.id = x.booking_id
           where x.unit_id = u.id and coalesce(x.active, true) and xb.status not in ('cancelled', 'no_show', 'checked_out')
-            and x.check_in < br.check_out and x.check_out > br.check_in)) then continue; end if;
+            and x.check_in < br.check_out and x.check_out > br.check_in);
+    if rooms is null then continue; end if;
     select sum(case when coalesce(br.adults, 1) >= 2 then coalesce(price_2, price_1) else price_1 end), count(*) into np, nc from daily_rates
       where rate_plan_id = br.rate_plan_id and room_type_id = r.id and rate_date in (select (d_in + g)::date from generate_series(0, nd - 1) g);
     if np is null or nc < nd then continue; end if;
-    ups := ups || jsonb_build_object('room_type_id', r.id, 'name', r.name, 'max_guests', r.max_guests, 'extra_cost', greatest(0, round(np - coalesce(br.price, 0), 2)));
+    ups := ups || jsonb_build_object('room_type_id', r.id, 'name', r.name, 'max_guests', r.max_guests, 'free_rooms', rooms, 'extra_cost', greatest(0, round(np - coalesce(br.price, 0), 2)));
   end loop;
   return jsonb_build_object('can_add', true, 'started', br.check_in <= now(),
     'check_in', to_char(br.check_in at time zone pr.timezone, 'YYYY-MM-DD HH24:MI'), 'check_out', to_char(br.check_out at time zone pr.timezone, 'YYYY-MM-DD HH24:MI'),

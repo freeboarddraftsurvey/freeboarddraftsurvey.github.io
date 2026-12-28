@@ -115,7 +115,7 @@ Deno.serve(async (req) => {
   const ext = "staylo_" + b.booking_no + (kind || "_") + Date.now();
   const what = xn ? xn + " extra person" + (xn > 1 ? "s" : "") + " x " + xNights + " night" + (xNights > 1 ? "s" : "") + " · booking #" + b.booking_no
     : apply ? (applyText.slice(0, 120) + " · booking #" + b.booking_no) : (body.amount ? "Payment for booking #" : "Room booking #") + b.booking_no;
-  const inv = { external_id: ext, amount: due, currency: b.currency || "PHP", description: what + " · " + name, invoice_duration: left || 86400,
+  const inv = { external_id: ext, amount: due, currency: b.currency || "PHP", description: what + " · " + name, invoice_duration: left || (apply && Number(body.minutes) >= 5 ? Math.min(1440, Number(body.minutes)) * 60 : 86400),
     // Xendit's own "complete your order" emails are off: the guest gets 8 Hostel's emails (booking + confirmation) instead
     customer_notification_preference: { invoice_created: [], invoice_reminder: [], invoice_paid: [] },
     customer: { given_names: g.first_name || "Guest", surname: g.last_name || undefined, email: g.email || undefined, mobile_number: g.phone && /^\+?\d{10,15}$/.test(String(g.phone).replace(/[\s-]/g, "")) ? String(g.phone).replace(/[\s-]/g, "") : undefined },

@@ -677,7 +677,7 @@
     var reply = null, why = '';
     if (!LIVE.code || !LIVE.email) why = 'not signed in';
     else try {
-      var ctl = new AbortController(), to = setTimeout(function(){ ctl.abort(); }, 25000);
+      var ctl = new AbortController(), to = setTimeout(function(){ ctl.abort(); }, 55000);
       var r = await fetch(SUPABASE_URL + '/functions/v1/guest-ai', { method: 'POST', signal: ctl.signal, headers: { 'Content-Type': 'application/json', apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY }, body: JSON.stringify({ code: LIVE.code, email: LIVE.email, messages: hist, loc: (G_LOC && Date.now() - G_LOC.at < 15 * 60e3) ? { lat: G_LOC.lat, lng: G_LOC.lng, acc: G_LOC.acc } : null, back: location.origin + location.pathname + (typeof G_APP !== 'undefined' && G_APP ? '?app=1' : '') }) });
       clearTimeout(to);
       var j = await r.json().catch(function(){ return {}; });
@@ -691,12 +691,13 @@
   // extension booked by the front desk chat: card with Pay now, then the chat watches for the payment
   function gPeso(v){ return '₱' + Number(v || 0).toLocaleString('en-US', { maximumFractionDigits: 2 }); }
   function gBookCard(b){
-    try { localStorage.setItem('sl_paywait', JSON.stringify({ no: b.no, at: Date.now(), url: b.url || '', extra: b.extra || 0, add: b.add || '' })); } catch (e) {}
+    try { localStorage.setItem('sl_paywait', JSON.stringify({ no: b.no, at: Date.now(), url: b.url || '', extra: b.extra || 0, add: b.add || '', moved: b.moved ? 1 : 0, fresh: b.fresh ? 1 : 0, room: b.room || '' })); } catch (e) {}
     setTimeout(gPayWatch, 4000);
     return '<div style="margin-top:10px;padding:12px;border-radius:12px;background:#F2F7F3;border:1px solid #CFE6D5;color:#111">'
-      + '<div style="font-weight:700">' + (b.add ? 'Add to booking #' : b.extra ? 'Extra person · booking #' : 'Extension booking #') + gEsc(b.no) + '</div>'
+      + '<div style="font-weight:700">' + (b.add ? 'Add to booking #' : b.extra ? 'Extra person · booking #' : b.fresh ? 'New booking #' : 'Extension booking #') + gEsc(b.no) + '</div>'
       + '<div style="font-size:13px;margin-top:3px">' + gEsc((b.room ? b.room + ' · ' : '') + (b.nights ? b.nights + ' night' + (b.nights > 1 ? 's' : '') + ' · ' : '')) + 'Total ' + gPeso(b.total) + '</div>'
-      + (b.url ? '<a class="mb" style="background:#1E7A35;margin-top:10px;display:inline-block" href="' + gEsc(b.url) + '" onclick="return gPayOpen(this.href)">Pay now →</a><div style="font-size:12px;color:#4A4D52;margin-top:6px">GCash, Maya, card or bank. I will confirm here once it is paid.</div>'
+      + (b.policy ? '<div style="font-size:12.5px;margin-top:8px;padding:8px 10px;border-radius:9px;background:#FFF4E0;color:#7A4A00"><b>Please check before you pay.</b> Is this the right room and date?<br>' + gEsc(b.policy) + '</div>' : '')
+      + (b.url ? '<a class="mb" style="background:#1E7A35;margin-top:10px;display:inline-block" href="' + gEsc(b.url) + '" onclick="return gPayOpen(this.href)">Pay now →</a><div style="font-size:12px;color:#4A4D52;margin-top:6px">GCash, Maya, card or bank. Please pay within 30 minutes. After payment you get the receipt, the confirmation and your smart key.</div>'
         : '<div style="font-size:13px;margin-top:8px">Payment: ' + gEsc(b.pay_name || 'at the hostel') + '. Our team will send you the payment details.</div>')
       + '</div>';
   }
@@ -710,10 +711,10 @@
     try {
       var r = await fetch(SUPABASE_URL + '/functions/v1/guest-ai', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY }, body: JSON.stringify({ code: LIVE.code, email: LIVE.email, check: w.no }) });
       var j = await r.json().catch(function(){ return {}; });
-      if (j.gone) { localStorage.removeItem('sl_paywait'); return; }
+      if (j.gone) { localStorage.removeItem('sl_paywait'); messages.push({ from: 'staff', html: 'The payment time for ' + (w.room ? '<b>' + gEsc(w.room) + '</b>' : 'your request') + ' is over, so nothing was changed. If you still want it, just tell me and I will check again. 😊' }); gMsgSave(); renderMessages(); return; }
       if (j.paid && w.add) {
         localStorage.removeItem('sl_paywait');
-        messages.push({ from: 'staff', html: '✅ <b>Payment received — your booking is updated!</b><br>' + gEsc(w.add) + '.<br>Your door code follows the new times by itself. We sent the details by email and SMS. 😊' });
+        messages.push({ from: 'staff', html: '✅ <b>Payment received — your booking is updated!</b><br>' + gEsc(w.add) + (w.moved ? '.<br>Your smart key and PIN now open your new room. Please move your things now: the key of your old room stops working.' : '.<br>Your door code follows the new times by itself.') + ' We sent the receipt and details by email and SMS. 😊' });
         gMsgSave(); renderMessages();
         try { if (navigator.vibrate) navigator.vibrate(150); } catch (e) {}
         return;
@@ -721,6 +722,13 @@
       if (j.paid && w.extra) {
         localStorage.removeItem('sl_paywait');
         messages.push({ from: 'staff', html: '✅ <b>Payment received — ' + gEsc(String(w.extra)) + ' extra person' + (w.extra > 1 ? 's' : '') + ' added to your room!</b><br>We will prepare an extra foam mattress, pillow and blanket for each. The confirmation is in your email. Enjoy your stay! 😊' });
+        gMsgSave(); renderMessages();
+        try { if (navigator.vibrate) navigator.vibrate(150); } catch (e) {}
+        return;
+      }
+      if (j.paid && w.fresh) {
+        localStorage.removeItem('sl_paywait');
+        messages.push({ from: 'staff', html: '✅ <b>Payment received, your new booking #' + gEsc(w.no) + ' is confirmed!</b><br>' + gEsc(w.room || '') + '.<br>The receipt, the confirmation and the smart key for that stay are sent to your email. The key turns on at your new check-in time. See you! 😊' });
         gMsgSave(); renderMessages();
         try { if (navigator.vibrate) navigator.vibrate(150); } catch (e) {}
         return;
