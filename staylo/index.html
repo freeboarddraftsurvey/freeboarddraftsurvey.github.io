@@ -322,6 +322,11 @@ function closeSheet(){ var b = document.getElementById('sheetbg'); if(b) b.remov
 async function init(){
   if(!window.supabase){ $app.innerHTML = '<div class="login"><h1>Staylo</h1><div class="err">'+t('err_lib')+'</div></div>'; return; }
   S.sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+  // opened with the "Front Desk" button in StayLock: sign in with the one-time code, no password to type
+  var sso = (location.hash.match(/^#sso=([^&]+)/) || [])[1];
+  if(sso){ history.replaceState(null, '', location.pathname + location.search);
+    $app.innerHTML = '<div class="login" style="text-align:center">'+logo(52)+'<div class="dim" style="margin-top:12px">Signing in…</div></div>';
+    try{ sso = decodeURIComponent(sso); var vr = await S.sb.auth.verifyOtp({ token_hash: sso, type: 'magiclink' }); if(vr.error) await S.sb.auth.verifyOtp({ token_hash: sso, type: 'email' }); }catch(e){} }
   var r = await S.sb.auth.getSession();
   S.user = r.data && r.data.session ? r.data.session.user : null;
   S.sb.auth.onAuthStateChange(function(ev, session){ if(ev==='SIGNED_OUT'){ S.user=null; renderLogin(); } });

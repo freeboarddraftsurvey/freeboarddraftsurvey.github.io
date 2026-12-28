@@ -508,6 +508,12 @@ Deno.serve(async (req) => {
         return reply({ ok: true, token: tok, expires: new Date(win.end).toISOString(), name: st.name, shift: NAME[st.shift] || "" });
       };
       // the same person in Staylo (Team, same email, same organization) -> one password for both apps
+      // the Staylo account of this staff, only when it is active and not an owner / manager
+      const stayloPlain = async (st: Record<string, any>) => {
+        const uid = await stayloUser(st); if (!uid) return null;
+        const { data: s3 } = await sb.from("staff").select("role,active").eq("id", uid).maybeSingle();
+        return s3 && s3.active !== false && !["owner", "manager"].includes(s3.role) ? uid : null;
+      };
       const stayloUser = async (st: Record<string, any>) => {
         const { data: pr } = await sb.from("properties").select("organization_id").eq("id", st.property_id).maybeSingle();
         for (let page = 1; page <= 10; page++) {
@@ -571,6 +577,15 @@ Deno.serve(async (req) => {
           return reply({ error: "Wrong email or password." }, 401);
         }
         if (st.fail_count) await sb.from("sl_staff").update({ fail_count: 0, locked_until: null }).eq("id", st.id);
+        // one password: the correct StayLock password becomes the Staylo password too (never for an owner or manager)
+        try {
+          const uid = await stayloPlain(st);
+          if (uid) {
+            const chk = createClient(Deno.env.get("SUPABASE_URL")!, req.headers.get("apikey") || Deno.env.get("SUPABASE_ANON_KEY")!, { auth: { persistSession: false, autoRefreshToken: false } });
+            const { error: pe } = await chk.auth.signInWithPassword({ email: String(st.email), password: String(body.password) });
+            if (pe && /invalid login/i.test(pe.message)) await sb.auth.admin.updateUserById(uid, { password: String(body.password) });
+          }
+        } catch (_) { /* Staylo password stays as it was */ }
         return await startSession(st);
       }
       const me = await who();
@@ -579,6 +594,16 @@ Deno.serve(async (req) => {
       const PERMS = ["rooms", "common", "pin", "attendance", "messages", "alerts", "staylo"];
       const can = (k: string) => !Array.isArray(me.perms) || me.perms.includes(k);
       const NOPE = (what: string) => reply({ error: "You have no permission to " + what + ". Ask the admin." }, 403);
+      // "Front Desk" button: open Staylo already signed in, with this staff's own Staylo account (one-time code, used once)
+      if (action === "sl_staylo") {
+        if (!can("staylo")) return NOPE("open Staylo");
+        if (!(await stayloUser(me))) return reply({ error: "You are not in Staylo yet. Ask the admin to add " + me.email + " in Staylo → Settings → Staff & roles." }, 404);
+        if (!(await stayloPlain(me))) return reply({ error: "Please sign in to Staylo with your password.", manual: true }, 403);
+        const { data: gl, error: ge } = await sb.auth.admin.generateLink({ type: "magiclink", email: String(me.email).toLowerCase() });
+        const code = gl?.properties?.hashed_token;
+        if (ge || !code) return reply({ error: "Could not open Staylo. Try again.", manual: true }, 502);
+        return reply({ ok: true, code });
+      }
       if (action === "sl_logout") { await sb.from("sl_sessions").delete().eq("token_hash", await sha(String(body.token))); return reply({ ok: true }); }
 
       // shared rooms (dorm / capsule pods): admin lets staff open them even while guests stay inside
