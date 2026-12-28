@@ -1659,7 +1659,7 @@ async function submitBookingCode(){
   btn.textContent = 'CONTINUE'; btn.disabled = false;
   if (res.error) {
     if (/guest_stay/.test(res.error.message || '')) gCodeMsg('Guest check-in is not switched on yet for this property. Type DEMO to look around.');
-    else gCodeMsg('Something went wrong. Try again.');
+    else gCodeMsg(/Too many/.test(res.error.message || '') ? res.error.message : 'Something went wrong. Try again.');
     return;
   }
   if (!res.data && /[a-z]/i.test(email) && email.indexOf('@') < 0) {
