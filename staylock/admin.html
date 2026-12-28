@@ -228,6 +228,7 @@ function uiPrompt(t, v){ return uiDialog({ text: t, input: true, value: v, cance
       <div class="drawer-item staff-keep" id="drawer-timein" onclick="closeMenu();staffTimeIn()" style="display:none;padding:0 0 0 20px;gap:18px"><div style="width:26px;display:flex;justify-content:center;flex:0 0 auto"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></div><span style="font-size:15.5px;color:#111111">Time in (selfie)</span></div>
       <div class="drawer-sec">Settings</div>
       <div class="drawer-item" onclick="closeMenu();showScreen('preferences')" style="padding:0 0 0 20px;gap:18px"><div style="width:26px;display:flex;justify-content:center;flex:0 0 auto"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.6 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.6-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></div><div style="flex:1;padding:18px 16px 18px 0;border-bottom:1px solid #EFEFF1"><div style="font-size:16px;color:#111111">Preferences</div></div></div>
+      <div class="drawer-item staff-keep" id="drawer-switch" onclick="closeMenu();slSwitch(/[?&]staff\b/.test(location.search)?'admin':'staff')" style="padding:0 0 0 20px;gap:18px"><div style="width:26px;display:flex;justify-content:center;flex:0 0 auto"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h14M14 4l4 4-4 4M20 16H6M10 12l-4 4 4 4"/></svg></div><div style="flex:1;padding:18px 16px 18px 0;"><div id="drawer-switch-t" style="font-size:16px;color:#111111">Switch to Staff</div></div></div>
       <div class="drawer-item logout" onclick="closeMenu();confirmLogout()" style="padding:0 0 0 20px;gap:18px"><div style="width:26px;display:flex;justify-content:center;flex:0 0 auto"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10 4H4v16h6"/><rect x="4" y="4" width="8" height="16" rx="1"/><path d="M14 12h7M18 9l3 3-3 3"/><circle cx="9" cy="12" r=".8" fill="#111111"/></svg></div><div style="flex:1;padding:18px 16px 18px 0;"><div style="font-size:16px;color:#111111">Log Out</div></div></div>
     </div>
     <div style="padding:14px 20px 20px;display:flex;align-items:center;gap:12px;border-top:1px solid #EFEFF1"><div style="width:36px;height:36px;flex:0 0 auto"><svg width="36" height="36" viewBox="0 0 100 100"><rect x="2" y="2" width="96" height="96" rx="24" fill="#111111"/><path d="M18 40 L50 16 L82 40" fill="none" stroke="#FFFFFF" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><circle cx="34" cy="64" r="11" fill="none" stroke="#FFFFFF" stroke-width="7"/><path d="M45 64 H82 M72 64 V74 M80 64 V71" fill="none" stroke="#FFFFFF" stroke-width="7" stroke-linecap="round"/></svg></div><div><div style="font-weight:800;font-size:15px;color:#111111">StayLock</div><div style="font-size:12px;color:#8A8D93">App Version 1.0.0</div></div></div>
@@ -1905,6 +1906,7 @@ var LIVE = { sb: null, user: null, staff: null, prop: null, mode: 'preview' };
     '#sl-login input{width:100%;height:48px;border:1px solid #E4E5E8;border-radius:12px;padding:0 14px;font-size:16px;background:#F5F5F6;color:#111}' +
     '#sl-login button{width:100%;height:50px;border:0;border-radius:999px;font-size:15px;font-weight:700;margin-top:20px;cursor:pointer}' +
     '#sl-login .pri{background:#111;color:#fff}#sl-login .sec{background:#fff;color:#111;border:1px solid #E4E5E8;margin-top:10px}' +
+    '#sl-login .slsw{display:flex;gap:4px;padding:4px;margin:20px 0 2px;border-radius:999px;background:#EFEFF1}#sl-login .slsw button{flex:1;height:44px;margin:0;background:none;color:#4A4D52}#sl-login .slsw button[aria-pressed=true]{background:#111;color:#fff}' +
     '#sl-login .err{color:#C1472B;font-size:13px;margin-top:12px;min-height:18px}' +
     '#sl-login .foot{font-size:12px;color:#8A8D93;margin-top:18px;text-align:center;line-height:1.5}' +
     '.lchip{flex:0 1 170px;display:flex;align-items:center;justify-content:center;gap:10px;background:#E3E8EF;border-radius:999px;padding:14px 16px;font:500 20px/1 Inter,system-ui,sans-serif;color:#111;cursor:pointer;white-space:nowrap}.lchip:active{transform:scale(.97)}' +
@@ -1916,20 +1918,31 @@ var LIVE = { sb: null, user: null, staff: null, prop: null, mode: 'preview' };
     '<div class="box">' +
       '<div style="width:52px;height:52px;border-radius:14px;background:#111;display:flex;align-items:center;justify-content:center">' +
         '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></div>' +
-      '<h1>StayLock</h1>' +
+      slSwitchHtml(false) +
+      '<h1>StayLock Admin</h1>' +
       '<p>Sign in with your Staylo account. Your rooms and doors come from Staylo.</p>' +
       '<label>EMAIL</label><input id="sl-email" type="email" autocomplete="username" placeholder="you@example.com">' +
       '<label>PASSWORD</label><input id="sl-pass" type="password" autocomplete="current-password" placeholder="••••••••">' +
       '<button class="pri" id="sl-go" onclick="liveLogin()">Sign in</button>' +
       '<button class="sec" onclick="usePreview()">Look around with sample data</button>' +
-      '<button class="sec" onclick="location.href=\'admin.html?staff=1' + (window.StayLockNative ? '&app=1' : '') + '\'">I am staff</button>' +
       '<div class="err" id="sl-err"></div>' +
-      '<div class="foot">Same account as Staylo PMS.<br>Staff: tap "I am staff" and sign in with your own email.</div>' +
+      '<div class="foot">Same account as Staylo PMS.<br>Staff: tap Staff above and sign in with your own email.</div>' +
     '</div>';
   document.body.appendChild(d);
   document.getElementById('sl-pass').addEventListener('keydown', function(e){ if (e.key === 'Enter') liveLogin(); });
 })();
 
+/* Admin | Staff: change side on the same phone, from the sign-in card or the menu */
+function slSwitchHtml(staff){
+  var b = function(on, m, t){ return '<button type="button" aria-pressed="' + on + '" onclick="slSwitch(\'' + m + '\')">' + t + '</button>'; };
+  return '<div class="slsw" role="group" aria-label="Sign in as">' + b(!staff, 'admin', 'Admin') + b(staff, 'staff', 'Staff') + '</div>';
+}
+function slSwitch(mode){
+  if ((mode === 'staff') === /[?&]staff\b/.test(location.search)) return;
+  try { if (mode === 'staff') localStorage.setItem('sl_last_mode', 'staff'); else localStorage.removeItem('sl_last_mode'); } catch (e) {}
+  var q = []; if (mode === 'staff') q.push('staff=1'); if (window.StayLockNative) q.push('app=1');
+  location.replace('admin.html' + (q.length ? '?' + q.join('&') : ''));
+}
 function slErr(t){ document.getElementById('sl-err').textContent = t || ''; }
 function slBadge(t){
   var b = document.getElementById('sl-badge');
@@ -2038,6 +2051,7 @@ function confirmLogout(){
     danger: true,
     onConfirm: async function(){
       if (LIVE.sb && LIVE.mode === 'live') { await LIVE.sb.auth.signOut(); }
+      try { if (window.StayLockNative) { StayLockNative.clearKeys('admin'); localStorage.removeItem('sl_adm_keys'); } } catch (e) {}
       location.reload();
     }
   });
@@ -3178,6 +3192,7 @@ if (STAFF) (function(){
     return j;
   }
   document.title = 'StayLock Staff';
+  document.getElementById('drawer-switch-t').textContent = 'Switch to Admin';
   window.staffCall = call;
   // hide everything a staff should not use: add door, pairing, PIN tab, lock settings, other menu items, other tabs
   var css = document.createElement('style');
@@ -3198,7 +3213,7 @@ if (STAFF) (function(){
   // login card: email + password, first time = code by email
   var box = document.querySelector('#sl-login .box');
   box.innerHTML = '<div style="width:52px;height:52px;border-radius:14px;background:#111;display:flex;align-items:center;justify-content:center"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></div>'
-    + '<h1>StayLock Staff</h1><p id="sf-intro">Sign in with the email your admin added.</p>'
+    + slSwitchHtml(true) + '<h1>StayLock Staff</h1><p id="sf-intro">Sign in with the email your admin added.</p>'
     + '<div id="sf-a"><label>EMAIL</label><input id="sf-em" type="email" name="sl-x1" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="you@example.com">'
     + '<label>PASSWORD</label><input id="sf-pw" type="text" name="sl-x2" class="sf-hide" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="••••••••">'
     + '<button class="pri" id="sf-go" onclick="staffLogin()">Sign in</button>'
@@ -3236,6 +3251,13 @@ if (STAFF) (function(){
     catch (e) { slErr(e.message); }
     btn('sf-save', false, 'Save password and sign in');
   };
+  async function adminOff(){
+    if (!window.StayLockNative) return;   // app only: on a computer Staylo shares this sign-in
+    try { StayLockNative.clearKeys('admin'); } catch (e) {}
+    keep('sl_adm_keys', null);   // so the admin's keys are saved again at the next admin sign-in
+    if (!navigator.onLine) return;
+    try { if (liveInit()) await LIVE.sb.auth.signOut({ scope: 'local' }); } catch (e) {}
+  }
   function staffStart(j){ keep(TK, j.token); keep(EX, j.expires); ['sf-em', 'sf-pw', 'sf-em2', 'sf-code', 'sf-pw2'].forEach(function(id){ document.getElementById(id).value = ''; }); staffLoad(); }
   window.staffSignOut = async function(){ var t = read(TK); keep(TK, null); keep(EX, null); keep('sl_last_mode', null); try { if (window.StayLockNative && StayLockNative.clearKeys) StayLockNative.clearKeys('staff'); } catch (e) {} try { if (t) await call({ action: 'sl_logout', token: t }); } catch (e) {} location.reload(); };
   window.staffEnded = function(){
@@ -3267,6 +3289,7 @@ if (STAFF) (function(){
   async function staffLoad(){
     STAFF.token = read(TK); STAFF.expires = read(EX);
     if (!STAFF.token || !(Date.parse(STAFF.expires || 0) > Date.now())) { keep(TK, null); try { if (window.StayLockNative) StayLockNative.clearKeys('staff'); } catch (e) {} document.getElementById('sl-login').style.display = 'flex'; return; }
+    await adminOff();
     if (NATIVE && !navigator.onLine) return staffOfflineBoot();
     keep('sl_last_mode', 'staff');
     try {
