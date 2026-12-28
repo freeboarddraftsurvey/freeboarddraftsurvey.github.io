@@ -6,8 +6,7 @@ Owner: Ramil (builds from his phone). Replies short and simple.
 - staylo/index.html: Staylo PMS, ONE big file (about 1.1 MB). Never read it whole: grep for the function you need, edit only that part.
 - staylo/short.html (short stay QR site), staylo/book.html (booking engine), staylo/site.html (website).
 - staylock/admin.html, staylock/guest.html, staylock/doors-setup.html: StayLock.
-- staylo/fn/*.js: Supabase Edge Functions (Ramil pastes them in Supabase by hand).
-- staylock/*.sql: SQL Ramil runs in the Supabase SQL Editor.
+- Edge Functions and SQL are NOT here: they are in the private repo 8hostel-marketing, folder staylo-server/ (staylo/fn/*.js and staylock/*.sql). Ramil pastes them in Supabase by hand. Never add them to this public repo.
 - Database: Supabase project "staylo". Security is RLS with my_org().
 
 ## Never

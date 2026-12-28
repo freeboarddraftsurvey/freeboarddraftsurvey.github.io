@@ -6,3 +6,7 @@ signing-key-info.txt
 *.apk
 *.fbbak
 *.fbs
+
+# server code lives in the private repo
+staylo/fn/
+*.sql
