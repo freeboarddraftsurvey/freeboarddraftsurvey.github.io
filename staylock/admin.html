@@ -2353,27 +2353,32 @@ function adminKeySave(doorId, lockData){
   if (!NATIVE || !StayLockNative.saveKeys) return;
   var r = (rooms || []).find(function(x){ return x.doorId === doorId; }) || {};
   var L = adminKeysSaved().filter(function(k){ return k.doorId !== doorId; });
-  L.push({ doorId: doorId, door: r.name || 'Door', lockData: lockData, model: r.lockType === 'keypad' ? 'keypad' : 'lever', to: null, floor: r.floor || '', order: r.order || '', common: !!r.common, battery: r.battery == null ? null : r.battery, syncedAt: r.syncedAt || null });
+  L.push({ doorId: doorId, at: Date.now(), door: r.name || 'Door', lockData: lockData, model: r.lockType === 'keypad' ? 'keypad' : 'lever', to: null, floor: r.floor || '', order: r.order || '', common: !!r.common, battery: r.battery == null ? null : r.battery, syncedAt: r.syncedAt || null });
   try { StayLockNative.saveKeys('admin', JSON.stringify(L)); } catch (e) {}
 }
+// the saved key did not open: ask the lock cloud for a new one at the next try (the lock may have been paired again)
+function adminKeyOld(doorId){ delete LOCKDATA[doorId]; try { StayLockNative.saveKeys('admin', JSON.stringify(adminKeysSaved().map(function(k){ if (k.doorId === doorId) k.at = 0; return k; }))); } catch (e) {} }
 // after sign-in in the app: save the key of every paired door once a day (background)
 async function adminKeysPrefetch(){
   if (!NATIVE || !StayLockNative.saveKeys || LIVE.mode !== 'live') return;
   // refresh names, floors and battery of keys already saved
   try { var S0 = adminKeysSaved(); if (S0.length) StayLockNative.saveKeys('admin', JSON.stringify(S0.map(function(k){ var r = rooms.find(function(x){ return x.doorId === k.doorId; }); return r ? Object.assign(k, { door: r.name, floor: r.floor || '', order: r.order || '', common: !!r.common, model: r.lockType === 'keypad' ? 'keypad' : 'lever', battery: r.battery == null ? null : r.battery, syncedAt: r.syncedAt || null }) : k; }))); } catch (e) {}
   var t = 0; try { t = +localStorage.getItem('sl_adm_keys') || 0; } catch (e) {}
-  if (Date.now() - t < 864e5 && adminKeysSaved().length) return;
+  if (Date.now() - t < 7 * 864e5 && adminKeysSaved().length) return;
   for (var i = 0; i < rooms.length; i++) { if (rooms[i].doorId && rooms[i].paired) { try { await lockKeyFor(rooms[i].doorId); } catch (e) {} } }
   try { localStorage.setItem('sl_adm_keys', String(Date.now())); } catch (e) {}
 }
-async function lockKeyFor(doorId){
+async function lockKeyFor(doorId, fresh){
   if (LOCKDATA[doorId]) return LOCKDATA[doorId];
-  if (!navigator.onLine) { var sv = adminKeysSaved().find(function(k){ return k.doorId === doorId; }); if (sv) return (LOCKDATA[doorId] = sv.lockData); throw new Error('No internet and no key saved on this phone for this door yet.'); }
+  // the key saved on this phone opens the door without the lock cloud (its calls are limited each month)
+  var sv = NATIVE ? adminKeysSaved().find(function(k){ return k.doorId === doorId; }) : null;
+  if (sv && sv.lockData && (!navigator.onLine || (!fresh && Date.now() - (sv.at || 0) < 7 * 864e5))) return (LOCKDATA[doorId] = sv.lockData);
+  if (!navigator.onLine) throw new Error('No internet and no key saved on this phone for this door yet.');
   var ss = await LIVE.sb.auth.getSession(), tok = ss.data && ss.data.session && ss.data.session.access_token;
   var r = await fetch(SUPABASE_URL + '/functions/v1/staylock-sync', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: SUPABASE_KEY, Authorization: 'Bearer ' + (tok || SUPABASE_KEY) },
     body: JSON.stringify({ action: 'lock_key', door_id: doorId }) });
   var j = {}; try { j = await r.json(); } catch (e) {}
-  if (!r.ok || j.error || !j.lockData) throw new Error(j.error || ('Error ' + r.status));
+  if (!r.ok || j.error || !j.lockData) { if (sv && sv.lockData) return (LOCKDATA[doorId] = sv.lockData); throw new Error(j.error || ('Error ' + r.status)); }
   adminKeySave(doorId, j.lockData);
   return (LOCKDATA[doorId] = j.lockData);
 }
@@ -2425,7 +2430,7 @@ toggleUnlock = async function(){
   };
   try {
     var ld = await lockKeyFor(room.doorId);
-    window.ADMIN_BT = function(ev){ window.ADMIN_BT = null; clearTimeout(nativeUnlockTimer); if (ev.ok) nativeUnlockDone(ev); else viaGateway(ev.error || 'no answer from the lock'); };
+    window.ADMIN_BT = function(ev){ window.ADMIN_BT = null; clearTimeout(nativeUnlockTimer); if (ev.ok) nativeUnlockDone(ev); else { adminKeyOld(room.doorId); viaGateway(ev.error || 'no answer from the lock'); } };
     nativeUnlockTimer = setTimeout(function(){ if (window.ADMIN_BT) { window.ADMIN_BT = null; viaGateway('no answer from the lock'); } }, 9000);
     StayLockNative.unlock(ld);
   } catch (e) { window.ADMIN_BT = null; viaGateway(e.message); }
@@ -3361,7 +3366,8 @@ if (STAFF) (function(){
     if (NATIVE) {
       try {
         label.textContent = 'OPENING';
-        var jb = await call({ action: 'sl_open', token: STAFF.token, door_id: currentRoom.doorId, mode: 'bt' });
+        var jb; try { jb = await call({ action: 'sl_open', token: STAFF.token, door_id: currentRoom.doorId, mode: 'bt' }); }
+        catch (ce) { var sv0 = /guest is staying|no access|not allowed|sign in/i.test(ce.message || '') ? null : staffSaved().find(function(k){ return k.doorId === currentRoom.doorId; }); if (!sv0) throw ce; jb = sv0; }
         if (jb.lockData) {
           var bt = await new Promise(function(res){ window.STAFF_BT = res; setTimeout(function(){ if (window.STAFF_BT) { window.STAFF_BT = null; res({ ok: false, error: 'no answer from the lock' }); } }, 20000); StayLockNative.unlock(jb.lockData); });
           if (bt.ok) { unlockBusy = false; applyUnlockToggle(); setLockStatus('open'); setTimeout(function(){ if (b.classList.contains('unlocked')) { applyUnlockToggle(); setLockStatus('idle'); } }, 5000); return; }
