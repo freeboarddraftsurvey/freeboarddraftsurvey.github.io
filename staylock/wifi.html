@@ -97,8 +97,8 @@ function refuse(r,id){var w=r&&r.why;
 // the controller opens the internet for this phone
 function open(r,id){
  if(!P){lock(false);return err('Your booking is OK, but this page is not open inside the 8 Hostel Wi-Fi. Connect to the Wi-Fi and open the page again.',id)}
- if(P.authType!==0){lock(false);return err('Your booking is OK, but the Wi-Fi is not set up yet. Please tell the front desk: Portal type must be No Authentication.',id)}
- var d=client();d.authType=0;post('/portal/auth',d,{},function(a){lock(false);
+ if(P.authType!==0&&(P.authType!==1||!r.k)){lock(false);return err('Your booking is OK, but the Wi-Fi is not set up yet. Please tell the front desk: portal type or hidden password.',id)}
+ var d=client();d.authType=P.authType;if(P.authType===1)d.simplePassword=r.k;post('/portal/auth',d,{},function(a){lock(false);
   if(!a||a.errorCode!==0)return err('Your booking is OK, but the Wi-Fi did not open ('+(a?a.errorCode:'no answer')+'). Turn your Wi-Fi off and on, then try again.',id);
   online(r)})}
 // offers: the built-in ones first, then the newest list from our website (staylock/wifi-ads.json), so offers change with no new import in Omada
@@ -108,7 +108,7 @@ function draw(l,r){var d=new Date(),z=function(n){return('0'+n).slice(-2)},t=d.g
   var x=k('a'),v=k('div'),b=k('b'),p=k('p'),g=k('span');x.href=a.link;if(PIC[a.img]||/^https:/.test(a.img||'')){var i=k('img');i.alt='';i.src=PIC[a.img]||a.img;x.appendChild(i)}
   b.textContent=a.title||'';p.textContent=a.text||'';g.className='btn';g.textContent=a.button||'Open';v.appendChild(b);v.appendChild(p);v.appendChild(g);x.appendChild(v);h.appendChild(x)});if(window.slides)slides(h)}
 function ads(r){draw(ADS,r);var x=new XMLHttpRequest();x.open('GET',ADURL+'?d='+Math.floor(Date.now()/36e5),true);x.timeout=8000;x.onload=function(){try{var l=JSON.parse(x.responseText);if(x.status===200&&l.length)draw(l,r)}catch(e){}};x.send()}
-function online(r){$('o-g').textContent=r.guest||r.first||'Guest';$('o-r').textContent=r.room||'-';$('o-i').textContent=r['in'];$('o-o').textContent=r.out;days('o-d',r);
+function online(r){$('o-g').textContent=r.guest||r.first||'Guest';$('o-r').textContent=r.room||'';$('o-r').parentNode.style.display=r.room?'':'none';$('o-r').parentNode.parentNode.style.gridTemplateColumns=r.room?'':'1fr';$('o-i').textContent=r['in'];$('o-o').textContent=r.out;days('o-d',r);
  $('o-f').textContent='Day '+r.day+' of '+r.days;$('o-h').textContent='Enjoy your stay'+(r.first?', '+r.first:'');$('o-s').textContent=r.minutes<1440?'Your Wi-Fi runs until your check-out.':r.day<r.days?'Tomorrow, open this page and tap Continue.':'Your Wi-Fi is on for 24 hours.';ads(r);
  var end=Date.now()+r.minutes*6e4;function tick(){var m=Math.max(0,Math.floor((end-Date.now())/6e4));$('t').textContent=Math.floor(m/60)+'h '+('0'+m%60).slice(-2)+'m'}clearInterval(T);tick();T=setInterval(tick,3e4);show('on')}
 function go(r,n,id){if(busy)return;err('',id);lock(true);staylo(r,n,function(a){if(!a||!a.ok){lock(false);return refuse(a,id)}open(a,id)})}
