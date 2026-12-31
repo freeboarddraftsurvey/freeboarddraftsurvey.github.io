@@ -439,8 +439,13 @@
     "file": "media/reels/DraftSurvey_Reel_Tip13.mp4",
     "raw": "https://raw.githubusercontent.com/freeboarddraftsurvey/freeboarddraftsurvey.github.io/main/media/reels/DraftSurvey_Reel_Tip13.mp4",
     "caption": "📐 Draft Survey | Tip 13 · Common mistake: Assuming a tank is empty\n\nFree draft survey app on your phone — works offline. Made by a ship master ⚓\nfreeboarddraftsurvey.github.io\n\n#seafarer #maritime #chiefofficer #cargosurveyor #pinoyseaman #ballast #soundings #draftsurvey #freeboard",
-    "posted": false,
-    "batch": 2
+    "posted": true,
+    "batch": 2,
+    "links": {
+      "youtube": "https://youtube.com/shorts/NOmlerK7AYg",
+      "facebook": "https://www.facebook.com/reel/2325518001360400",
+      "instagram": "https://www.instagram.com/reel/DhnEl8dKT9G/"
+    }
   },
   {
     "app": "Port to Port",
