@@ -2431,16 +2431,20 @@ toggleUnlock = async function(){
   unlockBusy = true; setLockStatus('opening'); document.getElementById('unlock-label').textContent = 'OPENING';
   var room = currentRoom;
   // Bluetooth first (fast when you stand at the door); far away or no answer → through the gateway (needs internet)
+  var btOpened = false;
   var viaGateway = async function(btErr){
     if (LIVE.mode !== 'live' || !navigator.onLine) return nativeUnlockDone({ ok: false, error: btErr });
     document.getElementById('unlock-label').textContent = 'VIA AIR';
     try { await remoteOpen(room.doorId); remoteOpenDone(true); }
-    catch (e) { remoteOpenDone(false, 'Bluetooth: ' + btErr + '\nGateway: ' + e.message + '\n\nAt the door: touch the keypad to wake the lock and tap OPEN again.'); }
+    catch (e) { if (!btOpened) remoteOpenDone(false, 'Bluetooth: ' + btErr + '\nGateway: ' + e.message + '\n\nAt the door: touch the keypad to wake the lock and tap OPEN again.'); }
   };
   try {
     var ld = await lockKeyFor(room.doorId);
     window.ADMIN_BT = function(ev){ window.ADMIN_BT = null; clearTimeout(nativeUnlockTimer); if (ev.ok) nativeUnlockDone(ev); else { adminKeyOld(room.doorId); viaGateway(ev.error || 'no answer from the lock'); } };
-    nativeUnlockTimer = setTimeout(function(){ if (window.ADMIN_BT) { window.ADMIN_BT = null; viaGateway('no answer from the lock'); } }, 9000);
+    nativeUnlockTimer = setTimeout(function(){ if (!window.ADMIN_BT) return;
+      // the phone is still trying: a late "opened" counts, a late failure must not stop the gateway
+      window.ADMIN_BT = function(ev){ if (ev.ok) { window.ADMIN_BT = null; btOpened = true; nativeUnlockDone(ev); } };
+      viaGateway('no answer from the lock'); }, LIVE.mode === 'live' && navigator.onLine ? 3000 : 9000);
     StayLockNative.unlock(ld);
   } catch (e) { window.ADMIN_BT = null; viaGateway(e.message); }
 };
